@@ -1,0 +1,195 @@
+//! Deterministic world geography, regional atlas generation, names, and wildlife.
+//!
+//! The JSON boundary is deliberate: generated worlds and saved worlds retain
+//! the field names and numeric values used by the original export contract.
+
+pub mod climate;
+pub mod names;
+pub mod regional_graph;
+pub mod regional_world;
+pub mod wildlife;
+
+use serde_json::{json, Value};
+
+/// Build the full export envelope for a new setting world.
+pub fn generate(options: &Value) -> Result<Value, String> {
+    let allowed = [
+        "seed",
+        "profile",
+        "scope",
+        "width",
+        "height",
+        "biome",
+        "width-km",
+        "latitude-north",
+        "latitude-south",
+        "initialization",
+        "settler-parties",
+        "arrival-layout",
+        "food-support",
+    ];
+    if let Some(obj) = options.as_object() {
+        for k in obj.keys() {
+            if !allowed.contains(&k.as_str()) {
+                return Err(format!("Unknown generation option: {k}"));
+            }
+        }
+    }
+    let seed = option_i(options, "seed", 42)?;
+    if !(0..=i32::MAX as i64).contains(&seed) {
+        return Err("Seed must be an integer in the supported range".into());
+    }
+    let profile = option_s(options, "profile", "quiet_valley:level2");
+    if profile.is_empty() {
+        return Err("Profile ID cannot be empty".into());
+    }
+    let scope = option_s(options, "scope", "planet");
+    if !["planet", "region"].contains(&scope.as_str()) {
+        return Err("Choose planet or region scope".into());
+    }
+    let mut grid = if scope == "planet" {
+        [256, 128]
+    } else {
+        [8, 8]
+    };
+    grid[0] = option_i(options, "width", grid[0])?;
+    grid[1] = option_i(options, "height", grid[1])?;
+    let biome = option_s(options, "biome", "mixed");
+    let mut config = json!({"version":1,"scope":scope,"chunk_grid":grid,"region_biome":biome});
+    if let Some(v) = options.get("width-km") {
+        config["width_km"] = parse_number(v, "width-km")?;
+    }
+    if let Some(v) = options.get("latitude-north") {
+        config["latitude_north"] = parse_number(v, "latitude-north")?;
+    }
+    if let Some(v) = options.get("latitude-south") {
+        config["latitude_south"] = parse_number(v, "latitude-south")?;
+    }
+    let errors = regional_world::config_errors(&config);
+    if !errors.is_empty() {
+        return Err(format!(
+            "Invalid generation settings: {}",
+            errors.join("; ")
+        ));
+    }
+    let initialization = option_s(options, "initialization", "settlers");
+    if !["settlers", "established"].contains(&initialization.as_str()) {
+        return Err("Choose initialization=settlers|established".into());
+    }
+    let parties = option_i(options, "settler-parties", 16)?;
+    if !(1..=3584).contains(&parties) {
+        return Err("Settler parties must be 1..3584".into());
+    }
+    let arrival = option_s(options, "arrival-layout", "clustered");
+    if !["clustered", "scattered"].contains(&arrival.as_str()) {
+        return Err("Choose arrival-layout=clustered|scattered".into());
+    }
+    let food = option_s(options, "food-support", "catchment");
+    if !["catchment", "legacy"].contains(&food.as_str()) {
+        return Err("Choose food-support=catchment|legacy".into());
+    }
+    let plan = regional_world::build(seed, &config, &profile);
+    if plan.is_null() {
+        return Err("Regional atlas generation failed".into());
+    }
+    let graph = if initialization == "settlers" {
+        empty_graph(&plan)
+    } else {
+        regional_graph::build(&plan)
+    };
+    let mut settings = config.clone();
+    settings["arrival_layout"] = json!(arrival);
+    settings["food_support"] = json!(food);
+    settings["settler_parties"] = json!(parties);
+    if initialization == "settlers" {
+        settings["family_composition"] = json!("two adult parents and two children")
+    }
+    settings["initial_residents"] = json!(0);
+    let world_id = graph["world"].as_str().unwrap_or("");
+    let export = json!({"kind":"teros_setting_export","format_version":1,"profile_id":profile,"seed":seed,"initialization":initialization,"generation_settings":settings,"regional_plan":plan,"regional_graph":graph,"society":{},"setting_history":crate::history::empty(world_id),"regional_wildlife":wildlife::initialize(&plan,0),"regional_wildlife_version":1,"food_support_version":if food=="catchment"{2}else{0}});
+    Ok(export)
+}
+
+/// Initialize geography-owned state on a loaded world.
+pub fn initialize(_world: &mut Value) -> Result<(), String> {
+    if _world.get("regional_wildlife").is_none() {
+        _world["regional_wildlife"] = wildlife::initialize(
+            &_world["regional_plan"],
+            crate::util::i(&_world["regional_graph"]["simulation_day"]),
+        );
+    }
+    Ok(())
+}
+
+/// Advance geography-owned simulation for a stage.
+pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String> {
+    if stage == "finish" && world.get("regional_wildlife").is_some() {
+        let last = crate::util::i(&world["regional_wildlife"]["last_day"]);
+        if last < day {
+            let plan = world["regional_plan"].clone();
+            wildlife::advance(&mut world["regional_wildlife"], &plan, day)
+        }
+    }
+    Ok(())
+}
+
+/// Validate geography-owned persisted state.
+pub fn validate(world: &Value) -> Vec<String> {
+    let mut errors = regional_world::validate(&world["regional_plan"]);
+    let established = world.get("initialization").and_then(Value::as_str) != Some("settlers");
+    errors.extend(regional_graph::validate(
+        &world["regional_graph"],
+        &world["regional_plan"],
+        established,
+    ));
+    if world.get("regional_wildlife").is_some() {
+        errors.extend(wildlife::errors(
+            &world["regional_wildlife"],
+            &world["regional_plan"],
+            crate::util::i(&world["regional_graph"]["simulation_day"]),
+        ))
+    }
+    errors
+}
+
+fn empty_graph(plan: &Value) -> Value {
+    json!({"version":18,"world":format!("{}/seed/{}",plan["profile_id"].as_str().unwrap_or(""),plan["seed"].as_i64().unwrap_or(0)),"seed":plan["seed"],"chunk_grid":plan["chunk_grid"],"simulation_day":0,"action_day":0,"committed_actions":{},"sites":[],"factions":[],"roads":[],"groups":[]})
+}
+fn option_s(v: &Value, k: &str, default: &str) -> String {
+    v.get(k)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| default.into())
+}
+fn option_i(v: &Value, k: &str, default: i64) -> Result<i64, String> {
+    let Some(x) = v.get(k) else {
+        return Ok(default);
+    };
+    let n = x
+        .as_i64()
+        .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+        .ok_or_else(|| format!("{k} must be an integer"))?;
+    Ok(n)
+}
+fn parse_number(v: &Value, key: &str) -> Result<Value, String> {
+    let n = v
+        .as_f64()
+        .or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok()))
+        .filter(|n| n.is_finite())
+        .ok_or_else(|| format!("{key} must be a number"))?;
+    Ok(json!(n))
+}
+
+/// Matches TerosGeography._seed's stable SHA-256 channel and positive modulo.
+pub fn roll(seed: i64, identity: &str, salt: &str, count: usize) -> usize {
+    assert!(count > 0, "roll count must be positive");
+    let seed = geography_seed(seed, &format!("{identity}/{salt}"));
+    seed as usize % count
+}
+
+pub(crate) fn geography_seed(seed: i64, channel: &str) -> u32 {
+    let digest = sha2::Sha256::digest(format!("{seed}/geography/v1/{channel}").as_bytes());
+    u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) & 0x7fff_ffff
+}
+
+use sha2::Digest;

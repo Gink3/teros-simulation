@@ -1,0 +1,242 @@
+[
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 0,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 0,
+      "labor_reserve_percent": 15,
+      "renewal": 0,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 0,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 0,
+      "labor_reserve_percent": 15,
+      "renewal": 2,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 0,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 0,
+      "labor_reserve_percent": 15,
+      "renewal": 25,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 0,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 0,
+      "labor_reserve_percent": 15,
+      "renewal": 39,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 2,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 1600,
+      "labor_reserve_percent": 15,
+      "renewal": 0,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 1,
+    "evidence": {
+      "adults": 2,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 1600,
+      "labor_reserve_percent": 15,
+      "renewal": 2,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 4,
+    "evidence": {
+      "adults": 2,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 1600,
+      "labor_reserve_percent": 15,
+      "renewal": 25,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 4,
+    "evidence": {
+      "adults": 2,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 1600,
+      "labor_reserve_percent": 15,
+      "renewal": 39,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 8,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 6400,
+      "labor_reserve_percent": 15,
+      "renewal": 0,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 1,
+    "evidence": {
+      "adults": 8,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 6400,
+      "labor_reserve_percent": 15,
+      "renewal": 2,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 19,
+    "evidence": {
+      "adults": 8,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 6400,
+      "labor_reserve_percent": 15,
+      "renewal": 25,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 19,
+    "evidence": {
+      "adults": 8,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 6400,
+      "labor_reserve_percent": 15,
+      "renewal": 39,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 0,
+    "evidence": {
+      "adults": 30,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 24000,
+      "labor_reserve_percent": 15,
+      "renewal": 0,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 1,
+    "evidence": {
+      "adults": 30,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 24000,
+      "labor_reserve_percent": 15,
+      "renewal": 2,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 22,
+    "evidence": {
+      "adults": 30,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 24000,
+      "labor_reserve_percent": 15,
+      "renewal": 25,
+      "version": 2
+    }
+  },
+  {
+    "capacity": 35,
+    "evidence": {
+      "adults": 30,
+      "buffer_days": 10,
+      "decay_bps": 100,
+      "exports_90": 0,
+      "farm_365": 0,
+      "imports_90": 0,
+      "labor_milli": 24000,
+      "labor_reserve_percent": 15,
+      "renewal": 39,
+      "version": 2
+    }
+  }
+]

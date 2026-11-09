@@ -1,0 +1,121 @@
+use serde_json::{json, Value};
+use teros_simulation::{chronicle, codec, history, replay};
+fn world() -> Value {
+    json!({"kind":"teros_setting_export","regional_plan":{"version":1,"generator_version":2,"profile_id":"test","seed":42,"chunk_grid":[2,2],"dimensions":[256,256]},"regional_graph":{"world":"test/42","simulation_day":0,"sites":[],"roads":[],"factions":[],"groups":[]},"society":{"people":{},"sites":{},"groups":{},"decisions":{}}})
+}
+#[test]
+fn portable_blocks_reject_corruption() {
+    let rows = vec![json!({"day":0,"name":"Ada Ålder","n":1.0})];
+    let mut block = codec::pack(&rows).unwrap();
+    assert_eq!(
+        codec::decode(&block, 32).unwrap(),
+        vec![json!({"day":0,"name":"Ada Ålder","n":1})]
+    );
+    block["payload_sha256"] = json!("broken");
+    assert!(codec::decode(&block, 32).is_err());
+}
+#[test]
+fn causal_archive_survives_diagnostic_eviction() {
+    let mut w = world();
+    history::record(
+        &mut w,
+        "decision",
+        "work",
+        "town",
+        json!({"action_id":"a","decision":{"id":"a","actor_id":"p","actor_name":"Ada","group_id":"town","group_name":"Town","day":0,"action":"build","accepted":true}}),
+        0,
+        "weighted_choice",
+        json!([]),
+    );
+    history::record(
+        &mut w,
+        "development",
+        "shelter_completed",
+        "town",
+        json!({"action_id":"a"}),
+        0,
+        "history/1",
+        json!([]),
+    );
+    for day in 1..=2100 {
+        history::record(
+            &mut w,
+            "diagnostic",
+            "sample",
+            "town",
+            json!({}),
+            day,
+            "calendar",
+            json!([]),
+        );
+    }
+    let rows = chronicle::rows(&w["setting_history"]).unwrap();
+    assert!(rows.iter().any(|r| r["id"] == 1));
+    assert!(rows.iter().any(|r| r["id"] == 2));
+    assert_eq!(
+        w["setting_history"]["events"].as_array().unwrap().len(),
+        2048
+    );
+    assert_eq!(w["setting_history"]["chronicle"]["through_sequence"], 2102);
+}
+#[test]
+fn sealed_major_archive_has_valid_count_and_indices() {
+    let mut w = world();
+    for day in 0..130 {
+        history::record(
+            &mut w,
+            "population",
+            "birth",
+            "town",
+            json!({"mother_id":"p","mother_name":"Ada","quantity":1}),
+            day,
+            "recorded pregnancy",
+            json!([]),
+        );
+    }
+    let h = &w["setting_history"];
+    assert_eq!(h["chronicle"]["blocks"].as_array().unwrap().len(), 2);
+    assert_eq!(h["chronicle"]["tail"].as_array().unwrap().len(), 2);
+    assert_eq!(h["chronicle"]["count"], 130);
+    assert_eq!(chronicle::rows(h).unwrap().len(), 130);
+}
+#[test]
+fn exact_observations_resume_across_blocks_and_json() {
+    let mut w = world();
+    for day in 0..45 {
+        w["regional_graph"]["simulation_day"] = json!(day);
+        history::sample(&mut w, day);
+    }
+    let reloaded: Value = serde_json::from_str(&serde_json::to_string(&w).unwrap()).unwrap();
+    let h = &reloaded["setting_history"];
+    assert!(replay::binding_errors(h, "test/42", &w["regional_plan"]).is_empty());
+    for day in [0, 1, 31, 32, 44] {
+        assert_eq!(
+            replay::at_day(h, "test/42", day).unwrap().unwrap()["snapshot"]["day"],
+            day
+        );
+    }
+    assert!(replay::at_day(h, "test/42", 100).unwrap().is_none());
+}
+#[test]
+fn sparse_chart_keeps_opening_and_last_month() {
+    let mut w = world();
+    for day in 0..550 {
+        history::sample(&mut w, day);
+    }
+    let rows = w["setting_history"]["snapshots"].as_array().unwrap();
+    assert_eq!(rows.len(), 512);
+    assert_eq!(rows[0]["day"], 0);
+    for day in 518..550 {
+        assert!(rows.iter().any(|r| r["day"] == day));
+    }
+}
+#[test]
+fn replay_delta_rejects_missing_paths() {
+    let mut state = json!({"a":{"b":1}});
+    let next = json!({"a":{"c":2},"v":[1,2]});
+    let ops = replay::delta(&state, &next);
+    replay::apply_delta(&mut state, &json!(ops)).unwrap();
+    assert_eq!(state, next);
+    assert!(replay::apply_delta(&mut state, &json!([{"path":["missing","a"],"value":3}])).is_err());
+}

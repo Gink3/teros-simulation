@@ -1,0 +1,428 @@
+use crate::util::{array, canonical, i, s};
+use serde_json::{json, Value};
+
+pub fn empty(world: &str) -> Value {
+    json!({"version":1,"world":world,"sequence":0,"last_sample_day":-1,"events":[],"snapshots":[],"chronicle":{"version":1,"first_sequence":1,"started_at":0,"through_sequence":0,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0}})
+}
+
+fn name(state: &Value, id: &str) -> String {
+    for collection in ["people", "sites", "groups", "factions"] {
+        if let Some(value) = state[collection].get(id) {
+            if !s(&value["name"]).is_empty() {
+                return s(&value["name"]).into();
+            }
+        }
+    }
+    id.into()
+}
+fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
+    let mut data = data.clone();
+    if state.as_object().map_or(true, |m| m.is_empty()) {
+        return data;
+    }
+    data["subject_name"] = json!(name(state, subject));
+    let mut refs = serde_json::Map::new();
+    for key in [
+        "target",
+        "source",
+        "from",
+        "to",
+        "site",
+        "controller",
+        "group",
+        "owner",
+    ] {
+        if data[key].is_string() && !s(&data[key]).is_empty() {
+            refs.insert(key.into(), json!(name(state, s(&data[key]))));
+        }
+    }
+    data["named_references"] = Value::Object(refs);
+    let mut decision = state["decisions"]
+        .get(s(&data["action_id"]))
+        .cloned()
+        .unwrap_or(Value::Null);
+    if !decision.is_object() {
+        let retained = &state["frontier"]["pending_departures"][subject]["decision"];
+        if retained["id"] == data["action_id"]
+            && retained["action"] == "household_departure"
+            && retained["accepted"] == true
+            && state["people"].get(s(&retained["actor_id"])).is_some()
+        {
+            decision = retained.clone();
+            data["departure_decision"] = retained.clone();
+        }
+    }
+    if !decision.is_object() && array(&data["parent_decisions"]).len() == 2 {
+        let retained = &data["parent_decisions"][0];
+        if retained["accepted"] == true
+            && retained["action"] == "family_plan"
+            && state["people"].get(s(&retained["actor_id"])).is_some()
+        {
+            decision = retained.clone();
+            data["parent_decision_ids"] = json!(array(&data["parent_decisions"])
+                .iter()
+                .map(|v| v["id"].clone())
+                .collect::<Vec<_>>());
+        }
+    }
+    data["chronicle"] = json!(
+        decision.is_object()
+            && !s(&decision["actor_id"]).is_empty()
+            && (decision["accepted"] == true || data.get("decision").is_some())
+    );
+    if decision.is_object() {
+        data["decision_id"] = decision["id"].clone();
+        data["attribution"] = json!({"actor_id":decision["actor_id"],"actor_name":decision["actor_name"],"group_id":decision["group_id"],"group_name":decision["group_name"]});
+        for (key, target) in [
+            ("labor", "worker_allocation"),
+            ("derived_from", "parent_decision_id"),
+            ("information", "information"),
+        ] {
+            if let Some(v) = decision.get(key) {
+                data[target] = v.clone();
+            }
+        }
+    } else {
+        data["attribution"] = json!({"group_id":subject,"group_name":name(state,subject),"role":"affected community or process; no character decision recorded"});
+    }
+    data
+}
+pub fn record(
+    world: &mut Value,
+    domain: &str,
+    kind: &str,
+    subject: &str,
+    data: Value,
+    day: i64,
+    cause: &str,
+    chunk: Value,
+) -> i64 {
+    if domain.is_empty() || kind.is_empty() {
+        return 0;
+    }
+    if !world["setting_history"].is_object() {
+        world["setting_history"] = empty(s(&world["regional_graph"]["world"]));
+    }
+    let mut history = world["setting_history"].take();
+    let at = day * crate::DAY;
+    let id = i(&history["sequence"]) + 1;
+    let result = (|| -> crate::Result<()> {
+        crate::chronicle::upgrade(&mut history, at, &world["society"])?;
+        let row = json!({"id":id,"at":at,"domain":domain,"kind":kind,"subject":subject,"cause":cause,"location":if chunk.is_array(){chunk}else{json!([])},"data":canonical(&decorate(&world["society"],subject,&data))});
+        history["sequence"] = json!(id);
+        history["events"]
+            .as_array_mut()
+            .ok_or("History events must be an array")?
+            .push(row.clone());
+        crate::chronicle::append(&mut history, &row, &world["society"])?;
+        let events = history["events"].as_array_mut().unwrap();
+        if events.len() > 2048 {
+            events.remove(0);
+        }
+        Ok(())
+    })();
+    world["setting_history"] = history;
+    match result {
+        Ok(()) => id,
+        Err(error) => {
+            world["rust_execution"]["error"] = json!(error);
+            0
+        }
+    }
+}
+
+pub fn sample(world: &mut Value, day: i64) -> Value {
+    let mut regional_sites = serde_json::Map::new();
+    let mut settlements = serde_json::Map::new();
+    let mut regional_groups = serde_json::Map::new();
+    let mut factions = serde_json::Map::new();
+    for site in array(&world["regional_graph"]["sites"]) {
+        if s(&site["kind"]) != "settlement" {
+            continue;
+        }
+        let id = s(&site["id"]);
+        settlements.insert(id.into(), site["population"].clone());
+        let mut row = serde_json::Map::new();
+        for key in [
+            "population",
+            "condition",
+            "status",
+            "controller",
+            "food_reserve",
+            "occupant_group",
+            "forage_stock",
+            "housing_capacity",
+            "structures",
+            "frontier_claim",
+            "owner_household",
+        ] {
+            if let Some(v) = site.get(key) {
+                row.insert(key.into(), v.clone());
+            }
+        }
+        if crate::economy::food_support::enabled(&world["society"]) {
+            row.insert(
+                "food_support".into(),
+                crate::economy::food_support::snapshot(&world["society"], site, day),
+            );
+        }
+        if world["society"].get("admissions").is_some() {
+            row.insert(
+                "households".into(),
+                json!(crate::residents::resident_households(&world["society"], id).len()),
+            );
+        }
+        let fields = crate::economy::farming::snapshot(&world["society"], id);
+        if !fields.is_empty() {
+            row.insert("fields".into(), json!(fields));
+        }
+        let projects = &world["society"]["sites"][id]["development"]["projects"];
+        if let Some(projects) = projects.as_object() {
+            if !projects.is_empty() {
+                let construction:serde_json::Map<_,_>=projects.iter().map(|(owner,p)|(owner.clone(),json!({"labor":i(&p["labor"]),"reserved_timber":i(&p["reserved_timber"]),"completed":i(&p["completed"])}))).collect();
+                row.insert("construction".into(), Value::Object(construction));
+            }
+        }
+        regional_sites.insert(id.into(), Value::Object(row));
+        let controller = s(&site["controller"]);
+        if !controller.is_empty() {
+            let n = factions.get(controller).map(i).unwrap_or(0) + i(&site["population"]);
+            factions.insert(controller.into(), json!(n));
+        }
+    }
+    for group in array(&world["regional_graph"]["groups"]) {
+        let mut row = serde_json::Map::new();
+        for key in [
+            "kind",
+            "population",
+            "provisions",
+            "location",
+            "destination",
+            "status",
+            "growth_days",
+            "raid_target",
+        ] {
+            if let Some(v) = group.get(key) {
+                row.insert(key.into(), v.clone());
+            }
+        }
+        regional_groups.insert(s(&group["id"]).into(), Value::Object(row));
+    }
+    if let Some(parties) = world["society"]["frontier"]["parties"].as_object() {
+        for (id, party) in parties {
+            let count = world["society"]["people"]
+                .as_object()
+                .map(|m| {
+                    m.values()
+                        .filter(|p| p["alive"] == true && s(&p["location"]) == id)
+                        .count()
+                })
+                .unwrap_or(0);
+            let mut project = party["project"].clone();
+            if project.is_object() {
+                project["household_journey"] = json!(i(&party["journey"]));
+                project["previous_home"] = json!(s(&party["settlement_id"]));
+            }
+            let status = if ["established", "dissolved"].contains(&s(&party["status"])) {
+                "dissolved"
+            } else {
+                "traveling"
+            };
+            regional_groups.insert(id.clone(),json!({"kind":"founders","population":count,"provisions":i(&party["food"]),"location":format!("{},{}",i(&party["chunk"][0]),i(&party["chunk"][1])),"destination":"","status":status,"growth_days":0,"raid_target":"","chunk":party["chunk"],"phase":party["status"],"project":project}));
+        }
+    }
+    let locations: std::collections::BTreeMap<String, Value> =
+        array(&world["regional_graph"]["sites"])
+            .iter()
+            .map(|site| (s(&site["id"]).into(), site["chunk"].clone()))
+            .collect();
+    let mut regions = serde_json::Map::new();
+    let mut census = 0;
+    for (id, site) in &regional_sites {
+        let n = i(&site["population"]);
+        census += n;
+        let chunk = locations.get(id).unwrap_or(&Value::Null);
+        let key = if array(chunk).len() == 2 {
+            format!("{},{}", i(&chunk[0]), i(&chunk[1]))
+        } else {
+            "unassigned".into()
+        };
+        let total = regions.get(&key).map(i).unwrap_or(0) + n;
+        regions.insert(key, json!(total));
+    }
+    for (id, group) in &regional_groups {
+        if group["status"] == "dissolved" {
+            continue;
+        }
+        let n = i(&group["population"]);
+        census += n;
+        settlements.insert(id.clone(), json!(n));
+        let chunk = group
+            .get("chunk")
+            .or_else(|| locations.get(s(&group["location"])))
+            .unwrap_or(&Value::Null);
+        let key = if array(chunk).len() == 2 {
+            format!("{},{}", i(&chunk[0]), i(&chunk[1]))
+        } else {
+            "unassigned".into()
+        };
+        let total = regions.get(&key).map(i).unwrap_or(0) + n;
+        regions.insert(key, json!(total));
+    }
+    let mut resources = serde_json::Map::new();
+    for site in array(&world["regional_graph"]["sites"]) {
+        if site["kind"] == "resource" {
+            resources.insert(s(&site["id"]).into(),json!({"resource":site["resource"],"remaining":site["remaining"],"capacity":site.get("capacity").unwrap_or(&site["remaining"]),"renewable":site.get("renewable").cloned().unwrap_or(json!(false)),"controller":site.get("controller").cloned().unwrap_or(json!(""))}));
+        }
+    }
+    let mut roads = serde_json::Map::new();
+    for road in array(&world["regional_graph"]["roads"]) {
+        roads.insert(s(&road["id"]).into(),json!({"condition":i(&road["condition"]),"traffic":i(&road["traffic"]),"group_traffic":i(&road["group_traffic"]),"capacity":i(&road["capacity"]),"surface":s(&road["surface"]),"status":if i(&road["condition"])>0{"open"}else{"closed"}}));
+    }
+    let mut row = json!({"at":day*crate::DAY,"day":day,"population":census,"settlements":settlements,"regions":regions,"factions":factions,"markets":{},"regional_sites":regional_sites,"regional_groups":regional_groups,"regional_roads":roads,"regional_resources":resources,"region_world":world["regional_graph"]["world"]});
+    if crate::economy::food_support::enabled(&world["society"]) {
+        row["food_support_version"] = json!(1);
+    }
+    if let Some(institutions) = world["society"].get("institutions") {
+        if institutions["polities"].as_object().map_or(true, |m| m.is_empty()) {
+            row["institutions"] = json!({});
+        }
+    }
+    if let Some(organizations) = world["society"].get("organizations") {
+        let mut associations = serde_json::Map::new();
+        if let Some(movements) = organizations["movements"].as_object() {
+            for (id, m) in movements {
+                associations.insert(id.clone(),json!({"name":s(&m["name"]),"members":array(&m["members"]).len(),"status":s(&m["status"]),"ideology":s(&m["ideology"]),"home":s(&m["home"]),"coordinator_name":if s(&m["coordinator_id"]).is_empty(){"vacant".to_owned()}else{name(&world["society"],s(&m["coordinator_id"]))}}));
+            }
+        }
+        row["associations"] = Value::Object(associations);
+    }
+    if world["society"].get("commerce").is_some() {
+        let state = &world["society"];
+        let mut treasuries = serde_json::Map::new();
+        let mut merchants = serde_json::Map::new();
+        let mut escrow = 0;
+        let mut open_orders = 0;
+        if let Some(wallets) = state["commerce"]["wallets"].as_object() {
+            for (id, w) in wallets {
+                treasuries.insert(id.clone(), json!(i(&w["coins"])));
+            }
+        }
+        if let Some(people) = state["people"].as_object() {
+            for (id, p) in people {
+                if p.get("merchant_purse").is_some() {
+                    merchants.insert(id.clone(), json!(i(&p["merchant_purse"]["coins"])));
+                }
+            }
+        }
+        if let Some(orders) = state["commerce"]["orders"].as_object() {
+            for order in orders.values() {
+                escrow += i(&order["escrow"]);
+                if order["status"] == "open" {
+                    open_orders += 1;
+                }
+            }
+        }
+        let caravans = array(&world["regional_graph"]["groups"])
+            .iter()
+            .filter(|g| g["kind"] == "caravan" && g["status"] != "dissolved")
+            .count();
+        row["commerce"] = json!({"treasuries":treasuries,"merchants":merchants,"escrow":escrow,"open_orders":open_orders,"caravans":caravans});
+    }
+    if let Some(map) = row.as_object_mut() {
+        map.extend(crate::residents::snapshot_fields(world));
+    }
+    if !world["setting_history"].is_object() {
+        world["setting_history"] = empty(s(&world["regional_graph"]["world"]));
+    }
+    let mut history = world["setting_history"].take();
+    if let Err(error) = crate::replay::capture(&mut history, &row, world) {
+        world["rust_execution"]["error"] = json!(error);
+    }
+    if !history["snapshots"].is_array() {
+        history["snapshots"] = json!([]);
+    }
+    if i(&history["last_sample_day"]) <= day || array(&history["snapshots"]).is_empty() {
+        let frames = history["snapshots"].as_array_mut().unwrap();
+        if frames.last().map(|r| i(&r["day"])) == Some(day) {
+            *frames.last_mut().unwrap() = row.clone();
+        } else {
+            frames.push(row.clone());
+        }
+        while frames.len() > 512 {
+            let mut remove = 1;
+            let mut span = i64::MAX;
+            for index in 1..frames.len().saturating_sub(32) {
+                let candidate = i(&frames[index + 1]["day"]) - i(&frames[index - 1]["day"]);
+                if candidate < span {
+                    span = candidate;
+                    remove = index;
+                }
+            }
+            frames.remove(remove);
+        }
+        history["last_sample_day"] = json!(day);
+    }
+    world["setting_history"] = history;
+    row
+}
+
+pub fn valid_event(row: &Value, now: i64, sequence: i64) -> bool {
+    use crate::util::whole;
+    let location = &row["location"];
+    let location_ok = location.is_array()
+        && (array(location).is_empty()
+            || (array(location).len() == 2 && array(location).iter().all(|v| whole(v, 0, 511))));
+    row.is_object()
+        && row.as_object().unwrap().len() == 8
+        && whole(&row["id"], 1, sequence)
+        && whole(&row["at"], 0, now)
+        && row["domain"].is_string()
+        && !s(&row["domain"]).is_empty()
+        && s(&row["domain"]).len() <= 40
+        && row["kind"].is_string()
+        && !s(&row["kind"]).is_empty()
+        && s(&row["kind"]).len() <= 64
+        && row["subject"].is_string()
+        && s(&row["subject"]).len() <= 128
+        && row["cause"].is_string()
+        && s(&row["cause"]).len() <= 128
+        && location_ok
+        && row["data"].is_object()
+}
+pub fn validate(history: &Value, now: i64) -> Vec<String> {
+    use crate::util::whole;
+    if !history.is_object()
+        || history["version"] != 1
+        || !history["world"].is_string()
+        || !whole(&history["sequence"], 0, 9_000_000_000_000_000)
+        || !whole(&history["last_sample_day"], -1, now / crate::DAY)
+        || !history["events"].is_array()
+        || array(&history["events"]).len() > 2048
+        || !history["snapshots"].is_array()
+        || array(&history["snapshots"]).len() > 512
+    {
+        return vec!["Invalid setting history envelope".into()];
+    }
+    let mut previous = 0;
+    for row in array(&history["events"]) {
+        if !valid_event(row, now, i(&history["sequence"])) || i(&row["id"]) <= previous {
+            return vec!["Invalid setting diagnostic receipts".into()];
+        }
+        previous = i(&row["id"]);
+    }
+    let mut previous = -1;
+    for row in array(&history["snapshots"]) {
+        if !whole(&row["day"], 0, now / crate::DAY)
+            || i(&row["day"]) <= previous
+            || !whole(&row["population"], 0, 4_096_000)
+            || !row["settlements"].is_object()
+            || !row["regions"].is_object()
+            || !row["factions"].is_object()
+        {
+            return vec!["Invalid setting census history".into()];
+        }
+        previous = i(&row["day"]);
+    }
+    crate::chronicle::validate(history, now)
+}

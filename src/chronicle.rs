@@ -1,0 +1,367 @@
+//! Major receipts retain available causal events and signed personal decisions.
+use crate::{
+    codec,
+    util::{array, canonical, i, s, whole},
+    Result,
+};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+pub fn empty(first: i64, at: i64) -> Value {
+    json!({"version":1,"first_sequence":first,"started_at":at,"through_sequence":first-1,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0})
+}
+pub fn major(row: &Value) -> bool {
+    let domain = s(&row["domain"]);
+    let kind = s(&row["kind"]);
+    match domain {
+        "government" | "control" | "conflict" | "population" => true,
+        "scouting" => ["camp_scout_departed", "camp_report_returned"].contains(&kind),
+        "ruin" => !["salvage_spoilage", "weathering"].contains(&kind),
+        "industry" => ["tool_timber", "tool_repair"].contains(&kind),
+        "development" => kind == "shelter_completed",
+        "household" | "migration" => ![
+            "residence_review",
+            "departure_refused",
+            "dependent_care_unresolved",
+        ]
+        .contains(&kind),
+        "commerce" => kind != "residence_review",
+        "farming" => ["farm_sow", "farm_harvest", "crop_matured", "crop_spoiled"].contains(&kind),
+        "politics" => [
+            "association_founded",
+            "membership_joined",
+            "membership_left",
+            "membership_ended_by_death",
+            "coordinator_election_opened",
+            "coordinator_elected",
+            "coordinator_election_closed",
+        ]
+        .contains(&kind),
+        "frontier" => [
+            "camp_established",
+            "settlement_founded",
+            "ruin_camp_established",
+            "ruin_refounded",
+            "camp_abandoned",
+            "departed",
+            "admission_requested",
+            "admission_dissent",
+            "admission_withdrawn",
+            "household_admitted",
+        ]
+        .contains(&kind),
+        "settlement" => [
+            "founded",
+            "abandoned",
+            "ruined",
+            "refounded",
+            "famine_death",
+            "birth",
+            "migration",
+            "migration_cohort",
+            "arrival",
+            "phase_changed",
+            "status_changed",
+            "lifecycle_transition",
+            "food_balance",
+            "raid_loss",
+        ]
+        .contains(&kind),
+        "group" => [
+            "formed",
+            "departed",
+            "arrived",
+            "settled",
+            "dissolved",
+            "starved",
+            "starvation",
+            "birth",
+            "community_reformed",
+        ]
+        .contains(&kind),
+        "road" => [
+            "built",
+            "constructed",
+            "construction",
+            "upgraded",
+            "closed",
+            "opened",
+        ]
+        .contains(&kind),
+        "connection" => {
+            kind == "connection_build" && row["data"]["effects"]["project"]["status"] == "complete"
+        }
+        _ => false,
+    }
+}
+pub fn decision_proof(d: &Value, at: i64) -> bool {
+    d.is_object()
+        && !s(&d["id"]).is_empty()
+        && !s(&d["actor_id"]).is_empty()
+        && !s(&d["actor_name"]).is_empty()
+        && !s(&d["action"]).is_empty()
+        && d["accepted"].is_boolean()
+        && whole(&d["day"], 0, at / crate::DAY)
+}
+fn proof_ids(value: &Value, refs: &mut BTreeSet<String>, present: &mut BTreeSet<String>, at: i64) {
+    if let Some(map) = value.as_object() {
+        if decision_proof(value, at) {
+            present.insert(s(&value["id"]).into());
+        }
+        for (key, v) in map {
+            if key == "decision_id" && v.is_string() {
+                refs.insert(s(v).into());
+            }
+            proof_ids(v, refs, present, at);
+        }
+    } else if let Some(rows) = value.as_array() {
+        for row in rows {
+            proof_ids(row, refs, present, at);
+        }
+    }
+}
+pub fn upgrade(history: &mut Value, at: i64, society: &Value) -> Result<()> {
+    if history["chronicle"].is_object() {
+        return Ok(());
+    }
+    let old = array(&history["events"]).to_vec();
+    let mut cursor = i(&history["sequence"]);
+    let mut first = cursor + 1;
+    let mut started = at;
+    for row in old.iter().rev() {
+        if i(&row["id"]) != cursor {
+            break;
+        }
+        first = cursor;
+        started = i(&row["at"]);
+        cursor -= 1;
+    }
+    history["chronicle"] = empty(first, started);
+    for row in &old {
+        if major(row) {
+            retain(history, row, society)?;
+        }
+    }
+    history["chronicle"]["through_sequence"] = history["sequence"].clone();
+    Ok(())
+}
+fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
+    let pool: BTreeMap<i64, &Value> = array(&history["events"])
+        .iter()
+        .map(|r| (i(&r["id"]), r))
+        .collect();
+    let mut actions: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
+    let mut recorded = BTreeMap::new();
+    for (position, row) in array(&history["events"]).iter().enumerate() {
+        let action = s(&row["data"]["action_id"]);
+        if row["domain"] == "decision" && decision_proof(&row["data"]["decision"], i(&row["at"])) {
+            recorded.insert(s(&row["data"]["decision"]["id"]).to_owned(), position);
+        } else if !action.is_empty() {
+            actions.entry(action.into()).or_default().push(row);
+        }
+    }
+    let mut pending = vec![event];
+    let mut rows = BTreeMap::new();
+    let mut missing = BTreeMap::new();
+    let mut expanded = BTreeSet::new();
+    while let Some(row) = pending.pop() {
+        let id = i(&row["id"]);
+        if history["chronicle"]["index"].get(id.to_string()).is_some() || rows.contains_key(&id) {
+            continue;
+        }
+        let action = s(&row["data"]["action_id"]);
+        if expanded.insert(action.to_owned()) {
+            if let Some(siblings) = actions.get(action) {
+                pending.extend(siblings.iter().copied());
+            }
+        }
+        let cause = s(&row["cause"]);
+        if let Some(raw) = cause.strip_prefix("history/") {
+            if let Ok(parent) = raw.parse::<i64>() {
+                if history["chronicle"]["index"]
+                    .get(parent.to_string())
+                    .is_none()
+                {
+                    if let Some(ancestor) = pool.get(&parent) {
+                        pending.push(*ancestor);
+                    } else {
+                        missing.insert(id, cause.to_owned());
+                    }
+                }
+            }
+        }
+        rows.insert(id, row.clone());
+    }
+    drop(pool);
+    drop(actions);
+    for (id, row) in rows {
+        let mut row = canonical(&row);
+        let mut refs = BTreeSet::new();
+        let mut present = BTreeSet::new();
+        let at = i(&row["at"]);
+        proof_ids(&row["data"], &mut refs, &mut present, at);
+        if let Some(reference) = s(&row["cause"]).strip_prefix("decision/") {
+            refs.insert(reference.into());
+        }
+        let action = s(&row["data"]["action_id"]);
+        if society["decisions"].get(action).is_some() {
+            refs.insert(action.into());
+        }
+        let mut proofs = serde_json::Map::new();
+        let mut unresolved = BTreeSet::new();
+        for reference in refs {
+            if present.contains(&reference) {
+                continue;
+            }
+            let proof = recorded
+                .get(&reference)
+                .and_then(|position| array(&history["events"]).get(*position))
+                .map(|row| &row["data"]["decision"])
+                .filter(|p| decision_proof(p, at))
+                .or_else(|| {
+                    society["decisions"]
+                        .get(&reference)
+                        .filter(|p| decision_proof(p, at))
+                });
+            if let Some(proof) = proof {
+                proofs.insert(reference, canonical(proof));
+            } else {
+                unresolved.insert(format!("decision/{reference}"));
+            }
+        }
+        if let Some(cause) = missing.get(&id) {
+            unresolved.insert(cause.clone());
+        }
+        let role = if major(&row) { "major" } else { "cause" };
+        row["data"]["archive_evidence"] =
+            json!({"role":role,"decisions":proofs,"unresolved":unresolved});
+        let archive = &mut history["chronicle"];
+        archive["index"][id.to_string()] = json!(array(&archive["blocks"]).len());
+        archive["count"] = json!(i(&archive["count"]) + 1);
+        archive["tail_bytes"] = json!(i(&archive["tail_bytes"]) + codec::text(&row).len() as i64);
+        archive["tail"]
+            .as_array_mut()
+            .ok_or("Invalid chronicle tail")?
+            .push(row);
+        if array(&archive["tail"]).len() >= 64 || i(&archive["tail_bytes"]) >= 262144 {
+            let block = codec::pack(array(&archive["tail"]))?;
+            archive["blocks"]
+                .as_array_mut()
+                .ok_or("Invalid chronicle blocks")?
+                .push(block);
+            archive["tail"] = json!([]);
+            archive["tail_bytes"] = json!(0);
+        }
+    }
+    Ok(())
+}
+pub fn append(history: &mut Value, row: &Value, society: &Value) -> Result<()> {
+    if major(row) {
+        retain(history, row, society)?;
+    }
+    history["chronicle"]["through_sequence"] = row["id"].clone();
+    Ok(())
+}
+pub fn rows(history: &Value) -> Result<Vec<Value>> {
+    let mut all = BTreeMap::new();
+    for block in array(&history["chronicle"]["blocks"]) {
+        for row in codec::decode(block, 64)? {
+            all.insert(i(&row["id"]), row);
+        }
+    }
+    for row in array(&history["chronicle"]["tail"]) {
+        if all.insert(i(&row["id"]), row.clone()).is_some() {
+            return Err("Duplicate durable event".into());
+        }
+    }
+    for row in array(&history["events"]) {
+        all.entry(i(&row["id"])).or_insert_with(|| row.clone());
+    }
+    Ok(all.into_values().collect())
+}
+
+pub fn validate(history: &Value, now: i64) -> Vec<String> {
+    let a = &history["chronicle"];
+    if a.is_null() {
+        return vec![];
+    }
+    let bad = || vec!["Invalid durable chronicle index/cursor".into()];
+    if !a.is_object()
+        || a.as_object().unwrap().len() != 9
+        || a["version"] != 1
+        || !whole(&a["first_sequence"], 1, i(&history["sequence"]) + 1)
+        || !whole(&a["started_at"], 0, now)
+        || !whole(
+            &a["through_sequence"],
+            i(&a["first_sequence"]) - 1,
+            i(&history["sequence"]),
+        )
+        || a["through_sequence"] != history["sequence"]
+        || !whole(&a["count"], 0, i(&history["sequence"]))
+        || !a["index"].is_object()
+        || a["index"].as_object().unwrap().len() != i(&a["count"]) as usize
+        || !a["blocks"].is_array()
+        || !a["tail"].is_array()
+        || array(&a["tail"]).len() >= 64
+        || !whole(&a["tail_bytes"], 0, codec::MAX_BLOCK_BYTES as i64)
+    {
+        return bad();
+    }
+    let mut seen = BTreeSet::new();
+    let mut tail_bytes = 0;
+    for block_index in 0..=array(&a["blocks"]).len() {
+        let entries = if block_index == array(&a["blocks"]).len() {
+            array(&a["tail"]).to_vec()
+        } else {
+            match codec::decode(&a["blocks"][block_index], 64) {
+                Ok(rows) => rows,
+                Err(e) => return vec![e],
+            }
+        };
+        for row in entries {
+            let id = i(&row["id"]);
+            if !crate::history::valid_event(&row, now, i(&history["sequence"]))
+                || !seen.insert(id)
+                || !whole(
+                    &a["index"][id.to_string()],
+                    block_index as i64,
+                    block_index as i64,
+                )
+            {
+                return vec!["Invalid, duplicate or misindexed durable event".into()];
+            }
+            let evidence = &row["data"]["archive_evidence"];
+            if !evidence.is_object()
+                || evidence.as_object().unwrap().len() != 3
+                || !["major", "cause"].contains(&s(&evidence["role"]))
+                || !evidence["decisions"].is_object()
+                || !evidence["unresolved"].is_array()
+            {
+                return vec!["Missing archive evidence declaration".into()];
+            }
+            for (key, decision) in evidence["decisions"].as_object().unwrap() {
+                if !decision_proof(decision, i(&row["at"])) || s(&decision["id"]) != key {
+                    return vec!["Invalid archived personal decision".into()];
+                }
+            }
+            if array(&evidence["unresolved"])
+                .iter()
+                .any(|r| !r.is_string() || s(r).len() > 256)
+            {
+                return vec!["Invalid unresolved historical reference".into()];
+            }
+            if block_index == array(&a["blocks"]).len() {
+                tail_bytes += codec::text(&row).len() as i64;
+            }
+        }
+    }
+    if tail_bytes != i(&a["tail_bytes"]) || seen.len() != i(&a["count"]) as usize {
+        return vec!["Chronicle count or tail size mismatch".into()];
+    }
+    for row in array(&history["events"]) {
+        if i(&row["id"]) >= i(&a["first_sequence"]) && major(row) && !seen.contains(&i(&row["id"]))
+        {
+            return vec!["Major receipt missing from the durable index".into()];
+        }
+    }
+    vec![]
+}
