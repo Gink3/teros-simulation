@@ -10,6 +10,56 @@ const AXES: [&str; 6] = [
     "communal_ownership",
     "local_autonomy",
 ];
+pub fn physical_place(graph: &Value, address: &str) -> String {
+    graph["groups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|g| strv(&g["id"]) == address)
+        .map(|g| strv(&g["location"]).to_owned())
+        .unwrap_or_else(|| address.to_owned())
+}
+pub fn available_at(state: &Value, graph: &Value, place: &str, day: i64) -> Vec<String> {
+    let mut out = super::available_workers_in_state(state, place, day, "");
+    for group in graph["groups"].as_array().into_iter().flatten() {
+        if group["status"] != "dissolved" && strv(&group["location"]) == place {
+            out.extend(super::available_workers_in_state(state, strv(&group["id"]), day, ""));
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+pub fn base(state: &Value, graph: &Value, person_id: &str, day: i64, purpose: &str) -> Value {
+    if !state["organizations"].is_object()
+        || !state["politics"].is_object()
+        || integer(&graph["simulation_day"], -1) != day - 1
+        || !state["people"][person_id].is_object()
+    {
+        return json!({});
+    }
+    let person = &state["people"][person_id];
+    let place = physical_place(graph, strv(&person["location"]));
+    let site = graph["sites"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| strv(&s["id"]) == place);
+    if person["alive"] != true
+        || day - integer(&person["born_day"], day) < 16 * 365
+        || !super::available_workers_in_state(state, strv(&person["location"]), day, purpose)
+            .iter()
+            .any(|id| id == person_id)
+        || site.map_or(true, |s| {
+            strv(&s["kind"]) != "settlement"
+                || ["abandoned", "ruined"].contains(&strv(&s["status"]))
+                    && !["militia_return", "militia_recover"].contains(&purpose)
+        })
+    {
+        return json!({});
+    }
+    json!({"day":day,"site":person["location"],"place":place,"person_id":person_id,"workers":1,"eligible_workers":[person_id],"expected_person":{"preferences":crate::residents::politics::preferences(state,person_id),"weights":person["weights"],"memberships":memberships(state,person_id)}})
+}
 pub fn initialize(state: &mut Value, day: i64) {
     let created = state.get("organizations").is_none();
     if created {
@@ -137,4 +187,396 @@ pub fn choice(person: &Value, proposal: &Value, base: i64) -> i64 {
             / 100;
     }
     base
+}
+
+fn known_here(state: &Value, graph: &Value, person: &str, site: &str, day: i64) -> Vec<String> {
+    let mut ids: Vec<String> = state["organizations"]["contacts"][person]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.keys())
+        .filter(|id| {
+            state["people"][*id]["alive"] == true
+                && day - integer(&state["people"][*id]["born_day"], day) >= 16 * 365
+                && physical_place(graph, strv(&state["people"][*id]["location"])) == site
+        })
+        .cloned()
+        .collect();
+    ids.sort();
+    ids
+}
+pub fn propose(
+    state: &Value,
+    graph: &Value,
+    kind: &str,
+    person: &str,
+    target: &str,
+    day: i64,
+) -> Value {
+    if ![
+        "association_meet",
+        "association_invite",
+        "association_endorse",
+        "association_ratify",
+        "association_leave",
+    ]
+    .contains(&kind)
+    {
+        return json!({});
+    }
+    let mut p = base(state, graph, person, day, kind);
+    if p.as_object().map_or(true, |m| m.is_empty()) {
+        return json!({});
+    }
+    p["kind"] = json!(kind);
+    p["target"] = json!(target);
+    let code = match kind {
+        "association_meet" => "m",
+        "association_invite" => "i",
+        "association_endorse" => "e",
+        "association_ratify" => "r",
+        _ => "l",
+    };
+    p["action_id"] = json!(format!(
+        "{}/org/{}/{}/{}",
+        strv(&graph["world"]),
+        code,
+        person,
+        day
+    ));
+    let root = &state["organizations"];
+    let membership_ids = memberships(state, person);
+    match kind {
+        "association_meet" => {
+            let other = &state["people"][target];
+            if target == person
+                || other.is_null()
+                || other["alive"] != true
+                || physical_place(graph, strv(&other["location"])) != strv(&p["place"])
+                || day - integer(&other["born_day"], day) < 16 * 365
+                || !super::available_workers_in_state(state, strv(&other["location"]), day, kind)
+                    .iter()
+                    .any(|v| v == target)
+                || root["contacts"][person].get(target).is_some()
+            {
+                return json!({});
+            }
+            p["expected_contact"] = json!({"name":other["name"],"weights":other["weights"]});
+        }
+        "association_invite" => {
+            if root["invitations"].as_object().map_or(0, |m| m.len()) >= 128
+                || root["invitations"].as_object().is_some_and(|m| {
+                    m.values()
+                        .any(|x| x["status"] == "open" && x["initiator_id"] == person)
+                })
+            {
+                return json!({});
+            }
+            let mut known = known_here(state, graph, person, strv(&p["place"]), day);
+            let mut program = crate::residents::politics::preferences(state, person);
+            if target.is_empty() {
+                if root["movements"].as_object().map_or(0, |m| m.len()) >= 128
+                    || root["movements"].as_object().is_some_and(|m| {
+                        m.values()
+                            .any(|x| x["status"] == "active" && x["founder_id"] == person)
+                    })
+                    || membership_ids.len() >= 4
+                {
+                    return json!({});
+                }
+                known.retain(|id| memberships(state, id).len() < 4);
+                if known.len() < 2 {
+                    return json!({});
+                }
+            } else {
+                let movement = &root["movements"][target];
+                if movement["status"] != "active"
+                    || movement["coordinator_id"] != person
+                    || movement["members"].as_array().map_or(0, |a| a.len()) >= 128
+                {
+                    return json!({});
+                }
+                known.retain(|id| {
+                    !movement["members"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|x| strv(x) == id))
+                        && memberships(state, id).len() < 4
+                });
+                if known.is_empty() {
+                    return json!({});
+                }
+                program = movement["program"].clone();
+                p["expected_movement"] = movement.clone();
+            }
+            p["invitees"] = json!(known.into_iter().take(4).collect::<Vec<_>>());
+            p["program"] = program;
+            p["sequence"] = root["sequence"].clone();
+        }
+        "association_endorse" => {
+            let inv = &root["invitations"][target];
+            if inv["status"] != "open"
+                || day > integer(&inv["expires"], -1)
+                || !inv["invitees"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|x| strv(x) == person))
+                || inv["signatures"].get(person).is_some()
+                || inv["declined"].get(person).is_some()
+                || inv["site"] != p["place"]
+                || membership_ids.len() >= 4
+            {
+                return json!({});
+            }
+            if !strv(&inv["movement"]).is_empty() {
+                let m = &root["movements"][strv(&inv["movement"])];
+                if m["status"] != "active"
+                    || m["coordinator_id"] != inv["initiator_id"]
+                    || m["members"].as_array().map_or(0, |a| a.len()) >= 128
+                    || m["members"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|x| strv(x) == person))
+                {
+                    return json!({});
+                }
+                p["expected_movement"] = m.clone();
+            }
+            p["program_fit"] = json!(fit(state, person, &inv["program"]));
+            p["expected_invitation"] = inv.clone();
+        }
+        "association_ratify" => {
+            let inv = &root["invitations"][target];
+            if inv["status"] != "open"
+                || !strv(&inv["movement"]).is_empty()
+                || inv["initiator_id"] != person
+                || inv["site"] != p["place"]
+                || day > integer(&inv["expires"], -1)
+                || root["movements"].as_object().map_or(0, |m| m.len()) >= 128
+            {
+                return json!({});
+            }
+            let mut m: Vec<String> = inv["signatures"]
+                .as_object()
+                .into_iter()
+                .flat_map(|o| o.keys())
+                .filter(|id| {
+                    state["people"][*id]["alive"] == true && memberships(state, id).len() < 4
+                })
+                .cloned()
+                .collect();
+            m.sort();
+            if m.len() < 3 || !m.iter().any(|id| id == person) {
+                return json!({});
+            }
+            p["members"] = json!(m);
+            p["expected_invitation"] = inv.clone();
+        }
+        "association_leave" => {
+            let m = &root["movements"][target];
+            if m["status"] != "active"
+                || !m["members"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|x| strv(x) == person))
+            {
+                return json!({});
+            }
+            p["expected_movement"] = m.clone();
+            p["program_fit"] = json!(fit(state, person, &m["program"]));
+        }
+        _ => {}
+    }
+    p
+}
+
+fn signature(state: &Value, p: &Value) -> Value {
+    json!({"person_id":p["person_id"],"person_name":state["people"][strv(&p["person_id"])]["name"],"day":p["day"],"decision_id":p["action_id"]})
+}
+fn receipt(world: &mut Value, p: &Value, kind: &str, subject: &str, mut data: Value) -> i64 {
+    data["action_id"] = p["action_id"].clone();
+    let r = crate::history::record(
+        world,
+        "politics",
+        kind,
+        subject,
+        data,
+        integer(&p["day"], 0),
+        &format!("decision/{}", strv(&p["action_id"])),
+        json!([]),
+    );
+    crate::actions::complete(world, strv(&p["action_id"]), r).ok();
+    r
+}
+pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
+    let kind = strv(&p["kind"]);
+    let person = strv(&p["person_id"]);
+    let target = strv(&p["target"]);
+    let day = integer(&p["day"], -1);
+    let fresh = propose(
+        &world["society"],
+        &world["regional_graph"],
+        kind,
+        person,
+        target,
+        day,
+    );
+    if fresh.as_object().map_or(true, |m| m.is_empty()) || !crate::util::same(&fresh, p) {
+        return Ok(json!({"committed":false,"reason":"stale_inputs"}));
+    }
+    if let Err(reason) = crate::actions::claim(world, p) {
+        if reason == "decision_declined" && kind == "association_endorse" {
+            world["society"]["organizations"]["invitations"][target]["declined"][person] =
+                signature(&world["society"], p);
+        }
+        return Ok(json!({"committed":false,"reason":reason}));
+    }
+    match kind {
+        "association_meet" => {
+            let other = json!({"action_id":format!("{}/consent",strv(&p["action_id"])),"day":day,"kind":"association_meet_consent","site":world["society"]["people"][target]["location"],"person_id":target,"workers":1,"eligible_workers":[target]});
+            if let Err(reason) = crate::actions::claim(world, &other) {
+                let r = receipt(
+                    world,
+                    p,
+                    "meeting_refused",
+                    strv(&p["site"]),
+                    json!({"other_id":target,"reason":reason}),
+                );
+                return Ok(json!({"committed":true,"receipt":r}));
+            }
+            met(
+                &mut world["society"],
+                person,
+                target,
+                day,
+                strv(&p["place"]),
+                "accepted personal introduction",
+            );
+            let r = receipt(
+                world,
+                p,
+                "residents_met",
+                strv(&p["site"]),
+                json!({"people":[person,target],"names":[world["society"]["people"][person]["name"],world["society"]["people"][target]["name"]],"consent_decision":other["action_id"]}),
+            );
+            let rr = receipt(
+                world,
+                &other,
+                "introduction_accepted",
+                strv(&p["site"]),
+                json!({"other_id":person,"meeting_receipt":r}),
+            );
+            let _ = rr;
+            Ok(json!({"committed":true,"receipt":r}))
+        }
+        "association_invite" => {
+            let seq = integer(&world["society"]["organizations"]["sequence"], 0) + 1;
+            let id = format!("association-invitation/{seq}");
+            let mut signatures = serde_json::Map::new();
+            if target.is_empty() {
+                signatures.insert(person.into(), signature(&world["society"], p));
+            }
+            let name = world["society"]["people"][person]["name"].clone();
+            let invitation=json!({"id":id,"initiator_id":person,"initiator_name":name,"site":p["place"],"movement":target,"program":p["program"],"invitees":p["invitees"],"signatures":signatures,"declined":{},"issued_day":day,"expires":day+21,"status":"open","closed_day":-1,"action_id":p["action_id"]});
+            world["society"]["organizations"]["sequence"] = json!(seq);
+            world["society"]["organizations"]["invitations"][&id] = invitation.clone();
+            let invitees = p["invitees"].as_array().cloned().unwrap_or_default();
+            for x in invitees {
+                met(
+                    &mut world["society"],
+                    person,
+                    strv(&x),
+                    day,
+                    strv(&p["place"]),
+                    "spoken political invitation",
+                );
+            }
+            let r = receipt(
+                world,
+                p,
+                "program_proposed",
+                strv(&p["site"]),
+                json!({"invitation":invitation}),
+            );
+            Ok(json!({"committed":true,"receipt":r}))
+        }
+        "association_endorse" => {
+            let sig = signature(&world["society"], p);
+            let invitation=world["society"]["organizations"]["invitations"][target].clone();
+            let mid = strv(&invitation["movement"]).to_owned();
+            world["society"]["organizations"]["invitations"][target]["signatures"][person] = sig.clone();
+            if !mid.is_empty() {
+                let mut members = world["society"]["organizations"]["movements"][&mid]["members"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                members.push(json!(person));
+                members.sort_by_key(|x| strv(x).to_owned());
+                world["society"]["organizations"]["movements"][&mid]["members"] = json!(members);
+                world["society"]["organizations"]["movements"][&mid]["admissions"][person] = sig;
+            }
+            let fit = integer(&p["program_fit"], 0);
+            let program = invitation["program"].clone();
+            let r = receipt(
+                world,
+                p,
+                if mid.is_empty() {
+                    "program_endorsed"
+                } else {
+                    "member_joined"
+                },
+                if mid.is_empty() {
+                    strv(&p["site"])
+                } else {
+                    &mid
+                },
+                json!({"invitation_id":target,"person_id":person,"person_name":world["society"]["people"][person]["name"],"program_fit":fit,"program":program}),
+            );
+            Ok(json!({"committed":true,"receipt":r}))
+        }
+        "association_ratify" => {
+            let invitation = world["society"]["organizations"]["invitations"][target].clone();
+            let members = p["members"].as_array().cloned().unwrap_or_default();
+            let mut affinities: Vec<(String, i64)> = Vec::new();
+            if let Some(ideologies) = world["society"]["politics"]["ideologies"].as_object() {
+                for (label, vector) in ideologies {
+                    let distance: i64 = AXES.iter().map(|axis| (integer(&invitation["program"][axis],0)-integer(&vector[axis],0)).abs()).sum();
+                    affinities.push((label.clone(),100-distance/AXES.len() as i64));
+                }
+            }
+            affinities.sort_by(|a,b| b.1.cmp(&a.1).then_with(||a.0.cmp(&b.0)));
+            let ideology=affinities.first().map(|x|x.0.clone()).unwrap_or_default();
+            let words=match ideology.as_str(){"monarchist"=>"Heritage Association","republican"=>"Civic League","socialist"=>"Workers' Association","communist"=>"Commons Union","autocratic"=>"Order Association",_=>"Local Association"};
+            let place=strv(&p["place"]);let site_name=world["regional_graph"]["sites"].as_array().into_iter().flatten().find(|s|strv(&s["id"])==place).map(|s|strv(&s["name"])).unwrap_or(place);
+            let mut admissions=serde_json::Map::new();for member in &members{let id=strv(member);admissions.insert(id.to_owned(),invitation["signatures"][id].clone());}
+            let mid=format!("movement/{}",target.rsplit('/').next().unwrap_or("0"));
+            let association=json!({"id":mid,"name":format!("{site_name} {words} {}",mid.rsplit('/').next().unwrap_or("")),"ideology":ideology,"program":invitation["program"],"home":place,"founder_id":person,"coordinator_id":person,"members":members,"admissions":admissions,"founding_signatures":admissions,"founded_day":day,"status":"active","origin_invitation":target,"founding_decision":p["action_id"],"coordinator_terms":[]});
+            world["society"]["organizations"]["movements"][&mid]=association.clone();
+            if world["society"]["association_leadership"].is_object(){world["society"]["organizations"]["movements"][&mid]["coordinator_terms"]=json!([{"person_id":person,"started_day":day,"ended_day":-1,"kind":"founding","selection":{}}]);}
+            world["society"]["organizations"]["invitations"][target]["status"]=json!("ratified");world["society"]["organizations"]["invitations"][target]["closed_day"]=json!(day);
+            let r=receipt(world,p,"association_founded",&mid,json!({"association":world["society"]["organizations"]["movements"][&mid]}));Ok(json!({"committed":true,"receipt":r}))
+        }
+        "association_leave" => {
+            let mut movement = world["society"]["organizations"]["movements"][target].take();
+            let mut members = movement["members"].as_array().cloned().unwrap_or_default();
+            members.retain(|v| strv(v) != person);
+            movement["members"] = json!(members);
+            if movement["coordinator_id"] == person {
+                if world["society"]["association_leadership"].is_object() {
+                    super::leadership::vacate(&mut world["society"], &mut movement, day);
+                }
+                movement["coordinator_id"] = json!("");
+            }
+            if movement["members"].as_array().map_or(0, |a| a.len()) == 0 {
+                movement["status"] = json!("dissolved");
+            }
+            let status = movement["status"].clone();
+            let coord = movement["coordinator_id"].clone();
+            world["society"]["organizations"]["movements"][target] = movement;
+            let r = receipt(
+                world,
+                p,
+                "member_left",
+                target,
+                json!({"person_id":person,"person_name":world["society"]["people"][person]["name"],"program_fit":p["program_fit"],"status":status,"coordinator_id":coord,"revoked_invitations":[]}),
+            );
+            Ok(json!({"committed":true,"receipt":r}))
+        }
+        _ => Ok(json!({"committed":false,"reason":"unimplemented_association_action"})),
+    }
 }

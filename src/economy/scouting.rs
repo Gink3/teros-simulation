@@ -37,6 +37,25 @@ fn contact_policy(state: &Value, home: &str) -> bool {
         })
 }
 
+fn camp_return_possible(world: &Value, mission: &Value, group_id: &str) -> bool {
+    if s(&mission["purpose"]) != "camp_recon" {
+        return false;
+    }
+    let home_group = s(&mission["home_group"]);
+    let Some(home) = crate::util::find(&world["regional_graph"]["groups"], home_group) else {
+        return false;
+    };
+    let camp = s(&mission["home"]);
+    home["kind"] == "bandit"
+        && home["status"] == "settled"
+        && s(&home["location"]) == camp
+        && i(&home["population"]) > 0
+        && crate::util::array(&world["regional_graph"]["sites"])
+            .iter()
+            .any(|site| s(&site["id"]) == camp && s(&site["occupant_group"]) == home_group)
+        && crate::util::find(&world["regional_graph"]["groups"], group_id).is_some()
+}
+
 pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
@@ -63,7 +82,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         }
         let mut adults = 0;
         let mut children = 0;
-        for person in crate::residents::members(&world["society"], &hid) {
+        for person in crate::residents::members(world, &hid) {
             if day - i(&world["society"]["people"][&person]["born_day"]) >= 16 * 365 {
                 adults += 1;
             } else {
@@ -267,50 +286,64 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 world["regional_graph"]["groups"][ix]["location"] = json!(to);
                 world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);
                 let mut effect = json!({"action_id":aid,"from":from,"location":to,"route_index":next,"population":1,"destination":group["destination"]});
+                let mut camp_pending = false;
                 if next + 1 == route.len() {
-                    let home = s(&mission["home"]).to_owned();
-                    let home_index = crate::util::array(&world["regional_graph"]["sites"])
-                        .iter()
-                        .position(|v| s(&v["id"]) == home);
-                    if let Some(h) = home_index {
-                        let available = i(&world["regional_graph"]["sites"][h]["population"])
-                            < i(&world["regional_graph"]["sites"][h]["housing_capacity"])
-                            && !["abandoned", "ruined"]
-                                .contains(&s(&world["regional_graph"]["sites"][h]["status"]));
-                        if available {
-                            let returned = i(&world["regional_graph"]["groups"][ix]["provisions"]);
-                            world["regional_graph"]["sites"][h]["population"] =
-                                json!(i(&world["regional_graph"]["sites"][h]["population"]) + 1);
-                            world["regional_graph"]["sites"][h]["food_reserve"] = json!(
-                                i(&world["regional_graph"]["sites"][h]["food_reserve"]) + returned
-                            );
-                            world["regional_graph"]["sites"][h]["ledger_received"] = json!(
-                                i(&world["regional_graph"]["sites"][h]["ledger_received"])
-                                    + returned
-                            );
-                            let actor = s(&mission["person_id"]).to_owned();
-                            world["society"]["people"][&actor]["location"] = json!(home);
-                            if mission["report"].is_object() {
-                                for person in crate::residents::members(&world["society"], &home) {
-                                    crate::economy::knowledge::learn(
-                                        &mut world["society"]["people"][&person],
-                                        &mission["report"],
-                                        day,
-                                        &actor,
-                                    );
+                    if camp_return_possible(world, &mission, &gid) {
+                        camp_pending = true;
+                        effect["outcome"] = json!("camp_admission_pending");
+                        effect["person_id"] = mission["person_id"].clone();
+                        effect["home_group"] = mission["home_group"].clone();
+                        effect["report_delivered"] = json!(false);
+                    } else {
+                        let home = s(&mission["home"]).to_owned();
+                        let home_index = crate::util::array(&world["regional_graph"]["sites"])
+                            .iter()
+                            .position(|v| s(&v["id"]) == home);
+                        if let Some(h) = home_index {
+                            let available = i(&world["regional_graph"]["sites"][h]["population"])
+                                < i(&world["regional_graph"]["sites"][h]["housing_capacity"])
+                                && !["abandoned", "ruined"]
+                                    .contains(&s(&world["regional_graph"]["sites"][h]["status"]));
+                            if available {
+                                let returned =
+                                    i(&world["regional_graph"]["groups"][ix]["provisions"]);
+                                world["regional_graph"]["sites"][h]["population"] = json!(
+                                    i(&world["regional_graph"]["sites"][h]["population"]) + 1
+                                );
+                                world["regional_graph"]["sites"][h]["food_reserve"] = json!(
+                                    i(&world["regional_graph"]["sites"][h]["food_reserve"])
+                                        + returned
+                                );
+                                world["regional_graph"]["sites"][h]["ledger_received"] = json!(
+                                    i(&world["regional_graph"]["sites"][h]["ledger_received"])
+                                        + returned
+                                );
+                                let actor = s(&mission["person_id"]).to_owned();
+                                world["society"]["people"][&actor]["location"] = json!(home);
+                                if mission["report"].is_object() {
+                                    for person in crate::residents::members(world, &home) {
+                                        crate::economy::knowledge::learn(
+                                            &mut world["society"]["people"][&person],
+                                            &mission["report"],
+                                            day,
+                                            &actor,
+                                        );
+                                    }
                                 }
+                                world["regional_graph"]["groups"][ix]["population"] = json!(0);
+                                world["regional_graph"]["groups"][ix]["provisions"] = json!(0);
+                                world["regional_graph"]["groups"][ix]["provision_batches"] =
+                                    json!({});
+                                world["regional_graph"]["groups"][ix]["status"] =
+                                    json!("dissolved");
+                                mission["phase"] = json!("complete");
+                                effect["outcome"] = json!("report_delivered");
+                                effect["food_returned"] = json!(returned);
+                            } else {
+                                world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
+                                mission["phase"] = json!("failed");
+                                effect["outcome"] = json!("home_unavailable");
                             }
-                            world["regional_graph"]["groups"][ix]["population"] = json!(0);
-                            world["regional_graph"]["groups"][ix]["provisions"] = json!(0);
-                            world["regional_graph"]["groups"][ix]["provision_batches"] = json!({});
-                            world["regional_graph"]["groups"][ix]["status"] = json!("dissolved");
-                            mission["phase"] = json!("complete");
-                            effect["outcome"] = json!("report_delivered");
-                            effect["food_returned"] = json!(returned);
-                        } else {
-                            world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
-                            mission["phase"] = json!("failed");
-                            effect["outcome"] = json!("home_unavailable");
                         }
                     }
                 }
@@ -324,18 +357,30 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                     "scout_mission",
                     json!([]),
                 );
+                crate::economy::commerce::record_traffic(world, "scout", &from, &to, 1, receipt);
+                if camp_pending {
+                    if crate::conflict::bandit_scouting::begin_return(
+                        world, &gid, day, &aid, receipt,
+                    )? {
+                        mission = world["society"]["groups"][&gid]["scouting"].clone();
+                    } else {
+                        return Err("camp_return_state_changed".into());
+                    }
+                }
                 if effect.get("outcome").is_some() {
                     let outcome = s(&effect["outcome"]).to_owned();
-                    crate::history::record(
-                        world,
-                        "scouting",
-                        &outcome,
-                        &gid,
-                        effect,
-                        day,
-                        &format!("history/{receipt}"),
-                        json!([]),
-                    );
+                    if !camp_pending {
+                        crate::history::record(
+                            world,
+                            "scouting",
+                            &outcome,
+                            &gid,
+                            effect,
+                            day,
+                            &format!("history/{receipt}"),
+                            json!([]),
+                        );
+                    }
                 }
                 crate::actions::complete(world, &aid, receipt)?;
             }

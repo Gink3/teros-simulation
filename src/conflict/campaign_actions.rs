@@ -120,7 +120,11 @@ pub fn propose(
         let platform = if call["side"] == "challenger" {
             c["basis"]["platform"].clone()
         } else {
-            state["institutions"]["polities"][crate::util::s(&call["polity"])]
+            let polity = &state["institutions"]["polities"][crate::util::s(&call["polity"])];
+            let constitution = crate::util::array(&polity["amendments"])
+                .last()
+                .unwrap_or(&polity["charter"]);
+            constitution
                 .get("platform")
                 .cloned()
                 .unwrap_or(c["basis"]["platform"].clone())

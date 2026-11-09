@@ -553,6 +553,151 @@ pub fn advance_settlements(world: &mut Value, day: i64) -> Result<(), String> {
     Ok(())
 }
 
+fn founding_site_score(site: &Value) -> i64 {
+    let mut score = 0;
+    for biome in crate::util::array(&site["biomes"]) {
+        score += match s(biome) {
+            "grassland" => 12,
+            "wetland" => 10,
+            "woodland" => 9,
+            "dense_woods" => 5,
+            "hills" | "upland" => 4,
+            "mountains" => -12,
+            _ => 0,
+        };
+    }
+    let elevation = site["elevation"].as_f64().unwrap_or(0.5);
+    if (0.25..=0.68).contains(&elevation) {
+        score += 8;
+    }
+    score += (i(&site["forage_capacity"]) / 18).min(24);
+    score += i(&site["condition"]) / 5;
+    score
+}
+
+fn dispatch_displaced_group(
+    world: &mut Value,
+    source_id: &str,
+    day: i64,
+    cause: &str,
+) -> Result<bool, String> {
+    let Some(si) = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .position(|v| s(&v["id"]) == source_id)
+    else {
+        return Ok(false);
+    };
+    let source = world["regional_graph"]["sites"][si].clone();
+    if i(&source["population"]) <= 0 || i(&source["food_reserve"]) <= 0 {
+        return Ok(false);
+    }
+    if crate::util::array(&world["regional_graph"]["groups"])
+        .iter()
+        .any(|g| {
+            !["scout", "migrant", "caravan"].contains(&s(&g["kind"]))
+                && s(&g["source"]) == source_id
+                && s(&g["status"]) != "dissolved"
+        })
+    {
+        return Ok(false);
+    }
+    if crate::util::array(&world["regional_graph"]["groups"]).len() >= 512 {
+        return Ok(false);
+    }
+    let mut candidates = Vec::new();
+    for target in crate::util::array(&world["regional_graph"]["sites"]) {
+        if target["kind"] != "settlement"
+            || target["status"] != "ruined"
+            || i(&target["condition"]) < 20
+            || !s(&target["occupant_group"]).is_empty()
+            || !s(&target["frontier_claim"]).is_empty()
+        {
+            continue;
+        }
+        if crate::util::array(&world["regional_graph"]["groups"])
+            .iter()
+            .any(|g| {
+                !["scout", "migrant", "caravan"].contains(&s(&g["kind"]))
+                    && s(&g["destination"]) == s(&target["id"])
+                    && s(&g["status"]) != "dissolved"
+            })
+        {
+            continue;
+        }
+        let dest = s(&target["id"]).to_owned();
+        let route = crate::economy::routes::path(&world["regional_graph"], source_id, &dest);
+        if route.len() < 2 {
+            continue;
+        }
+        let score = founding_site_score(target) - route.len() as i64 * 3;
+        candidates.push((dest, route, score));
+    }
+    candidates.sort_by(|a, b| {
+        b.2.cmp(&a.2)
+            .then_with(|| a.1.len().cmp(&b.1.len()))
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    let Some((destination, route, _)) = candidates.into_iter().next() else {
+        return Ok(false);
+    };
+    let members = 3.min(i(&source["population"]));
+    let provisions = i(&source["food_reserve"]).min(members * 14);
+    if provisions <= 0 {
+        return Ok(false);
+    }
+    let gid = format!("cohort/{source_id}/{day}");
+    let group = json!({"id":gid,"kind":"displaced","source":source_id,"origin_controller":source["controller"],"raid_target":"","destination":destination,"location":source_id,"route":route,"route_index":0,"population":members,"provisions":provisions,"created_day":day,"last_step_day":day,"status":"traveling","growth_days":0});
+    let aid = format!(
+        "{}/regional/group-departure/{gid}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let p = json!({"kind":"displacement_departure","action_id":aid,"day":day,"source":source_id,"cause":cause,"group":group,"workers":1,"expected":{"population":source["population"],"food_reserve":source["food_reserve"],"ledger_transferred":source["ledger_transferred"],"controller":source["controller"],"stress_days":source["stress_days"]}});
+    match crate::actions::claim(world, &p) {
+        Ok(()) => {}
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(false),
+        Err(e) => return Err(e),
+    }
+    let selected =
+        crate::util::array(&world["society"]["decisions"][&aid]["member_ids"]).len() as i64;
+    if selected != members {
+        return Err("departure_members_changed".into());
+    }
+    world["regional_graph"]["sites"][si]["population"] = json!(i(&source["population"]) - members);
+    world["regional_graph"]["sites"][si]["food_reserve"] =
+        json!(i(&source["food_reserve"]) - provisions);
+    world["regional_graph"]["sites"][si]["ledger_transferred"] =
+        json!(i(&source["ledger_transferred"]) + provisions);
+    let mut stored = group.clone();
+    stored["provision_batches"] = json!({});
+    stored["provision_batches"][source_id] = json!(provisions);
+    world["regional_graph"]["groups"]
+        .as_array_mut()
+        .unwrap()
+        .push(stored);
+    let departure = crate::history::record(
+        world,
+        "group",
+        "departure",
+        &gid,
+        json!({"action_id":aid,"kind":"displaced","source":source_id,"destination":destination,"raid_target":"","population":members,"provisions":provisions,"provision_source":source_id,"source_population_before":source["population"],"source_population_after":i(&source["population"])-members,"source_food_before":source["food_reserve"],"source_food_after":i(&source["food_reserve"])-provisions,"route":route,"reason":"sustained settlement food stress"}),
+        day,
+        cause,
+        json!([]),
+    );
+    crate::history::record(
+        world,
+        "settlement",
+        "migration_cohort",
+        source_id,
+        json!({"action_id":aid,"group":gid,"quantity":members,"destination":destination,"population_after":i(&source["population"])-members}),
+        day,
+        &format!("history/{departure}"),
+        json!([]),
+    );
+    crate::actions::complete(world, &aid, departure)?;
+    Ok(true)
+}
+
 pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String> {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
@@ -569,6 +714,45 @@ pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String
             .position(|v| s(&v["id"]) == id)
             .ok_or("missing_site")?;
         let site = world["regional_graph"]["sites"][ix].clone();
+        if i(&site["population"]) > 0
+            && i(&site["stress_days"]) >= 10
+            && i(&site["stress_days"]) % 10 == 0
+        {
+            let cause = world["rust_execution"]["causes"]
+                .get(&id)
+                .map(s)
+                .filter(|v| !v.is_empty())
+                .unwrap_or("regional_calendar")
+                .to_owned();
+            let moved = dispatch_displaced_group(world, &id, day, &cause)?;
+            let current = crate::util::find(&world["regional_graph"]["sites"], &id)
+                .cloned()
+                .unwrap_or(site.clone());
+            if !moved && i(&current["food_reserve"]) == 0 && i(&current["population"]) > 0 {
+                let aid = format!(
+                    "{}/regional/famine-death/{id}/day/{day}",
+                    s(&world["regional_graph"]["world"])
+                );
+                let p = json!({"kind":"famine_death","action_id":aid,"day":day,"site":id,"cause":cause,"expected":{"population":current["population"],"food_reserve":current["food_reserve"],"status":current["status"]}});
+                crate::actions::claim(world, &p)?;
+                world["regional_graph"]["sites"][ix]["population"] =
+                    json!(i(&current["population"]) - 1);
+                let receipt = crate::history::record(
+                    world,
+                    "settlement",
+                    "famine_death",
+                    &id,
+                    json!({"action_id":aid,"quantity":1,"source":id,"sink":"death","population_before":current["population"],"population_after":i(&current["population"])-1}),
+                    day,
+                    &cause,
+                    current["chunk"].clone(),
+                );
+                crate::actions::complete(world, &aid, receipt)?;
+            }
+        }
+        let site = crate::util::find(&world["regional_graph"]["sites"], &id)
+            .cloned()
+            .unwrap_or(site);
         let old = s(&site["status"]).to_owned();
         let population = i(&site["population"]);
         let abandoned = if population <= 0 {
@@ -884,6 +1068,26 @@ pub fn spoil_cargo(group: &mut Value, trip: &mut Value, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn severe_stress_departure_moves_a_named_cohort_with_finite_food() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":9,"sites":[
+                {"id":"src","kind":"settlement","name":"Home","status":"stable","population":1,"food_reserve":30,"ledger_transferred":0,"stress_days":10,"controller":"","chunk":[0,0]},
+                {"id":"ruin","kind":"settlement","status":"ruined","condition":40,"occupant_group":"","frontier_claim":"","forage_capacity":18,"biomes":["grassland"],"elevation":0.5,"chunk":[1,0]}
+            ],"roads":[{"id":"r","from":"src","to":"ruin","condition":100}],"groups":[],"committed_actions":{}},
+            "society":{"people":{"p":{"id":"p","name":"Ada","alive":true,"born_day":-30*365,"location":"src","weights":{"migration":100,"wait":0,"work":100},"decision_counter":0}},"sites":{"src":{"name":"Home"}},"groups":{},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":9,"claims":{},"actions":{}},"frontier":{"parties":{}},"seed":1},
+            "setting_history":crate::history::empty("w"),"rust_execution":{"causes":{"src":"regional_calendar"}}
+        });
+        assert!(dispatch_displaced_group(&mut world, "src", 10, "regional_calendar").unwrap());
+        let group = crate::util::find(&world["regional_graph"]["groups"], "cohort/src/10").unwrap();
+        assert_eq!(group["kind"], "displaced");
+        assert_eq!(group["provisions"], 14);
+        assert_eq!(group["provision_batches"]["src"], 14);
+        assert_eq!(world["regional_graph"]["sites"][0]["population"], 0);
+        assert_eq!(world["regional_graph"]["sites"][0]["food_reserve"], 16);
+        assert_eq!(world["society"]["people"]["p"]["location"], "cohort/src/10");
+    }
     #[test]
     fn capacity_reserves_labor_and_spoilage() {
         let proof = json!({"version":2,"renewal":25,"farm_365":0,"imports_90":0,"exports_90":0,"adults":8,"labor_reserve_percent":15,"decay_bps":100,"buffer_days":10});

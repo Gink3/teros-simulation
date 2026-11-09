@@ -52,7 +52,9 @@ pub fn choice(actor: &Value, proposal: &Value, base: i64) -> i64 {
         "militia_call" => base / 3,
         "militia_volunteer" => base / 2,
         "militia_cancel" => {
-            if proposal["current_side"] != proposal["side"] || crate::util::i(&food["score"]) < 50 {
+            if proposal["current_side"] != proposal["side"]
+                || food.get("score").map(crate::util::i).unwrap_or(100) < 50
+            {
                 100
             } else {
                 0
@@ -60,7 +62,7 @@ pub fn choice(actor: &Value, proposal: &Value, base: i64) -> i64 {
         }
         "militia_return" => {
             if crate::util::s(&expected["status"]) == "return_due"
-                || crate::util::i(&food["score"]) < 50
+                || food.get("score").map(crate::util::i).unwrap_or(100) < 50
             {
                 100
             } else {

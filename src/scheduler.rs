@@ -43,6 +43,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     }
     errors.extend(geography::validate(world));
     errors.extend(residents::validate(world));
+    errors.extend(crate::households::validate(world));
     errors.extend(economy::validate(world));
     errors.extend(conflict::validate(world));
     if world["setting_history"].is_object() {
@@ -65,11 +66,23 @@ pub enum Domain {
     Geography,
     Conflict,
     Environment,
+    Households,
 }
 pub fn stage_operations(stage: &'static str) -> Vec<(Domain, &'static str)> {
     use Domain::*;
     if ["resource_renewal", "roads", "ruin_weathering"].contains(&stage) {
         return vec![(Environment, stage)];
+    }
+    if stage == "open" {
+        return vec![
+            (Conflict, stage),
+            (Residents, stage),
+            (Economy, stage),
+            (Geography, stage),
+        ];
+    }
+    if stage == "crop_work" {
+        return vec![(Households, stage), (Economy, stage)];
     }
     if stage == "reform_review" {
         vec![
@@ -93,12 +106,20 @@ pub fn stage_operations(stage: &'static str) -> Vec<(Domain, &'static str)> {
 }
 pub fn process_day(world: &mut Value) -> Result<Value> {
     let day = i(&world["regional_graph"]["simulation_day"]) + 1;
+    if world["regional_graph"].get("day_work").is_none() {
+        world["regional_graph"]["day_work"] = json!({"version":17,"day":day,"stage":0,"index":0,"settlements":[],"causes":{},"traffic":{"commerce":{},"scout":{},"all":{}}});
+        if i(&world["regional_graph"]["action_day"]) != day {
+            world["regional_graph"]["action_day"] = json!(day);
+            world["regional_graph"]["committed_actions"] = json!({});
+        }
+    }
     let cursor = world["rust_execution"].get("stage").map(i).unwrap_or(0);
     if cursor < 0 || cursor >= STAGES.len() as i64 {
         return Err("Invalid Rust stage cursor".into());
     }
     let operation_cursor = world["rust_execution"].get("operation").map(i).unwrap_or(0);
     for (index, stage) in STAGES.iter().enumerate().skip(cursor as usize) {
+        world["regional_graph"]["day_work"]["stage"] = json!(index);
         let operations = stage_operations(stage);
         let start = if index == cursor as usize {
             operation_cursor
@@ -119,6 +140,7 @@ pub fn process_day(world: &mut Value) -> Result<Value> {
                 Domain::Economy => economy::run_stage(world, step, day)?,
                 Domain::Geography => geography::run_stage(world, step, day)?,
                 Domain::Conflict => conflict::run_stage(world, step, day)?,
+                Domain::Households => crate::households::run_stage(world, step, day)?,
                 Domain::Environment => crate::environment::run_stage(world, step, day)?,
             }
             if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
@@ -127,6 +149,9 @@ pub fn process_day(world: &mut Value) -> Result<Value> {
         }
     }
     world["regional_graph"]["simulation_day"] = json!(day);
+    world["regional_graph"]
+        .as_object_mut()
+        .map(|m| m.remove("day_work"));
     world
         .as_object_mut()
         .ok_or("World must be an object")?

@@ -435,12 +435,34 @@ fn advance_owned(
             .filter(|pid| day - integer(&state["people"][*pid]["born_day"], day) >= 16 * 365)
             .cloned()
             .collect();
+        let survival_on = survival::enabled(state, graph);
+        if !survival_on {
+            consume_meal(
+                history_world,
+                state,
+                graph,
+                &id,
+                day,
+                None,
+                &party0["chunk"],
+            );
+        }
         if adults.is_empty() {
+            if survival_on {
+                consume_meal(
+                    history_world,
+                    state,
+                    graph,
+                    &id,
+                    day,
+                    None,
+                    &party0["chunk"],
+                );
+            }
             continue;
         }
         let chunk = party0["chunk"].clone();
         let patch = patch(state, plan, &chunk, day, graph);
-        let survival_on = survival::enabled(state, graph);
         let mut forecast = party0.clone();
         if survival_on {
             forecast["food"] = json!(integer(&party0["food"], 0)
@@ -477,46 +499,6 @@ fn advance_owned(
             );
         }
         state["decisions"][&action_id] = decision.clone();
-        let effects = execute(
-            state,
-            plan,
-            graph,
-            &id,
-            &action,
-            &choice["crew"],
-            &patch,
-            day,
-            &action_id,
-        )?;
-        let living = members(state, &id);
-        let opening_food = integer(&state["frontier"]["parties"][&id]["food"], 0);
-        let consumed = opening_food.min(living.len() as i64);
-        state["frontier"]["parties"][&id]["food"] = json!(opening_food - consumed);
-        state["frontier"]["parties"][&id]["ledger"]["consumed_food"] = json!(
-            integer(
-                &state["frontier"]["parties"][&id]["ledger"]["consumed_food"],
-                0
-            ) + consumed
-        );
-        super::politics::meal(
-            state,
-            &id,
-            day,
-            consumed,
-            living.len() as i64,
-            &format!("frontier_subsistence/{id}/day/{day}"),
-        );
-        let hunger = if consumed < living.len() as i64 {
-            integer(&state["frontier"]["parties"][&id]["hunger"], 0) + 1
-        } else {
-            0
-        };
-        state["frontier"]["parties"][&id]["hunger"] = json!(hunger);
-        if hunger >= 3 && !living.is_empty() {
-            let victim = living.last().unwrap().clone();
-            state["people"][&victim]["alive"] = json!(false);
-            state["people"][&victim]["died_day"] = json!(day);
-        }
         let cause = format!("decision/{action_id}");
         std::mem::swap(&mut history_world["society"], state);
         std::mem::swap(&mut history_world["regional_graph"], graph);
@@ -530,21 +512,160 @@ fn advance_owned(
             &cause,
             chunk.clone(),
         );
-        let receipt = crate::history::record(
-            history_world,
-            "frontier",
-            strv(&effects["outcome"]),
-            &id,
-            json!({"action_id":action_id,"effects":effects}),
-            day,
-            &cause,
-            chunk,
-        );
-        crate::actions::complete_action(&mut history_world["regional_graph"], &action_id, receipt);
         std::mem::swap(&mut history_world["regional_graph"], graph);
         std::mem::swap(&mut history_world["society"], state);
+        if survival_on && action != "forage" {
+            consume_meal(
+                history_world,
+                state,
+                graph,
+                &id,
+                day,
+                Some(&action_id),
+                &chunk,
+            );
+        }
+        let effects = execute(
+            state,
+            plan,
+            graph,
+            &id,
+            &action,
+            &choice["crew"],
+            &patch,
+            day,
+            &action_id,
+        )?;
+        if survival_on && action == "forage" {
+            record_effect(
+                history_world,
+                state,
+                graph,
+                &id,
+                &action_id,
+                &effects,
+                day,
+                &cause,
+                &chunk,
+            );
+            consume_meal(
+                history_world,
+                state,
+                graph,
+                &id,
+                day,
+                Some(&action_id),
+                &chunk,
+            );
+        } else {
+            record_effect(
+                history_world,
+                state,
+                graph,
+                &id,
+                &action_id,
+                &effects,
+                day,
+                &cause,
+                &chunk,
+            );
+        }
     }
     Ok(())
+}
+
+fn record_effect(
+    world: &mut Value,
+    state: &mut Value,
+    graph: &mut Value,
+    subject: &str,
+    action_id: &str,
+    effects: &Value,
+    day: i64,
+    cause: &str,
+    chunk: &Value,
+) {
+    std::mem::swap(&mut world["society"], state);
+    std::mem::swap(&mut world["regional_graph"], graph);
+    let receipt = crate::history::record(
+        world,
+        "frontier",
+        strv(&effects["outcome"]),
+        subject,
+        json!({"action_id":action_id,"effects":effects}),
+        day,
+        cause,
+        chunk.clone(),
+    );
+    crate::actions::complete_action(&mut world["regional_graph"], action_id, receipt);
+    std::mem::swap(&mut world["regional_graph"], graph);
+    std::mem::swap(&mut world["society"], state);
+}
+
+fn consume_meal(
+    history_world: &mut Value,
+    state: &mut Value,
+    graph: &mut Value,
+    id: &str,
+    day: i64,
+    action_id: Option<&str>,
+    chunk: &Value,
+) {
+    let living = members(state, id);
+    if living.is_empty() {
+        return;
+    }
+    let opening = integer(&state["frontier"]["parties"][id]["food"], 0);
+    let consumed = opening.min(living.len() as i64);
+    state["frontier"]["parties"][id]["food"] = json!(opening - consumed);
+    state["frontier"]["parties"][id]["ledger"]["consumed_food"] = json!(
+        integer(
+            &state["frontier"]["parties"][id]["ledger"]["consumed_food"],
+            0
+        ) + consumed
+    );
+    super::politics::meal(
+        state,
+        id,
+        day,
+        consumed,
+        living.len() as i64,
+        &format!("frontier_subsistence/{id}/day/{day}"),
+    );
+    let hunger = if consumed < living.len() as i64 {
+        integer(&state["frontier"]["parties"][id]["hunger"], 0) + 1
+    } else {
+        0
+    };
+    state["frontier"]["parties"][id]["hunger"] = json!(hunger);
+    if hunger < 3 {
+        return;
+    }
+    let victim = living.last().unwrap().clone();
+    let mut data = json!({"person_id":victim,"person_name":state["people"][&victim]["name"],"reason":"three underfed days"});
+    let cause = if let Some(action) = action_id {
+        data["action_id"] = json!(action);
+        data["meal"] = json!({"needed":living.len(),"opening_food":opening,"consumed":consumed,"closing_food":opening-consumed});
+        format!("decision/{action}")
+    } else {
+        "frontier_subsistence".to_owned()
+    };
+    state["people"][&victim]["alive"] = json!(false);
+    state["people"][&victim]["died_day"] = json!(day);
+    std::mem::swap(&mut history_world["society"], state);
+    std::mem::swap(&mut history_world["regional_graph"], graph);
+    crate::history::record(
+        history_world,
+        "population",
+        "frontier_starvation",
+        id,
+        data,
+        day,
+        &cause,
+        chunk.clone(),
+    );
+    std::mem::swap(&mut history_world["regional_graph"], graph);
+    std::mem::swap(&mut history_world["society"], state);
 }
 
 fn members(state: &Value, location: &str) -> Vec<String> {

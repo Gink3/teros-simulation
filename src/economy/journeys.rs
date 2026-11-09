@@ -22,7 +22,18 @@ fn connected_road(g: &Value, a: &str, b: &str) -> bool {
 
 fn eligible(state: &Value, home: &str, target: &str, day: i64) -> Vec<String> {
     let mut out = Vec::new();
-    for id in crate::residents::members(state, home) {
+    let mut resident_ids = state["people"]
+        .as_object()
+        .map(|people| {
+            people
+                .iter()
+                .filter(|(_, p)| p["alive"] == true && s(&p["location"]) == home)
+                .map(|(id, _)| id.clone())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    resident_ids.sort();
+    for id in resident_ids {
         let p = &state["people"][&id];
         if !p["alive"].as_bool().unwrap_or(false) || day - i(&p["born_day"]) < 16 * 365 {
             continue;
@@ -62,6 +73,18 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             || i(&home["population"]) < 1
             || i(&home["food_reserve"]) < RATIONS + (i(&home["population"]) - 1).max(0)
         {
+            continue;
+        }
+        let mut adults = 0;
+        let mut children = 0;
+        for person in crate::residents::members(world, &hid) {
+            if day - i(&world["society"]["people"][&person]["born_day"]) >= 16 * 365 {
+                adults += 1;
+            } else {
+                children += 1;
+            }
+        }
+        if children > 0 && adults < 2 {
             continue;
         }
         if crate::util::array(&world["regional_graph"]["groups"])
@@ -280,8 +303,14 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         if i(&world["regional_graph"]["groups"][ix]["route_index"]) + 1
             == crate::util::array(&world["regional_graph"]["groups"][ix]["route"]).len() as i64
         {
-            data["outcome"] = admit(world, &gid, ix, day);
-            if data["outcome"]["outcome"] != "admitted" {
+            let admission = admit(world, &gid, ix, day);
+            let outcome = s(&admission["outcome"]).to_owned();
+            if let Some(fields) = admission.as_object() {
+                for (key, value) in fields {
+                    data[key] = value.clone();
+                }
+            }
+            if outcome != "admitted" {
                 if s(&mission["phase"]) == "outbound" {
                     world["regional_graph"]["groups"][ix]["route"]
                         .as_array_mut()
@@ -311,13 +340,17 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             "resident_journey",
             ss["chunk"].clone(),
         );
+        if traveling {
+            let to = s(&world["regional_graph"]["groups"][ix]["location"]).to_owned();
+            crate::economy::commerce::record_traffic(world, "scout", &from, &to, 1, receipt);
+        }
         if data.get("outcome").is_some() {
             crate::history::record(
                 world,
                 "migration",
-                s(&data["outcome"]["outcome"]),
+                s(&data["outcome"]),
                 &gid,
-                data["outcome"].clone(),
+                data.clone(),
                 day,
                 &format!("history/{receipt}"),
                 ss["chunk"].clone(),
@@ -328,6 +361,75 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     Ok(())
 }
 
+pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
+    for group in crate::util::array(&graph["groups"]) {
+        if s(&group["kind"]) != "migrant" {
+            continue;
+        }
+        let id = s(&group["id"]);
+        let mission = &state["groups"][id]["migration"];
+        if !mission.is_object()
+            || [
+                "person_id",
+                "home",
+                "target",
+                "phase",
+                "departed_day",
+                "admission_policy",
+            ]
+            .iter()
+            .any(|k| mission.get(k).is_none())
+            || state["people"].get(s(&mission["person_id"])).is_none()
+            || !["outbound", "returning", "stranded", "complete", "dead"]
+                .contains(&s(&mission["phase"]))
+            || s(&mission["admission_policy"]) != "return_home_if_refused"
+            || i(&mission["departed_day"]) < 0
+            || i(&mission["departed_day"]) > i(&graph["simulation_day"])
+        {
+            return vec!["Invalid resident journey identity".into()];
+        }
+        let route = crate::util::array(&group["route"]);
+        if s(&mission["home"]) != s(&group["source"])
+            || site(graph, s(&mission["target"]))["kind"] != "settlement"
+            || ![2, 3].contains(&route.len())
+            || route.first().map(s) != Some(s(&mission["home"]))
+            || route.get(1).map(s) != Some(s(&mission["target"]))
+            || (route.len() == 3 && route.get(2).map(s) != Some(s(&mission["home"])))
+            || i(&mission["departed_day"]) != i(&group["created_day"])
+        {
+            return vec!["Invalid resident journey route".into()];
+        }
+        if s(&group["status"]) != "dissolved"
+            && (i(&group["population"]) != 1
+                || state["people"][s(&mission["person_id"])]["alive"] != true
+                || s(&state["people"][s(&mission["person_id"])]["location"]) != id
+                || ["complete", "dead"].contains(&s(&mission["phase"])))
+        {
+            return vec!["Resident journey person and party disagree".into()];
+        }
+        if s(&mission["phase"]) == "outbound" && (route.len() != 2 || i(&group["route_index"]) != 0)
+            || s(&mission["phase"]) == "returning"
+                && (route.len() != 3 || i(&group["route_index"]) != 1)
+            || s(&mission["phase"]) == "stranded"
+                && (route.len() != 3
+                    || i(&group["route_index"]) != 2
+                    || s(&group["status"]) != "stranded")
+            || s(&group["status"]) == "dissolved"
+                && !["complete", "dead"].contains(&s(&mission["phase"]))
+        {
+            return vec!["Resident journey phase and route disagree".into()];
+        }
+        if s(&mission["phase"]) == "complete"
+            && (i(&mission["arrived_day"]) < i(&mission["departed_day"]) + STEP
+                || i(&mission["arrived_day"]) > i(&graph["simulation_day"])
+                || s(&mission["residence"]) != s(&group["location"]))
+        {
+            return vec!["Invalid resident journey arrival".into()];
+        }
+    }
+    Vec::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,5 +438,33 @@ mod tests {
         let mut w = json!({"regional_graph":{"simulation_day":9,"world":"w","sites":[{"id":"s","kind":"settlement","status":"stable","stress_days":8,"population":3,"food_reserve":100}],"roads":[],"groups":[]},"society":{"people":{},"frontier":{"parties":{}}}});
         assert!(dispatch(&mut w, 10).is_ok());
         assert!(crate::util::array(&w["regional_graph"]["groups"]).is_empty());
+    }
+
+    #[test]
+    fn admission_deposits_carried_food_and_reconciles_named_resident() {
+        let mut world = json!({"regional_graph":{"sites":[{"id":"s","kind":"settlement","status":"stable","population":2,"housing_capacity":3,"food_reserve":4,"ledger_received":0}],"groups":[{"id":"m","kind":"migrant","location":"s","population":1,"provisions":3,"provision_batches":{"allocation":3},"status":"traveling"}]},"society":{"people":{"p":{"alive":true,"location":"m"}},"groups":{"m":{"migration":{"person_id":"p","phase":"outbound"}}}}});
+        let result = admit(&mut world, "m", 0, 10);
+        assert_eq!(result["outcome"], "admitted");
+        assert_eq!(world["regional_graph"]["sites"][0]["population"], 3);
+        assert_eq!(world["regional_graph"]["sites"][0]["food_reserve"], 7);
+        assert_eq!(world["regional_graph"]["sites"][0]["ledger_received"], 3);
+        assert_eq!(world["society"]["people"]["p"]["location"], "s");
+        assert_eq!(world["regional_graph"]["groups"][0]["provisions"], 0);
+        assert_eq!(world["regional_graph"]["groups"][0]["status"], "dissolved");
+        assert_eq!(
+            world["society"]["groups"]["m"]["migration"]["phase"],
+            "complete"
+        );
+    }
+
+    #[test]
+    fn migration_eligibility_requires_fresh_adequate_named_knowledge() {
+        let state = json!({"people":{
+            "a":{"alive":true,"born_day":-30*365,"location":"home","knowledge":{"target":{"observed_day":10,"occupied":true,"status":"stable","food_status":"adequate","housing_status":"space"}}},
+            "b":{"alive":true,"born_day":-30*365,"location":"home","knowledge":{"target":{"observed_day":1,"occupied":true,"status":"stable","food_status":"adequate","housing_status":"space"}}},
+            "c":{"alive":true,"born_day":-15*365,"location":"home","knowledge":{"target":{"observed_day":10,"occupied":true,"status":"stable","food_status":"surplus","housing_status":"space"}}},
+            "d":{"alive":true,"born_day":-30*365,"location":"home","knowledge":{"target":{"observed_day":10,"occupied":true,"status":"stable","food_status":"adequate","housing_status":"full"}}}
+        }});
+        assert_eq!(eligible(&state, "home", "target", 40), vec!["a"]);
     }
 }

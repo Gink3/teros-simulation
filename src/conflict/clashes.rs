@@ -1,7 +1,7 @@
 //! Named orders and finite, casualty-bearing local clashes.
 use serde_json::{json, Value};
 
-pub const LIMIT: usize = 128;
+pub const LIMIT: usize = 256;
 pub const CREW: usize = 32;
 
 pub fn choice(actor: &Value, proposal: &Value, base: i64) -> i64 {
@@ -30,8 +30,9 @@ pub fn strength(participants: &Value) -> i64 {
         .into_iter()
         .flat_map(|m| m.values())
         .map(|e| {
-            25 + (crate::util::i(&e["vigor"][0]) + crate::util::i(&e["vigor"][1])) / 4
-                + crate::util::i(&e["combat"]).min(10) * 3
+            let evidence = e.get("evidence").unwrap_or(e);
+            25 + (crate::util::i(&evidence["vigor"][0]) + crate::util::i(&evidence["vigor"][1])) / 4
+                + crate::util::i(&evidence["combat"]).min(10) * 3
         })
         .sum()
 }

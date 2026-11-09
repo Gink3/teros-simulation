@@ -16,7 +16,7 @@ pub fn choice(actor: &Value, proposal: &Value, base: i64) -> i64 {
         "campaign_start" => base / 4,
         "campaign_join" => crate::util::i(&proposal["fit"]) / 2,
         "campaign_leave" | "campaign_close" => {
-            if crate::util::i(&meal["score"]) < 50 {
+            if meal.get("score").map(crate::util::i).unwrap_or(100) < 50 {
                 50
             } else {
                 0

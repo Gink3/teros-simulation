@@ -11,6 +11,9 @@ pub fn account(state: &Value, site: &str, household: &str) -> Value {
     }
 }
 fn transfer(state: &mut Value, site: &str, household: &str, kind: &str, timber: i64, uses: i64) {
+    if !state["sites"][site]["development"]["projects"][household].is_object() {
+        return;
+    }
     let project = &mut state["sites"][site]["development"]["projects"][household];
     if !project.is_object() || project.as_object().is_some_and(|m| m.is_empty()) {
         return;

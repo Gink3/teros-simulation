@@ -379,11 +379,31 @@ pub fn validate(world: &Value) -> Vec<String> {
     {
         return vec!["Invalid bandit plan registry".into()];
     }
+    let mut active_groups = std::collections::BTreeMap::new();
     for (id, row) in book["records"].as_object().unwrap() {
+        let serial = id
+            .strip_prefix("bandit-plan/")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0);
+        let ongoing = ["preparing", "traveling"].contains(&crate::util::s(&row["phase"]));
         if crate::util::s(&row["id"]) != id
+            || row.as_object().map_or(0, |m| m.len()) != 19
+            || !crate::util::whole(&json!(serial), 1, crate::util::i(&book["sequence"]))
             || !crate::util::whole(&row["day"], crate::util::i(&book["started_day"]) + 1, day)
             || !["preparing", "traveling", "cancelled", "returned", "lost"]
                 .contains(&crate::util::s(&row["phase"]))
+            || !crate::util::whole(
+                &row["closed_day"],
+                if ongoing {
+                    -1
+                } else {
+                    crate::util::i(&row["day"])
+                },
+                if ongoing { -1 } else { day },
+            )
+            || !crate::util::whole(&row["population"], 1, 100_000)
+            || crate::util::array(&row["members"]).len()
+                != crate::util::i(&row["population"]) as usize
             || !crate::util::array(&row["members"])
                 .iter()
                 .all(|m| state["people"][crate::util::s(m)].is_object())
@@ -396,6 +416,211 @@ pub fn validate(world: &Value) -> Vec<String> {
             || !row["outcome"].is_object()
         {
             return vec![format!("Invalid bandit plan {id}")];
+        }
+        let mut expected_route = crate::util::array(&row["outward"]).to_vec();
+        let mut back = crate::util::array(&row["outward"]).to_vec();
+        back.reverse();
+        if !back.is_empty() {
+            back.remove(0);
+        }
+        expected_route.extend(back);
+        if !crate::util::same(&row["route"], &json!(expected_route))
+            || crate::util::i(&row["required"])
+                != crate::util::i(&row["population"])
+                    * ((crate::util::array(&row["outward"]).len() as i64 - 1) * 7 + 2)
+            || !proof(
+                state,
+                row,
+                &row["opening"],
+                "bandit_plan",
+                crate::util::i(&row["day"]),
+            )
+            || crate::util::array(&row["outward"]).iter().any(|place| {
+                !crate::util::array(&world["regional_graph"]["sites"])
+                    .iter()
+                    .any(|site| site["id"] == *place)
+            })
+        {
+            return vec![format!(
+                "Bandit plan changed its accepted route or named opening choice {id}"
+            )];
+        }
+        let context = &row["opening"]["bandit_context"];
+        for key in [
+            "outward",
+            "route",
+            "target",
+            "required",
+            "population",
+            "members",
+            "camp",
+        ] {
+            if !crate::util::same(&context[key], &row[key]) {
+                return vec![format!("Bandit plan changed its accepted intent {id}")];
+            }
+        }
+        let information = &row["opening"]["information"];
+        if information["site_id"] != row["target"]
+            || information["food_status"] != "surplus"
+            || information["occupied"] != true
+            || !state["people"][crate::util::s(&information["observer_id"])].is_object()
+            || !crate::util::array(&row["members"])
+                .iter()
+                .any(|m| m == &information["holder_id"])
+        {
+            return vec![format!("Bandit plan lost its dated food opportunity {id}")];
+        }
+        let departed = row["departure"]
+            .as_object()
+            .map_or(false, |m| !m.is_empty());
+        if departed {
+            let departure_day = crate::util::i(&row["departed_day"]);
+            if !crate::util::whole(&row["departed_day"], crate::util::i(&row["day"]) + 1, day)
+                || !proof(
+                    state,
+                    row,
+                    &row["departure"],
+                    "bandit_depart",
+                    departure_day,
+                )
+                || !crate::util::same(
+                    &row["departure"]["bandit_context"]["opening"],
+                    &row["opening"],
+                )
+            {
+                return vec![format!("Bandit plan lacks its actual crew departure {id}")];
+            }
+        } else if crate::util::i(&row["departed_day"]) != -1
+            || ["traveling", "returned"].contains(&crate::util::s(&row["phase"]))
+        {
+            return vec![format!("Bandit plan journey has no departure {id}")];
+        }
+        let cancelled = row["phase"] == "cancelled";
+        if cancelled {
+            if departed
+                || !proof(
+                    state,
+                    row,
+                    &row["cancellation"],
+                    "bandit_cancel",
+                    crate::util::i(&row["closed_day"]),
+                )
+            {
+                return vec![format!(
+                    "Bandit plan cancellation lacks its actual choice {id}"
+                )];
+            }
+        } else if row["cancellation"]
+            .as_object()
+            .map_or(false, |m| !m.is_empty())
+        {
+            return vec![format!("Bandit plan invented a cancellation {id}")];
+        }
+        let raid = &row["raid"];
+        if raid.as_object().map_or(false, |m| !m.is_empty())
+            && (!departed
+                || raid.as_object().map_or(0, |m| m.len()) != 6
+                || raid["target"] != row["target"]
+                || !crate::util::whole(&raid["day"], crate::util::i(&row["departed_day"]) + 1, day)
+                || !crate::util::whole(&raid["receipt"], 1, 9_000_000_000_000_000)
+                || !crate::util::whole(&raid["population"], 1, 100_000)
+                || crate::util::array(&raid["members"]).len()
+                    != crate::util::i(&raid["population"]) as usize
+                || !crate::util::array(&raid["members"])
+                    .iter()
+                    .all(|p| state["people"][crate::util::s(p)].is_object())
+                || !crate::util::whole(
+                    &raid["quantity"],
+                    0,
+                    crate::util::i(&raid["population"]) * 14,
+                ))
+        {
+            return vec![format!("Bandit plan lost its actual raid consequence {id}")];
+        }
+        if ["returned", "lost"].contains(&crate::util::s(&row["phase"])) {
+            let expected_status = if row["phase"] == "returned" {
+                "settled"
+            } else {
+                "dissolved"
+            };
+            let min_population = if row["phase"] == "returned" { 1 } else { 0 };
+            let max_population = if row["phase"] == "returned" {
+                100_000
+            } else {
+                0
+            };
+            if row["outcome"].as_object().map_or(0, |m| m.len()) != 5
+                || crate::util::i(&row["outcome"]["day"]) != crate::util::i(&row["closed_day"])
+                || !crate::util::whole(&row["outcome"]["receipt"], 1, 9_000_000_000_000_000)
+                || !crate::util::array(&world["regional_graph"]["sites"])
+                    .iter()
+                    .any(|s| s["id"] == row["outcome"]["location"])
+                || row["outcome"]["status"] != expected_status
+                || !crate::util::whole(
+                    &row["outcome"]["population"],
+                    min_population,
+                    max_population,
+                )
+            {
+                return vec![format!(
+                    "Bandit plan lost its actual arrival or mortality outcome {id}"
+                )];
+            }
+        } else if row["outcome"].as_object().map_or(false, |m| !m.is_empty()) {
+            return vec![format!("Bandit plan invented a terminal outcome {id}")];
+        }
+        if ongoing {
+            let group_id = crate::util::s(&row["group"]);
+            if active_groups
+                .insert(group_id.to_owned(), id.clone())
+                .is_some()
+                || crate::util::s(&state["groups"][group_id]["bandit_plan_id"]) != id.as_str()
+            {
+                return vec![format!(
+                    "Bandit active intent is missing or duplicated {id}"
+                )];
+            }
+            let group = crate::util::array(&world["regional_graph"]["groups"])
+                .iter()
+                .find(|g| crate::util::s(&g["id"]) == group_id);
+            let raid_pending = row["raid"].as_object().map_or(false, |m| !m.is_empty());
+            if group.map_or(true, |g| {
+                g["kind"] != "bandit"
+                    || g["status"] == "dissolved"
+                    || row["phase"] == "preparing"
+                        && (g["status"] != "settled"
+                            || g["location"] != row["camp"]
+                            || !crate::util::s(&g["raid_target"]).is_empty())
+                    || row["phase"] == "traveling"
+                        && (!(crate::util::s(&g["status"]) == "traveling"
+                            || crate::util::s(&g["status"]) == "stranded")
+                            || crate::util::s(&g["raid_target"])
+                                != if raid_pending {
+                                    ""
+                                } else {
+                                    crate::util::s(&row["target"])
+                                })
+            }) {
+                return vec![format!("Bandit active plan lost its group {id}")];
+            }
+        }
+    }
+    for (group_id, meta) in crate::util::object(&state["groups"])
+        .into_iter()
+        .flat_map(|m| m.iter())
+    {
+        if meta.get("bandit_plan_policy").is_some() && meta["bandit_plan_policy"] != 1
+            || meta.get("bandit_plan_id").is_some()
+                && meta["bandit_plan_id"]
+                    != active_groups
+                        .get(group_id)
+                        .cloned()
+                        .map(Value::String)
+                        .unwrap_or(Value::Null)
+        {
+            return vec![format!(
+                "Bandit metadata lost its actual active plan {group_id}"
+            )];
         }
     }
     Vec::new()
@@ -548,6 +773,65 @@ pub fn prepare_food(
         }
     }
     Ok(())
+}
+
+fn proof(state: &Value, row: &Value, value: &Value, kind: &str, day: i64) -> bool {
+    if !value.is_object() || !value["bandit_context"].is_object() {
+        return false;
+    }
+    let actor = crate::util::s(&value["actor_id"]);
+    let action = format!(
+        "{}/bandit/{kind}/{}/day/{day}",
+        crate::util::s(&state["world"]),
+        crate::util::s(&row["group"])
+    );
+    let category = if kind == "bandit_plan" {
+        "raid"
+    } else if kind == "bandit_depart" {
+        "travel"
+    } else {
+        "settle"
+    };
+    if crate::util::s(&value["id"]) != action
+        || crate::util::i(&value["day"]) != day
+        || crate::util::s(&value["action"]) != kind
+        || crate::util::s(&value["chosen"]) != kind
+        || value["accepted"] != true
+        || actor.is_empty()
+        || !state["people"][actor].is_object()
+        || day - crate::util::i(&state["people"][actor]["born_day"]) < 16 * 365
+        || !value["labor"].is_object()
+        || !crate::util::array(&value["labor"]["workers"]).len().gt(&0)
+        || crate::util::i(&value["labor"]["person_days"])
+            != crate::util::array(&value["labor"]["workers"]).len() as i64
+        || !crate::util::whole(&value["options"][category], 1, 1_000_000_000)
+        || !crate::util::whole(&value["options"]["wait"], 0, 1_000_000)
+        || !crate::util::array(&value["member_ids"])
+            .iter()
+            .all(|person| state["people"][crate::util::s(person)].is_object())
+        || kind != "bandit_cancel" && !crate::util::same(&value["member_ids"], &row["members"])
+    {
+        return false;
+    }
+    let workers = crate::util::array(&value["labor"]["workers"]);
+    if kind == "bandit_depart" {
+        let adults = crate::util::array(&row["members"])
+            .iter()
+            .filter(|person| {
+                day - crate::util::i(&state["people"][crate::util::s(person)]["born_day"])
+                    >= 16 * 365
+            })
+            .map(|person| crate::util::s(person).to_owned())
+            .collect::<Vec<_>>();
+        adults
+            == workers
+                .iter()
+                .map(|v| crate::util::s(v).to_owned())
+                .collect::<Vec<_>>()
+            && adults.iter().any(|id| id == actor)
+    } else {
+        workers.len() == 1 && crate::util::s(&workers[0]) == actor
+    }
 }
 
 pub fn after_raid(

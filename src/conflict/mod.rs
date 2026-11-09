@@ -24,6 +24,7 @@ pub fn initialize(world: &mut Value, day: i64) -> Result<(), String> {
 pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String> {
     match stage {
         "open" => initialize(world, day - 1),
+        "scout_dispatch" => dispatch_scouts(world, day),
         "reform_campaigns" => campaigns::run_stage(world, day),
         "reform_clashes" => clashes::run_stage(world, day),
         "reform_militia" => militia::run_stage(world, day),

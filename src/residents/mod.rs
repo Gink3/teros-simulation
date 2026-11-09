@@ -6,6 +6,8 @@ pub mod assets;
 pub mod development;
 pub mod frontier;
 pub mod frontier_day;
+pub mod leadership;
+pub mod migration;
 pub mod organizations;
 pub mod politics;
 pub mod reproduction;
@@ -965,7 +967,64 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     if proposal.get("public_contract").is_some() {
         decision["public_contract"] = proposal["public_contract"].clone();
     }
-    for key in ["campaign_context", "militia_context", "clash_context", "camp_recon"] {
+    if kind.starts_with("association_") {
+        decision["association_context"] = json!({"target":proposal.get("target").cloned().unwrap_or(json!("")),"program_fit":proposal.get("program_fit").cloned().unwrap_or(Value::Null),"program":proposal.get("program").or_else(||proposal.get("expected_invitation").and_then(|v|v.get("program"))).cloned().unwrap_or(json!({})),"fear":state["people"][actor.as_deref().unwrap_or("")]["politics"]["assessments"]["fear"]});
+    }
+    for key in [
+        "association_context",
+        "leadership_context",
+        "contest_context",
+        "handover_context",
+        "seizure_context",
+        "admission_context",
+        "toolwork_context",
+        "civic_context",
+    ] {
+        if proposal.get(key).is_some() {
+            decision[key] = proposal[key].clone();
+        }
+    }
+    if [
+        "coordinator_nominate",
+        "coordinator_ballot",
+        "coordinator_accept",
+    ]
+    .contains(&kind)
+    {
+        decision["leadership_context"] = json!({"movement":proposal.get("movement").cloned().unwrap_or(json!("")),"place":proposal.get("place").cloned().unwrap_or(json!("")),"nominee":proposal.get("nominee").cloned().unwrap_or_else(||proposal.get("person_id").cloned().unwrap_or(json!(""))),"electorate":proposal.get("electorate").cloned().unwrap_or(json!([])),"required":proposal.get("required").cloned().unwrap_or(json!(0)),"election":proposal.get("election_id").cloned().unwrap_or_else(||proposal.get("target").cloned().unwrap_or(json!("")))});
+        if proposal.get("ballot_weights").is_some() {
+            decision["leadership_context"]["ballot_weights"] = proposal["ballot_weights"].clone();
+        }
+    }
+    if [
+        "authority_challenge",
+        "authority_declare",
+        "authority_response",
+        "authority_withdraw",
+    ]
+    .contains(&kind)
+    {
+        decision["contest_context"] = json!({"case_id":proposal.get("case_id").cloned().unwrap_or_else(||proposal.get("target").cloned().unwrap_or(json!(""))),"basis_id":proposal.get("basis_id").cloned().unwrap_or(json!("")),"polity":proposal.get("polity").cloned().unwrap_or(json!("")),"site":proposal.get("place").cloned().unwrap_or(json!("")),"challenger":proposal.get("challenger").cloned().unwrap_or(json!("")),"incumbent":proposal.get("incumbent").cloned().unwrap_or(json!("")),"movement":proposal.get("movement").cloned().unwrap_or(json!("")),"pressure":proposal.get("pressure").cloned().unwrap_or(json!({}))});
+        if proposal.get("weights").is_some() {
+            decision["contest_context"]["weights"] = proposal["weights"].clone();
+        }
+    }
+    if ["office_yield", "office_accept"].contains(&kind) {
+        decision["handover_context"] = json!({"record":proposal.get("record").cloned().unwrap_or_else(||proposal.get("target").cloned().unwrap_or(json!(""))),"clash":proposal.get("clash").cloned().unwrap_or(json!("")),"polity":proposal.get("polity").cloned().unwrap_or(json!("")),"site":proposal.get("place").cloned().unwrap_or(json!("")),"incumbent":proposal.get("incumbent").cloned().unwrap_or(json!("")),"candidate":proposal.get("candidate").cloned().unwrap_or(json!("")),"term_end":proposal["basis"]["term_end"].clone(),"revision":proposal["basis"]["revision"].clone(),"prior_selection":proposal["basis"]["prior_selection"]["id"].clone()});
+    }
+    if kind == "admission_response" {
+        decision["admission_context"] = json!({"request":proposal["target"],"household":proposal["household"],"terms":proposal["terms"],"weights":proposal["weights"],"observed":proposal["observed"],"welcome_food":proposal["welcome_food"],"request_decision_id":state["admissions"]["records"][strv(&proposal["target"])]["request"]["decision"]["id"]});
+    }
+    if ["tool_timber", "tool_repair"].contains(&kind) {
+        decision["toolwork_context"] =
+            json!({"household":proposal["household_id"],"inputs":proposal["expected"]});
+    }
+    for key in [
+        "campaign_context",
+        "militia_context",
+        "clash_context",
+        "camp_recon",
+    ] {
         if proposal.get(key).is_some() {
             decision[key] = proposal[key].clone();
         }
@@ -976,6 +1035,9 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         } else if proposal.get("plan").is_some() {
             decision["bandit_context"] = proposal["plan"].clone();
         }
+    }
+    if kind == "bandit_plan" && proposal["plan"]["information"].is_object() {
+        decision["information"] = proposal["plan"]["information"].clone();
     }
     if work && actor.is_some() {
         decision["labor"] = json!({"workers":workers,"person_days":workers.len()});
@@ -1386,16 +1448,12 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     const OWNED: &[&str] = &[
         "shelter",
         "frontier",
+        "household_departures",
         "welfare",
         "associations",
-        "institutions",
         "reproduction",
         "reform_leadership",
         "reform_contestation",
-        "reform_office_handover",
-        "reform_office_seizure",
-        "reform_institution_reforms",
-        "crop_work",
     ];
     if stage == "open" {
         let version = integer(&world["regional_graph"]["day_work"]["version"], 0);
@@ -1435,6 +1493,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
         {
             world["society"]["seizures"] = json!({"version":1,"started_day":day-1,"last_day":day-1,"sequence":0,"active_day":-1,"records":{},"origin":"actual local coercive succession attempts; no earlier coups inferred"});
         }
+        migration::prepare(world, day)?;
         return Ok(());
     }
     if stage == "reproduction" {
@@ -1448,6 +1507,12 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     }
     if stage == "frontier" {
         return frontier_day::advance(world, day);
+    }
+    if stage == "household_departures" {
+        return migration::execute(world, day);
+    }
+    if stage == "reform_leadership" {
+        return leadership::advance(world, day);
     }
     if OWNED.contains(&stage) {
         return Err(format!("resident stage {stage} is not yet ported"));

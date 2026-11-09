@@ -54,6 +54,42 @@ pub fn required(group: &Value) -> i64 {
     RATIONS + 4 * (crate::util::i(&group["population"]) - 1)
 }
 
+/// Retire only groups already recorded as empty and dissolved in the latest
+/// persisted census, retaining the source's 64-group headroom.
+pub fn retirable_group_ids(graph: &Value, history: &Value) -> Vec<String> {
+    let groups = crate::util::array(&graph["groups"]);
+    if groups.len() < 512 {
+        return Vec::new();
+    }
+    let snapshots = crate::util::array(&history["snapshots"]);
+    let Some(census) = snapshots.last().map(|row| &row["regional_groups"]) else {
+        return Vec::new();
+    };
+    let needed = groups.len().saturating_sub(512 - 64);
+    let mut candidates = groups
+        .iter()
+        .filter_map(|group| {
+            let id = crate::util::s(&group["id"]);
+            let historical = &census[id];
+            (group["status"] == "dissolved"
+                && crate::util::i(&group["population"]) == 0
+                && crate::util::i(&group["provisions"]) <= 0
+                && historical["status"] == "dissolved"
+                && crate::util::i(&historical["population"]) == 0)
+                .then_some((crate::util::i(&group["last_step_day"]), id.to_owned()))
+        })
+        .collect::<Vec<_>>();
+    candidates.sort();
+    if candidates.len() < needed {
+        return Vec::new();
+    }
+    candidates
+        .into_iter()
+        .take(needed)
+        .map(|(_, id)| id)
+        .collect()
+}
+
 /// Return the best stale known settlement address available to a resident camp.
 pub fn target(state: &Value, graph: &Value, group: &Value, day: i64) -> Value {
     if !enabled(state, graph)
@@ -209,7 +245,15 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         if address.as_object().map_or(true, |m| m.is_empty())
             || crate::util::i(&group["provisions"]) < required(&group)
             || batch_total(&group["provision_batches"]) != crate::util::i(&group["provisions"])
-            || crate::util::array(&world["regional_graph"]["groups"]).len() >= 512
+        {
+            continue;
+        }
+        let retire_groups =
+            retirable_group_ids(&world["regional_graph"], &world["setting_history"]);
+        if crate::util::array(&world["regional_graph"]["groups"])
+            .len()
+            .saturating_sub(retire_groups.len())
+            >= 512
         {
             continue;
         }
@@ -218,7 +262,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             "{}/bs/{id}/d/{day}",
             crate::util::s(&world["regional_graph"]["world"])
         );
-        let p = json!({"kind":"bandit_scout_departure","action_id":action_id,"day":day,"group":id,"source":id,"site":id,"camp":camp,"target":address["target"],"address":address,"workers":1,"camp_recon":{"address":address,"home_group":id,"camp":camp,"rations":RATIONS,"wait_until":day+WAIT_DAYS},"expected":{"group":group,"members":crate::residents::members(world, &id),"camp_occupant":camp,"group_count":crate::util::array(&world["regional_graph"]["groups"]).len()}});
+        let p = json!({"kind":"bandit_scout_departure","action_id":action_id,"day":day,"group":id,"source":id,"site":id,"camp":camp,"target":address["target"],"address":address,"workers":1,"retire_groups":retire_groups,"camp_recon":{"address":address,"home_group":id,"camp":camp,"rations":RATIONS,"wait_until":day+WAIT_DAYS},"expected":{"group":group,"members":crate::residents::members(world, &id),"camp_occupant":camp,"group_count":crate::util::array(&world["regional_graph"]["groups"]).len()}});
         if crate::util::array(&p["expected"]["members"])
             .iter()
             .filter(|person| {
@@ -242,6 +286,16 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             crate::util::s(&world["society"]["decisions"][&action_id]["actor_id"]).to_owned();
         if actor.is_empty() || world["society"]["decisions"][&action_id]["accepted"] != true {
             continue;
+        }
+        let retired = crate::util::array(&p["retire_groups"])
+            .iter()
+            .map(|v| crate::util::s(v).to_owned())
+            .collect::<std::collections::BTreeSet<_>>();
+        if !retired.is_empty() {
+            world["regional_graph"]["groups"]
+                .as_array_mut()
+                .ok_or("missing group list")?
+                .retain(|group| !retired.contains(crate::util::s(&group["id"])));
         }
         let ci = crate::util::array(&world["regional_graph"]["groups"])
             .iter()
@@ -473,6 +527,10 @@ pub fn complete_returns(world: &mut Value, day: i64) -> Result<(), String> {
             || home["status"] != "settled"
             || crate::util::i(&home["population"]) <= 0
             || crate::util::s(&home["location"]) != camp
+            || crate::util::s(&scout["kind"]) != "scout"
+            || crate::util::s(&scout["location"]) != camp
+            || crate::util::i(&scout["route_index"]) != 2
+            || crate::util::i(&scout["population"]) != 1
             || !site_occupied
         {
             continue;
@@ -547,4 +605,72 @@ pub fn complete_returns(world: &mut Value, day: i64) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// Mark a camp scout's physical arrival for the later mobile-group admission
+/// stage. The travel system owns the route action and supplies its receipt;
+/// population, provisions and report transfer remain atomic at group finish.
+pub fn begin_return(
+    world: &mut Value,
+    group_id: &str,
+    day: i64,
+    action_id: &str,
+    travel_receipt: i64,
+) -> Result<bool, String> {
+    let mission = world["society"]["groups"][group_id]["scouting"].clone();
+    if mission["purpose"] != "camp_recon" {
+        return Ok(false);
+    }
+    let Some(gi) = crate::util::array(&world["regional_graph"]["groups"])
+        .iter()
+        .position(|g| crate::util::s(&g["id"]) == group_id)
+    else {
+        return Ok(false);
+    };
+    let group = world["regional_graph"]["groups"][gi].clone();
+    let Some(hi) = crate::util::array(&world["regional_graph"]["groups"])
+        .iter()
+        .position(|g| crate::util::s(&g["id"]) == crate::util::s(&mission["home_group"]))
+    else {
+        return Ok(false);
+    };
+    let home = &world["regional_graph"]["groups"][hi];
+    let camp = crate::util::s(&mission["home"]);
+    let occupied = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .any(|s| {
+            crate::util::s(&s["id"]) == camp
+                && crate::util::s(&s["occupant_group"]) == crate::util::s(&home["id"])
+        });
+    if crate::util::s(&group["location"]) != camp
+        || crate::util::i(&group["route_index"]) + 1
+            != crate::util::array(&group["route"]).len() as i64
+        || crate::util::s(&home["kind"]) != "bandit"
+        || crate::util::s(&home["status"]) != "settled"
+        || crate::util::s(&home["location"]) != camp
+        || crate::util::i(&home["population"]) <= 0
+        || !occupied
+    {
+        return Ok(false);
+    }
+    let effect = json!({"outcome":"camp_admission_pending","person_id":mission["person_id"],"home_group":mission["home_group"],"report_delivered":false});
+    world["society"]["groups"][group_id]["scouting"]["camp_return_day"] = json!(day);
+    world["society"]["groups"][group_id]["scouting"]["camp_return_action"] = json!(action_id);
+    world["society"]["groups"][group_id]["scouting"]["camp_return_receipt"] = json!(travel_receipt);
+    let chunk = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .find(|s| crate::util::s(&s["id"]) == camp)
+        .map(|s| s["chunk"].clone())
+        .unwrap_or(json!([]));
+    crate::history::record(
+        world,
+        "scouting",
+        "camp_return_pending",
+        group_id,
+        effect,
+        day * crate::DAY,
+        &format!("history/{travel_receipt}"),
+        chunk,
+    );
+    Ok(true)
 }

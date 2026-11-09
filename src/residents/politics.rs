@@ -130,9 +130,10 @@ pub fn meal(
 }
 pub fn choice(state: &Value, id: &str, category: &str, base: i64) -> Value {
     let p = &state["people"][id]["politics"];
-    let modifier = if base <= 0 || !p.is_object() {
-        0
-    } else if category == "migration" && !p["satisfaction"].is_null() {
+    if base <= 0 || !p.is_object() {
+        return json!({"base":base,"modifier":0,"effective":base});
+    }
+    let modifier = if category == "migration" && !p["satisfaction"].is_null() {
         (100 - integer(&p["satisfaction"], 0)) / 10
     } else if category == "work" && !p["components"]["food"].is_null() {
         (100 - integer(&p["components"]["food"], 0)) / 5

@@ -92,6 +92,37 @@ mod tests {
         assert!(errors.iter().any(|e| e.contains("Wallet h")));
         assert!(errors.iter().any(|e| e.contains("food_reserve")));
     }
+
+    #[test]
+    fn monthly_ledgers_record_balance_and_clear_action_window() {
+        let mut world = json!({
+            "kind":"teros_setting_export",
+            "regional_plan":{"chunk_grid":[1,1],"cells":[],"climate":{"width_km":100}},
+            "regional_graph":{"world":"w","seed":1,"simulation_day":29,"sites":[{
+                "id":"s","kind":"settlement","chunk":[0,0],"population":2,
+                "food_reserve":18,"ledger_opening_reserve":30,"ledger_harvested":4,
+                "ledger_consumed":12,"ledger_spoiled":2,"ledger_transferred":1,
+                "ledger_received":3,"food_action_window":["history/5"],
+                "forage_ledger_period":0,"forage_ledger_opening":9,
+                "forage_ledger_regrown":3,"forage_ledger_gathered":4,
+                "forage_stock":8,"forage_capacity":20,"forage_rate":2
+            }]},
+            "society":{"people":{}},
+            "setting_history":crate::history::empty("w")
+        });
+        record_food_ledgers(&mut world, 30).unwrap();
+        assert_eq!(
+            world["regional_graph"]["sites"][0]["food_action_window"],
+            json!([])
+        );
+        let events = crate::util::array(&world["setting_history"]["events"]);
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["kind"], "food_balance");
+        assert_eq!(events[0]["data"]["period"], 0);
+        assert_eq!(events[0]["data"]["action_receipts"], json!(["history/5"]));
+        assert_eq!(events[1]["kind"], "forage_balance");
+        assert_eq!(events[1]["cause"], format!("history/{}", events[0]["id"]));
+    }
 }
 
 /// Apply economy-owned daily stages. Stages are deliberately explicit; a
@@ -118,7 +149,8 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
         "connections" => connections::advance(world, day),
         "scout_dispatch" => scouting::dispatch(world, day),
         "scout_travel" => scouting::advance(world, day),
-        "ruin_weathering" | "roads" | "resource_renewal" | "monthly_ledgers" => {
+        "monthly_ledgers" => record_food_ledgers(world, day),
+        "ruin_weathering" | "roads" | "resource_renewal" => {
             let assigned = match stage {
                 "resident_departures" | "resident_travel" => {
                     "resident journeys and mobile survival"
@@ -129,7 +161,6 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
                 "scout_dispatch" | "scout_travel" => "regional and bandit scouting",
                 "settlement_loss" | "group_life" | "ruin_weathering" => "regional lifecycle",
                 "resource_renewal" => "finite resource renewal",
-                "monthly_ledgers" => "food and regional history ledgers",
                 _ => "economy domain",
             };
             let _ = day;
@@ -148,6 +179,86 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
         "reform_review" | "reform_campaigns" | "reform_clashes" | "reform_militia" => Ok(()),
         _ => Ok(()),
     }
+}
+
+/// Emit the source monthly food and forage balance receipts. Regional lifecycle
+/// selects each settlement in turn; this Rust stage has no inner cursor, so it
+/// applies the same operation to the captured roster in stable ID order.
+fn record_food_ledgers(world: &mut Value, day: i64) -> Result<(), String> {
+    if day.rem_euclid(30) != 0 {
+        return Ok(());
+    }
+    let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .filter(|site| crate::util::s(&site["kind"]) == "settlement")
+        .map(|site| crate::util::s(&site["id"]).to_owned())
+        .collect();
+    ids.sort();
+    let period = (day - 1).div_euclid(30);
+    for id in ids {
+        let Some(site) = crate::util::find(&world["regional_graph"]["sites"], &id).cloned() else {
+            continue;
+        };
+        let climate = food_support::harvest(
+            &site,
+            day,
+            crate::util::i(&world["regional_graph"]["seed"]),
+            &world["regional_plan"],
+        );
+        let moisture = climate["moisture"].as_f64().unwrap_or(0.5);
+        let elevation = climate["elevation"].as_f64().unwrap_or(0.5);
+        let yield_factor = (0.55 + moisture * 0.9)
+            * (1.1 - (elevation - 0.4).max(0.0) * 0.75).clamp(0.65, 1.1);
+        let food_receipt = crate::history::record(
+            world,
+            "settlement",
+            "food_balance",
+            &id,
+            json!({
+                "period":period,
+                "opening":site["ledger_opening_reserve"],
+                "harvested":site["ledger_harvested"],
+                "consumed":site["ledger_consumed"],
+                "spoiled":site["ledger_spoiled"],
+                "transferred":site["ledger_transferred"],
+                "received":site.get("ledger_received").cloned().unwrap_or(json!(0)),
+                "closing":site["food_reserve"],
+                "population":site["population"],
+                "regional_moisture":climate["moisture"],
+                "regional_elevation":climate["elevation"],
+                "agricultural_yield_factor":((yield_factor*10000.0).round()/10000.0),
+                "action_receipts":site.get("food_action_window").cloned().unwrap_or(json!([]))
+            }),
+            day,
+            &format!("regional_calendar/day/{day}"),
+            site.get("chunk").cloned().unwrap_or(json!([])),
+        );
+        if let Some(row) = world["regional_graph"]["sites"]
+            .as_array_mut()
+            .and_then(|rows| rows.iter_mut().find(|row| crate::util::s(&row["id"]) == id))
+        {
+            row["food_action_window"] = json!([]);
+        }
+        crate::history::record(
+            world,
+            "ecology",
+            "forage_balance",
+            &id,
+            json!({
+                "period":site["forage_ledger_period"],
+                "opening":site["forage_ledger_opening"],
+                "regrown":site["forage_ledger_regrown"],
+                "gathered":site["forage_ledger_gathered"],
+                "closing":site["forage_stock"],
+                "capacity":site["forage_capacity"],
+                "habitat_rate":site["forage_rate"]
+            }),
+            day,
+            &format!("history/{food_receipt}"),
+            site.get("chunk").cloned().unwrap_or(json!([])),
+        );
+    }
+    Ok(())
 }
 
 /// Return persisted economy invariants that are malformed or non-finite.
@@ -215,6 +326,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     ));
     errors.extend(knowledge::validate(society, graph));
     errors.extend(connections::validate(society, graph));
+    errors.extend(journeys::validate(society, graph));
     errors.extend(farming::validate(society, graph));
     errors.extend(commerce::validate(society, graph));
     errors

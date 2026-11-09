@@ -38,7 +38,9 @@ full campaign/militia/clash signature, equipment, workday, casualty and history
 cross-checks remain. Scout travel, observation, failure/refuge handling, and
 return when a home camp is unavailable depend on the regional scouting and
 mobile-group pipeline and are not yet ported here. Bandit food preparation uses
-finite transfers but does not reproduce every shared-work reservation proof.
+finite transfers but does not reproduce every shared-work reservation proof;
+scout dispatch can now retire only history-confirmed empty dissolved groups
+while retaining the source's 64-group headroom.
 
 The current tests cover model initialization and selected proposal behavior;
 they do not establish full conflict execution parity. Do not treat this

@@ -1,0 +1,465 @@
+//! Unanimous household departure preparation and settlement withdrawal.
+use super::{assets, integer, members, strv};
+use serde_json::{json, Value};
+
+fn pressure(site: &Value) -> String {
+    let population = integer(&site["population"], 0);
+    if population <= 0 {
+        return String::new();
+    }
+    if integer(&site["housing_capacity"], 0) < population {
+        return "insufficient housing".into();
+    }
+    if integer(&site["stress_days"], 0) >= 3 || integer(&site["condition"], 0) <= 20 {
+        return "settlement distress".into();
+    }
+    if integer(&site["forage_rate"], 0) < population
+        && integer(&site["forage_stock"], 0) + integer(&site["food_reserve"], 0) <= population * 14
+        && integer(&site["food_reserve"], 0) < population * 4
+    {
+        return "local food supply running out".into();
+    }
+    String::new()
+}
+fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
+    let (x, y) = (integer(&chunk[0], 0), integer(&chunk[1], 0));
+    let cols = integer(&plan["chunk_grid"][0], 0);
+    let rows = integer(&plan["chunk_grid"][1], 0);
+    let mut out = vec![];
+    for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
+        let (nx, ny) = (x + dx, y + dy);
+        if nx < 0 || ny < 0 || nx >= cols || ny >= rows {
+            continue;
+        }
+        if !plan["chunks"][(ny * cols + nx) as usize]["biomes"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|b| strv(b) == "ocean"))
+        {
+            out.push(json!([nx, ny]));
+        }
+    }
+    out
+}
+fn target(plan: &Value, party: &Value) -> Value {
+    let mut best = f64::NEG_INFINITY;
+    let mut result = json!([]);
+    for q in neighbors(plan, &party["chunk"]) {
+        let k = format!("{},{}", q[0], q[1]);
+        let known = &party["known"][&k];
+        if !known.is_object() {
+            continue;
+        }
+        let score = known["score"].as_f64().unwrap_or(0.0);
+        if score > best {
+            best = score;
+            result = q;
+        }
+    }
+    result
+}
+fn remember(state: &mut Value, d: Value) {
+    let id = strv(&d["id"]).to_owned();
+    if !state["decisions"].is_object() {
+        state["decisions"] = json!({});
+    }
+    if !state["decision_order"].is_array() {
+        state["decision_order"] = json!([]);
+    }
+    state["decisions"][&id] = d;
+    state["decision_order"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(id));
+    while state["decision_order"].as_array().unwrap().len() > 2048 {
+        let dropped = state["decision_order"].as_array_mut().unwrap().remove(0);
+        if let Some(k) = dropped.as_str() {
+            state["decisions"].as_object_mut().unwrap().remove(k);
+        }
+    }
+}
+fn record_decision(
+    world: &mut Value,
+    state: &mut Value,
+    graph: &mut Value,
+    decision: &Value,
+    day: i64,
+    chunk: Value,
+) {
+    std::mem::swap(&mut world["society"], state);
+    std::mem::swap(&mut world["regional_graph"], graph);
+    crate::history::record(
+        world,
+        "decision",
+        strv(&decision["chosen"]),
+        strv(&decision["group_id"]),
+        json!({"action_id":decision["id"],"decision":decision}),
+        day,
+        "household_review",
+        chunk,
+    );
+    std::mem::swap(&mut world["regional_graph"], graph);
+    std::mem::swap(&mut world["society"], state);
+}
+pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
+    if !world["society"]["frontier"].is_object() {
+        return Ok(());
+    }
+    let mut state = world["society"].take();
+    let mut graph = world["regional_graph"].take();
+    if integer(&graph["simulation_day"], -2) != day - 1
+        || integer(&state["frontier"]["labor_claims"]["day"], -1) == day
+    {
+        world["society"] = state;
+        world["regional_graph"] = graph;
+        return Ok(());
+    }
+    if integer(&state["labor"]["day"], -1) > day {
+        world["society"] = state;
+        world["regional_graph"] = graph;
+        return Ok(());
+    }
+    if integer(&state["labor"]["day"], -1) < day || !state["labor"].is_object() {
+        state["labor"] = json!({"version":1,"day":day,"claims":{},"actions":{}})
+    }
+    state["frontier"]["pending_departures"] = json!({});
+    state["frontier"]["labor_claims"] = json!({"day":day,"people":{}});
+    let mut ids: Vec<String> = state["frontier"]["parties"]
+        .as_object()
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    ids.sort();
+    for id in ids {
+        let party = state["frontier"]["parties"][&id].clone();
+        if party["status"] != "established"
+            || day - integer(&party["review_day"], integer(&party["last_day"], 0)) < 7
+        {
+            continue;
+        }
+        state["frontier"]["parties"][&id]["review_day"] = json!(day);
+        let home = strv(&party["settlement_id"]);
+        let site = graph["sites"]
+            .as_array()
+            .and_then(|a| a.iter().find(|s| strv(&s["id"]) == home))
+            .cloned()
+            .unwrap_or(Value::Null);
+        let why = pressure(&site);
+        if site.is_null() || why.is_empty() {
+            continue;
+        }
+        let roster: Vec<String> = party["household_members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| {
+                let p = &state["people"][strv(v)];
+                (p["alive"] == true && strv(&p["location"]) == home).then(|| strv(v).to_owned())
+            })
+            .collect();
+        let alive = party["household_members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| state["people"][strv(v)]["alive"] == true)
+            .count();
+        if roster.is_empty() || roster.len() != alive {
+            continue;
+        }
+        let adults: Vec<String> = roster
+            .iter()
+            .filter(|p| day - integer(&state["people"][*p]["born_day"], day) >= 16 * 365)
+            .cloned()
+            .collect();
+        if adults.is_empty() {
+            continue;
+        }
+        let target = target(&world["regional_plan"], &party);
+        let target_ok = target.as_array().is_some_and(|a| !a.is_empty());
+        let action_id = format!(
+            "{}/household-departure/{id}/day/{day}",
+            strv(&graph["world"])
+        );
+        let mut votes = vec![];
+        let mut accepted = target_ok;
+        for pid in &adults {
+            let person = state["people"][pid].clone();
+            let leave = integer(&person["weights"]["migration"], 0).max(0);
+            let stay = integer(&person["weights"]["wait"], 10).max(0);
+            let counter = integer(&person["decision_counter"], 0);
+            let draw = crate::geography::roll(
+                integer(&state["seed"], 0),
+                pid,
+                &format!("{action_id}/{counter}"),
+                (leave + stay).max(1) as usize,
+            );
+            let yes = leave > 0 && target_ok && (draw as i64) < leave;
+            state["people"][pid]["decision_counter"] = json!(counter + 1);
+            accepted &= yes;
+            votes.push(json!({"person_id":pid,"person_name":person["name"],"chosen":if yes{"leave"}else{"stay"},"weights":{"leave":leave,"stay":stay}}));
+        }
+        let actor = state["people"][&adults[0]].clone();
+        let d = json!({"id":action_id,"day":day,"action":"household_departure","accepted":accepted,"actor_id":adults[0],"actor_name":actor["name"],"group_id":id,"group_name":party["name"],"member_ids":roster,"adult_ids":adults,"rule":"unanimous adult agreement","options":{"leave":1,"stay":1},"chosen":if accepted{"leave"}else{"stay"},"reason":why,"votes":votes,"home":home,"known_target":target,"known_food":site["food_reserve"],"known_forage":site["forage_stock"],"known_forage_rate":site["forage_rate"],"known_population":site["population"],"known_housing":site["housing_capacity"],"known_condition":site["condition"]});
+        remember(&mut state, d.clone());
+        record_decision(
+            world,
+            &mut state,
+            &mut graph,
+            &d,
+            day,
+            site["chunk"].clone(),
+        );
+        if !accepted {
+            continue;
+        }
+        if !super::reserve_labor_in_state(
+            &mut state,
+            day,
+            &action_id,
+            "household_packing",
+            home,
+            &adults,
+        ) {
+            continue;
+        }
+        let owned = assets::account(&state, home, &id);
+        state["frontier"]["pending_departures"][&id] = json!({"action_id":action_id,"home":home,"members":roster,"adults":adults,"target":target,"assets":owned,"decision":d});
+        for pid in &adults {
+            state["frontier"]["labor_claims"]["people"][pid] = json!(action_id);
+        }
+    }
+    world["society"] = state;
+    world["regional_graph"] = graph;
+    Ok(())
+}
+pub fn execute(world: &mut Value, day: i64) -> Result<(), String> {
+    if !world["society"]["frontier"]["pending_departures"].is_object() {
+        return Ok(());
+    }
+    let mut ids: Vec<String> = world["society"]["frontier"]["pending_departures"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    ids.sort();
+    for id in ids {
+        let proposal = world["society"]["frontier"]["pending_departures"][&id].clone();
+        let result = commit(world, &id, &proposal, day);
+        let cause = format!("decision/{}", strv(&proposal["action_id"]));
+        let chunk = world["society"]["frontier"]["parties"][&id]["chunk"].clone();
+        let receipt = crate::history::record(
+            world,
+            "household",
+            strv(&result["outcome"]),
+            &id,
+            json!({"action_id":proposal["action_id"],"effects":result}),
+            day,
+            &cause,
+            chunk,
+        );
+        if strv(&result["outcome"]) == "departed" {
+            crate::actions::complete_action(
+                &mut world["regional_graph"],
+                strv(&proposal["action_id"]),
+                receipt,
+            );
+        }
+    }
+    world["society"]["frontier"]["pending_departures"] = json!({});
+    Ok(())
+}
+fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
+    if integer(&world["regional_graph"]["simulation_day"], -2) != day - 1 {
+        return json!({"outcome":"stale_frontier"});
+    }
+    let home = strv(&p["home"]);
+    let party = world["society"]["frontier"]["parties"][id].clone();
+    let Some(si) = world["regional_graph"]["sites"]
+        .as_array()
+        .and_then(|a| a.iter().position(|s| strv(&s["id"]) == home))
+    else {
+        return json!({"outcome":"invalid_departure"});
+    };
+    let site = world["regional_graph"]["sites"][si].clone();
+    let decision = &world["society"]["decisions"][strv(&p["action_id"])];
+    let current_roster: Vec<String> = party["household_members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| {
+            let pid = strv(v);
+            (world["society"]["people"][pid]["alive"] == true
+                && strv(&world["society"]["people"][pid]["location"]) == home)
+                .then(|| pid.to_owned())
+        })
+        .collect();
+    let proposed_roster: Vec<String> = p["members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|v| strv(v).to_owned())
+        .collect();
+    if party["status"] != "established"
+        || strv(&party["settlement_id"]) != home
+        || decision["accepted"] != true
+        || strv(&decision["id"]) != strv(&p["action_id"])
+        || integer(&decision["day"], -1) != day
+        || strv(&decision["action"]) != "household_departure"
+        || strv(&decision["home"]) != home
+        || decision["member_ids"] != p["members"]
+        || decision["adult_ids"] != p["adults"]
+        || decision["known_target"] != p["target"]
+        || current_roster != proposed_roster
+        || assets::account(&world["society"], &home, id) != p["assets"]
+    {
+        return json!({"outcome":"stale_inputs"});
+    }
+    let site_roster = members(world, &home);
+    if site_roster.len() as i64 != integer(&site["population"], 0)
+        || world["society"]["sites"].get(&home).is_none()
+    {
+        return json!({"outcome":"inconsistent_source"});
+    }
+    let adults: Vec<String> = p["adults"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|v| strv(v).to_owned())
+        .collect();
+    if integer(&world["society"]["labor"]["day"], -1) != day
+        || adults.iter().any(|pid| {
+            strv(&world["society"]["labor"]["claims"][pid]) != strv(&p["action_id"])
+                || strv(&world["society"]["frontier"]["labor_claims"]["people"][pid])
+                    != strv(&p["action_id"])
+        })
+    {
+        return json!({"outcome":"unreserved_labor"});
+    }
+    let staying: Vec<String> = site_roster
+        .iter()
+        .filter(|pid| !proposed_roster.contains(pid))
+        .cloned()
+        .collect();
+    let staying_adults = staying
+        .iter()
+        .filter(|pid| day - integer(&world["society"]["people"][*pid]["born_day"], day) >= 16 * 365)
+        .count();
+    let staying_children = staying.len() - staying_adults;
+    if staying_children > 0 && staying_adults == 0 {
+        return json!({"outcome":"dependent_care_unresolved"});
+    }
+    let meal = site["food_action_window"].as_array().and_then(|a| a.last());
+    if meal.map_or(true, |m| integer(&m["day"], -1) != day) {
+        return json!({"outcome":"subsistence_pending"});
+    }
+    let target = p["target"].clone();
+    if !neighbors(&world["regional_plan"], &site["chunk"])
+        .iter()
+        .any(|q| *q == target)
+    {
+        return json!({"outcome":"blocked_route"});
+    }
+    if crate::actions::claim_action(&mut world["regional_graph"], strv(&p["action_id"]), day)
+        .is_err()
+    {
+        return json!({"outcome":"duplicate_action"});
+    }
+    let roster: Vec<String> = p["members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|v| strv(v).to_owned())
+        .collect();
+    let stock = assets::withdraw(&mut world["society"], &home, id);
+    let remaining = integer(&site["population"], 0) - roster.len() as i64;
+    let provisions =
+        (roster.len() as i64 * 7).min((integer(&site["food_reserve"], 0) - remaining * 4).max(0));
+    let width = world["regional_plan"]["climate"]["width_km"]
+        .as_f64()
+        .unwrap_or(256.0);
+    let cols = integer(&world["regional_plan"]["chunk_grid"][0], 1).max(1) as f64;
+    let travel_days = (width / cols / 25.0).ceil().max(1.0) as i64;
+    world["regional_graph"]["sites"][si]["food_reserve"] =
+        json!(integer(&site["food_reserve"], 0) - provisions);
+    world["regional_graph"]["sites"][si]["ledger_transferred"] =
+        json!(integer(&site["ledger_transferred"], 0) + provisions);
+    world["regional_graph"]["sites"][si]["population"] = json!(remaining);
+    for pid in &roster {
+        world["society"]["people"][pid]["location"] = json!(id);
+    }
+    {
+        let r = &mut world["society"]["frontier"]["parties"][id];
+        if !r["journey_history"].is_array() {
+            r["journey_history"] = json!([]);
+        }
+        r["journey_history"].as_array_mut().unwrap().push(json!({"home":home,"departed_day":day,"project":party["project"],"members":roster,"action_id":p["action_id"]}));
+        r["journey"] = json!(integer(&party["journey"], 0) + 1);
+        r["food"] = json!(integer(&party["food"], 0) + provisions);
+        r["timber"] = json!(integer(&party["timber"], 0) + integer(&stock["timber"], 0));
+        r["tools"] = json!({"axe":stock["axe"]});
+        r["tool_uses"] = stock["tool_uses"].clone();
+        for (f, v) in [
+            ("received_food", provisions),
+            ("received_timber", integer(&stock["timber"], 0)),
+            ("received_axe", integer(&stock["axe"], 0)),
+            ("received_tool_uses", integer(&stock["tool_uses"], 0)),
+        ] {
+            r["ledger"][f] = json!(integer(&party["ledger"][f], 0) + v);
+        }
+        r["ledger"]["labor"] = json!(
+            integer(&party["ledger"]["labor"], 0)
+                + p["adults"].as_array().map_or(0, |a| a.len() as i64)
+        );
+        r["project"] = json!({"reserved_timber":0,"labor":0,"completed":false});
+        r["status"] = json!("searching");
+        r["last_day"] = json!(day);
+        r["review_day"] = json!(day);
+        r["camp_day"] = json!(-1);
+        r["chunk"] = site["chunk"].clone();
+        r["avoid_chunk"] = site["chunk"].clone();
+        r["avoid_until"] = json!(day + 14);
+        r["fatigue"] = json!(1);
+        let meal = site["food_action_window"].as_array().and_then(|a| a.last());
+        r["hunger"] = json!(if meal
+            .is_some_and(|m| integer(&m["food_consumed"], 0) < integer(&m["population"], 0))
+        {
+            1
+        } else {
+            0
+        });
+        r["travel"] = json!({"target":target,"remaining_days":travel_days});
+    }
+    if !world["regional_graph"]["sites"][si]["occupancy_history"].is_array() {
+        world["regional_graph"]["sites"][si]["occupancy_history"] = json!([]);
+    }
+    world["regional_graph"]["sites"][si]["occupancy_history"].as_array_mut().unwrap().push(json!({"day":day,"kind":"household_departure","household_id":id,"members":roster,"action_id":p["action_id"]}));
+    json!({"outcome":"departed","source":home,"source_name":site["name"],"people":roster,"food":provisions,"assets":stock,"target":target,"travel_days":travel_days,"source_population":remaining})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn migration_pressure_uses_actual_housing_stress_condition_and_food_buffer() {
+        let mut site = json!({"population":8,"housing_capacity":8,"stress_days":0,"condition":75,"forage_rate":8,"forage_stock":200,"food_reserve":50});
+        assert_eq!(pressure(&site), "");
+        site["housing_capacity"] = json!(7);
+        assert_eq!(pressure(&site), "insufficient housing");
+        site["housing_capacity"] = json!(8);
+        site["stress_days"] = json!(3);
+        assert_eq!(pressure(&site), "settlement distress");
+        site["stress_days"] = json!(0);
+        site["condition"] = json!(20);
+        assert_eq!(pressure(&site), "settlement distress");
+        site["condition"] = json!(75);
+        site["forage_rate"] = json!(7);
+        site["forage_stock"] = json!(0);
+        site["food_reserve"] = json!(31);
+        assert_eq!(pressure(&site), "local food supply running out");
+    }
+    #[test]
+    fn household_migration_destinations_are_adjacent_non_ocean_chunks() {
+        let plan = json!({"chunk_grid":[3,1],"chunks":[{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["ocean"]}]});
+        assert_eq!(neighbors(&plan, &json!([0, 0])), vec![json!([1, 0])]);
+        assert_eq!(neighbors(&plan, &json!([1, 0])), vec![json!([0, 0])]);
+    }
+}
