@@ -615,3 +615,97 @@ fn culture_generation_freezes_authored_data_and_rejects_invalid_or_retroactive_o
         .success());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn magic_generation_is_optional_independent_and_freezes_file_rules_without_import_rerolls() {
+    let dir = directory();
+    let output = dir.join("world.json");
+    let custom = dir.join("custom.json");
+    let catalog = dir.join("magic.json");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let base = [
+        "generate",
+        "--seed=42",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--biome=forest",
+        "--settler-parties=1",
+        "--output",
+        output.to_str().unwrap(),
+    ];
+    assert!(run(&base).status.success());
+    let before = fs::read(&output).unwrap();
+    let old: serde_json::Value = serde_json::from_slice(&before).unwrap();
+    assert!(old["society"].get("magic").is_none());
+    for extra in [
+        vec!["--magic=unknown"],
+        vec!["--magic=false"],
+        vec!["--magic=low_magic", "--magic-rules=unused"],
+        vec!["--magic-rules=missing.json"],
+    ] {
+        let mut args = base.to_vec();
+        args.extend(extra);
+        assert!(!run(&args).status.success());
+        assert_eq!(fs::read(&output).unwrap(), before);
+    }
+    let mut rules = teros_simulation::residents::magic::builtin();
+    rules["id"] = serde_json::json!("authored_magic_v1");
+    rules["mutation_bps"] = serde_json::json!(10001);
+    fs::write(&catalog, rules.to_string()).unwrap();
+    let mut args = base.to_vec();
+    args.extend(["--magic-rules", catalog.to_str().unwrap()]);
+    assert!(!run(&args).status.success());
+    assert_eq!(fs::read(&output).unwrap(), before);
+    rules["mutation_bps"] = serde_json::json!(100);
+    fs::write(&catalog, rules.to_string()).unwrap();
+    args[8] = custom.to_str().unwrap();
+    let result = run(&args);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let world: serde_json::Value = serde_json::from_slice(&fs::read(&custom).unwrap()).unwrap();
+    assert_eq!(
+        world["society"]["magic"]["rules"]["id"],
+        "authored_magic_v1"
+    );
+    assert!(world["society"]["politics"].get("learning").is_none());
+    fs::remove_file(&catalog).unwrap();
+    assert!(run(&["validate", "--input", custom.to_str().unwrap()])
+        .status
+        .success());
+    let source = fs::read(&custom).unwrap();
+    let rejected = dir.join("rejected.json");
+    assert!(!run(&[
+        "advance",
+        "--input",
+        custom.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--magic=low_magic"
+    ])
+    .status
+    .success());
+    assert_eq!(fs::read(&custom).unwrap(), source);
+    assert!(!rejected.exists());
+    let mut args = base.to_vec();
+    args.push("--magic=low_magic");
+    let result = run(&args);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(run(&["validate", "--input", output.to_str().unwrap()])
+        .status
+        .success());
+    fs::remove_dir_all(dir).unwrap();
+}

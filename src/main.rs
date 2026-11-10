@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "generate" => generate(&opts),
@@ -204,11 +204,13 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "enable-upbringing",
             "cultures",
             "culture-definitions",
+            "magic",
+            "magic-rules",
         ],
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" {
+        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" || k == "magic" || k == "magic-rules" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
@@ -241,6 +243,18 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     if let Some(definitions) = &culture_definitions {
         if values_model != "learned_v2" { return Err("Opening cultures require --values-model=learned_v2".into()); }
         let bad = teros_simulation::residents::cultures::definition_errors(definitions);
+        if !bad.is_empty() { return Err(bad.join("; ")); }
+    }
+    if opts.contains_key("magic") && opts.contains_key("magic-rules") { return Err("Choose either --magic or --magic-rules".into()); }
+    let magic_rules = if let Some(profile) = opts.get("magic") {
+        if profile != "low_magic" { return Err("Choose --magic=low_magic, or supply --magic-rules=FILE".into()); }
+        Some(teros_simulation::residents::magic::builtin())
+    } else if let Some(path) = opts.get("magic-rules") {
+        let raw = fs::read_to_string(path).map_err(|e| format!("Cannot read magic rules: {e}"))?;
+        Some(serde_json::from_str::<Value>(&raw).map_err(|e| format!("Invalid magic rule JSON: {e}"))?)
+    } else { None };
+    if let Some(rules) = &magic_rules {
+        let bad = teros_simulation::residents::magic::rule_errors(rules);
         if !bad.is_empty() { return Err(bad.join("; ")); }
     }
     let mut world = geography::generate(&Value::Object(settings))?;
@@ -280,6 +294,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     if let Some(definitions) = culture_definitions {
         teros_simulation::residents::cultures::initialize(&mut world, &definitions)?;
     }
+    if let Some(rules) = magic_rules { teros_simulation::residents::magic::initialize(&mut world, &rules)?; }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {

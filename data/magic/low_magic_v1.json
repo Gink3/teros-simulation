@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "low_magic_v1",
+  "founder_bands": [
+    {"id": "ungifted", "weight_bps": 8800, "minimum": 0, "maximum": 0},
+    {"id": "minor", "weight_bps": 800, "minimum": 1, "maximum": 35},
+    {"id": "substantial", "weight_bps": 350, "minimum": 36, "maximum": 70},
+    {"id": "exceptional", "weight_bps": 50, "minimum": 71, "maximum": 100}
+  ],
+  "inherited_gift_bps": [1200, 2200, 3700],
+  "parent_blend_bps": 7000,
+  "variation": 10,
+  "mutation_bps": 100,
+  "affinity_min_bps": 5000,
+  "affinity_max_bps": 15000,
+  "schools": ["ember", "tide", "gale", "stone", "verdance", "vital", "veil", "aether"]
+}

@@ -70,7 +70,9 @@ Optional [importance-weighted political evaluation](docs/ValueSalience.md) uses
 [upbringing](docs/Upbringing.md) starts new children without mature political
 positions and retains actual first-exposure receipts (`--enable-upbringing`). [Declared cultural backgrounds](docs/CulturalBackgrounds.md) add nineteen-axis
 adult variation with `--cultures=frontier_v1` or an authored definition file.
-Dynamic cultures, fantasy peoples and magic remain future work.
+Optional [latent magic](docs/LatentMagic.md) adds innate potential and parent-backed
+inheritance with `--magic=low_magic`; it grants no spells or casting energy.
+Dynamic cultures, fantasy peoples and active magic remain future work.
 
 ## Ownership and verification
 

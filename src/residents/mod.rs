@@ -16,6 +16,7 @@ pub mod social_learning;
 pub mod value_salience;
 pub mod upbringing;
 pub mod cultures;
+pub mod magic;
 pub mod reproduction;
 pub mod ruins;
 pub mod survival;
@@ -1467,6 +1468,10 @@ pub fn food_labor_error(world: &Value, proposal: &Value) -> String {
 /// Execute a resident-owned stage. Stage implementations are filled in by the parity port.
 /// Bind an intentional world proposal to named consent and labor before its effect is committed.
 pub fn begin(world: &mut Value, proposal: &Value) -> Result<(), String> {
+    if magic::enabled(&world["society"]) && ["settlement_birth","group_growth_birth"].contains(&strv(&proposal["kind"])) {
+        return Err("Latent magic requires parent-backed reproduction; aggregate births are unsupported".into());
+    }
+
     let id = strv(&proposal["action_id"]);
     let kind = strv(&proposal["kind"]);
     let day = integer(&proposal["day"], 0);
@@ -1559,6 +1564,10 @@ pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<(), 
     }
     let p = world["society"]["pending"][action_id].clone();
     let kind = strv(&p["kind"]).to_owned();
+    if magic::enabled(&world["society"]) && ["settlement_birth","group_growth_birth"].contains(&kind.as_str()) {
+        return Err("Latent magic requires parent-backed reproduction; aggregate births are unsupported".into());
+    }
+
     let day = integer(&p["day"], 0);
     let location = if kind == "displacement_departure" {
         strv(&p["source"]).to_owned()
@@ -1879,6 +1888,8 @@ pub fn validate(world: &Value) -> Vec<String> {
     ));
     errors.extend(learned_values::world_errors(world));
     errors.extend(upbringing::world_errors(world));
+    errors.extend(magic::errors(state,integer(&world["regional_graph"]["simulation_day"],0)));
+    errors.extend(magic::world_errors(world));
     if let Some(sites) = world["regional_graph"]["sites"].as_array() {
         for row in sites {
             let id = strv(&row["id"]);

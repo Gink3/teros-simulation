@@ -550,6 +550,7 @@ fn deliver(world: &mut Value, mother_id: &str, day: i64) -> Result<(), String> {
         politics::new_person(&mut world["society"], &id, day);
         world["society"]["people"][&id]["caregiver_ids"] = json!([mother_id, father]);
         world["society"]["people"][&id]["parent_ids"] = json!([mother_id, father]);
+        super::magic::newborn(&mut world["society"], &id, day)?;
         if let Some(owner) = world["society"]["people"][mother_id]["household_id"]
             .as_str()
             .filter(|x| !x.is_empty())
@@ -580,11 +581,19 @@ fn deliver(world: &mut Value, mother_id: &str, day: i64) -> Result<(), String> {
             site["population"] = json!(integer(&site["population"], 0) + 1)
         }
         babies.push(json!({"id":id,"name":world["society"]["people"][&id]["name"],"sex":world["society"]["people"][&id]["sex"],"parent_ids":[mother_id,father],"genes":world["society"]["people"][&id]["genes"],"inheritance":world["society"]["people"][&id]["inheritance"]}));
+        if super::magic::enabled(&world["society"]) {
+            babies.last_mut().unwrap()["magic"] = world["society"]["people"][&id]["magic"].clone();
+        }
     }
     world["society"]["people"][mother_id]["reproductive"]["last_birth_day"] = json!(day);
     world["society"]["people"][mother_id]["reproductive"]["supported_days"] = json!(0);
     world["society"]["people"][mother_id]["reproductive"]["pregnancy"] = json!({});
-    crate::history::record(
+    let magical_babies: Vec<String> = if super::magic::enabled(&world["society"]) {
+        babies.iter().map(|p| strv(&p["id"]).to_owned()).collect()
+    } else {
+        vec![]
+    };
+    let receipt = crate::history::record(
         world,
         "population",
         "birth",
@@ -594,6 +603,7 @@ fn deliver(world: &mut Value, mother_id: &str, day: i64) -> Result<(), String> {
         &format!("history/{}", integer(&preg["receipt"], 0)),
         json!([]),
     );
+    super::magic::bind_birth(&mut world["society"], &magical_babies, receipt)?;
     Ok(())
 }
 pub fn inherit(
