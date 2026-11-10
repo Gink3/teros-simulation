@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "id": "frontier_v1",
+  "axes": [
+    "authority",
+    "participation",
+    "heredity",
+    "redistribution",
+    "communal_ownership",
+    "local_autonomy",
+    "knowledge",
+    "wealth",
+    "force",
+    "peace",
+    "kinship",
+    "tradition",
+    "craftsmanship",
+    "stewardship",
+    "solidarity",
+    "personal_liberty",
+    "outsider_openness",
+    "ancestry_equal_rights",
+    "arcane_openness"
+  ],
+  "blend": {
+    "household": 4500,
+    "origin": 4000,
+    "individual": 1500
+  },
+  "defaults": {
+    "position": {
+      "center": 5000,
+      "spread": 3500,
+      "uniform_bps": 2000
+    },
+    "importance": {
+      "center": 6000,
+      "spread": 3000,
+      "uniform_bps": 2000
+    },
+    "conviction": {
+      "center": 4500,
+      "spread": 3500,
+      "uniform_bps": 2000
+    }
+  },
+  "profiles": {
+    "river_league": {
+      "name": "River leagues",
+      "weight": 1,
+      "position": {
+        "wealth": 8000,
+        "outsider_openness": 7500,
+        "personal_liberty": 7000,
+        "knowledge": 6000,
+        "craftsmanship": 6500,
+        "peace": 6500,
+        "participation": 7000,
+        "heredity": 2500
+      },
+      "importance": {
+        "wealth": 8500,
+        "outsider_openness": 7500
+      },
+      "conviction": {}
+    },
+    "woodland_commons": {
+      "name": "Woodland commons",
+      "weight": 1,
+      "position": {
+        "stewardship": 8500,
+        "solidarity": 8000,
+        "communal_ownership": 7000,
+        "redistribution": 7500,
+        "local_autonomy": 8500,
+        "kinship": 6000,
+        "force": 2500,
+        "peace": 8000,
+        "participation": 8500,
+        "heredity": 2000
+      },
+      "importance": {
+        "stewardship": 9000,
+        "solidarity": 8000
+      },
+      "conviction": {}
+    },
+    "hearth_clans": {
+      "name": "Hearth clans",
+      "weight": 1,
+      "position": {
+        "kinship": 9000,
+        "tradition": 8500,
+        "craftsmanship": 8000,
+        "heredity": 7500,
+        "authority": 6500,
+        "outsider_openness": 3500,
+        "local_autonomy": 7500
+      },
+      "importance": {
+        "kinship": 9000,
+        "tradition": 8000,
+        "craftsmanship": 8500
+      },
+      "conviction": {}
+    },
+    "archive_circles": {
+      "name": "Archive circles",
+      "weight": 1,
+      "position": {
+        "knowledge": 9000,
+        "peace": 8500,
+        "arcane_openness": 8000,
+        "personal_liberty": 7500,
+        "participation": 8500,
+        "redistribution": 5500,
+        "craftsmanship": 6500,
+        "tradition": 3000,
+        "heredity": 1500
+      },
+      "importance": {
+        "knowledge": 9000,
+        "peace": 8000
+      },
+      "conviction": {}
+    }
+  }
+}

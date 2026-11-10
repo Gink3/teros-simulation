@@ -37,7 +37,8 @@ source-backed continuation remain unchanged.
 
 New generation additionally declares starting minors (under 16 years) to have no
 known ideological positions. Starting adults retain their explicit six-axis
-backgrounds. This is a new-world initial condition, not a fabricated lesson history.
+backgrounds, or optional [declared cultures](CulturalBackgrounds.md) supply varied
+nineteen-axis adult backgrounds. This is a new-world initial condition, not a fabricated lesson history.
 The opening declaration is permitted only at day zero without historical events;
 it cannot erase an earlier review. New-world execution still creates two adults
 and two children per ordinary four-person founding family.
@@ -127,6 +128,6 @@ performance benchmark or long-run demographic acceptance.
 Informal conversations retain their existing brief-social-action accounting; they
 are not a second economic/research workday. Paid schooling, apprenticeships and
 formal teaching still need actual teacher-time budgets and institutional jobs.
-There is no automatic race/culture prior, literacy/language system, magical study,
+This policy assigns no race/culture prior, literacy/language system, magical study,
 new school building or fully modeled childhood here. Broader culture generation,
 practical education, additional political evidence and magic remain unfinished.

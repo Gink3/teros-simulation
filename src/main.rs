@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "generate" => generate(&opts),
@@ -202,11 +202,13 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "enable-social-learning",
             "enable-value-salience",
             "enable-upbringing",
+            "cultures",
+            "culture-definitions",
         ],
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" {
+        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
@@ -227,6 +229,19 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     }
     if let Some(value) = opts.get("enable-upbringing") {
         if value != "true" || values_model != "learned_v2" { return Err("Upbringing requires --values-model=learned_v2 and --enable-upbringing[=true]".into()); }
+    }
+    if opts.contains_key("cultures") && opts.contains_key("culture-definitions") { return Err("Choose either --cultures or --culture-definitions".into()); }
+    let culture_definitions = if let Some(name) = opts.get("cultures") {
+        if name != "frontier_v1" { return Err("Choose --cultures=frontier_v1, or supply --culture-definitions=FILE".into()); }
+        Some(teros_simulation::residents::cultures::builtin())
+    } else if let Some(path) = opts.get("culture-definitions") {
+        let raw = fs::read_to_string(path).map_err(|e| format!("Cannot read culture definitions: {e}"))?;
+        Some(serde_json::from_str::<Value>(&raw).map_err(|e| format!("Invalid culture definition JSON: {e}"))?)
+    } else { None };
+    if let Some(definitions) = &culture_definitions {
+        if values_model != "learned_v2" { return Err("Opening cultures require --values-model=learned_v2".into()); }
+        let bad = teros_simulation::residents::cultures::definition_errors(definitions);
+        if !bad.is_empty() { return Err(bad.join("; ")); }
     }
     let mut world = geography::generate(&Value::Object(settings))?;
     let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
@@ -258,9 +273,12 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     if opts.contains_key("enable-value-salience") {
         teros_simulation::residents::value_salience::enable(&mut world)?;
     }
-    if opts.contains_key("enable-upbringing") {
+    if opts.contains_key("enable-upbringing") || culture_definitions.is_some() {
         teros_simulation::residents::upbringing::enable(&mut world)?;
         teros_simulation::residents::upbringing::initialize_opening_children(&mut world)?;
+    }
+    if let Some(definitions) = culture_definitions {
+        teros_simulation::residents::cultures::initialize(&mut world, &definitions)?;
     }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);

@@ -442,10 +442,7 @@ fn check_value_extension_cli(field: &str, flag: &str) {
     );
     assert_eq!(fs::read(&opening).unwrap(), before);
     let world: serde_json::Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
-    assert_eq!(
-        world["society"]["politics"][field]["version"],
-        1
-    );
+    assert_eq!(world["society"]["politics"][field]["version"], 1);
     assert!(run(&["validate", "--input", output.to_str().unwrap()])
         .status
         .success());
@@ -510,4 +507,111 @@ fn value_salience_cli_requires_explicit_values_and_preserves_input_on_upgrade_er
 #[test]
 fn upbringing_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
     check_value_extension_cli("upbringing", "--enable-upbringing");
+}
+
+#[test]
+fn culture_generation_freezes_authored_data_and_rejects_invalid_or_retroactive_options() {
+    let dir = directory();
+    let output = dir.join("world.json");
+    let custom = dir.join("custom.json");
+    let catalog = dir.join("catalog.json");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let base = [
+        "generate",
+        "--seed=42",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--biome=forest",
+        "--settler-parties=1",
+        "--output",
+        output.to_str().unwrap(),
+    ];
+    assert!(run(&base).status.success());
+    let original = fs::read(&output).unwrap();
+    for extra in [
+        vec!["--cultures=unknown"],
+        vec!["--cultures=frontier_v1"],
+        vec![
+            "--values-model=learned_v2",
+            "--cultures=frontier_v1",
+            "--culture-definitions=unused",
+        ],
+        vec![
+            "--values-model=learned_v2",
+            "--culture-definitions=missing.json",
+        ],
+    ] {
+        let mut args = base.to_vec();
+        args.extend(extra);
+        assert!(!run(&args).status.success());
+        assert_eq!(fs::read(&output).unwrap(), original);
+    }
+    let mut definitions = teros_simulation::residents::cultures::builtin();
+    definitions["id"] = serde_json::json!("authored_v1");
+    definitions["defaults"]["position"]["center"] = serde_json::json!(10001);
+    fs::write(&catalog, definitions.to_string()).unwrap();
+    let mut args = base.to_vec();
+    args.extend([
+        "--values-model=learned_v2",
+        "--culture-definitions",
+        catalog.to_str().unwrap(),
+    ]);
+    assert!(!run(&args).status.success());
+    assert_eq!(fs::read(&output).unwrap(), original);
+    definitions["defaults"]["position"]["center"] = serde_json::json!(6000);
+    fs::write(&catalog, definitions.to_string()).unwrap();
+    args[8] = custom.to_str().unwrap();
+    let generated = run(&args);
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let world: serde_json::Value = serde_json::from_slice(&fs::read(&custom).unwrap()).unwrap();
+    assert_eq!(
+        world["society"]["politics"]["cultures"]["definitions"]["id"],
+        "authored_v1"
+    );
+    assert_eq!(world["society"]["politics"]["upbringing"]["version"], 1);
+    assert_eq!(
+        world["society"]["politics"]["social_learning"]["version"],
+        1
+    );
+    fs::remove_file(&catalog).unwrap();
+    assert!(run(&["validate", "--input", custom.to_str().unwrap()])
+        .status
+        .success());
+    let before = fs::read(&custom).unwrap();
+    let rejected = dir.join("rejected.json");
+    assert!(!run(&[
+        "advance",
+        "--input",
+        custom.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--cultures=frontier_v1"
+    ])
+    .status
+    .success());
+    assert!(!rejected.exists());
+    assert_eq!(fs::read(&custom).unwrap(), before);
+    let mut args = base.to_vec();
+    args.extend(["--values-model=learned_v2", "--cultures=frontier_v1"]);
+    let generated = run(&args);
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    assert!(run(&["validate", "--input", output.to_str().unwrap()])
+        .status
+        .success());
+    fs::remove_dir_all(dir).unwrap();
 }

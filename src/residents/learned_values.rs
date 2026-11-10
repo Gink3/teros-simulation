@@ -385,6 +385,7 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
         errors.extend(super::social_learning::errors(state, day));
         errors.extend(super::value_salience::errors(state, day));
         errors.extend(super::upbringing::errors(state, day));
+        errors.extend(super::cultures::errors(state, day));
         return errors;
     }
     let result = (|| -> Result<()> {
@@ -534,6 +535,7 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
     errors.extend(super::social_learning::errors(state, day));
     errors.extend(super::value_salience::errors(state, day));
     errors.extend(super::upbringing::errors(state, day));
+    errors.extend(super::cultures::errors(state, day));
     errors
 }
 

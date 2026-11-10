@@ -2,8 +2,9 @@
 
 Rust card **419**, extending the unfinished political-preference work on **371**.
 This is the first execution component of the optional learned-values design in
-Teros's `docs/FantasySimulation.md`. The core does not implement cultures, ancestry, structured
-childhood education, persuasion, magical ability or research. The optional
+Teros's `docs/FantasySimulation.md`. Full culture lifecycles, ancestry, structured childhood education, persuasion,
+magical ability and research remain unfinished. Optional
+[declared adult backgrounds](CulturalBackgrounds.md) supply initial cultural values. The optional
 [social-learning extension](SocialLearning.md) now supplies actual local
 caregiver/acquaintance exposure on top of it.
 
@@ -55,7 +56,9 @@ last review day, axes and the latest retained review. Every known axis records:
 
 Conversion uses the six existing effective political positions, importance 5,000
 and conviction 5,000 as declared current settings. The other 13 axes are **unknown**,
-not neutral zeroes. `residents::learned_values::values` exposes all 19 IDs with null
+not neutral zeroes. Optional [new-world cultural backgrounds](CulturalBackgrounds.md)
+now supply explicitly declared adult values across all nineteen subjects; this
+conversion itself continues to preserve unknown backgrounds. `residents::learned_values::values` exposes all 19 IDs with null
 for unknown positions. Their future initialization requires explicit upbringing or
 other evidenced learning, rather than inference from a profile name.
 

@@ -68,8 +68,9 @@ voluntary caregiver/acquaintance conversations with `--enable-social-learning`.
 Optional [importance-weighted political evaluation](docs/ValueSalience.md) uses
 `--enable-value-salience` on learned worlds. Optional
 [upbringing](docs/Upbringing.md) starts new children without mature political
-positions and retains actual first-exposure receipts (`--enable-upbringing`). Full culture generation, fantasy peoples
-and magic remain future work.
+positions and retains actual first-exposure receipts (`--enable-upbringing`). [Declared cultural backgrounds](docs/CulturalBackgrounds.md) add nineteen-axis
+adult variation with `--cultures=frontier_v1` or an authored definition file.
+Dynamic cultures, fantasy peoples and magic remain future work.
 
 ## Ownership and verification
 
