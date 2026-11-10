@@ -38,7 +38,9 @@ def main() -> None:
     with gzip.open(args.fixture, "rt", encoding="utf-8") as stream:
         previous = json.load(stream)
     before = previous["before"]
-    with tempfile.TemporaryDirectory(prefix="teros-economy-year-") as temporary:
+    scratch = Path(__file__).resolve().parents[1] / "build"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="economy-year-", dir=scratch) as temporary:
         temp = Path(temporary)
         input_path = temp / "opening.json"
         output_path = temp / "source-after.json"

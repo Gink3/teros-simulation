@@ -9,6 +9,7 @@ import argparse
 import gzip
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -16,7 +17,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2] / "teros")
     parser.add_argument(
-        "--input", type=Path, default=Path("/home/gink/proj/teros/build/campaign-autonomous-day90.json")
+        "--input", type=Path, help="Optional opening export; defaults to the checked fixture’s embedded opening"
     )
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument(
@@ -29,26 +30,26 @@ def main() -> None:
     args = parser.parse_args()
 
     source = args.source.resolve()
-    input_path = args.input.resolve()
     godot = (args.godot or source / ".tools/godot").resolve()
-    output_path = source / "build/campaign-autonomous-day120-source-current.json"
-    if not source.is_dir() or not input_path.is_file() or not godot.is_file():
-        parser.error("source project, day90 input, or headless Godot executable is missing")
-    command = [
-        str(godot),
-        "--headless",
-        "--path",
-        str(source),
-        "--script",
-        "res://tools/advance_setting_world.gd",
-        "--",
-        f"--input={input_path}",
-        f"--days={args.days}",
-        f"--output={output_path}",
-    ]
-    subprocess.run(command, check=True)
-    before = json.loads(input_path.read_text())
-    after = json.loads(output_path.read_text())
+    if not source.is_dir() or not godot.is_file() or args.days < 1:
+        parser.error("source project, headless Godot executable and positive duration are required")
+    if args.input:
+        before = json.loads(args.input.read_text(encoding="utf-8"))
+    else:
+        with gzip.open(args.fixture, "rt", encoding="utf-8") as fixture:
+            before = json.load(fixture)["before"]
+    scratch = Path(__file__).resolve().parents[1] / "build"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="campaign-reference-", dir=scratch) as temporary:
+        directory = Path(temporary)
+        input_path = directory / "opening.json"
+        output_path = directory / "source-after.json"
+        input_path.write_text(json.dumps(before), encoding="utf-8")
+        command = [str(godot), "--headless", "--path", str(source), "--script",
+                   "res://tools/advance_setting_world.gd", "--", f"--input={input_path}",
+                   f"--days={args.days}", f"--output={output_path}"]
+        subprocess.run(command, check=True)
+        after = json.loads(output_path.read_text(encoding="utf-8"))
     payload = json.dumps(
         {"days": args.days, "before": before, "after": after},
         separators=(",", ":"),
