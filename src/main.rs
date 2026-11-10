@@ -2,7 +2,7 @@ use serde_json::{json, Map, Value};
 use std::{
     collections::BTreeMap,
     env, fs,
-    io::Write,
+    io::{BufWriter, Write},
     path::{Path, PathBuf},
     time::Instant,
 };
@@ -103,8 +103,12 @@ fn save(value: &Value, destination: &str) -> Result<()> {
         .open(&temporary)
         .map_err(|e| e.to_string())?;
     let result = (|| {
-        serde_json::to_writer(&mut file, value).map_err(|e| e.to_string())?;
-        file.write_all(b"\n").map_err(|e| e.to_string())?;
+        {
+            let mut buffered = BufWriter::with_capacity(256 * 1024, &mut file);
+            serde_json::to_writer(&mut buffered, value).map_err(|e| e.to_string())?;
+            buffered.write_all(b"\n").map_err(|e| e.to_string())?;
+            buffered.flush().map_err(|e| e.to_string())?;
+        }
         file.sync_all().map_err(|e| e.to_string())?;
         fs::rename(&temporary, &destination).map_err(|e| e.to_string())
     })();
