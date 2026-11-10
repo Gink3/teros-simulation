@@ -4,13 +4,13 @@ Source modules assigned: `resident_militia.gd`, `resident_militia_day.gd`,
 `resident_campaigns.gd`, `resident_campaign_day.gd`, `resident_clashes.gd`,
 `resident_clash_day.gd`, `bandit_plans.gd`, and `bandit_scouting.gd`.
 
-## Implemented so far
+## Implemented execution
 
 - JSON persistence initialization for militia, campaigns, clashes, bandit plans,
   and scouting state, without inventing earlier records.
 - Registry, identity, date, cursor and first-order reference validation;
   a real resolved day-53 Godot clash export is checked by
-  \`tests/conflict_reference.rs\`.
+  `tests/conflict_reference.rs`.
 - Source fallback-choice rules for campaign, militia, and clash decisions;
   militia held-lease permits, held-record lookup, total axe accounting, and the
   seven-day lease constant.
@@ -56,5 +56,5 @@ failure, and JSON round trips for campaign, clash and militia work cursors.
 The full source-backed campaign day90→120 continuation compares world state and
 history, including militia duty, campaign actions and report delivery. These
 fixtures still do not establish exhaustive campaign, militia or clash
-action-stage parity or every saved mid-job outcome; keep acceptance open until
-those cases are expanded.
+action-stage parity or every saved mid-job outcome. These remain limits of the
+verification matrix after standalone adoption.

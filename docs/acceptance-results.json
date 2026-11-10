@@ -1,0 +1,133 @@
+{
+  "kind": "teros_standalone_rust_adoption",
+  "build": {
+    "kind": "teros_release_build",
+    "revision": "d885c82b6cc8e3f21b045689c762ec4812255ecb",
+    "core_source_sha256": "af45e18b55e13805b71f8d7fd7f67d0dfb5e8475a2be4c29bc49b9190b799a4e",
+    "source_unchanged": true,
+    "elapsed_seconds": 252.42453300696798,
+    "exit_code": 0,
+    "rustc": "rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)",
+    "binary_sha256": "082d1a2389868e4a868034743f9f53dabfa0fa801b9860f9b842e33fe938a623"
+  },
+  "source_inventory_sha256": "790889663387f8b0693517e06cdede0cca54063b0ef8501b9b63ee595c1bc878",
+  "source_files_unchanged": 62,
+  "workbench_commit": "a86d6378",
+  "validation": {
+    "rust_command": "cargo test --all-targets",
+    "cases": 142,
+    "nonempty_targets": 25,
+    "summed_test_seconds": 57.36,
+    "python_cases": {
+      "backend": 5,
+      "workbench": 43,
+      "live": 3,
+      "comparison_integrity": 3
+    }
+  },
+  "timing_scope": "Fresh child processes, input validation, advancement, final validation, serialization, atomic write and shutdown; compiler time excluded. Local measurements include system load.",
+  "scenarios": [
+    {
+      "name": "month16",
+      "opening_residents": 16,
+      "days": 30,
+      "trials": 3,
+      "reference": {
+        "total_seconds_median": 5.191560142091475,
+        "simulate_seconds_median": 0.452423,
+        "peak_rss_mib_max": 663.796875
+      },
+      "rust": {
+        "total_seconds_median": 0.1425707929302007,
+        "simulate_seconds_median": 0.106834941,
+        "peak_rss_mib_max": 16.0703125
+      },
+      "all_core_fields_match": true
+    },
+    {
+      "name": "month100",
+      "opening_residents": 100,
+      "days": 30,
+      "trials": 1,
+      "reference": {
+        "total_seconds_median": 11.55655821505934,
+        "simulate_seconds_median": 1.640484,
+        "peak_rss_mib_max": 835.4296875
+      },
+      "rust": {
+        "total_seconds_median": 3.541380616952665,
+        "simulate_seconds_median": 1.503727957,
+        "peak_rss_mib_max": 263.82421875
+      },
+      "all_core_fields_match": true
+    },
+    {
+      "name": "year16",
+      "opening_residents": 16,
+      "days": 365,
+      "trials": 1,
+      "reference": {
+        "total_seconds_median": 15.684242271934636,
+        "simulate_seconds_median": 9.874011,
+        "peak_rss_mib_max": 705.9296875
+      },
+      "rust": {
+        "total_seconds_median": 3.5036642469931394,
+        "simulate_seconds_median": 3.303419173,
+        "peak_rss_mib_max": 70.6796875
+      },
+      "all_core_fields_match": true
+    },
+    {
+      "name": "day1000",
+      "opening_residents": 1000,
+      "days": 1,
+      "trials": 1,
+      "reference": {
+        "total_seconds_median": 11.344998962944373,
+        "simulate_seconds_median": 0.966232,
+        "peak_rss_mib_max": 867.28515625
+      },
+      "rust": {
+        "total_seconds_median": 1.9769063929561526,
+        "simulate_seconds_median": 0.078657303,
+        "peak_rss_mib_max": 268.80859375
+      },
+      "all_core_fields_match": true
+    },
+    {
+      "name": "day10000",
+      "opening_residents": 10000,
+      "days": 1,
+      "trials": 1,
+      "rust": {
+        "total_seconds_median": 3.994937113020569,
+        "simulate_seconds_median": 0.882333954,
+        "peak_rss_mib_max": 555.70703125
+      },
+      "all_core_fields_match": null,
+      "families_acting": 2500,
+      "accepted_decisions": 2500,
+      "positive_committed_receipts": 2500,
+      "python_replay": "PASS",
+      "native_comparison": "Unavailable: source validator rejects its own historical census bound at 2500 families."
+    }
+  ],
+  "long_horizon": {
+    "opening_residents": 16,
+    "days": 3650,
+    "total_seconds": 148.39,
+    "peak_rss_mib": 210.84765625,
+    "phases": {
+      "serialize_write": 0.269558764,
+      "setup": 0.007102364,
+      "simulate": 145.929553092,
+      "teardown": 0.446339208,
+      "validate_final": 1.7162722320000001
+    },
+    "final_validation": "PASS",
+    "debug_release_core_state_match": "PASS",
+    "python_replay_day_3650": "PASS",
+    "source_parity_limit_days": 365
+  }
+}

@@ -1,60 +1,92 @@
 # Teros simulation
 
-Engine-independent Rust execution core for Teros world generation and resident-driven
-history. The Python setting workbench remains in the sibling `teros` repository.
+Rust execution core for Teros setting generation and resident-driven macro history.
+The Python atlas, detail pages, charts and background dashboard remain in the
+sibling `teros` repository. The core runs without Godot or a scripting interpreter.
 
-**Migration validation is in progress.** The daily execution pipeline is implemented
-in Rust, including resident settlement, households, politics, government, conflict,
-food, farming, trade, travel, ecology, infrastructure and portable history. A complete
-30-day world and focused domain fixtures match the reference engine. Long-running
-world comparisons still expose behavioral differences; keep the reference backend
-for production work until these are resolved. No complete speedup is claimed yet.
+## Build and run
 
-Build with Rust1.75 or newer:
+Rust 1.75 or newer is required. Dependencies are pinned in Cargo.lock.
 
 ```sh
-cargo test
 cargo build --release
+cargo test --all-targets
+
+# A development region with 250 families / 1,000 named residents.
+target/release/teros-simulation generate --seed=42 --scope=region \
+  --width=64 --height=32 --biome=forest --settler-parties=250 \
+  --output=build/world.json
+
+target/release/teros-simulation advance --input=build/world.json \
+  --days=365 --output=build/world-year1.json --live
+
+# From the sibling Teros directory:
+# python3 tools/setting_workbench.py
 ```
 
-The binary has `generate`, `advance`, `step`, `benchmark`, `validate`, `inspect` and test-only `probe`
-commands. `advance` preserves its input and writes a separate output only after
-successful execution and validation. It emits the existing progress/sample protocol
-for the Python background dashboard. Current source partial-day cursors can be resumed at atomic job boundaries; native
-checkpoint fixtures check that continuation reaches the same completed day.
-Standalone execution rejects characters actively bound to Godot scene bodies.
+The workbench selects `../teros-simulation/target/release/teros-simulation` through
+its backend launcher. `TEROS_SIMULATION_BIN` selects another executable. Explicit
+backend selection never silently falls back to another implementation. The source
+runner is available for compatibility audits with `TEROS_SIMULATION_BACKEND=reference`.
+
+New worlds use a [resident-scaled action budget](docs/action-budgets.md). Imported
+worlds retain their saved policy; imports without one keep the legacy limit.
+`generate --action-budget=legacy` creates a reference-compatible journal, while
+`advance --enable-scalable-actions` deliberately upgrades a completed-day copy.
+All execution preserves its input and publishes a separate output atomically.
+
+## Utilities
+
+| Command | Purpose |
+|---|---|
+| `generate` | Create planet or biome-region geography and opening families. |
+| `advance` | Run complete days; optionally stream progress and committed samples. |
+| `step` | Execute a number of atomic jobs and save a resumable partial-day checkpoint. |
+| `benchmark` | Run isolated trials with state hashes, phase costs and daily-stage timings. |
+| `validate` | Check a persisted world, its proofs and historical binding. |
+| `inspect` | Print the saved day, population, seed and site count. |
+| `probe` | Exercise reference fixture functions for port verification. |
 
 ```sh
-target/release/teros-simulation inspect --input=/path/to/world.json
-target/release/teros-simulation advance --input=/path/to/world.json --days=30 --output=build/day30.json
-target/release/teros-simulation step --input=/path/to/world.json --jobs=10 --output=build/checkpoint.json
-target/release/teros-simulation benchmark --input=/path/to/world.json --days=30 --trials=3 --output=build/benchmark.json
-# Generate reference fixtures from the original repository for a parity audit:
-../teros/run.sh --headless --script res://tools/export_rust_parity_fixtures.gd
-# Run probe from the original repository's working directory or use absolute paths:
-target/release/teros-simulation probe --input=/path/to/reference.json --output=build/probe.json
-python3 tools/compare_reference.py --reference=/path/to/reference.json --actual=build/probe.json
+target/release/teros-simulation step --input=build/world.json \
+  --jobs=100 --output=build/checkpoint.json
+target/release/teros-simulation advance --input=build/checkpoint.json \
+  --days=30 --output=build/resumed.json
+target/release/teros-simulation benchmark --input=build/world.json \
+  --days=30 --trials=3 --output=build/benchmark.json
 ```
 
-Python UI integration is explicit during migration:
+Measured acceptance, compatibility limits and repeatable comparison commands are in
+[the adoption report](docs/Acceptance.md).
 
-```sh
-TEROS_SIMULATION_BACKEND=rust python3 ../teros/tools/setting_workbench.py
-```
+## Ownership and verification
 
-Set `TEROS_SIMULATION_BIN` for a binary outside the default sibling release path.
-Explicit Rust selection does not fall back to Godot. The core invokes neither
-Godot nor a GDScript interpreter. Godot is used only by reference fixture tools.
+Geography covers climate, hydrology, names and wildlife. Residents cover household
+founding, weighted decisions, migration, reproduction and political organization.
+Economy covers food, farming, resource connections, trade, knowledge and travel.
+Government, conflict, household tools/admissions and office succession share the
+same resident labor and decision contracts. The scheduler, environment, historical
+receipts and map replay integrate these domains through persisted job boundaries.
 
-The initial persistence boundary is `serde_json::Value`, retaining existing export
-fields and normalizing integral JSON floats at import. Domain work must preserve
-source rules, named decisions, finite resources, actor work budgets and deterministic
-ordering before optimization or speed claims. No complete simulation speedup has
-been measured yet. Source functions and hashes are inventoried in
-[docs/source_inventory.json](docs/source_inventory.json); domain parity inventories
-are in `docs/`. Work is tracked on the production Teros board8, cards377 and412–414.
+Source-backed tests compare full state, named choices and decoded history for a
+complete month, a complete year, a 100-resident month, active military/political
+continuation and partial-day resumes. Separate fixtures cover genetics, admissions,
+consent, government, office transfers and late scout returns. These are specific
+verified scenarios; inventories in `docs/` describe remaining edge/legacy coverage.
 
-Three parallel GPT‑6 Luna workers port geography/environment, residents/social
-systems and economy/mobility. After geography verification, that worker handles
-conflict and military rules. Root integration owns the scheduler, CLI, history,
-Python boundary and cross-domain parity/benchmarks.
+The original GDScript is retained as a reference. `tools/regenerate_*_reference.py`
+regenerates checked fixtures using that source runner. Those tools are verification
+utilities; production Rust execution does not invoke them. Reference source hashes
+and function inventories are in [docs/source_inventory.json](docs/source_inventory.json).
+
+The persistent boundary retains the existing JSON world fields. Godot scene-bound
+actor attachment, rendering, local physics and tactical gameplay remain frontend
+work. Standalone execution requires released/distant body ownership. See
+[the port contract](docs/PORT_CONTRACT.md), [history compatibility](docs/history-port.md)
+and [household rules](docs/households-port.md). New scaled exports support larger
+censuses and budgets than old Godot validators accept.
+
+Work is tracked on production Teros board 8, cards 377 and 412–414. Three GPT-6 Luna
+workers ported geography/ecology, residents/society and economy/mobility in parallel;
+shared scheduler, history, CLI and workbench integration are in this repository and
+the sibling Python launcher.

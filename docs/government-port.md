@@ -24,8 +24,9 @@ association origin and signature evidence, incumbent response consistency,
 mandate funding, and live polity control. Snapshot support emits municipal
 policy and current contest, militia, and campaign counts.
 
-Validation so far: `cargo check --lib` passed before the conflict cursor adapter
-change. Direct Godot fixtures pass for charter enactment, public contribution,
-accepted reform, refused reform, and office handover/seizure. The complete civic
-test suite is still needed for road repair mandates, autonomous reform expiry,
-and malformed historical proof coverage.
+Validation includes six government reference cases and the integrated all-target
+gate. Direct Godot fixtures cover charter enactment, public contribution, accepted
+and refused reform, and delegated office handover/seizure. Refused transactions
+continue without spending resources; ballots retain the recorded civic place
+when a voter belongs to a mobile group. Broader road repair mandate, autonomous
+expiry and malformed historical proof fixtures remain coverage gaps.
