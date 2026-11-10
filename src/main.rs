@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "generate" => generate(&opts),
@@ -200,11 +200,12 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "action-budget",
             "values-model",
             "enable-social-learning",
+            "enable-value-salience",
         ],
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" {
+        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
@@ -219,6 +220,9 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     }
     if let Some(value) = opts.get("enable-social-learning") {
         if value!="true" || values_model!="learned_v2" {return Err("Social learning requires --values-model=learned_v2 and --enable-social-learning[=true]".into());}
+    }
+    if let Some(value) = opts.get("enable-value-salience") {
+        if value != "true" || values_model != "learned_v2" { return Err("Value salience requires --values-model=learned_v2 and --enable-value-salience[=true]".into()); }
     }
     let mut world = geography::generate(&Value::Object(settings))?;
     let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
@@ -247,6 +251,9 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     if opts.contains_key("enable-social-learning") {
         teros_simulation::residents::social_learning::enable(&mut world)?;
     }
+    if opts.contains_key("enable-value-salience") {
+        teros_simulation::residents::value_salience::enable(&mut world)?;
+    }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {
@@ -269,6 +276,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "enable-scalable-actions",
             "enable-learned-values",
             "enable-social-learning",
+            "enable-value-salience",
         ],
     )?;
     let input = required(opts, "input")?;
@@ -324,6 +332,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     if let Some(value) = opts.get("enable-social-learning") {
         if value!="true" {return Err("Use --enable-social-learning without a value, or =true".into());}
         teros_simulation::residents::social_learning::enable(&mut world)?;
+    }
+    if let Some(value) = opts.get("enable-value-salience") {
+        if value != "true" { return Err("Use --enable-value-salience without a value, or =true".into()); }
+        teros_simulation::residents::value_salience::enable(&mut world)?;
     }
     let setup = started.elapsed().as_secs_f64();
     let simulate = Instant::now();

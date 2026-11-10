@@ -389,8 +389,7 @@ fn learned_values_cli_is_explicit_persistent_and_cannot_upgrade_partial_days() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
+fn check_value_extension_cli(field: &str, flag: &str) {
     let dir = directory();
     let opening = dir.join("opening.json");
     let output = dir.join("social.json");
@@ -420,7 +419,7 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
         "--output",
         output.to_str().unwrap(),
         "--days=1",
-        "--enable-social-learning",
+        flag,
     ]);
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("Enable learned values"));
@@ -434,7 +433,7 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
         output.to_str().unwrap(),
         "--days=14",
         "--enable-learned-values",
-        "--enable-social-learning",
+        flag,
     ]);
     assert!(
         ok.status.success(),
@@ -444,7 +443,7 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
     assert_eq!(fs::read(&opening).unwrap(), before);
     let world: serde_json::Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
     assert_eq!(
-        world["society"]["politics"]["social_learning"]["version"],
+        world["society"]["politics"][field]["version"],
         1
     );
     assert!(run(&["validate", "--input", output.to_str().unwrap()])
@@ -470,11 +469,12 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
         rejected.to_str().unwrap(),
         "--days=1",
         "--enable-learned-values",
-        "--enable-social-learning",
+        flag,
     ]);
     assert!(!bad.status.success());
     assert!(!rejected.exists());
-    for extra in ["--enable-social-learning=false", "--enable-social-learning"] {
+    let false_flag = format!("{flag}=false");
+    for extra in [false_flag.as_str(), flag] {
         let mut args = args.to_vec();
         args.push(extra);
         let bad = run(&args);
@@ -484,7 +484,7 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
     let generated = dir.join("generated-social.json");
     let mut args = args.to_vec();
     *args.last_mut().unwrap() = generated.to_str().unwrap();
-    args.extend(["--values-model=learned_v2", "--enable-social-learning"]);
+    args.extend(["--values-model=learned_v2", flag]);
     let ok = run(&args);
     assert!(
         ok.status.success(),
@@ -495,4 +495,14 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
         .status
         .success());
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
+    check_value_extension_cli("social_learning", "--enable-social-learning");
+}
+
+#[test]
+fn value_salience_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
+    check_value_extension_cli("value_salience", "--enable-value-salience");
 }

@@ -108,7 +108,10 @@ There is **no cumulative ±20 tether** to the starting profile. Once enabled,
 legacy `experience`, overrides and belief-review dates stay as conversion-era data;
 `politics::preferences` derives the current six governance positions from learned
 positions. Organization program fit, ideology affinities and government callers
-therefore use the actual updated positions. Six-axis political programs retain
+therefore use the actual updated positions. Optional
+[value salience](ValueSalience.md) also weights program fit and affinities by
+importance, retaining the previous scoring when its policy is absent. Six-axis
+political programs retain
 existing shape/compatibility; unknown new axes do not become extra voting criteria.
 
 ## Persistence and validation

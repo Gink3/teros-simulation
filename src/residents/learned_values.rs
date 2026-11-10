@@ -372,6 +372,7 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
             vec![]
         };
         errors.extend(super::social_learning::errors(state, day));
+        errors.extend(super::value_salience::errors(state, day));
         return errors;
     }
     let result = (|| -> Result<()> {
@@ -518,6 +519,7 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
     })();
     let mut errors: Vec<_> = result.err().into_iter().collect();
     errors.extend(super::social_learning::errors(state, day));
+    errors.extend(super::value_salience::errors(state, day));
     errors
 }
 

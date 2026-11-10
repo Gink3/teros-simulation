@@ -865,6 +865,10 @@ pub fn bill_errors(state: &Value, bill: &Value, day: i64) -> Vec<String> {
         return vec!["Invalid office candidate consent".into()];
     }
     for (id, v) in bill["votes"].as_object().into_iter().flat_map(|m| m.iter()) {
+        let salience_errors = crate::residents::value_salience::decision_errors(&v["decision"]);
+        if !salience_errors.is_empty() {
+            return salience_errors;
+        }
         if !electorate.iter().any(|p| p == id)
             || crate::util::s(&v["person_id"]) != id
             || !v["decision"].is_object()

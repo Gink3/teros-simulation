@@ -13,6 +13,7 @@ pub mod organizations;
 pub mod politics;
 pub mod learned_values;
 pub mod social_learning;
+pub mod value_salience;
 pub mod reproduction;
 pub mod ruins;
 pub mod survival;
@@ -1100,11 +1101,17 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     {
         decision.as_object_mut().unwrap().remove("welfare_choice");
     }
+    if let Some(inputs) = proposal["expected_person"].get("value_salience") {
+        decision["value_salience"] = inputs.clone();
+    }
     if proposal.get("public_contract").is_some() {
         decision["public_contract"] = proposal["public_contract"].clone();
     }
     if kind.starts_with("association_") {
         decision["association_context"] = json!({"target":proposal.get("target").cloned().unwrap_or(json!("")),"program_fit":proposal.get("program_fit").cloned().unwrap_or(Value::Null),"program":proposal.get("program").or_else(||proposal.get("expected_invitation").and_then(|v|v.get("program"))).cloned().unwrap_or(json!({})),"fear":state["people"][actor.as_deref().unwrap_or("")]["politics"]["assessments"]["fear"]});
+    }
+    if decision.get("value_salience").is_some() && kind == "association_leave" {
+        decision["association_context"]["program"] = proposal["expected_movement"]["program"].clone();
     }
     for key in [
         "association_context",

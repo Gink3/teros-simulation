@@ -92,6 +92,10 @@ pub fn affinities(state: &Value, id: &str) -> Value {
         .into_iter()
         .flat_map(|m| m.iter())
     {
+        if super::value_salience::enabled(state) {
+            result[name] = json!(super::value_salience::fit(state, id, ideal));
+            continue;
+        }
         let distance: i64 = AXES
             .iter()
             .map(|a| (integer(&values[a], 0) - integer(&ideal[a], 0)).abs())

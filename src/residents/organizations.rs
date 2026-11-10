@@ -64,7 +64,11 @@ pub fn base(state: &Value, graph: &Value, person_id: &str, day: i64, purpose: &s
     {
         return json!({});
     }
-    json!({"day":day,"site":person["location"],"place":place,"person_id":person_id,"workers":1,"eligible_workers":[person_id],"expected_person":{"preferences":crate::residents::politics::preferences(state,person_id),"weights":person["weights"],"memberships":memberships(state,person_id)}})
+    let mut proposal = json!({"day":day,"site":person["location"],"place":place,"person_id":person_id,"workers":1,"eligible_workers":[person_id],"expected_person":{"preferences":crate::residents::politics::preferences(state,person_id),"weights":person["weights"],"memberships":memberships(state,person_id)}});
+    if super::value_salience::enabled(state) {
+        proposal["expected_person"]["value_salience"] = super::value_salience::decision_inputs(state, person_id);
+    }
+    proposal
 }
 pub fn initialize(state: &mut Value, day: i64) {
     let created = state.get("organizations").is_none();
@@ -198,6 +202,9 @@ pub fn snapshot(state: &Value) -> Value {
     Value::Object(out)
 }
 pub fn fit(state: &Value, person: &str, program: &Value) -> i64 {
+    if super::value_salience::enabled(state) {
+        return super::value_salience::fit(state, person, program);
+    }
     if super::learned_values::enabled(state) {
         let values = super::politics::preferences(state, person);
         return 100 - AXES.iter().map(|a| (integer(&values[*a],0)-integer(&program[*a],0)).abs()).sum::<i64>() / AXES.len() as i64;
