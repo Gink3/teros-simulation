@@ -28,6 +28,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "arrival-layout",
         "food-support",
         "established-catchments",
+        "founding-communities",
     ];
     if let Some(obj) = options.as_object() {
         for k in obj.keys() {
@@ -92,6 +93,11 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     let catchments = option_s(options,"established-catchments","legacy");
     if !["legacy","habitat_v1"].contains(&catchments.as_str()) || (options.get("established-catchments").is_some() && initialization!="established")
         || (catchments=="habitat_v1" && food!="catchment") { return Err("Established catchments require initialization=established, food-support=catchment and legacy|habitat_v1".into()); }
+    let communities = option_s(options,"founding-communities","legacy");
+    if !["legacy","cooperative_v1"].contains(&communities.as_str())
+        || (options.get("founding-communities").is_some() && initialization!="settlers") {
+        return Err("Founding communities require settlers and legacy|cooperative_v1".into());
+    }
     let plan = regional_world::build(seed, &config, &profile);
     if plan.is_null() {
         return Err("Regional atlas generation failed".into());
@@ -110,6 +116,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         settings["family_composition"] = json!("two adult parents and two children")
     }
     settings["initial_residents"] = json!(0);
+    if options.get("founding-communities").is_some() { settings["founding_communities"] = json!(communities); }
     if options.get("established-catchments").is_some(){settings["established_catchments"]=json!(catchments);}
     let world_id = graph["world"].as_str().unwrap_or("");
     let export = json!({"kind":"teros_setting_export","format_version":1,"profile_id":profile,"seed":seed,"initialization":initialization,"generation_settings":settings,"regional_plan":plan,"regional_graph":graph,"society":{},"setting_history":crate::history::empty(world_id),"regional_wildlife":wildlife::initialize(&plan,0),"regional_wildlife_version":1,"food_support_version":if food=="catchment"{2}else{0}});

@@ -142,7 +142,8 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             .and_then(|a| a.iter().find(|s| strv(&s["id"]) == home))
             .cloned()
             .unwrap_or(Value::Null);
-        let why = pressure(&site);
+        let opportunity=super::communities::consolidation(&state,&graph,&party,&site,day);
+        let why = opportunity.as_ref().map(|p|strv(&p["reason"]).to_owned()).unwrap_or_else(||pressure(&site));
         if site.is_null() || why.is_empty() {
             continue;
         }
@@ -172,7 +173,7 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
         if adults.is_empty() {
             continue;
         }
-        let target = target(&world["regional_plan"], &party);
+        let target = opportunity.as_ref().map(|p|p["target"].clone()).unwrap_or_else(||target(&world["regional_plan"], &party));
         let target_ok = target.as_array().is_some_and(|a| !a.is_empty());
         let action_id = format!(
             "{}/household-departure/{id}/day/{day}",
@@ -197,7 +198,8 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             votes.push(json!({"person_id":pid,"person_name":person["name"],"chosen":if yes{"leave"}else{"stay"},"weights":{"leave":leave,"stay":stay}}));
         }
         let actor = state["people"][&adults[0]].clone();
-        let d = json!({"id":action_id,"day":day,"action":"household_departure","accepted":accepted,"actor_id":adults[0],"actor_name":actor["name"],"group_id":id,"group_name":party["name"],"member_ids":roster,"adult_ids":adults,"rule":"unanimous adult agreement","options":{"leave":1,"stay":1},"chosen":if accepted{"leave"}else{"stay"},"reason":why,"votes":votes,"home":home,"known_target":target,"known_food":site["food_reserve"],"known_forage":site["forage_stock"],"known_forage_rate":site["forage_rate"],"known_population":site["population"],"known_housing":site["housing_capacity"],"known_condition":site["condition"]});
+        let mut d = json!({"id":action_id,"day":day,"action":"household_departure","accepted":accepted,"actor_id":adults[0],"actor_name":actor["name"],"group_id":id,"group_name":party["name"],"member_ids":roster,"adult_ids":adults,"rule":"unanimous adult agreement","options":{"leave":1,"stay":1},"chosen":if accepted{"leave"}else{"stay"},"reason":why,"votes":votes,"home":home,"known_target":target,"known_food":site["food_reserve"],"known_forage":site["forage_stock"],"known_forage_rate":site["forage_rate"],"known_population":site["population"],"known_housing":site["housing_capacity"],"known_condition":site["condition"]});
+        if let Some(opportunity)=opportunity { d["consolidation"] = opportunity; }
         remember(&mut state, d.clone());
         record_decision(
             world,
@@ -331,6 +333,14 @@ pub fn pending_errors(state: &Value, graph: &Value) -> Vec<String> {
             return vec!["Invalid pending household property".into()];
         }
         let d = &p["decision"];
+        if d.get("consolidation").is_some() {
+            let party=&state["frontier"]["parties"][id];
+            let home=crate::util::array(&graph["sites"]).iter().find(|site|site["id"]==p["home"]);
+            if home.and_then(|home|super::communities::consolidation(state,graph,party,home,day)).as_ref()!=d.get("consolidation") {
+                return vec!["Pending household consolidation lost its known host evidence".into()];
+            }
+        }
+
         let adults = crate::util::array(&p["adults"]);
         let members = crate::util::array(&p["members"]);
         if !d.is_object()
@@ -409,6 +419,11 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
     };
     let site = world["regional_graph"]["sites"][si].clone();
     let decision = &world["society"]["decisions"][strv(&p["action_id"])];
+    if decision.get("consolidation").is_some()
+        && super::communities::consolidation(&world["society"],&world["regional_graph"],&party,&site,day).as_ref()!=decision.get("consolidation") {
+        return json!({"outcome":"stale_consolidation_evidence"});
+    }
+
     let current_roster: Vec<String> = party["household_members"]
         .as_array()
         .into_iter()

@@ -3,6 +3,7 @@
 //! The persisted world remains JSON at the domain boundary to retain legacy fields.
 use serde_json::{json, Map, Value};
 pub mod assets;
+pub mod communities;
 pub mod contested;
 pub mod development;
 pub mod frontier;
@@ -675,6 +676,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
     organizations::initialize(world.get_mut("society").unwrap(), started);
     initialize_institutions(world.get_mut("society").unwrap(), started);
     frontier::initialize(world)?;
+    if world["generation_settings"]["founding_communities"] == "cooperative_v1" { communities::enable(world)?; }
     world["generation_settings"]["initial_residents"] = json!(world["society"]["people"]
         .as_object()
         .map_or(0, |p| p.len()));
@@ -1878,6 +1880,7 @@ pub fn validate(world: &Value) -> Vec<String> {
             }
         }
     }
+    errors.extend(communities::errors(world));
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));
     errors.extend(contested::work_errors(world));

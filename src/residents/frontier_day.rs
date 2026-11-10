@@ -385,13 +385,14 @@ fn options_indexed(
             if integer(&party["food"], 0) >= population * 2 {
                 o["wait_admission"] = json!(60);
             }
+            super::communities::coordinate_options(state,graph,party,population,workers,&mut o);
             return Ok(o);
         }
         if let Some(site_idx) = ruins::site_index(graph, chunk) {
             let host = &graph["sites"][site_idx];
             if integer(&host["population"], 0) > 0 && integer(&party["hunger"], 0) < 2 {
                 let owner = &state["frontier"]["parties"][strv(&host["owner_household"])];
-                if owner["arrival_group"] == party["arrival_group"] {
+                if owner["arrival_group"] == party["arrival_group"] || (super::communities::enabled(state) && super::communities::related_host(state,party,host)) {
                     o["rest"] = json!(integer(&o["rest"], 1).max(40));
                 }
             }
@@ -416,6 +417,7 @@ fn options_indexed(
         );
         o["explore"] = json!(if same { 1 } else { 4 });
     }
+    super::communities::coordinate_options(state,graph,party,population,workers,&mut o);
     Ok(o)
 }
 
@@ -1158,6 +1160,7 @@ fn execute(
                     site["elevation"] = chunk["elevation"].clone();
                     site["founding_day"] = json!(day);
                     site["founder_ids"] = json!(roster);
+                    if super::communities::enabled(state) { site["owner_household"] = json!(id); }
                     site["structures"] = json!([{"kind":"lean_to","capacity":roster.len(),"labor":need,"timber":quote_timber(&party)}]);
                     site["food_workers"] = json!(roster.len());
                     site["food_reserve"] = json!(integer(&party["food"], 0));

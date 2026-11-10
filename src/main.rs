@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "capabilities" => {
@@ -203,6 +203,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "arrival-layout",
             "food-support",
             "established-catchments",
+            "founding-communities",
             "action-budget",
             "values-model",
             "enable-social-learning",
@@ -225,6 +226,11 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         && !opts.contains_key("established-catchments")
         && opts.get("food-support").map_or(true,|v|v=="catchment") {
         settings.insert("established-catchments".into(),json!("habitat_v1"));
+    }
+    if opts.get("initialization").map_or(true,|v|v=="settlers")
+        && opts.get("arrival-layout").map_or(true,|v|v=="clustered")
+        && !opts.contains_key("founding-communities") {
+        settings.insert("founding-communities".into(),json!("cooperative_v1"));
     }
     let budget = opts.get("action-budget").map_or("resident", String::as_str);
     if !["resident", "legacy"].contains(&budget) {
@@ -328,6 +334,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "checkpoint-directory",
             "checkpoint-interval",
             "enable-food-support",
+            "enable-cooperative-founding",
             "enable-scalable-actions",
             "enable-learned-values",
             "enable-social-learning",
@@ -417,6 +424,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     if let Some(value) = opts.get("enable-upbringing") {
         if value != "true" { return Err("Use --enable-upbringing without a value, or =true".into()); }
         teros_simulation::residents::upbringing::enable(&mut world)?;
+    }
+    if let Some(value) = opts.get("enable-cooperative-founding") {
+        if value != "true" { return Err("Use --enable-cooperative-founding without a value, or =true".into()); }
+        teros_simulation::residents::communities::enable(&mut world)?;
     }
     if let Some(directory) = &checkpoint_directory {
         fs::create_dir_all(directory.parent().ok_or("Checkpoint directory has no parent")?).map_err(|e|e.to_string())?;

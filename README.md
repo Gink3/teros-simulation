@@ -37,6 +37,9 @@ All execution preserves its input and publishes a separate output atomically.
 New established/catchment CLI worlds use [physical opening catchments](docs/EstablishedCatchments.md);
 old exports retain their saved baseline unless explicitly upgraded.
 
+New clustered settler worlds use [cooperative family founding](docs/CooperativeFounding.md);
+existing worlds can explicitly enable it at a completed-day boundary.
+
 ## Utilities
 
 | Command | Purpose |
