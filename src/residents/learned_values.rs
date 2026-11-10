@@ -165,11 +165,14 @@ fn initial(state: &Value, id: &str, day: i64) -> Result<Learned> {
         latest_review: None,
     })
 }
-/// Birth still uses the declared legacy opening profiles. Childhood education is
-/// separate future work; no new ancestry/cultural values are invented here.
+/// Legacy births retain declared profiles. Opted-in upbringing starts a newborn
+/// with unknown values; actual exposure supplies its later known axes.
 pub fn new_person(state: &mut Value, id: &str, day: i64) {
     if enabled(state) && state["people"][id]["politics"].get("learned").is_none() {
-        if let Ok(record) = initial(state, id, day) {
+        if let Ok(mut record) = initial(state, id, day) {
+            if super::upbringing::newborn(state, id, day) {
+                record.axes.clear();
+            }
             state["people"][id]["politics"]["learned"] = serde_json::to_value(record).unwrap();
         }
     }
@@ -276,6 +279,14 @@ pub fn review(world: &mut Value, person_id: &str, day: i64) -> Result<()> {
     {
         return Err("Invalid authored reconsideration response".into());
     }
+    if !response
+        .as_object()
+        .unwrap()
+        .keys()
+        .any(|axis| learned.axes.contains_key(axis))
+    {
+        return Ok(());
+    }
     let weight = person["weights"]
         .get("reconsider")
         .unwrap_or(&json!(100))
@@ -373,6 +384,7 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
         };
         errors.extend(super::social_learning::errors(state, day));
         errors.extend(super::value_salience::errors(state, day));
+        errors.extend(super::upbringing::errors(state, day));
         return errors;
     }
     let result = (|| -> Result<()> {
@@ -398,9 +410,10 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
                 || record.since_day > day
                 || record.last_review_day < record.since_day
                 || record.last_review_day > day
-                || !super::politics::AXES
-                    .iter()
-                    .all(|a| record.axes.contains_key(*a))
+                || (!super::upbringing::enrolled(person)
+                    && !super::politics::AXES
+                        .iter()
+                        .all(|a| record.axes.contains_key(*a)))
                 || record
                     .axes
                     .iter()
@@ -520,6 +533,7 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
     let mut errors: Vec<_> = result.err().into_iter().collect();
     errors.extend(super::social_learning::errors(state, day));
     errors.extend(super::value_salience::errors(state, day));
+    errors.extend(super::upbringing::errors(state, day));
     errors
 }
 

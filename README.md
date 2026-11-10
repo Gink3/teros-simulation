@@ -66,7 +66,9 @@ upgrade a completed-day copy with `advance --enable-learned-values`. Legacy beha
 remains the default. Optional [local social learning](docs/SocialLearning.md) adds
 voluntary caregiver/acquaintance conversations with `--enable-social-learning`.
 Optional [importance-weighted political evaluation](docs/ValueSalience.md) uses
-`--enable-value-salience` on learned worlds. Full culture generation, fantasy peoples
+`--enable-value-salience` on learned worlds. Optional
+[upbringing](docs/Upbringing.md) starts new children without mature political
+positions and retains actual first-exposure receipts (`--enable-upbringing`). Full culture generation, fantasy peoples
 and magic remain future work.
 
 ## Ownership and verification

@@ -51,7 +51,11 @@ pub fn decision_inputs(state: &Value, id: &str) -> Value {
     let mut axes = json!({});
     for axis in politics::AXES {
         let value = &state["people"][id]["politics"]["learned"]["axes"][axis];
-        axes[axis] = json!({"position":value["position"],"importance":value["importance"]});
+        axes[axis] = if value.is_null() {
+            Value::Null
+        } else {
+            json!({"position":value["position"],"importance":value["importance"]})
+        };
     }
     json!({"policy":state["politics"]["value_salience"],"axes":axes})
 }
@@ -105,6 +109,9 @@ pub fn decision_errors(decision: &Value) -> Vec<String> {
         }
         for axis in politics::AXES {
             let a = &input["axes"][axis];
+            if a.is_null() {
+                continue;
+            }
             if a.as_object().map_or(0, |m| m.len()) != 2
                 || !whole(&a["position"], 0, 10000)
                 || !whole(&a["importance"], 0, 10000)

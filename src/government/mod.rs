@@ -255,6 +255,7 @@ pub fn propose(
             p["sequence"] = root["sequence"].clone();
             p["electorate"] = json!(electorate);
             p["platform"] = crate::residents::politics::preferences(state, person);
+            if !crate::residents::politics::complete_program(&p["platform"]) { return json!({}); }
             if polity.as_object().map_or(true, |m| m.is_empty()) {
                 if !crate::util::s(
                     &site(graph, &place)

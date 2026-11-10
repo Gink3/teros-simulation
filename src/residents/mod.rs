@@ -14,6 +14,7 @@ pub mod politics;
 pub mod learned_values;
 pub mod social_learning;
 pub mod value_salience;
+pub mod upbringing;
 pub mod reproduction;
 pub mod ruins;
 pub mod survival;
@@ -1876,6 +1877,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         integer(&world["regional_graph"]["simulation_day"], 0),
     ));
     errors.extend(learned_values::world_errors(world));
+    errors.extend(upbringing::world_errors(world));
     if let Some(sites) = world["regional_graph"]["sites"].as_array() {
         for row in sites {
             let id = strv(&row["id"]);

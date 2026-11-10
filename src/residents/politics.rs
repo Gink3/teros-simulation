@@ -68,10 +68,16 @@ pub fn preferences(state: &Value, id: &str) -> Value {
         for axis in AXES {
             if let Some(position) = super::learned_values::position(state, id, axis) {
                 out[axis] = json!((position + 50) / 100);
+            } else {
+                out[axis] = Value::Null;
             }
         }
     }
     out
+}
+/// A platform needs explicit positions; missing beliefs are not zero-valued policies.
+pub fn complete_program(program: &Value) -> bool {
+    AXES.iter().all(|axis| crate::util::whole(&program[*axis],0,100))
 }
 pub(crate) fn legacy_preferences(state: &Value, id: &str) -> Value {
     let p = &state["people"][id]["politics"];

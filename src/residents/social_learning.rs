@@ -550,6 +550,9 @@ fn commit_with_places(world: &mut Value, proposal: &Value, index: &Places) -> Re
     review.receipt = receipt;
     for (axis, change) in &review.changes {
         record.axes.insert(axis.clone(), change.after.clone());
+        if change.introduced {
+            super::upbringing::introduced(world, &p.learner.id, axis, p.day, receipt);
+        }
     }
     record.last_review_day = p.day;
     record.latest_review = Some(review);

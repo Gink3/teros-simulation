@@ -506,3 +506,8 @@ fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_e
 fn value_salience_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
     check_value_extension_cli("value_salience", "--enable-value-salience");
 }
+
+#[test]
+fn upbringing_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
+    check_value_extension_cli("upbringing", "--enable-upbringing");
+}

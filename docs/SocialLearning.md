@@ -161,8 +161,11 @@ of the persisted export passed. This single unoptimized debug observation took
 benchmark or a speedup comparison. Generated evidence stays under
 `build/social-learning/`.
 
-This does not replace newborns' existing declared six-axis opening profiles with
-an entire childhood model. It adds real subsequent caregiver/neighbor exposure.
+The optional [upbringing policy](Upbringing.md) now replaces new children's
+declared political positions with unknowns and retains actual first-exposure
+receipts. Without that option, this extension preserves the earlier opening
+profiles and adds subsequent caregiver/neighbor exposure. Neither is a complete
+childhood education model.
 Ancestry priors, settlement cultures, targeted attitudes, introductions involving
 children, schools, language, paid teaching, report persuasion, salience/conviction
 learning, magical research and UI consumer updates remain on the broader roadmap.

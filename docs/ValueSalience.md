@@ -75,7 +75,8 @@ their decision hooks remains future work.
 
 Political proposals built through the shared organization/government base capture
 the active policy and the resident's fixed-point positions/importance, including
-zero-importance entries. Changing a captured input invalidates a pending transaction,
+zero-importance entries. The [upbringing extension](Upbringing.md) captures
+unknown subjects as explicit nulls. Changing a captured input invalidates a pending transaction,
 even if the rounded program-fit score happens to stay the same. Conviction is not
 captured as a scoring input because it governs learning instead.
 

@@ -60,10 +60,12 @@ for unknown positions. Their future initialization requires explicit upbringing 
 other evidenced learning, rather than inference from a profile name.
 
 Newborns receive the enabled record through ordinary resident initialization.
-Their starting six-axis profile remains the existing declared profile assignment;
-parental learned positions are not copied as genes. Actual subsequent caregiver
-conversations are available through the social extension; replacing that opening
-assignment with a full childhood education model remains separate work.
+Without the optional [upbringing policy](Upbringing.md), their starting six-axis
+profile remains the declared profile assignment; parental learned positions are
+not copied as genes. Upbringing starts future newborns and new-world opening
+minors with unknown values, then retains actual caregiver/acquaintance exposure.
+An imported child's existing beliefs are preserved. Formal education remains
+separate work.
 
 ## Actual decisions and effects
 

@@ -321,6 +321,7 @@ pub fn propose(
             let mut known = known_here(state, graph, person, strv(&p["place"]), day);
             let mut program = crate::residents::politics::preferences(state, person);
             if target.is_empty() {
+                if !super::politics::complete_program(&program) { return json!({}); }
                 if root["movements"].as_object().map_or(0, |m| m.len()) >= 128
                     || root["movements"].as_object().is_some_and(|m| {
                         m.values()
