@@ -123,18 +123,97 @@ fn benchmark_trials_are_isolated_and_report_boundary_costs() {
             assert!(trial["seconds"][phase].as_f64().is_some());
         }
     }
+    let direct = dir.join("direct.json");
+    let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+        .args([
+            "advance",
+            "--input",
+            input.to_str().unwrap(),
+            "--output",
+            direct.to_str().unwrap(),
+            "--days=2",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let direct: serde_json::Value = serde_json::from_slice(&fs::read(direct).unwrap()).unwrap();
+    assert_eq!(
+        report["trials"][0]["state_sha256"],
+        teros_simulation::codec::digest(&serde_json::to_vec(&direct).unwrap())
+    );
+    assert_eq!(report["trials"][0]["stages"]["finish"]["jobs"], 2);
+    assert!(
+        report["trials"][0]["stages"]["frontier"]["seconds"]
+            .as_f64()
+            .unwrap()
+            >= 0.0
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]
-fn a_saved_job_checkpoint_resumes_to_the_same_day_without_replaying_work(){
-    let dir=directory();let input=dir.join("opening.json");let checkpoint=dir.join("checkpoint.json");let resumed=dir.join("resumed.json");let direct=dir.join("direct.json");
-    let binary=env!("CARGO_BIN_EXE_teros-simulation");
-    let run=|args:&[&str]|{let output=Command::new(binary).args(args).output().unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));};
-    run(&["generate","--seed=42","--profile=quiet_valley:level2","--scope=region","--width=8","--height=8","--biome=forest","--settler-parties=1","--output",input.to_str().unwrap()]);
-    run(&["step","--input",input.to_str().unwrap(),"--output",checkpoint.to_str().unwrap(),"--jobs=1"]);
-    let paused:serde_json::Value=serde_json::from_slice(&fs::read(&checkpoint).unwrap()).unwrap();assert_eq!(paused["regional_graph"]["simulation_day"],0);assert_eq!(paused["regional_graph"]["day_work"]["stage"],1);
-    let old=fs::read(&checkpoint).unwrap();
-    run(&["advance","--input",checkpoint.to_str().unwrap(),"--output",resumed.to_str().unwrap(),"--days=1"]);
-    run(&["advance","--input",input.to_str().unwrap(),"--output",direct.to_str().unwrap(),"--days=1"]);
-    let resumed:serde_json::Value=serde_json::from_slice(&fs::read(resumed).unwrap()).unwrap();let direct:serde_json::Value=serde_json::from_slice(&fs::read(direct).unwrap()).unwrap();assert_eq!(resumed,direct);assert_eq!(fs::read(checkpoint).unwrap(),old);fs::remove_dir_all(dir).unwrap();
+fn a_saved_job_checkpoint_resumes_to_the_same_day_without_replaying_work() {
+    let dir = directory();
+    let input = dir.join("opening.json");
+    let checkpoint = dir.join("checkpoint.json");
+    let resumed = dir.join("resumed.json");
+    let direct = dir.join("direct.json");
+    let binary = env!("CARGO_BIN_EXE_teros-simulation");
+    let run = |args: &[&str]| {
+        let output = Command::new(binary).args(args).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    run(&[
+        "generate",
+        "--seed=42",
+        "--profile=quiet_valley:level2",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--biome=forest",
+        "--settler-parties=1",
+        "--output",
+        input.to_str().unwrap(),
+    ]);
+    run(&[
+        "step",
+        "--input",
+        input.to_str().unwrap(),
+        "--output",
+        checkpoint.to_str().unwrap(),
+        "--jobs=1",
+    ]);
+    let paused: serde_json::Value =
+        serde_json::from_slice(&fs::read(&checkpoint).unwrap()).unwrap();
+    assert_eq!(paused["regional_graph"]["simulation_day"], 0);
+    assert_eq!(paused["regional_graph"]["day_work"]["stage"], 1);
+    let old = fs::read(&checkpoint).unwrap();
+    run(&[
+        "advance",
+        "--input",
+        checkpoint.to_str().unwrap(),
+        "--output",
+        resumed.to_str().unwrap(),
+        "--days=1",
+    ]);
+    run(&[
+        "advance",
+        "--input",
+        input.to_str().unwrap(),
+        "--output",
+        direct.to_str().unwrap(),
+        "--days=1",
+    ]);
+    let resumed: serde_json::Value = serde_json::from_slice(&fs::read(resumed).unwrap()).unwrap();
+    let direct: serde_json::Value = serde_json::from_slice(&fs::read(direct).unwrap()).unwrap();
+    assert_eq!(resumed, direct);
+    assert_eq!(fs::read(checkpoint).unwrap(), old);
+    fs::remove_dir_all(dir).unwrap();
 }

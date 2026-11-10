@@ -413,8 +413,9 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
         scheduler::initialize(&mut world)?;
         let setup = setup.elapsed().as_secs_f64();
         let sim = Instant::now();
+        let mut stage_profile = scheduler::StageProfile::new();
         for _ in 0..days {
-            scheduler::process_day(&mut world)?;
+            scheduler::process_day_profiled(&mut world, &mut stage_profile)?;
         }
         let simulate = sim.elapsed().as_secs_f64();
         let validation = Instant::now();
@@ -436,7 +437,13 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
         drop(bytes);
         drop(world);
         let teardown_seconds = teardown.elapsed().as_secs_f64();
-        let row = json!({"trial":trial,"days":days,"seconds":{"setup":setup,"simulate":simulate,"validate":validate_seconds,"serialize":serialize_seconds,"teardown":teardown_seconds},"output_bytes":byte_count,"state_sha256":hash});
+        let stage_profile: Map<String, Value> = stage_profile
+            .into_iter()
+            .map(|(name, (jobs, seconds))| {
+                (name.to_owned(), json!({"jobs":jobs,"seconds":seconds}))
+            })
+            .collect();
+        let row = json!({"stages":stage_profile,"trial":trial,"days":days,"seconds":{"setup":setup,"simulate":simulate,"validate":validate_seconds,"serialize":serialize_seconds,"teardown":teardown_seconds},"output_bytes":byte_count,"state_sha256":hash});
         println!("SETTING_BENCHMARK_TRIAL {row}");
         rows.push(row);
     }

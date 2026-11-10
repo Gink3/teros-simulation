@@ -550,10 +550,31 @@ fn progress_stamp(world: &Value) -> Value {
     }
     result
 }
+pub type StageProfile = std::collections::BTreeMap<&'static str, (u64, f64)>;
 pub fn process_day(world: &mut Value) -> Result<Value> {
+    process_day_measured(world, None)
+}
+pub fn process_day_profiled(world: &mut Value, profile: &mut StageProfile) -> Result<Value> {
+    process_day_measured(world, Some(profile))
+}
+fn process_day_measured(
+    world: &mut Value,
+    mut profile: Option<&mut StageProfile>,
+) -> Result<Value> {
     loop {
         let before = progress_stamp(world);
-        if let Some(sample) = process_job(world)? {
+        let stage = STAGES
+            .get(i(&world["regional_graph"]["day_work"]["stage"]) as usize)
+            .copied()
+            .unwrap_or("open");
+        let started = profile.as_ref().map(|_| std::time::Instant::now());
+        let result = process_job(world)?;
+        if let Some(profile) = profile.as_mut() {
+            let row = profile.entry(stage).or_default();
+            row.0 += 1;
+            row.1 += started.unwrap().elapsed().as_secs_f64();
+        }
+        if let Some(sample) = result {
             return Ok(sample);
         }
         if before == progress_stamp(world) {
