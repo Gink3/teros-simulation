@@ -1,4 +1,5 @@
 pub mod economy;
+pub mod capabilities;
 pub mod geography;
 pub mod history;
 pub mod residents;

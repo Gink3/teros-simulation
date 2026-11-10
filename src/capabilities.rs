@@ -1,0 +1,25 @@
+//! A small, read-only handshake for standalone clients. No world loading or Git access.
+use serde_json::{json, Value};
+
+pub fn report() -> Value {
+    json!({
+        "kind": "teros_simulation_capabilities",
+        "format_version": 1,
+        "package_version": env!("CARGO_PKG_VERSION"),
+        "build": {
+            "source_fingerprint_version": 1,
+            "source_sha256": env!("TEROS_SOURCE_SHA256"),
+            "source_file_count": env!("TEROS_SOURCE_FILES").parse::<usize>().unwrap(),
+            "profile": env!("TEROS_BUILD_PROFILE"),
+            "target": env!("TEROS_BUILD_TARGET"),
+            "rustc": env!("TEROS_BUILD_RUSTC")
+        },
+        "commands": ["generate", "advance", "step", "validate", "inspect", "benchmark", "probe", "capabilities"],
+        "world_export": {"kind": "teros_setting_export", "format_version": 1},
+        "execution": {"standalone_rust": true, "persisted_partial_day_resume": true},
+        "optional_features": ["learned_values_v2", "social_learning_v1", "value_salience_v1",
+            "upbringing_v1", "cultural_backgrounds_v1", "latent_magic_v1", "established_catchments_v1"],
+        "magic": {"latent_potential": true, "awakening": false, "spell_casting": false},
+        "compatibility": {"validate_each_world": true, "all_godot_exports_supported": false}
+    })
+}

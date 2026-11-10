@@ -48,6 +48,7 @@ old exports retain their saved baseline unless explicitly upgraded.
 | `validate` | Check a persisted world, its proofs and historical binding. |
 | `inspect` | Print the saved day, population, seed and site count. |
 | `probe` | Exercise reference fixture functions for port verification. |
+| `capabilities` | Report build/source identity, optional features and client compatibility boundaries as JSON. |
 
 ```sh
 target/release/teros-simulation step --input=build/world.json \
@@ -60,6 +61,8 @@ target/release/teros-simulation benchmark --input=build/world.json \
 
 Measured acceptance, compatibility limits and repeatable comparison commands are in
 [the adoption report](docs/Acceptance.md).
+Use the [capabilities handshake](docs/Capabilities.md) to identify the selected
+executable before experiments; package version alone does not identify a development build.
 
 An opt-in [resident-chosen political learning model](docs/PoliticalLearning.md)
 adds fixed-point values and evidence-backed reconsideration without a lifetime
