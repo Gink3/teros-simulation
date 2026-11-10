@@ -279,8 +279,19 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         if !crate::util::same(&fresh, &p["address"]) {
             continue;
         }
-        if crate::actions::claim(world, &p).is_err() {
-            continue;
+        if let Err(error) = crate::actions::claim(world, &p) {
+            if [
+                "decision_declined",
+                "workers_unavailable",
+                "participants_changed",
+                "duplicate_action",
+                "action_capacity",
+            ]
+            .contains(&error.as_str())
+            {
+                continue;
+            }
+            return Err(error);
         }
         let actor =
             crate::util::s(&world["society"]["decisions"][&action_id]["actor_id"]).to_owned();

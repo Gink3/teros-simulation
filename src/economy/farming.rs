@@ -202,7 +202,12 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
     {
         return Err("stale_plot".into());
     }
-    crate::actions::claim(world, p)?;
+    if let Err(reason) = crate::actions::claim(world, p) {
+        if reason == "decision_declined" || reason == "workers_unavailable" {
+            return Ok(json!({"committed":false,"reason":reason,"action_id":id}));
+        }
+        return Err(reason);
+    }
     if world["society"]["decisions"][&id]["accepted"] != true
         || s(&world["society"]["decisions"][&id]["actor_id"]) != owner
     {

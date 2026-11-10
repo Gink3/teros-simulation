@@ -116,3 +116,49 @@ fn incumbent_reform_response_matches_godot_source() {
 fn incumbent_reform_refusal_matches_godot_source() {
     check("refuse");
 }
+
+#[test]
+fn voluntary_civic_decline_returns_uncommitted_without_aborting_stage() {
+    let f = fixture("contribution");
+    let mut world = f["before"].clone();
+    let source_proposal = f["proposal"].clone();
+    for worker in util::array(&source_proposal["eligible_workers"]) {
+        let id = util::s(worker);
+        world["society"]["people"][id]["weights"]["contribute"] = json!(0);
+    }
+    let current = government::propose(
+        &world["society"],
+        &world["regional_graph"],
+        util::s(&source_proposal["kind"]),
+        util::s(&source_proposal["person_id"]),
+        util::s(&source_proposal["target"]),
+        util::i(&source_proposal["day"]),
+    );
+    assert!(
+        current.is_object() && !current.as_object().unwrap().is_empty(),
+        "decline setup did not produce a proposal"
+    );
+
+    let result = government::commit(&mut world, &current).unwrap();
+    assert_eq!(
+        result,
+        json!({"committed":false,"reason":"decision_declined"})
+    );
+    assert_eq!(
+        world["regional_graph"]["committed_actions"][util::s(&current["action_id"])],
+        0
+    );
+    assert!(world["society"]["pending"]
+        .get(util::s(&current["action_id"]))
+        .is_none());
+    assert_eq!(
+        world["setting_history"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["domain"] == "decision"
+                && event["data"]["action_id"] == current["action_id"])
+            .count(),
+        1
+    );
+}

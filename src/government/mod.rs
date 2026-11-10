@@ -442,7 +442,24 @@ pub fn commit(world: &mut Value, proposal: &Value) -> Result<Value, String> {
     {
         return Ok(json!({"committed":false,"reason":"stale_inputs"}));
     }
-    crate::actions::claim(world, proposal)?;
+    if let Err(error) = crate::actions::claim(world, proposal) {
+        // The source civic action returns its claim failure as an ordinary
+        // uncommitted result. In particular, a resident may decline after the
+        // action lease and decision-history row have been written. Preserve
+        // those effects while allowing the institutional stage to continue.
+        if [
+            "decision_declined",
+            "workers_unavailable",
+            "participants_changed",
+            "duplicate_action",
+            "action_capacity",
+        ]
+        .contains(&error.as_str())
+        {
+            return Ok(json!({"committed":false,"reason":error}));
+        }
+        return Err(error);
+    }
     let decision = crate::residents::prepare_decision(world, proposal)?;
     let id = crate::util::s(&proposal["action_id"]).to_owned();
     if decision["accepted"] != true {
