@@ -381,13 +381,9 @@ pub fn validate(value: &Value) -> Vec<String> {
     }
     let expected = build(crate::util::i(&value["seed"]), &config, base);
     // Godot persists integer-valued numbers as JSON floats in older and live
-    // exports. Compare canonical numeric values so 16.0 and 16 remain the same
-    // simulation value, as they are throughout Teros' whole-number readers.
-    let mut actual = value.clone();
-    crate::util::canonicalize_in_place(&mut actual);
-    let mut expected = expected;
-    crate::util::canonicalize_in_place(&mut expected);
-    if expected.is_null() || expected != actual {
+    // exports. Compare recursively without materializing canonical clones of
+    // both large atlas trees (the world can contain 131072 sampled sectors).
+    if expected.is_null() || !same_source_value(&expected, value) {
         return vec!["Regional atlas disagrees with deterministic generation or hydrology".into()];
     }
     // Keep strict size as part of the schema boundary; serde's structural comparison
@@ -396,6 +392,38 @@ pub fn validate(value: &Value) -> Vec<String> {
         return vec!["Incomplete regional world".into()];
     }
     Vec::new()
+}
+
+fn same_source_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(an), Value::Number(bn)) => {
+            if an == bn {
+                return true;
+            }
+            let whole = |n: &serde_json::Number| {
+                n.as_i64().or_else(|| {
+                    n.as_f64().and_then(|f| {
+                        (f.is_finite() && f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_991.0)
+                            .then_some(f as i64)
+                    })
+                })
+            };
+            match (whole(an), whole(bn)) {
+                (Some(x), Some(y)) => x == y,
+                _ => an == bn,
+            }
+        }
+        (Value::Array(aa), Value::Array(ba)) => {
+            aa.len() == ba.len() && aa.iter().zip(ba).all(|(x, y)| same_source_value(x, y))
+        }
+        (Value::Object(ao), Value::Object(bo)) => {
+            ao.len() == bo.len()
+                && ao
+                    .iter()
+                    .all(|(k, x)| bo.get(k).is_some_and(|y| same_source_value(x, y)))
+        }
+        _ => a == b,
+    }
 }
 
 pub fn chunk_contract(plan: &Value, x: usize, y: usize) -> Value {

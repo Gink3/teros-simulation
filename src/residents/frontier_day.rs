@@ -1,6 +1,120 @@
 //! Source-faithful frontier patch regeneration, option generation and named choice.
 use super::{frontier, integer, ruins, strv, survival};
 use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
+
+/// Day-local occupancy lookup. It is derived from the current world and is
+/// updated as each household finishes its action; it is never serialized.
+#[derive(Default)]
+struct OccupationIndex {
+    sites: HashMap<String, HashMap<String, usize>>,
+    site_by_id: HashMap<String, (String, String)>,
+    camped: HashMap<String, HashSet<String>>,
+    arrivals: HashMap<String, HashSet<String>>,
+}
+
+impl OccupationIndex {
+    fn new(state: &Value, graph: &Value) -> Self {
+        let mut index = Self::default();
+        if let Some(sites) = graph["sites"].as_array() {
+            for site in sites {
+                index.update_site(site);
+            }
+        }
+        if let Some(parties) = state["frontier"]["parties"].as_object() {
+            for (id, party) in parties {
+                index.update_party(id, &Value::Null, party);
+            }
+        }
+        index
+    }
+
+    fn update_site(&mut self, site: &Value) {
+        let id = strv(&site["id"]).to_owned();
+        if let Some((old_chunk, old_claim)) = self.site_by_id.remove(&id) {
+            if let Some(claims) = self.sites.get_mut(&old_chunk) {
+                if let Some(count) = claims.get_mut(&old_claim) {
+                    *count -= 1;
+                    if *count == 0 {
+                        claims.remove(&old_claim);
+                    }
+                }
+                if claims.is_empty() {
+                    self.sites.remove(&old_chunk);
+                }
+            }
+        }
+        if site["kind"] != "settlement" {
+            return;
+        }
+        let chunk = key(&site["chunk"]);
+        let claim = strv(&site["frontier_claim"]).to_owned();
+        *self
+            .sites
+            .entry(chunk.clone())
+            .or_default()
+            .entry(claim.clone())
+            .or_default() += 1;
+        self.site_by_id.insert(id, (chunk, claim));
+    }
+
+    fn update_party(&mut self, id: &str, old: &Value, party: &Value) {
+        if old["status"] == "camped" {
+            let old_chunk = &old["chunk"];
+            if let Some(rows) = self.camped.get_mut(&key(old_chunk)) {
+                rows.remove(id);
+                if rows.is_empty() {
+                    self.camped.remove(&key(old_chunk));
+                }
+            }
+        }
+        if old["status"] != "dissolved" && old["arrival_group"].is_string() {
+            let arrival_key = Self::arrival_key(&old["arrival_group"], &old["chunk"]);
+            if let Some(rows) = self.arrivals.get_mut(&arrival_key) {
+                rows.remove(id);
+                if rows.is_empty() {
+                    self.arrivals.remove(&arrival_key);
+                }
+            }
+        }
+        if party["status"] == "camped" {
+            self.camped
+                .entry(key(&party["chunk"]))
+                .or_default()
+                .insert(id.to_owned());
+        }
+        if party["status"] != "dissolved" && party["arrival_group"].is_string() {
+            self.arrivals
+                .entry(Self::arrival_key(&party["arrival_group"], &party["chunk"]))
+                .or_default()
+                .insert(id.to_owned());
+        }
+    }
+
+    fn arrival_key(group: &Value, chunk: &Value) -> String {
+        format!("{}@{}", strv(group), key(chunk))
+    }
+
+    fn same_arrival_group(&self, party: &Value) -> bool {
+        party["arrival_group"].is_string()
+            && self
+                .arrivals
+                .get(&Self::arrival_key(&party["arrival_group"], &party["chunk"]))
+                .is_some_and(|ids| ids.iter().any(|id| id != strv(&party["id"])))
+    }
+
+    fn occupied(&self, chunk: &Value, self_id: &str) -> bool {
+        let chunk = key(chunk);
+        self.sites.get(&chunk).is_some_and(|claims| {
+            claims
+                .iter()
+                .any(|(claim, count)| *count > 0 && claim != self_id)
+        }) || self
+            .camped
+            .get(&chunk)
+            .is_some_and(|parties| parties.iter().any(|id| id != self_id))
+    }
+}
 
 fn key(chunk: &Value) -> String {
     format!("{},{}", integer(&chunk[0], 0), integer(&chunk[1], 0))
@@ -84,6 +198,18 @@ fn occupied(state: &Value, graph: &Value, chunk: &Value, self_id: &str) -> bool 
                 .any(|p| p["id"] != self_id && p["status"] == "camped" && p["chunk"] == *chunk)
         })
 }
+fn is_occupied(
+    state: &Value,
+    graph: &Value,
+    occupation: Option<&OccupationIndex>,
+    chunk: &Value,
+    self_id: &str,
+) -> bool {
+    occupation.map_or_else(
+        || occupied(state, graph, chunk, self_id),
+        |index| index.occupied(chunk, self_id),
+    )
+}
 fn quote_timber(party: &Value) -> i64 {
     integer(&party["project"]["required_timber"], 4)
 }
@@ -108,6 +234,22 @@ pub fn options(
     population: i64,
     workers: &[String],
     day: i64,
+) -> Result<Value, String> {
+    options_indexed(
+        state, plan, graph, party, patch, population, workers, day, None,
+    )
+}
+
+fn options_indexed(
+    state: &Value,
+    plan: &Value,
+    graph: &Value,
+    party: &Value,
+    patch: &Value,
+    population: i64,
+    workers: &[String],
+    day: i64,
+    occupation: Option<&OccupationIndex>,
 ) -> Result<Value, String> {
     let mut o = json!({"rest":1});
     let chunk = &party["chunk"];
@@ -141,7 +283,8 @@ pub fn options(
         o["survey"] = json!(3);
     }
     if party["status"] == "camped" {
-        if party.get("arrival_group").is_some() && occupied(state, graph, chunk, strv(&party["id"]))
+        if party.get("arrival_group").is_some()
+            && is_occupied(state, graph, occupation, chunk, strv(&party["id"]))
         {
             o["abandon"] = json!(60);
             return Ok(o);
@@ -220,7 +363,9 @@ pub fn options(
             && integer(&party["last_day"], 0) < integer(&party["avoid_until"], 0)
     });
     if !avoiding {
-        if known[&at]["viable"] == true && !occupied(state, graph, chunk, strv(&party["id"])) {
+        if known[&at]["viable"] == true
+            && !is_occupied(state, graph, occupation, chunk, strv(&party["id"]))
+        {
             o["claim"] = json!(20);
         }
         let site = ruins::site_index(graph, chunk).map(|i| &graph["sites"][i]);
@@ -253,17 +398,22 @@ pub fn options(
         }
     }
     if integer(&party["fatigue"], 0) < 6 && !neighbors(plan, chunk).is_empty() {
-        let same = party.get("arrival_group").is_some()
-            && state["frontier"]["parties"]
-                .as_object()
-                .is_some_and(|parties| {
-                    parties.values().any(|other| {
-                        other["id"] != party["id"]
-                            && other["arrival_group"] == party["arrival_group"]
-                            && other["chunk"] == party["chunk"]
-                            && other["status"] != "dissolved"
-                    })
-                });
+        let same = occupation.map_or_else(
+            || {
+                party.get("arrival_group").is_some()
+                    && state["frontier"]["parties"]
+                        .as_object()
+                        .is_some_and(|parties| {
+                            parties.values().any(|other| {
+                                other["id"] != party["id"]
+                                    && other["arrival_group"] == party["arrival_group"]
+                                    && other["chunk"] == party["chunk"]
+                                    && other["status"] != "dissolved"
+                            })
+                        })
+            },
+            |index| index.same_arrival_group(party),
+        );
         o["explore"] = json!(if same { 1 } else { 4 });
     }
     Ok(o)
@@ -279,6 +429,22 @@ pub fn choose(
     adults: &[String],
     day: i64,
 ) -> Result<Value, String> {
+    choose_indexed(
+        state, plan, graph, party, patch, population, adults, day, None,
+    )
+}
+
+fn choose_indexed(
+    state: &Value,
+    plan: &Value,
+    graph: &Value,
+    party: &Value,
+    patch: &Value,
+    population: i64,
+    adults: &[String],
+    day: i64,
+    occupation: Option<&OccupationIndex>,
+) -> Result<Value, String> {
     if adults.is_empty() {
         return Err("frontier choice requires an adult".into());
     }
@@ -286,7 +452,9 @@ pub fn choose(
         state,
         party,
         population,
-        &options(state, plan, graph, party, patch, population, adults, day)?,
+        &options_indexed(
+            state, plan, graph, party, patch, population, adults, day, occupation,
+        )?,
     );
     let seed = integer(&state["seed"], 0);
     let pid = strv(&party["id"]);
@@ -372,6 +540,7 @@ fn advance_owned(
         .map(|p| p.keys().cloned().collect())
         .unwrap_or_default();
     ids.sort();
+    let mut occupation = OccupationIndex::new(state, graph);
     for id in ids {
         let party0 = state["frontier"]["parties"][&id].clone();
         if integer(&party0["last_day"], 0) >= day
@@ -383,6 +552,7 @@ fn advance_owned(
         state["frontier"]["parties"][&id]["last_day"] = json!(day);
         if roster.is_empty() {
             state["frontier"]["parties"][&id]["status"] = json!("dissolved");
+            occupation.update_party(&id, &party0, &state["frontier"]["parties"][&id]);
             continue;
         }
         let adults: Vec<String> = roster
@@ -424,7 +594,7 @@ fn advance_owned(
                 .saturating_sub(roster.len() as i64)
                 .max(0));
         }
-        let choice = choose(
+        let choice = choose_indexed(
             state,
             plan,
             graph,
@@ -433,6 +603,7 @@ fn advance_owned(
             roster.len() as i64,
             &adults,
             day,
+            Some(&occupation),
         )?;
         let action_id = format!("{}/frontier/{}/day/{day}", strv(&graph["world"]), id);
         let speaker = strv(&choice["speaker"]).to_owned();
@@ -456,20 +627,22 @@ fn advance_owned(
         super::remember_decision(state, &decision, graph);
         let cause = "frontier_needs";
         let action_cause = format!("decision/{action_id}");
-        std::mem::swap(&mut history_world["society"], state);
-        std::mem::swap(&mut history_world["regional_graph"], graph);
-        crate::history::record(
-            history_world,
-            "decision",
-            &action,
-            &id,
-            json!({"action_id":action_id,"decision":decision}),
-            day,
-            cause,
-            chunk.clone(),
-        );
-        std::mem::swap(&mut history_world["regional_graph"], graph);
-        std::mem::swap(&mut history_world["society"], state);
+        {
+            std::mem::swap(&mut history_world["society"], state);
+            std::mem::swap(&mut history_world["regional_graph"], graph);
+            crate::history::record(
+                history_world,
+                "decision",
+                &action,
+                &id,
+                json!({"action_id":action_id,"decision":decision}),
+                day,
+                cause,
+                chunk.clone(),
+            );
+            std::mem::swap(&mut history_world["regional_graph"], graph);
+            std::mem::swap(&mut history_world["society"], state);
+        }
         let mut empty_after_meal = false;
         if survival_on && action != "forage" {
             consume_meal(
@@ -483,6 +656,7 @@ fn advance_owned(
             );
             empty_after_meal = members(state, &id).is_empty();
         }
+        let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
         let effects = execute(
             state,
             plan,
@@ -493,6 +667,7 @@ fn advance_owned(
             &patch,
             day,
             &action_id,
+            Some(&occupation),
         )?;
         if survival_on && action == "forage" {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
@@ -547,6 +722,26 @@ fn advance_owned(
                 }
             }
             state["frontier"]["parties"][&id]["status"] = json!("dissolved");
+        }
+        occupation.update_party(&id, &party0, &state["frontier"]["parties"][&id]);
+        if let Some(sites) = graph["sites"].as_array() {
+            for site in sites.iter().skip(previous_site_count) {
+                occupation.update_site(site);
+            }
+        }
+        let effect_site = strv(&effects["site_id"]);
+        let affected_site = if effect_site.is_empty() {
+            strv(&party0["project"]["site_id"])
+        } else {
+            effect_site
+        };
+        if !affected_site.is_empty() {
+            if let Some(site) = graph["sites"]
+                .as_array()
+                .and_then(|sites| sites.iter().find(|site| strv(&site["id"]) == affected_site))
+            {
+                occupation.update_site(site);
+            }
         }
     }
     Ok(())
@@ -647,14 +842,7 @@ fn consume_meal(
 }
 
 fn members(state: &Value, location: &str) -> Vec<String> {
-    state["people"]
-        .as_object()
-        .into_iter()
-        .flat_map(|m| m.iter())
-        .filter_map(|(id, p)| {
-            (p["alive"] == true && strv(&p["location"]) == location).then_some(id.clone())
-        })
-        .collect()
+    super::members_in_state(state, location)
 }
 
 fn forget_distant(memory: &mut Value, center: &Value, limit: usize) {
@@ -695,6 +883,7 @@ fn execute(
     patch: &Value,
     day: i64,
     action_id: &str,
+    occupation: Option<&OccupationIndex>,
 ) -> Result<Value, String> {
     let workers: Vec<String> = crew
         .as_array()
@@ -710,7 +899,7 @@ fn execute(
     if integer(&graph["simulation_day"], -1) != day - 1 {
         return Ok(json!({"outcome":"stale_frontier","labor":0}));
     }
-    if action == "build" && occupied(state, graph, &party["chunk"], id) {
+    if action == "build" && is_occupied(state, graph, occupation, &party["chunk"], id) {
         return Ok(json!({"outcome":"site_occupied","labor":0}));
     }
     let mut seen = std::collections::BTreeSet::new();
@@ -725,7 +914,9 @@ fn execute(
             return Ok(json!({"outcome":"worker_unavailable","labor":0}));
         }
     }
-    let valid_options = options(state, plan, graph, &party, patch, count, &workers, day)?;
+    let valid_options = options_indexed(
+        state, plan, graph, &party, patch, count, &workers, day, occupation,
+    )?;
     if workers.is_empty()
         || capable(state, &workers, action).len() != workers.len()
         || valid_options.get(action).is_none()
@@ -1063,6 +1254,7 @@ mod refusal_tests {
             &json!({"food":10}),
             19,
             "world/frontier/household/day/19",
+            None,
         )
         .expect("source records labor refusal as a valid action outcome");
         assert_eq!(effects, json!({"outcome":"workers_unavailable","labor":0}));
@@ -1099,6 +1291,7 @@ mod refusal_tests {
             &json!({"food":10}),
             19,
             "world/frontier/household/day/19",
+            None,
         )
         .expect("source records exhausted receipt capacity as an outcome");
         assert_eq!(effects, json!({"outcome":"action_capacity","labor":0}));
@@ -1148,6 +1341,7 @@ mod refusal_tests {
             &json!({"food":0}),
             1,
             "world/frontier/household/day/1",
+            None,
         )
         .unwrap();
         assert_eq!(result["target"], json!([1, 2]));

@@ -390,6 +390,12 @@ pub fn members(world: &Value, location: &str) -> Vec<String> {
     let Some(state) = society(world) else {
         return vec![];
     };
+    members_in_state(state, location)
+}
+
+/// Return living named residents from a society state, using an authoritative
+/// household roster when available and a location scan for other locations.
+pub fn members_in_state(state: &Value, location: &str) -> Vec<String> {
     let mut ids: Vec<String> = if let Some(roster) =
         state["frontier"]["parties"][location]["household_members"].as_array()
     {
@@ -449,29 +455,8 @@ pub fn available_workers_in_state(
     {
         return vec![];
     }
-    let mut ids: Vec<String> = if let Some(roster) =
-        state["frontier"]["parties"][location]["household_members"].as_array()
-    {
-        roster
-            .iter()
-            .filter_map(|v| {
-                let id = strv(v);
-                let p = &state["people"][id];
-                (p["alive"] == true && strv(&p["location"]) == location).then(|| id.to_owned())
-            })
-            .collect()
-    } else {
-        state["people"]
-            .as_object()
-            .into_iter()
-            .flat_map(|people| people.iter())
-            .filter_map(|(id, p)| {
-                (p["alive"] == true && strv(&p["location"]) == location).then(|| id.clone())
-            })
-            .collect()
-    };
-    ids.sort();
-    ids.into_iter()
+    members_in_state(state, location)
+        .into_iter()
         .filter(|id| {
             let p = &state["people"][id];
             day - integer(&p["born_day"], day) >= 16 * 365

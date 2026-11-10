@@ -179,6 +179,29 @@ fn regional_generation_builds_conserved_watersheds_and_chunk_contracts() {
 }
 
 #[test]
+fn atlas_validation_accepts_godot_integral_float_exports_without_normalizing_clones() {
+    fn godot_numbers(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Number(number) => {
+                if let Some(integer) = number.as_i64() {
+                    *value = json!(integer as f64);
+                }
+            }
+            serde_json::Value::Array(rows) => rows.iter_mut().for_each(godot_numbers),
+            serde_json::Value::Object(rows) => rows.values_mut().for_each(godot_numbers),
+            _ => {}
+        }
+    }
+    let config = json!({"version":1,"scope":"planet","chunk_grid":[32,16]});
+    let mut plan = regional_world::build(42, &config, "godot-float-export");
+    godot_numbers(&mut plan);
+    let errors = regional_world::validate(&plan);
+    assert!(errors.is_empty(), "{errors:?}");
+    plan["cells"][3]["drain_to"] = json!(999_999.0);
+    assert!(!regional_world::validate(&plan).is_empty());
+}
+
+#[test]
 fn modern_plan_preserves_climate_contract_and_rejects_corruption() {
     let config = json!({"version":1,"scope":"planet","chunk_grid":[32,16]});
     let plan = regional_world::build(42, &config, "wildlife-test");

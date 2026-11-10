@@ -123,14 +123,7 @@ pub fn meal(
     if state.get("reproduction").is_none() || population <= 0 {
         return;
     }
-    let ids: Vec<_> = state["people"]
-        .as_object()
-        .into_iter()
-        .flat_map(|p| p.iter())
-        .filter_map(|(id, p)| {
-            (p["alive"] == true && strv(&p["location"]) == location).then_some(id.clone())
-        })
-        .collect();
+    let ids = crate::residents::members_in_state(state, location);
     for id in ids {
         let previous = state["people"][&id]["reproductive"]["food"].clone();
         let old = if integer(&previous["day"], -1) == day {
