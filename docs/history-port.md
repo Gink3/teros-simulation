@@ -20,3 +20,12 @@ rejection of corrupt replay indices, checksums and saved bases. Full month and
 native partial-day continuation fixtures additionally compare complete state and
 history against the reference implementation. Exhaustive validation of every
 legacy action-specific historical payload remains separate from these checks.
+
+## Structured decision-reference bounds
+
+History causes keep their 128-byte free-text limit. A structured `decision/` cause
+instead accepts a nonempty decision ID up to 256 bytes, matching durable chronicle
+reference bounds. The prefix is outside that ID bound. This preserves complete
+family-plan IDs for long initial resident identities; truncation would break causal
+binding. Empty or oversized decision references still fail. Native short causes and
+saved source fixtures are unchanged. Card 427 records validation and commit evidence.

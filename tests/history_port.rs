@@ -179,3 +179,22 @@ fn imported_replay_rejects_corrupt_blocks_indices_and_saved_bases() {
         );
     }
 }
+
+#[test]
+fn decision_causes_keep_full_supported_ids_without_expanding_free_text_limits() {
+    let mut row = json!({"id":1,"at":0,"domain":"population","kind":"conception","subject":"mother","cause":"","location":[],"data":{}});
+    row["cause"] = json!(format!("decision/{}", "x".repeat(256)));
+    assert!(history::valid_event(&row, 0, 1));
+    let reloaded: Value = serde_json::from_str(&row.to_string()).unwrap();
+    assert_eq!(row, reloaded);
+    for cause in [
+        "x".repeat(129),
+        format!("decision/{}", "x".repeat(257)),
+        "decision/".into(),
+    ] {
+        row["cause"] = json!(cause);
+        assert!(!history::valid_event(&row, 0, 1));
+    }
+    row["cause"] = json!("x".repeat(128));
+    assert!(history::valid_event(&row, 0, 1));
+}

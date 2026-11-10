@@ -408,7 +408,11 @@ pub fn valid_event(row: &Value, now: i64, sequence: i64) -> bool {
         && row["subject"].is_string()
         && s(&row["subject"]).len() <= 128
         && row["cause"].is_string()
-        && s(&row["cause"]).len() <= 128
+        && if let Some(id) = s(&row["cause"]).strip_prefix("decision/") {
+            !id.is_empty() && id.len() <= 256
+        } else {
+            s(&row["cause"]).len() <= 128
+        }
         && location_ok
         && row["data"].is_object()
 }
