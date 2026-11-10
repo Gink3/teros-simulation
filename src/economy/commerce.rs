@@ -2685,9 +2685,13 @@ pub fn prepare_caravan_roster(world: &mut Value) {
 
 /// Process one captured caravan entry. `false` means another roster item remains.
 pub fn process_caravan_job(world: &mut Value, day: i64) -> Result<bool, String> {
-    if world["society"]["commerce"].is_null()
-        || i(&world["regional_graph"]["simulation_day"]) != day - 1
-    {
+    if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
+        return Ok(true);
+    }
+    if world["society"]["commerce"].is_null() {
+        if let Some(work) = world["regional_graph"]["day_work"].as_object_mut() {
+            work.remove("caravan_work");
+        }
         return Ok(true);
     }
     if !world["regional_graph"]["day_work"]["caravan_work"].is_object() {
@@ -3031,6 +3035,18 @@ mod tests {
             world["regional_graph"]["day_work"]["survival_work"]["observations"]["g2"],
             json!({"location":"s","population":2,"provisions":1,"forage":7,"salvage":0,"forage_day":2})
         );
+    }
+
+    #[test]
+    fn no_commerce_completes_the_cursor_but_a_stale_calendar_cannot_remove_it() {
+        let mut world = json!({"society":{},"regional_graph":{"simulation_day":3,"day_work":{"day":4,"stage":12,"caravan_work":{"version":1,"index":0,"roster":[]}}}});
+        let before = world.clone();
+        assert!(process_caravan_job(&mut world, 5).unwrap());
+        assert_eq!(world, before);
+        assert!(process_caravan_job(&mut world, 4).unwrap());
+        assert!(world["regional_graph"]["day_work"].get("caravan_work").is_none());
+        assert_eq!(world["regional_graph"]["simulation_day"], 3);
+        assert_eq!(world["regional_graph"]["day_work"]["stage"], 12);
     }
 
     #[test]
