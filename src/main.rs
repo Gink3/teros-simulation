@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "capabilities" => {
@@ -324,6 +324,9 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "days",
             "live",
             "profile-output",
+            "profile-stages",
+            "checkpoint-directory",
+            "checkpoint-interval",
             "enable-food-support",
             "enable-scalable-actions",
             "enable-learned-values",
@@ -343,17 +346,37 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             return Err("Input, output and profile paths must differ".into());
         }
     }
+    let stage_timings = match opts.get("profile-stages") {
+        None => false,
+        Some(v) if v == "true" && opts.contains_key("profile-output") => true,
+        _ => return Err("Use --profile-stages with --profile-output=FILE".into()),
+    };
+    let checkpoint_interval = number(opts, "checkpoint-interval", 100)?;
+    if checkpoint_interval < 1 || (opts.contains_key("checkpoint-interval") && !opts.contains_key("checkpoint-directory")) {
+        return Err("Checkpoint interval requires a directory and a positive number of days".into());
+    }
+    let checkpoint_directory = opts.get("checkpoint-directory").map(|p| resolved_path(p)).transpose()?;
+    if let Some(directory) = &checkpoint_directory {
+        if directory.exists() || [Some(input),Some(output),opts.get("profile-output").map(String::as_str)].into_iter().flatten()
+            .any(|p| resolved_path(p).is_ok_and(|p|p.starts_with(directory))) {
+            return Err("Checkpoint directory must be new and separate from input/output/profile paths".into());
+        }
+    }
     let started = Instant::now();
+    let reading = Instant::now();
     let mut world = load(input)?;
+    let read_seconds = reading.elapsed().as_secs_f64();
     let start_day = i(&world["regional_graph"]["simulation_day"]);
     let days = number(opts, "days", 0)?;
     if !(1..=1_000_000).contains(&days) || start_day + days > 1_000_000 {
         return Err("Requested dates must fit day0..1000000".into());
     }
+    let initial_validation = Instant::now();
     let errors = scheduler::validate_checkpoint(&mut world);
     if !errors.is_empty() {
         return Err(errors.join("; "));
     }
+    let initial_validation_seconds = initial_validation.elapsed().as_secs_f64();
     if let Some(value) = opts.get("enable-food-support") {
         if value != "true" { return Err("Use --enable-food-support without a value, or =true".into()); }
         if world["regional_graph"].get("day_work").is_some() { return Err("Enable food support only at a completed-day boundary".into()); }
@@ -395,8 +418,16 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         if value != "true" { return Err("Use --enable-upbringing without a value, or =true".into()); }
         teros_simulation::residents::upbringing::enable(&mut world)?;
     }
+    if let Some(directory) = &checkpoint_directory {
+        fs::create_dir_all(directory.parent().ok_or("Checkpoint directory has no parent")?).map_err(|e|e.to_string())?;
+        fs::create_dir(directory).map_err(|e|e.to_string())?;
+    }
     let setup = started.elapsed().as_secs_f64();
     let simulate = Instant::now();
+    let mut stage_profile = scheduler::StageProfile::new();
+    let mut checkpoint_seconds = 0.0;
+    let mut checkpoint_validation_seconds = 0.0;
+    let mut checkpoint_count = 0;
     let live = opts.contains_key("live");
     println!(
         "SETTING_ADVANCE_PROGRESS {}",
@@ -414,9 +445,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     }
     let mut last_report = Instant::now();
     for completed in 1..=days {
-        let sample = scheduler::process_day(&mut world)?;
+        let sample = if stage_timings { scheduler::process_day_profiled(&mut world, &mut stage_profile)? }
+            else { scheduler::process_day(&mut world)? };
         let day = start_day + completed;
-        if completed == days || last_report.elapsed().as_millis() >= 100 {
+        if live || completed == days || last_report.elapsed().as_millis() >= 100 {
             println!(
                 "SETTING_ADVANCE_PROGRESS {}",
                 json!({"completed":completed,"day":day,"total":days})
@@ -426,8 +458,25 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             }
             last_report = Instant::now();
         }
+        if let Some(directory) = &checkpoint_directory {
+            if completed % checkpoint_interval == 0 || completed == days {
+                refresh_export_metadata(&mut world);
+                let checking = Instant::now();
+                let errors = scheduler::validate(&world);
+                if !errors.is_empty() { return Err(errors.join("; ")); }
+                checkpoint_validation_seconds += checking.elapsed().as_secs_f64();
+                let writing = Instant::now();
+                let destination = directory.join(format!("day-{day:010}.json"));
+                save(&world, destination.to_str().ok_or("Checkpoint path is not UTF8")?)?;
+                checkpoint_seconds += writing.elapsed().as_secs_f64();
+                checkpoint_count += 1;
+                println!("SETTING_ADVANCE_CHECKPOINT {}",json!({"day":day,"path":destination}));
+                std::io::stdout().flush().map_err(|e|e.to_string())?;
+            }
+        }
     }
-    let simulation = simulate.elapsed().as_secs_f64();
+    let loop_seconds = simulate.elapsed().as_secs_f64();
+    let simulation = (loop_seconds - checkpoint_seconds - checkpoint_validation_seconds).max(0.0);
     refresh_export_metadata(&mut world);
     let final_checks = Instant::now();
     let errors = scheduler::validate(&world);
@@ -444,7 +493,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let teardown_seconds = teardown.elapsed().as_secs_f64();
     if let Some(profile) = opts.get("profile-output") {
         save(
-            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"seconds":{"setup":setup,"simulate":simulation,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
+            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings},"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
             profile,
         )?;
     }

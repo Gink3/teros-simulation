@@ -836,3 +836,142 @@ fn established_cli_defaults_to_habitat_and_upgrades_only_explicit_complete_day_c
     assert!(!rejected.exists());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn periodic_checkpoints_and_opt_in_profiles_preserve_the_same_world() {
+    let dir = directory();
+    let binary = env!("CARGO_BIN_EXE_teros-simulation");
+    let input = dir.join("opening.json");
+    let plain = dir.join("plain.json");
+    let measured = dir.join("measured.json");
+    let profile = dir.join("timings.json");
+    let checkpoints = dir.join("checkpoints");
+    let run = |args: Vec<String>| {
+        let result = Command::new(binary).args(args).output().unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        result
+    };
+    run(vec![
+        "generate".into(),
+        "--seed=42".into(),
+        "--scope=region".into(),
+        "--width=8".into(),
+        "--height=8".into(),
+        "--biome=forest".into(),
+        "--settler-parties=1".into(),
+        format!("--output={}", input.display()),
+    ]);
+    let source = fs::read(&input).unwrap();
+    run(vec![
+        "advance".into(),
+        format!("--input={}", input.display()),
+        format!("--output={}", plain.display()),
+        "--days=3".into(),
+    ]);
+    let output = run(vec![
+        "advance".into(),
+        format!("--input={}", input.display()),
+        format!("--output={}", measured.display()),
+        "--days=3".into(),
+        "--live".into(),
+        format!("--profile-output={}", profile.display()),
+        "--profile-stages".into(),
+        format!("--checkpoint-directory={}", checkpoints.display()),
+        "--checkpoint-interval=2".into(),
+    ]);
+    assert_eq!(fs::read(&plain).unwrap(), fs::read(&measured).unwrap());
+    assert_eq!(source, fs::read(&input).unwrap());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let messages: Vec<serde_json::Value> = stdout
+        .lines()
+        .filter_map(|l| l.strip_prefix("SETTING_ADVANCE_CHECKPOINT "))
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(
+        messages
+            .iter()
+            .map(|v| v["day"].as_i64().unwrap())
+            .collect::<Vec<_>>(),
+        vec![2, 3]
+    );
+    assert_eq!(
+        stdout
+            .lines()
+            .filter(|l| l.starts_with("SETTING_ADVANCE_SAMPLE "))
+            .count(),
+        4
+    );
+    for message in &messages {
+        run(vec![
+            "validate".into(),
+            format!("--input={}", message["path"].as_str().unwrap()),
+        ]);
+    }
+    let resumed = dir.join("resumed.json");
+    run(vec![
+        "advance".into(),
+        format!("--input={}", messages[0]["path"].as_str().unwrap()),
+        format!("--output={}", resumed.display()),
+        "--days=1".into(),
+    ]);
+    let expected:serde_json::Value=serde_json::from_slice(&fs::read(&plain).unwrap()).unwrap();
+    let actual:serde_json::Value=serde_json::from_slice(&fs::read(resumed).unwrap()).unwrap();
+    assert!(teros_simulation::util::same(&expected,&actual), "Checkpoint resume changed the saved world");
+    let report: serde_json::Value = serde_json::from_slice(&fs::read(profile).unwrap()).unwrap();
+    assert_eq!(report["features"]["stages"], true);
+    assert_eq!(report["checkpoints"], 2);
+    assert!(!report["stages"].as_object().unwrap().is_empty());
+    for stage in report["stages"].as_object().unwrap().values() {
+        assert!(stage["jobs"].as_u64().unwrap() > 0);
+        assert!(stage["seconds"].as_f64().unwrap() >= 0.0);
+    }
+    for key in [
+        "read_parse",
+        "validate_initial",
+        "initialize_upgrade",
+        "simulate",
+        "checkpoint_validate",
+        "checkpoint_write",
+        "validate_final",
+        "serialize_write",
+        "teardown",
+    ] {
+        assert!(report["seconds"][key].as_f64().unwrap() >= 0.0, "{key}");
+    }
+    for extra in [
+        "--profile-stages",
+        "--profile-stages=false",
+        "--checkpoint-interval=0",
+        "--checkpoint-interval=2",
+    ] {
+        let out = dir.join("rejected.json");
+        let result = Command::new(binary)
+            .args([
+                "advance",
+                &format!("--input={}", input.display()),
+                &format!("--output={}", out.display()),
+                "--days=1",
+                extra,
+            ])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(!out.exists());
+    }
+    let result = Command::new(binary)
+        .args([
+            "advance",
+            &format!("--input={}", input.display()),
+            &format!("--output={}", dir.join("rejected.json").display()),
+            "--days=1",
+            &format!("--checkpoint-directory={}", checkpoints.display()),
+        ])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    fs::remove_dir_all(dir).unwrap();
+}

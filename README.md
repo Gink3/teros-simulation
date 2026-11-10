@@ -61,6 +61,8 @@ target/release/teros-simulation benchmark --input=build/world.json \
 
 Measured acceptance, compatibility limits and repeatable comparison commands are in
 [the adoption report](docs/Acceptance.md).
+[Periodic checkpoints and opt-in cycle/stage profiling](docs/SimulationRuns.md) support
+integrated background sessions without restarting the executor every100 days.
 Use the [capabilities handshake](docs/Capabilities.md) to identify the selected
 executable before experiments; package version alone does not identify a development build.
 
