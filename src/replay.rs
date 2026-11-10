@@ -326,3 +326,157 @@ pub fn binding_errors(history: &Value, world_id: &str, plan: &Value) -> Vec<Stri
     }
     vec![]
 }
+
+/// Check saved observations without executing resident or world rules.
+pub fn validate(history: &Value, now: i64) -> Vec<String> {
+    match validate_streams(history, now) {
+        Ok(()) => Vec::new(),
+        Err(error) => vec![error],
+    }
+}
+fn validate_streams(history: &Value, now: i64) -> Result<()> {
+    use crate::util::whole;
+    let Some(replay) = history.get("replay") else {
+        return Ok(());
+    };
+    if replay["version"] != 1
+        || replay.as_object().map_or(0, |m| m.len()) != 2
+        || replay["streams"]
+            .as_object()
+            .map_or(true, |m| m.len() > 4096)
+    {
+        return Err("Invalid replay streams".into());
+    }
+    for (world, stream) in replay["streams"].as_object().unwrap() {
+        if world.is_empty()
+            || world.len() > 256
+            || stream.as_object().map_or(0, |m| m.len()) != 10
+            || !stream["identity"].is_object()
+            || !["local", "regional"].contains(&s(&stream["census_scope"]))
+            || !whole(&stream["first_day"], 0, now / crate::DAY)
+            || !whole(
+                &stream["last_day"],
+                i(&stream["first_day"]),
+                now / crate::DAY,
+            )
+            || !whole(&stream["count"], 1, 1_000_001)
+            || stream["index"]
+                .as_object()
+                .map_or(true, |m| m.len() as i64 != i(&stream["count"]))
+            || !stream["blocks"].is_array()
+            || !stream["tail"].is_array()
+            || array(&stream["tail"]).is_empty()
+            || array(&stream["tail"]).len() > 32
+        {
+            return Err("Invalid replay stream metadata".into());
+        }
+        let identity = &stream["identity"];
+        if array(&identity["chunk_grid"]).len() != 2
+            || !array(&identity["chunk_grid"])
+                .iter()
+                .all(|n| whole(n, 2, 512))
+            || array(&identity["dimensions"]).len() != 2
+            || !array(&identity["dimensions"])
+                .iter()
+                .all(|n| whole(n, 1, 65536))
+            || !identity["plan_sha256"]
+                .as_str()
+                .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err("Invalid replay frozen plan identity".into());
+        }
+        let mut previous = -1;
+        let mut previous_at = -1;
+        let mut cursor = 0;
+        let mut count = 0;
+        let mut first = -1;
+        let mut last = Value::Null;
+        let blocks = array(&stream["blocks"]);
+        for block_number in 0..=blocks.len() {
+            let decoded;
+            let rows = if block_number == blocks.len() {
+                array(&stream["tail"])
+            } else {
+                let block = &blocks[block_number];
+                if block.as_object().map_or(0, |m| m.len()) != 6
+                    || !block["days"].is_array()
+                    || array(&block["days"]).len() as i64 != i(&block["count"])
+                {
+                    return Err("Invalid replay block metadata".into());
+                }
+                decoded = codec::decode(block, 32)?;
+                &decoded
+            };
+            let mut frame = Value::Object(Map::new());
+            let mut tail_bytes = 0;
+            for (position, row) in rows.iter().enumerate() {
+                let day = i(&row["day"]);
+                if row.as_object().map_or(0, |m| m.len()) != 5
+                    || row.get("keyframe").is_some() == row.get("patch").is_some()
+                    || !whole(&row["day"], previous + 1, now / crate::DAY)
+                    || !whole(&row["at"], 0.max(previous_at), now)
+                    || i(&row["at"]) / crate::DAY != day
+                    || !whole(&row["cursor"], cursor, i(&history["sequence"]))
+                    || !whole(&row["base_day"], -1, day - 1)
+                    || !whole(
+                        &stream["index"][day.to_string()],
+                        block_number as i64,
+                        block_number as i64,
+                    )
+                    || (position == 0 && row.get("keyframe").is_none())
+                    || (block_number < blocks.len()
+                        && i(&blocks[block_number]["days"][position]) != day)
+                {
+                    return Err("Invalid replay row frontier/index".into());
+                }
+                if let Some(keyframe) = row.get("keyframe") {
+                    if row["base_day"] != -1 {
+                        return Err("Invalid replay keyframe base".into());
+                    }
+                    frame = keyframe.clone();
+                } else {
+                    if i(&row["base_day"]) != previous || day != previous + 1 {
+                        return Err("Broken replay delta chain".into());
+                    }
+                    apply_delta(&mut frame, &row["patch"])?;
+                }
+                if frame.as_object().map_or(0, |m| m.len()) != 2
+                    || frame["snapshot"]["day"] != row["day"]
+                    || frame["snapshot"]["at"] != row["at"]
+                    || frame["snapshot"]["region_world"] != *world
+                    || !crate::history::valid_snapshot(&frame["snapshot"], now)
+                    || !frame["atlas"].is_object()
+                    || frame["atlas"].as_object().unwrap().len() != 4
+                    || ["sites", "roads", "factions", "groups"].iter().any(|k| {
+                        frame["atlas"][k]
+                            .as_object()
+                            .map_or(true, |m| m.len() > 4096)
+                    })
+                {
+                    return Err("Invalid replay census or atlas".into());
+                }
+                if first < 0 {
+                    first = day;
+                }
+                previous = day;
+                previous_at = i(&row["at"]);
+                cursor = i(&row["cursor"]);
+                count += 1;
+                tail_bytes += codec::text(row).len() as i64;
+            }
+            if block_number == blocks.len() && !whole(&stream["tail_bytes"], tail_bytes, tail_bytes)
+            {
+                return Err("Replay active tail size mismatch".into());
+            }
+            last = frame;
+        }
+        if count != i(&stream["count"])
+            || first != i(&stream["first_day"])
+            || previous != i(&stream["last_day"])
+            || !same(&last, &stream["last_frame"])
+        {
+            return Err("Replay stream frontier/base mismatch".into());
+        }
+    }
+    Ok(())
+}

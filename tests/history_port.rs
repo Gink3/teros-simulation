@@ -119,3 +119,63 @@ fn replay_delta_rejects_missing_paths() {
     assert_eq!(state, next);
     assert!(replay::apply_delta(&mut state, &json!([{"path":["missing","a"],"value":3}])).is_err());
 }
+
+#[test]
+fn imported_replay_rejects_corrupt_blocks_indices_and_saved_bases() {
+    let mut w = world();
+    for day in 0..35 {
+        history::sample(&mut w, day);
+    }
+    let h = w["setting_history"].clone();
+    assert!(history::validate(&h, 34 * teros_simulation::DAY).is_empty());
+    for (label, path, value) in [
+        (
+            "index",
+            vec!["replay", "streams", "test/42", "index", "0"],
+            json!(1),
+        ),
+        (
+            "checksum",
+            vec![
+                "replay",
+                "streams",
+                "test/42",
+                "blocks",
+                "0",
+                "payload_sha256",
+            ],
+            json!("corrupt"),
+        ),
+        (
+            "saved base",
+            vec![
+                "replay",
+                "streams",
+                "test/42",
+                "last_frame",
+                "snapshot",
+                "population",
+            ],
+            json!(999),
+        ),
+    ] {
+        let mut broken = h.clone();
+        let mut target = &mut broken;
+        for key in path {
+            target = if let Ok(index) = key.parse::<usize>() {
+                if target.is_array() {
+                    &mut target[index]
+                } else {
+                    &mut target[key]
+                }
+            } else {
+                &mut target[key]
+            };
+        }
+        *target = value;
+        assert!(
+            !history::validate(&broken, 34 * teros_simulation::DAY).is_empty(),
+            "{label}"
+        );
+    }
+}

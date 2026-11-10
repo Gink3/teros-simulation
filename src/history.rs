@@ -412,6 +412,26 @@ pub fn valid_event(row: &Value, now: i64, sequence: i64) -> bool {
         && location_ok
         && row["data"].is_object()
 }
+/// Standalone charts support the configured founder roster, rather than the
+/// reference engine's historical fixed 528-group census ceiling.
+pub fn valid_snapshot(row: &Value, now: i64) -> bool {
+    use crate::util::whole;
+    row.is_object()
+        && whole(&row["day"], 0, now / crate::DAY)
+        && whole(&row["at"], 0, now)
+        && i(&row["at"]) / crate::DAY == i(&row["day"])
+        && whole(&row["population"], 0, 4_096_000)
+        && ["settlements", "regions", "factions"].iter().all(|key| {
+            row[key].as_object().is_some_and(|m| {
+                m.len() <= 4096
+                    && m.iter()
+                        .all(|(id, n)| !id.is_empty() && id.len() <= 128 && whole(n, 0, 4_096_000))
+            })
+        })
+        && row
+            .get("regional_groups")
+            .map_or(true, |g| g.as_object().is_some_and(|m| m.len() <= 4096))
+}
 pub fn validate(history: &Value, now: i64) -> Vec<String> {
     use crate::util::whole;
     if !history.is_object()
@@ -435,16 +455,12 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
     }
     let mut previous = -1;
     for row in array(&history["snapshots"]) {
-        if !whole(&row["day"], 0, now / crate::DAY)
-            || i(&row["day"]) <= previous
-            || !whole(&row["population"], 0, 4_096_000)
-            || !row["settlements"].is_object()
-            || !row["regions"].is_object()
-            || !row["factions"].is_object()
-        {
+        if !valid_snapshot(row, now) || i(&row["day"]) <= previous {
             return vec!["Invalid setting census history".into()];
         }
         previous = i(&row["day"]);
     }
-    crate::chronicle::validate(history, now)
+    let mut errors = crate::chronicle::validate(history, now);
+    errors.extend(crate::replay::validate(history, now));
+    errors
 }
