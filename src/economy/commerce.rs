@@ -278,7 +278,7 @@ pub fn commit_order(world: &mut Value, p: &Value) -> Result<Value, String> {
         return Err("stale_inputs".into());
     }
     if let Err(reason) = crate::actions::claim(world, p) {
-        if reason == "decision_declined" || reason == "workers_unavailable" {
+        if crate::actions::is_refusal(&reason) {
             return Ok(json!({"committed":false,"reason":reason,"action_id":id}));
         }
         return Err(reason);
@@ -388,7 +388,7 @@ pub fn run_order_stage(world: &mut Value, day: i64) -> Result<(), String> {
             let p = json!({"kind":"commerce_cancel","action_id":format!("{}/commerce/cancel/{id}/day/{day}",s(&world["regional_graph"]["world"])),"day":day,"site":site["id"],"workers":1,"eligible_workers":crew});
             match crate::actions::claim(world, &p) {
                 Ok(()) => (),
-                Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
+                Err(e) if crate::actions::is_refusal(&e) => continue,
                 Err(e) => return Err(e),
             }
             let aid = s(&p["action_id"]).to_owned();
@@ -452,7 +452,7 @@ pub fn run_order_stage(world: &mut Value, day: i64) -> Result<(), String> {
         }
         match commit_order(world, &p) {
             Ok(_) => (),
-            Err(e) if e == "decision_declined" || e == "workers_unavailable" => (),
+            Err(e) if crate::actions::is_refusal(&e) => (),
             Err(e) => return Err(e),
         }
     }
@@ -670,7 +670,7 @@ pub fn commit_departure(world: &mut Value, p: &Value) -> Result<Value, String> {
     let id = s(&p["action_id"]).to_owned();
     match crate::actions::claim(world, p) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+        Err(e) if crate::actions::is_refusal(&e) => {
             return Ok(json!({"committed":false,"reason":e,"action_id":id}));
         }
         Err(e) => return Err(e),
@@ -868,7 +868,7 @@ pub fn commit_stock_to_group(world: &mut Value, p: &Value) -> Result<Value, Stri
     let aid = s(&p["action_id"]).to_owned();
     match crate::actions::claim(world, p) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+        Err(e) if crate::actions::is_refusal(&e) => {
             return Ok(json!({"committed":false,"action_id":aid,"reason":e}));
         }
         Err(e) => return Err(e),
@@ -1054,7 +1054,12 @@ pub fn commit_group_starvation(world: &mut Value, p: &Value) -> Result<Value, St
         return Err("stale_inputs".into());
     }
     let aid = s(&p["action_id"]).to_owned();
-    crate::actions::claim_action(&mut world["regional_graph"], &aid, day)?;
+    if let Err(e) = crate::actions::claim_action(&mut world["regional_graph"], &aid, day) {
+        if crate::actions::is_refusal(&e) {
+            return Ok(json!({"committed":false,"reason":e,"action_id":aid}));
+        }
+        return Err(e);
+    }
     let before = i(&world["regional_graph"]["groups"][ix]["population"]);
     let after = before - i(&p["deaths"]);
     world["regional_graph"]["groups"][ix]["population"] = json!(after);
@@ -1360,7 +1365,7 @@ pub fn commit_bandit_raid(
     }
     let aid = s(&p["action_id"]).to_owned();
     if let Err(reason) = crate::actions::claim(world, p) {
-        if reason == "decision_declined" || reason == "workers_unavailable" {
+        if crate::actions::is_refusal(&reason) {
             return Ok(json!({"committed":false,"reason":reason,"action_id":aid}));
         }
         return Err(reason);
@@ -1552,7 +1557,7 @@ fn commit_group_route_blocked(world: &mut Value, group_id: &str, day: i64) -> Re
     let proposal = json!({"kind":"group_route_blocked","action_id":action_id,"day":day,"group":group_id,"expected":{"status":group["status"],"last_step_day":group["last_step_day"],"location":group["location"],"destination":group["destination"],"population":group["population"]}});
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
-        Err(e) if e == "duplicate_action" || e == "action_capacity" => return Ok(()),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     if let Some(row) = world["regional_graph"]["groups"]
@@ -1692,7 +1697,7 @@ fn group_growth_progress(
     let p = json!({"kind":"group_growth_progress","action_id":action_id,"day":day,"group":group_id,"site":site_id,"next_growth_days":next,"fed_quantity":fed,"supported":supported,"expected":{"status":group["status"],"population":group["population"],"location":group["location"],"growth_days":previous,"site_occupant":site["occupant_group"],"site_condition":site["condition"],"forage_rate":site["forage_rate"]}});
     match crate::actions::claim(world, &p) {
         Ok(()) => {}
-        Err(e) if e == "duplicate_action" || e == "action_capacity" => return Ok(()),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     if let Some(row) = world["regional_graph"]["groups"]
@@ -1757,7 +1762,7 @@ fn group_growth_birth(
     let p = json!({"kind":"group_growth_birth","action_id":action_id,"day":day,"group":group_id,"site":site_id,"unmet_need":unmet,"expected":{"population":group["population"],"growth_days":group["growth_days"],"status":group["status"],"provisions":group["provisions"],"provision_batches":group["provision_batches"],"site_condition":site["condition"],"forage_rate":site["forage_rate"],"site_occupant":site["occupant_group"]}});
     match crate::actions::claim(world, &p) {
         Ok(()) => {}
-        Err(e) if e == "insufficient_adults" => return Ok(()),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     if let Some(row) = world["regional_graph"]["groups"]
@@ -1821,18 +1826,7 @@ fn refound_displaced_group(
     let p = json!({"kind":"group_refounding","action_id":action_id,"day":day,"group":group_id,"site":site_id,"faction":if faction.is_null(){""}else{&faction_id},"expected":{"group_status":group["status"],"group_kind":group["kind"],"group_population":group["population"],"group_provisions":group["provisions"],"group_location":group["location"],"group_origin_controller":faction_id,"site_status":site["status"],"site_condition":site["condition"],"site_population":site["population"],"site_occupant":site["occupant_group"],"site_controller":site["controller"],"site_housing":site["housing_capacity"],"site_ruin_since":site["ruin_since_day"],"site_last_decay":site["last_ruin_decay_day"],"site_ruin_event":site["ruin_event_id"],"faction_members":members}});
     match crate::actions::claim(world, &p) {
         Ok(()) => {}
-        Err(e)
-            if [
-                "decision_declined",
-                "workers_unavailable",
-                "insufficient_adults",
-                "duplicate_action",
-                "action_capacity",
-            ]
-            .contains(&e.as_str()) =>
-        {
-            return Ok(())
-        }
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     let population = i(&group["population"]);
@@ -2086,7 +2080,7 @@ fn advance_group_travel(
         json!({"kind":"group_travel_step","action_id":aid,"day":day,"group":id,"workers":0});
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(()),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     let ix = crate::util::array(&world["regional_graph"]["groups"])
@@ -2200,7 +2194,7 @@ fn commit_group_arrival(
     let action_id = s(&proposal["action_id"]).to_owned();
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(()),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     if let Some(row) = world["regional_graph"]["groups"]
@@ -2443,7 +2437,14 @@ pub fn advance_caravan_group(world: &mut Value, id: &str, day: i64) -> Result<()
         .is_none()
     {
         if i(&group["provisions"]) > 0 {
-            crate::actions::claim_action(&mut world["regional_graph"], &meal_id, day)?;
+            if let Err(e) =
+                crate::actions::claim_action(&mut world["regional_graph"], &meal_id, day)
+            {
+                if !crate::actions::is_refusal(&e) {
+                    return Err(e);
+                }
+                return Ok(());
+            }
             let cargo_before = i(&group["provision_batches"][s(&trip["batch"])]);
             let mut actual = crate::util::find_mut(&mut world["regional_graph"]["groups"], &id)
                 .ok_or("missing_caravan")?;
@@ -2558,7 +2559,12 @@ pub fn advance_caravan_group(world: &mut Value, id: &str, day: i64) -> Result<()
         "{}/regional/group-travel/{id}/day/{day}",
         s(&world["regional_graph"]["world"])
     );
-    crate::actions::claim_action(&mut world["regional_graph"], &aid, day)?;
+    if let Err(e) = crate::actions::claim_action(&mut world["regional_graph"], &aid, day) {
+        if crate::actions::is_refusal(&e) {
+            return Ok(());
+        }
+        return Err(e);
+    }
     world["regional_graph"]["groups"][ix]["route_index"] = json!(idx);
     world["regional_graph"]["groups"][ix]["location"] = json!(next);
     world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);

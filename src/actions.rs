@@ -42,6 +42,19 @@ pub fn refresh_resident_budget(world: &mut Value) {
         json!((residents * 8).max(MAX_ACTION_RECEIPTS));
 }
 
+/// Expected claim outcomes are failed transactions, not scheduler failures.
+/// Parser, persistence and invariant errors must continue to propagate.
+pub fn is_refusal(reason: &str) -> bool {
+    matches!(
+        reason,
+        "decision_declined"
+            | "workers_unavailable"
+            | "participants_changed"
+            | "duplicate_action"
+            | "action_capacity"
+            | "insufficient_adults"
+    )
+}
 pub fn claim_action(graph: &mut Value, action_id: &str, day: i64) -> Result<()> {
     if i(&graph["action_day"]) != day {
         graph["action_day"] = json!(day);

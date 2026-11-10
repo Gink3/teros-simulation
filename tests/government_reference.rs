@@ -162,3 +162,41 @@ fn voluntary_civic_decline_returns_uncommitted_without_aborting_stage() {
         1
     );
 }
+
+#[test]
+fn civic_ballot_uses_recorded_place_not_mobile_decision_group() {
+    let f = fixture("charter");
+    let mut world = f["after"].clone();
+    let id = world["society"]["institutions"]["polities"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    let selection = &mut world["society"]["institutions"]["polities"][&id]["selection"];
+    let voter = selection["votes"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        selection["votes"][&voter]["decision"]["civic_context"]["place"],
+        selection["site"]
+    );
+    selection["votes"][&voter]["decision"]["group_id"] = json!("group/mobile-civic-voter");
+    assert!(
+        government::validate(&world).is_empty(),
+        "{}",
+        government::validate(&world).join("; ")
+    );
+    world["society"]["institutions"]["polities"][&id]["selection"]["votes"][&voter]["decision"]
+        ["civic_context"]["place"] = json!("settlement/wrong-place");
+    let errors = government::validate(&world);
+    assert!(
+        !errors.is_empty(),
+        "a ballot with the wrong civic place must still fail validation"
+    );
+}

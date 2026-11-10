@@ -447,15 +447,7 @@ pub fn commit(world: &mut Value, proposal: &Value) -> Result<Value, String> {
         // uncommitted result. In particular, a resident may decline after the
         // action lease and decision-history row have been written. Preserve
         // those effects while allowing the institutional stage to continue.
-        if [
-            "decision_declined",
-            "workers_unavailable",
-            "participants_changed",
-            "duplicate_action",
-            "action_capacity",
-        ]
-        .contains(&error.as_str())
-        {
+        if crate::actions::is_refusal(&error) {
             return Ok(json!({"committed":false,"reason":error}));
         }
         return Err(error);
@@ -911,7 +903,6 @@ pub fn bill_errors(state: &Value, bill: &Value, day: i64) -> Vec<String> {
         if v["decision"]["action"] != action
             || crate::util::s(&v["decision"]["id"]) != expected_action
             || v["decision"]["day"] != v["day"]
-            || crate::util::s(&v["decision"]["group_id"]) != crate::util::s(&bill["site"])
             || context["place"] != bill["site"]
             || context["bill_kind"] != bill["bill_kind"]
             || !crate::util::same(&context["platform"], &bill["platform"])
@@ -1685,17 +1676,24 @@ pub fn validate(world: &Value) -> Vec<String> {
         {
             return vec!["Invalid reform review cursor".into()];
         }
-        if crate::households::handover::selection_errors(
+        let selection_errors = crate::households::handover::selection_errors(
             state,
             &p["selection"],
             crate::util::i(&graph["simulation_day"]),
             0,
-        )
-        .len()
-            > 0
-            || p["selection"]["status"] != "enacted"
-        {
-            return vec!["Office has no selection proof".into()];
+        );
+        if !selection_errors.is_empty() {
+            return vec![format!(
+                "Office {} has no valid selection proof: {}",
+                crate::util::s(&p["id"]),
+                selection_errors.join("; ")
+            )];
+        }
+        if p["selection"]["status"] != "enacted" {
+            return vec![format!(
+                "Office {} has no enacted selection proof",
+                crate::util::s(&p["id"])
+            )];
         }
         if !crate::util::s(&p["leader_id"]).is_empty() {
             let leader = crate::util::s(&p["leader_id"]);

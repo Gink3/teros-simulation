@@ -212,8 +212,7 @@ fn project_work(
     }
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" => return Ok(true),
-        Err(e) if e == "workers_unavailable" => return Ok(false),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(e == "decision_declined"),
         Err(e) => return Err(e),
     }
     let actor = s(&world["society"]["decisions"][&action_id]["actor_id"]).to_owned();
@@ -443,7 +442,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         }
         let p = json!({"kind":"connection_survey","action_id":aid,"day":day,"site":home,"household_id":hh,"workers":1,"eligible_workers":[eligible[0]],"cursor":cursor,"target_chunk":[x,y],"expected":{"population":site["population"],"status":site["status"],"cursor":cursor}});
         if let Err(e) = crate::actions::claim(world, &p) {
-            if e == "decision_declined" || e == "workers_unavailable" {
+            if crate::actions::is_refusal(&e) {
                 continue;
             }
             return Err(e);

@@ -268,7 +268,7 @@ pub fn commit_replan(world: &mut Value, proposal: &Value) -> Result<Value, Strin
     }
     match crate::actions::claim(world, proposal) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+        Err(e) if crate::actions::is_refusal(&e) => {
             return Ok(json!({"committed":false,"reason":e,"action_id":proposal["action_id"]}));
         }
         Err(e) => return Err(e),

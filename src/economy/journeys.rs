@@ -137,7 +137,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         let proposal = json!({"kind":"resident_migration_departure","action_id":aid,"day":day,"source":hid,"target":tid,"admission_policy":"return_home_if_refused","retire_groups":retired,"eligible_workers":workers,"workers":1});
         match crate::actions::claim(world, &proposal) {
             Ok(()) => {}
-            Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
+            Err(e) if crate::actions::is_refusal(&e) => continue,
             Err(e) => return Err(e),
         }
         let actor = s(&world["society"]["decisions"][&aid]["actor_id"]).to_owned();
@@ -305,7 +305,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         let proposal = json!({"kind":if traveling{"migrant_travel"}else{"migrant_residence"},"action_id":aid,"day":day,"group":gid});
         match crate::actions::claim(world, &proposal) {
             Ok(()) => {}
-            Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
+            Err(e) if crate::actions::is_refusal(&e) => continue,
             Err(e) => return Err(e),
         }
         let ix = crate::util::array(&world["regional_graph"]["groups"])

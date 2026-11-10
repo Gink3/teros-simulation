@@ -280,15 +280,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             continue;
         }
         if let Err(error) = crate::actions::claim(world, &p) {
-            if [
-                "decision_declined",
-                "workers_unavailable",
-                "participants_changed",
-                "duplicate_action",
-                "action_capacity",
-            ]
-            .contains(&error.as_str())
-            {
+            if crate::actions::is_refusal(&error) {
                 continue;
             }
             return Err(error);

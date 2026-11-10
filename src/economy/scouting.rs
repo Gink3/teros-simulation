@@ -157,7 +157,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         let proposal = json!({"kind":"scout_departure","action_id":id,"day":day,"source":hid,"target":tid,"retire_groups":retired,"eligible_workers":eligible,"workers":1});
         match crate::actions::claim(world, &proposal) {
             Ok(()) => {}
-            Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
+            Err(e) if crate::actions::is_refusal(&e) => continue,
             Err(e) => return Err(e),
         }
         let actor = s(&world["society"]["decisions"][&id]["actor_id"]).to_owned();
@@ -204,7 +204,7 @@ fn observe(world: &mut Value, gid: &str, site_id: &str, day: i64) -> Result<Valu
     let p = json!({"kind":"site_scouting","action_id":aid,"day":day,"group":gid,"site":site_id});
     match crate::actions::claim(world, &p) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+        Err(e) if crate::actions::is_refusal(&e) => {
             return Ok(json!({}));
         }
         Err(e) => return Err(e),
@@ -264,7 +264,7 @@ pub fn recon(world: &mut Value, group_id: &str, day: i64) -> Result<(), String> 
     let proposal = json!({"kind":"site_scouting","action_id":action_id,"day":day,"group":group_id,"site":site_id});
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(()),
+        Err(e) if crate::actions::is_refusal(&e) => return Ok(()),
         Err(e) => return Err(e),
     }
     let actor = s(&world["society"]["decisions"][&action_id]["actor_id"]).to_owned();
@@ -363,7 +363,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 let proposal = json!({"kind":"scout_travel","action_id":aid,"day":day,"group":gid});
                 match crate::actions::claim(world, &proposal) {
                     Ok(()) => {}
-                    Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+                    Err(e) if crate::actions::is_refusal(&e) => {
                         world["society"]["groups"][&gid]["scouting"] = mission;
                         continue;
                     }
@@ -599,6 +599,24 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_scout_travel_is_nonfatal_and_does_not_move_the_party_twice() {
+        let action_id = "w/regional/group-travel/scout/home/1/day/154";
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":153,"action_day":154,"day_work":{"version":17},"sites":[{"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation/home":10},"created_day":1,"last_step_day":147,"status":"traveling"}],"committed_actions":{(action_id):0}},
+            "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"travel":100000,"wait":0},"decision_counter":0}},"groups":{"scout/home/1":{"scouting":{"home":"home","target":"target","person_id":"p","phase":"returning","dispatched_day":1}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(advance(&mut world, 154).is_ok());
+        assert_eq!(world["regional_graph"]["groups"][0]["location"], "target");
+        assert_eq!(world["regional_graph"]["groups"][0]["route_index"], 1);
+        assert_eq!(world["regional_graph"]["committed_actions"][action_id], 0);
+        assert_eq!(
+            world["society"]["groups"]["scout/home/1"]["scouting"]["phase"],
+            "returning"
+        );
+    }
+
+    #[test]
     fn refused_scout_observation_remains_pending_for_a_later_day() {
         let mut world = json!({
             "regional_graph":{"world":"w","simulation_day":9,"sites":[{"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation/home":10},"created_day":1,"last_step_day":3,"status":"traveling"}],"committed_actions":{}},
@@ -612,6 +630,28 @@ mod tests {
         );
         assert!(world["society"]["groups"]["scout/home/1"]["scouting"]
             .get("report")
+            .is_none());
+    }
+
+    #[test]
+    fn duplicate_observation_is_nonfatal_and_does_not_transfer_a_report_twice() {
+        let action_id = "w/scout/observe/scout/home/1/at/target/day/10";
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":9,"action_day":10,"sites":[{"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation/home":10},"created_day":1,"last_step_day":3,"status":"traveling"}],"committed_actions":{(action_id):0}},
+            "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"scout":100000,"wait":0},"knowledge":{}}},"groups":{"scout/home/1":{"scouting":{"home":"home","target":"target","person_id":"p","phase":"observing","dispatched_day":1}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(advance(&mut world, 10).is_ok());
+        assert_eq!(world["regional_graph"]["committed_actions"][action_id], 0);
+        assert_eq!(
+            world["society"]["groups"]["scout/home/1"]["scouting"]["phase"],
+            "observing"
+        );
+        assert!(world["society"]["groups"]["scout/home/1"]["scouting"]
+            .get("report")
+            .is_none());
+        assert!(world["society"]["people"]["p"]["knowledge"]
+            .get("target")
             .is_none());
     }
 }
