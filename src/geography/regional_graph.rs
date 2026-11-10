@@ -727,6 +727,10 @@ pub fn road(
 }
 
 pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
+    let budget_errors = crate::actions::budget_errors(value);
+    if !budget_errors.is_empty() {
+        return budget_errors;
+    }
     if !value.is_object()
         || value.as_object().map_or(0, |m| m.len()) < 11
         || !crate::util::whole(&value["version"], 1, 18)
@@ -748,7 +752,7 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
         )
         || value["committed_actions"]
             .as_object()
-            .map_or(true, |m| m.len() > 2048)
+            .map_or(true, |m| m.len() > crate::actions::receipt_limit(value))
     {
         return vec!["Invalid regional graph identity/schema".into()];
     }

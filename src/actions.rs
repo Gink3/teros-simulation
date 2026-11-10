@@ -6,6 +6,42 @@ use crate::{
 };
 use serde_json::{json, Value};
 pub const MAX_ACTION_RECEIPTS: usize = 2048;
+/// Missing policy retains the source engine's fixed journal capacity.
+pub fn receipt_limit(graph: &Value) -> usize {
+    graph["action_budget"]["limit"]
+        .as_u64()
+        .map_or(MAX_ACTION_RECEIPTS, |n| n as usize)
+}
+pub fn budget_errors(graph: &Value) -> Vec<String> {
+    let Some(policy) = graph.get("action_budget") else {
+        return Vec::new();
+    };
+    if policy.as_object().map_or(0, |m| m.len()) != 3
+        || policy["version"] != 1
+        || policy["per_resident"] != 8
+        || !crate::util::whole(&policy["limit"], 2048, 800_000)
+        || i(&policy["limit"]) % 8 != 0
+    {
+        return vec!["Invalid resident-scaled action budget".into()];
+    }
+    Vec::new()
+}
+pub fn enable_resident_budget(world: &mut Value) {
+    world["regional_graph"]["action_budget"] = json!({"version":1,"per_resident":8,"limit":2048});
+    refresh_resident_budget(world);
+}
+/// Refresh only at an unopened day boundary; partial jobs retain their budget.
+pub fn refresh_resident_budget(world: &mut Value) {
+    if world["regional_graph"].get("action_budget").is_none() {
+        return;
+    }
+    let residents = world["society"]["people"]
+        .as_object()
+        .map_or(0, |m| m.values().filter(|p| p["alive"] == true).count());
+    world["regional_graph"]["action_budget"]["limit"] =
+        json!((residents * 8).max(MAX_ACTION_RECEIPTS));
+}
+
 pub fn claim_action(graph: &mut Value, action_id: &str, day: i64) -> Result<()> {
     if i(&graph["action_day"]) != day {
         graph["action_day"] = json!(day);
@@ -14,13 +50,14 @@ pub fn claim_action(graph: &mut Value, action_id: &str, day: i64) -> Result<()> 
     if graph.get("committed_actions").is_none() {
         graph["committed_actions"] = json!({});
     }
+    let capacity = receipt_limit(graph);
     let receipts = graph["committed_actions"]
         .as_object_mut()
         .ok_or("Invalid action receipt index")?;
     if receipts.contains_key(action_id) {
         return Err("duplicate_action".into());
     }
-    if receipts.len() >= MAX_ACTION_RECEIPTS {
+    if receipts.len() >= capacity {
         return Err("action_capacity".into());
     }
     receipts.insert(action_id.into(), json!(0));
@@ -41,6 +78,41 @@ pub fn proposal_identity(proposal: &Value) -> Result<(&str, i64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resident_budget_preserves_more_than_legacy_capacity_across_restore() {
+        let people: serde_json::Map<String, Value> = (0..300)
+            .map(|n| (format!("person/{n}"), json!({"alive":true})))
+            .collect();
+        let mut world = json!({"society":{"people":people},"regional_graph":{}});
+        enable_resident_budget(&mut world);
+        assert_eq!(receipt_limit(&world["regional_graph"]), 2400);
+        for n in 0..2300 {
+            claim_action(&mut world["regional_graph"], &format!("a/{n}"), 1).unwrap();
+        }
+        let mut restored: Value = serde_json::from_str(&world.to_string()).unwrap();
+        assert!(budget_errors(&restored["regional_graph"]).is_empty());
+        assert_eq!(
+            restored["regional_graph"]["committed_actions"]
+                .as_object()
+                .unwrap()
+                .len(),
+            2300
+        );
+        assert_eq!(
+            claim_action(&mut restored["regional_graph"], "a/1", 1).unwrap_err(),
+            "duplicate_action"
+        );
+        claim_action(&mut restored["regional_graph"], "next-day", 2).unwrap();
+        assert_eq!(
+            restored["regional_graph"]["committed_actions"]
+                .as_object()
+                .unwrap()
+                .len(),
+            1
+        );
+        restored["regional_graph"]["action_budget"]["limit"] = json!(799999);
+        assert!(!budget_errors(&restored["regional_graph"]).is_empty());
+    }
     #[test]
     fn leases_survive_json_and_roll_over_only_on_a_new_day() {
         let mut graph = json!({"action_day":1,"committed_actions":{}});

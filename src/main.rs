@@ -193,14 +193,19 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "settler-parties",
             "arrival-layout",
             "food-support",
+            "action-budget",
         ],
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "output" {
+        if k == "output" || k == "action-budget" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
+    }
+    let budget = opts.get("action-budget").map_or("resident", String::as_str);
+    if !["resident", "legacy"].contains(&budget) {
+        return Err("Choose action-budget=resident|legacy".into());
     }
     let mut world = geography::generate(&Value::Object(settings))?;
     let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
@@ -217,6 +222,10 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         if expected < 4 || people != expected {
             return Err("Founding census does not match the requested households; no partial world was saved".into());
         }
+    }
+    if budget == "resident" {
+        teros_simulation::actions::enable_resident_budget(&mut world);
+        world["generation_settings"]["action_budget"] = json!("resident");
     }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);
@@ -237,6 +246,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "live",
             "profile-output",
             "enable-food-support",
+            "enable-scalable-actions",
         ],
     )?;
     let input = required(opts, "input")?;
@@ -277,6 +287,12 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
     if !body_errors.is_empty() {
         return Err(body_errors.join("; "));
+    }
+    if opts.contains_key("enable-scalable-actions") {
+        if world["regional_graph"].get("day_work").is_some() {
+            return Err("Upgrade the action budget only at a completed-day boundary".into());
+        }
+        teros_simulation::actions::enable_resident_budget(&mut world);
     }
     scheduler::initialize(&mut world)?;
     let setup = started.elapsed().as_secs_f64();

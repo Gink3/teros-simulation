@@ -460,6 +460,7 @@ fn finish_resident_traffic(world: &mut Value) {
 pub fn process_job(world: &mut Value) -> Result<Option<Value>> {
     let day = i(&world["regional_graph"]["simulation_day"]) + 1;
     if world["regional_graph"].get("day_work").is_none() {
+        crate::actions::refresh_resident_budget(world);
         world["regional_graph"]["day_work"] = empty_work(day);
         world.as_object_mut().map(|m| m.remove("rust_execution"));
         if i(&world["regional_graph"]["action_day"]) != day {
