@@ -40,10 +40,6 @@ impl ValueRules {
 fn roll(seed: i64, id: &str, salt: &str, n: usize) -> usize {
     crate::geography::roll(seed, id, salt, n)
 }
-fn whole(v: &Value, lo: i64, hi: i64) -> bool {
-    v.as_i64().is_some_and(|n| n >= lo && n <= hi)
-}
-
 pub fn initialize(state: &mut Value, day: i64) {
     if state.get("reproduction").is_some() {
         return;
