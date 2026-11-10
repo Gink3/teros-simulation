@@ -302,6 +302,16 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         "SETTING_ADVANCE_PROGRESS {}",
         json!({"completed":0,"day":start_day,"total":days})
     );
+    // Match the source live protocol: the opening point must come from a
+    // recorded census, never from an in-progress partial-day observation.
+    if live {
+        if let Some(sample) = array(&world["setting_history"]["snapshots"])
+            .last()
+            .filter(|sample| i(&sample["day"]) == start_day)
+        {
+            println!("SETTING_ADVANCE_SAMPLE {sample}");
+        }
+    }
     let mut last_report = Instant::now();
     for completed in 1..=days {
         let sample = scheduler::process_day(&mut world)?;

@@ -217,3 +217,56 @@ fn a_saved_job_checkpoint_resumes_to_the_same_day_without_replaying_work() {
     assert_eq!(fs::read(checkpoint).unwrap(), old);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn live_dashboard_receives_the_recorded_opening_census_before_advancing() {
+    let dir = directory();
+    let input = dir.join("opening.json");
+    let output = dir.join("advanced.json");
+    let binary = env!("CARGO_BIN_EXE_teros-simulation");
+    let generated = Command::new(binary)
+        .args([
+            "generate",
+            "--seed=42",
+            "--scope=region",
+            "--width=8",
+            "--height=8",
+            "--biome=forest",
+            "--settler-parties=1",
+            "--output",
+            input.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(generated.status.success());
+    let result = Command::new(binary)
+        .args([
+            "advance",
+            "--input",
+            input.to_str().unwrap(),
+            "--output",
+            output.to_str().unwrap(),
+            "--days=2",
+            "--live",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let text = String::from_utf8(result.stdout).unwrap();
+    let samples: Vec<serde_json::Value> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("SETTING_ADVANCE_SAMPLE "))
+        .map(|row| serde_json::from_str(row).unwrap())
+        .collect();
+    assert_eq!(samples.first().unwrap()["day"], 0);
+    assert_eq!(samples.first().unwrap()["population"], 4);
+    assert_eq!(samples.last().unwrap()["day"], 2);
+    assert!(samples
+        .windows(2)
+        .all(|pair| pair[0]["day"].as_i64().unwrap() < pair[1]["day"].as_i64().unwrap()));
+    fs::remove_dir_all(dir).unwrap();
+}
