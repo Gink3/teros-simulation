@@ -459,21 +459,10 @@ fn site<'a>(graph: &'a Value, id: &str) -> Option<&'a Value> {
 }
 
 fn adults(state: &Value, home: &str, owner: &str, day: i64) -> Vec<String> {
-    let mut ids: Vec<String> = state["people"]
-        .as_object()
+    crate::residents::available_workers_in_state(state, home, day, "")
         .into_iter()
-        .flat_map(|m| m.iter())
-        .filter(|(_, p)| {
-            p["alive"] == true
-                && s(&p["location"]) == home
-                && s(&p["household_id"]) == owner
-                && day - i(&p["born_day"]) >= 16 * 365
-                && i(&p["weights"]["work"]) > 0
-        })
-        .map(|(id, _)| id.clone())
-        .collect();
-    ids.sort();
-    ids
+        .filter(|id| s(&state["people"][id]["household_id"]) == owner)
+        .collect()
 }
 
 pub fn propose_departure(
@@ -586,7 +575,7 @@ pub fn propose_departure(
     if crate::util::array(&graph["groups"])
         .len()
         .saturating_sub(retired.len())
-        >= 256
+        >= 512
     {
         return json!({});
     }
@@ -1903,6 +1892,9 @@ pub fn advance_mobile_groups(world: &mut Value, day: i64) -> Result<(), String> 
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
+    if let Some(groups) = world["regional_graph"]["groups"].as_array_mut() {
+        groups.sort_by(|a, b| s(&a["id"]).cmp(s(&b["id"])));
+    }
     let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["groups"])
         .iter()
         .filter(|g| {
@@ -3143,6 +3135,11 @@ mod tests {
         assert_eq!(
             propose_departure(&state, &graph, "m", "target", 2, &json!({"events":[]}))["kind"],
             "commerce_departure"
+        );
+        state["labor"] = json!({"day":2,"claims":{"helper":{"kind":"connection_survey"}}});
+        assert_eq!(
+            propose_departure(&state, &graph, "m", "target", 2, &json!({"events":[]})),
+            json!({})
         );
     }
 

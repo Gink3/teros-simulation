@@ -4,6 +4,8 @@ Reference source: `/home/gink/proj/teros` base `409f9b3f013dbd744aa221779f1a6a34
 
 This remains a partial port; no assigned simulation module is claimed complete. The implementation executes finite-food, farming, commerce, connections, knowledge, scouting, resident journeys, and mobile-group lifecycle behavior. `process_job` handles source resumable cursors for resident departures, caravans, and per-settlement subsistence, loss, and monthly ledgers. Root owns resource renewal, road lifecycle and ruin weathering.
 
+Every economy-owned scheduler stage and job cursor has an execution handler; the remaining partial-port items below are function-level parity cases and broader scenario coverage, not intentionally disabled economy stages. Regenerate the annual source oracle from the opening world embedded in the checked fixture with `python3 tools/regenerate_economy_year_reference.py`, then run `cargo test --test economy_year_parity`.
+
 | Source module | Status |
 | --- | --- |
 | `food_support.gd` | Partial: initialization/activation, keyed ledgers, dated flows, willingness, quarterly sustained evidence, capacity, policy preparation/completion, snapshots, validation, explicit ecology, fractional cargo spoilage, source-matched food-day proposals, climate harvest, resident-work validation, meal/storage loss, settlement condition/phase changes, displaced-group migration, and monthly food/forage receipts are implemented. Remaining work is full proposal/commit/state parity over more source-generated scenarios and remaining condition/refuge edge fixtures. |
@@ -25,11 +27,10 @@ This remains a partial port; no assigned simulation module is claimed complete. 
 
 The following are observed live-run differences, not just missing validators or tests:
 
-- In the current 16-founder, seed-42, 365-day replay, the first known action divergence is day 182: source accepts a `connection_survey` at settlement/2/6 (actor `person/founder/2/0`, travel weight 85, wait weight 16), while Rust records the same named actor and weights but chooses wait. The survey and road are consequently delayed by seven days, changing later roads, scout targets, market orders, and group records. The decision-choice mismatch is under investigation with the residents owner.
-- The annual source comparison still has a different scout roster and order issue dates near day 280. Annual parity is not established.
+- The 16-founder, seed-42, 365-day source replay now matches all five core fields after correcting named merchant knowledge and labor availability, scout batch provenance and return history, local report provenance, and source ordering of mobile groups and roads. This is one validated annual scenario, not proof of parity across every setting or legacy export.
 - Economy scouting now delivers reports to current home residents and records `delivered_day` before testing whether the scout can re-enter a full or unavailable home, matching the source return ordering. Returning home, refuge, and camp-return edge behavior still needs source fixtures.
 
-The 90-to-120-day campaign replay is state-exact for `regional_graph`, `regional_plan`, `regional_wildlife`, and `society`; its 1,247 history events also match after normalizing integral floats. The connection-survey receipt, scout travel location, and scout return payload shapes were corrected against this comparison. Source history/chronicle compressed bytes still differ where the source serializes integral numeric metadata as floats and Rust serializes it as integers.
+The 90-to-120-day campaign replay is state-exact for `regional_graph`, `regional_plan`, `regional_wildlife`, and `society`; its 1,247 history events also match after normalizing integral floats. The connection-survey receipt, scout travel location, and scout return payload shapes were corrected against this comparison. The annual replay also passes decoded history/chronicle comparisons; compressed bytes are compared by their validated meaning because encoders may serialize equivalent numbers differently.
 
 ## Validation gaps
 

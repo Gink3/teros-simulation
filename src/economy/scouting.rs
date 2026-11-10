@@ -170,7 +170,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             .unwrap()
             .retain(|g| !retired_ids.contains(s(&g["id"])));
         let gid = format!("scout/{hid}/{day}");
-        world["regional_graph"]["groups"].as_array_mut().unwrap().push(json!({"id":gid,"kind":"scout","source":hid,"origin_controller":home["controller"],"raid_target":"","destination":hid,"location":hid,"route":[hid,tid,hid],"route_index":0,"population":1,"provisions":RATIONS,"provision_batches":{"scout allocation":RATIONS},"created_day":day,"last_step_day":day,"status":"traveling","growth_days":0}));
+        world["regional_graph"]["groups"].as_array_mut().unwrap().push(json!({"id":gid,"kind":"scout","source":hid,"origin_controller":home["controller"],"raid_target":"","destination":hid,"location":hid,"route":[hid,tid,hid],"route_index":0,"population":1,"provisions":RATIONS,"provision_batches":{(format!("scout allocation/{hid}")):RATIONS},"created_day":day,"last_step_day":day,"status":"traveling","growth_days":0}));
         world["society"]["groups"][&gid] = json!({"name":format!("{} scouting party",s(&world["society"]["people"][&actor]["name"])),"scouting":{"home":hid,"target":tid,"person_id":actor,"phase":"outbound","dispatched_day":day,"purpose":if contact_policy(&world["society"],&hid){"community_contacts"}else{"food_information"}}});
         world["society"]["people"][&actor]["location"] = json!(gid);
         if let Some(h) = world["regional_graph"]["sites"]
@@ -186,7 +186,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             "scouting",
             "departed",
             &gid,
-            json!({"action_id":id,"person_id":actor,"home":hid,"target":tid,"rations":RATIONS}),
+            json!({"action_id":id,"person_id":actor,"person_name":world["society"]["people"][&actor]["name"],"home":hid,"target":tid,"rations":RATIONS}),
             day,
             "resident_information_need",
             home["chunk"].clone(),
@@ -221,12 +221,7 @@ fn observe(world: &mut Value, gid: &str, site_id: &str, day: i64) -> Result<Valu
     if notice.as_object().map_or(false, |m| !m.is_empty()) {
         report["market"] = notice;
     }
-    crate::economy::knowledge::learn(
-        &mut world["society"]["people"][&actor],
-        &report,
-        day,
-        &actor,
-    );
+    crate::economy::knowledge::learn(&mut world["society"]["people"][&actor], &report, day, "");
     crate::economy::commerce::share_notices(&mut world["society"], site_id, &actor, day);
     let receipt = crate::history::record(
         world,
@@ -285,12 +280,7 @@ pub fn recon(world: &mut Value, group_id: &str, day: i64) -> Result<(), String> 
         day,
         "local_scout",
     );
-    crate::economy::knowledge::learn(
-        &mut world["society"]["people"][&actor],
-        &report,
-        day,
-        &actor,
-    );
+    crate::economy::knowledge::learn(&mut world["society"]["people"][&actor], &report, day, "");
     let receipt = crate::history::record(
         world,
         "scouting",
@@ -589,7 +579,7 @@ mod tests {
                 {"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},
                 {"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}
             ],"roads":[{"id":"r","from":"home","to":"target","condition":100}],
-            "groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation":10},"created_day":1,"last_step_day":147,"status":"traveling"}],
+            "groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation/home":10},"created_day":1,"last_step_day":147,"status":"traveling"}],
             "committed_actions":{}
         },
         "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"travel":0,"wait":100000},"decision_counter":0}},"groups":{"scout/home/1":{"scouting":{"home":"home","target":"target","person_id":"p","phase":"returning","dispatched_day":1}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
@@ -611,7 +601,7 @@ mod tests {
     #[test]
     fn refused_scout_observation_remains_pending_for_a_later_day() {
         let mut world = json!({
-            "regional_graph":{"world":"w","simulation_day":9,"sites":[{"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation":10},"created_day":1,"last_step_day":3,"status":"traveling"}],"committed_actions":{}},
+            "regional_graph":{"world":"w","simulation_day":9,"sites":[{"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation/home":10},"created_day":1,"last_step_day":3,"status":"traveling"}],"committed_actions":{}},
             "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"scout":0,"wait":100000},"decision_counter":0}},"groups":{"scout/home/1":{"scouting":{"home":"home","target":"target","person_id":"p","phase":"observing","dispatched_day":1}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
             "setting_history":crate::history::empty("w")
         });

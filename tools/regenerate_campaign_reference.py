@@ -14,7 +14,7 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path("/home/gink/proj/teros"))
+    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2] / "teros")
     parser.add_argument(
         "--input", type=Path, default=Path("/home/gink/proj/teros/build/campaign-autonomous-day90.json")
     )

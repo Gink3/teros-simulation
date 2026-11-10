@@ -951,6 +951,11 @@ fn advance_roads(world: &mut Value, day: i64) -> Result<()> {
     } else if nonempty(&traffic) {
         return Ok(());
     }
+    // The native local roads variable aliases the saved Array; sorting it
+    // changes persistent order even on a non-monthly day.
+    if let Some(roads) = world["regional_graph"]["roads"].as_array_mut() {
+        roads.sort_by(|a, b| s(&a["id"]).cmp(s(&b["id"])));
+    }
     if day % 30 != 0 {
         return Ok(());
     }
