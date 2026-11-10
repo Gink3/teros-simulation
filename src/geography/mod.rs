@@ -27,6 +27,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "settler-parties",
         "arrival-layout",
         "food-support",
+        "established-catchments",
     ];
     if let Some(obj) = options.as_object() {
         for k in obj.keys() {
@@ -88,15 +89,19 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if !["catchment", "legacy"].contains(&food.as_str()) {
         return Err("Choose food-support=catchment|legacy".into());
     }
+    let catchments = option_s(options,"established-catchments","legacy");
+    if !["legacy","habitat_v1"].contains(&catchments.as_str()) || (options.get("established-catchments").is_some() && initialization!="established")
+        || (catchments=="habitat_v1" && food!="catchment") { return Err("Established catchments require initialization=established, food-support=catchment and legacy|habitat_v1".into()); }
     let plan = regional_world::build(seed, &config, &profile);
     if plan.is_null() {
         return Err("Regional atlas generation failed".into());
     }
-    let graph = if initialization == "settlers" {
+    let mut graph = if initialization == "settlers" {
         empty_graph(&plan)
     } else {
         regional_graph::build(&plan)
     };
+    if catchments=="habitat_v1" {crate::economy::established_catchments::initialize_graph(&mut graph,&plan)?;}
     let mut settings = config.clone();
     settings["arrival_layout"] = json!(arrival);
     settings["food_support"] = json!(food);
@@ -105,6 +110,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         settings["family_composition"] = json!("two adult parents and two children")
     }
     settings["initial_residents"] = json!(0);
+    if options.get("established-catchments").is_some(){settings["established_catchments"]=json!(catchments);}
     let world_id = graph["world"].as_str().unwrap_or("");
     let export = json!({"kind":"teros_setting_export","format_version":1,"profile_id":profile,"seed":seed,"initialization":initialization,"generation_settings":settings,"regional_plan":plan,"regional_graph":graph,"society":{},"setting_history":crate::history::empty(world_id),"regional_wildlife":wildlife::initialize(&plan,0),"regional_wildlife_version":1,"food_support_version":if food=="catchment"{2}else{0}});
     Ok(export)

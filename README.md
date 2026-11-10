@@ -34,6 +34,8 @@ worlds retain their saved policy; imports without one keep the legacy limit.
 `generate --action-budget=legacy` creates a reference-compatible journal, while
 `advance --enable-scalable-actions` deliberately upgrades a completed-day copy.
 All execution preserves its input and publishes a separate output atomically.
+New established/catchment CLI worlds use [physical opening catchments](docs/EstablishedCatchments.md);
+old exports retain their saved baseline unless explicitly upgraded.
 
 ## Utilities
 

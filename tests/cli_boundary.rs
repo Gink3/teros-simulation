@@ -709,3 +709,130 @@ fn magic_generation_is_optional_independent_and_freezes_file_rules_without_impor
         .success());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn established_cli_defaults_to_habitat_and_upgrades_only_explicit_complete_day_copies() {
+    let dir = directory();
+    let opening = dir.join("modern.json");
+    let legacy = dir.join("legacy.json");
+    let upgraded = dir.join("upgraded.json");
+    let partial = dir.join("partial.json");
+    let rejected = dir.join("rejected.json");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let base = [
+        "generate",
+        "--seed=42",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--width-km=512",
+        "--biome=forest",
+        "--initialization=established",
+        "--output",
+        opening.to_str().unwrap(),
+    ];
+    let result = run(&base);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let modern: serde_json::Value = serde_json::from_slice(&fs::read(&opening).unwrap()).unwrap();
+    assert_eq!(
+        modern["generation_settings"]["established_catchments"],
+        "habitat_v1"
+    );
+    assert_eq!(
+        modern["regional_graph"]["established_catchments"]["origin"],
+        "new_world"
+    );
+    assert!(run(&["validate", "--input", opening.to_str().unwrap()])
+        .status
+        .success());
+    let original = fs::read(&opening).unwrap();
+    let mut bad = base.to_vec();
+    bad.extend([
+        "--food-support=legacy",
+        "--established-catchments=habitat_v1",
+    ]);
+    assert!(!run(&bad).status.success());
+    assert_eq!(fs::read(&opening).unwrap(), original);
+    let mut args = base.to_vec();
+    *args.last_mut().unwrap() = legacy.to_str().unwrap();
+    args.push("--established-catchments=legacy");
+    let result = run(&args);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let before = fs::read(&legacy).unwrap();
+    let old: serde_json::Value = serde_json::from_slice(&before).unwrap();
+    assert!(old["regional_graph"]
+        .get("established_catchments")
+        .is_none());
+    let result = run(&[
+        "advance",
+        "--input",
+        legacy.to_str().unwrap(),
+        "--output",
+        upgraded.to_str().unwrap(),
+        "--days=1",
+        "--enable-food-support",
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(fs::read(&legacy).unwrap(), before);
+    let new: serde_json::Value = serde_json::from_slice(&fs::read(&upgraded).unwrap()).unwrap();
+    assert_eq!(
+        new["regional_graph"]["established_catchments"]["origin"],
+        "explicit_upgrade"
+    );
+    assert!(run(&["validate", "--input", upgraded.to_str().unwrap()])
+        .status
+        .success());
+    assert!(!run(&[
+        "advance",
+        "--input",
+        legacy.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--enable-food-support=false"
+    ])
+    .status
+    .success());
+    assert!(!rejected.exists());
+    assert_eq!(fs::read(&legacy).unwrap(), before);
+    assert!(run(&[
+        "step",
+        "--input",
+        legacy.to_str().unwrap(),
+        "--output",
+        partial.to_str().unwrap(),
+        "--jobs=1"
+    ])
+    .status
+    .success());
+    let result = run(&[
+        "advance",
+        "--input",
+        partial.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--enable-food-support",
+    ]);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("completed-day boundary"));
+    assert!(!rejected.exists());
+    fs::remove_dir_all(dir).unwrap();
+}

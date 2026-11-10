@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "generate" => generate(&opts),
@@ -197,6 +197,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "settler-parties",
             "arrival-layout",
             "food-support",
+            "established-catchments",
             "action-budget",
             "values-model",
             "enable-social-learning",
@@ -214,6 +215,11 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             continue;
         }
         settings.insert(k.clone(), json!(v));
+    }
+    if opts.get("initialization").is_some_and(|v|v=="established")
+        && !opts.contains_key("established-catchments")
+        && opts.get("food-support").map_or(true,|v|v=="catchment") {
+        settings.insert("established-catchments".into(),json!("habitat_v1"));
     }
     let budget = opts.get("action-budget").map_or("resident", String::as_str);
     if !["resident", "legacy"].contains(&budget) {
@@ -343,17 +349,18 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     if !errors.is_empty() {
         return Err(errors.join("; "));
     }
-    if opts.contains_key("enable-food-support") {
-        let plan = world["regional_plan"].take();
-        let mut graph = world["regional_graph"].take();
-        teros_simulation::economy::food_support::activate(
-            &mut world["society"],
-            &mut graph,
-            &plan,
-            start_day,
-        );
-        world["regional_plan"] = plan;
-        world["regional_graph"] = graph;
+    if let Some(value) = opts.get("enable-food-support") {
+        if value != "true" { return Err("Use --enable-food-support without a value, or =true".into()); }
+        if world["regional_graph"].get("day_work").is_some() { return Err("Enable food support only at a completed-day boundary".into()); }
+        if world["society"].get("frontier").is_none() && world["initialization"] != "settlers" {
+            teros_simulation::economy::established_catchments::enable(&mut world)?;
+        } else {
+            let plan = world["regional_plan"].take();
+            let mut graph = world["regional_graph"].take();
+            teros_simulation::economy::food_support::activate(&mut world["society"],&mut graph,&plan,start_day);
+            world["regional_plan"] = plan;
+            world["regional_graph"] = graph;
+        }
         world["food_support_version"] = json!(2);
     }
     let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);

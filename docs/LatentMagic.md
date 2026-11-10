@@ -136,8 +136,9 @@ from political features, source-file removal and rejected retroactive options.
 
 Those established-world tests also exposed separate fixes: card **425** clears a
 completed no-commerce caravan cursor; card **427** retains full structured decision
-references in history while preserving free-text bounds. Card **426** tracks the
-separate audit of established-world catchment capacity and sustainable growth.
+references in history while preserving free-text bounds. Card **426** adds [physical established catchments](EstablishedCatchments.md)
+with explicit migration, while the low-level legacy test case retains its original
+scarcity behavior.
 
 A normal seed-42 forest world (128×64, 250 families) combined declared cultures
 with low magic: 67 of 500 adults and 76 of 500 children had innate potential (143

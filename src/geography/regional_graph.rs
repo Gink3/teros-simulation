@@ -781,13 +781,20 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
     {
         return vec!["Regional graph exceeds bounds".into()];
     }
+    let catchments = match crate::economy::established_catchments::policy(value, established) {
+        Ok(value) => value,
+        Err(error) => return vec![error],
+    };
     let saved_sites = value["sites"].as_array().unwrap();
-    if established && !saved_sites.is_empty() {
+    if established && (!saved_sites.is_empty() || catchments.is_some()) {
         // Settler initialization intentionally starts from the canonical empty
         // graph. Regenerate the opening atlas only when validating an established
         // graph whose saved sites can actually be compared to that baseline.
         let expected = build(plan);
         let expected_sites = expected["sites"].as_array().unwrap();
+        if let Some(policy) = &catchments {
+            if let Err(error) = crate::economy::established_catchments::validate_roster(policy, &expected) { return vec![error]; }
+        }
         for base in expected_sites {
             let id = base["id"].as_str().unwrap_or("");
             let Some(site) = saved_sites.iter().find(|s| s["id"].as_str() == Some(id)) else {
@@ -801,11 +808,12 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
             if base["kind"] == "resource" && site["resource"] != base["resource"] {
                 return vec![format!("Regional resource identity changed at {id}")];
             }
-            if base["kind"] == "settlement"
-                && (site["forage_capacity"] != base["forage_capacity"]
-                    || site["forage_rate"] != base["forage_rate"])
-            {
-                return vec![format!("Regional forage baseline changed at {id}")];
+            if base["kind"] == "settlement" {
+                if let Some(policy) = &catchments {
+                    if let Err(error) = crate::economy::established_catchments::validate_baseline(policy, base, site, plan) { return vec![error]; }
+                } else if site["forage_capacity"] != base["forage_capacity"] || site["forage_rate"] != base["forage_rate"] {
+                    return vec![format!("Regional forage baseline changed at {id}")];
+                }
             }
         }
     }

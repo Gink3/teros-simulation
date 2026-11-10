@@ -167,7 +167,9 @@ pub fn activate(state: &mut Value, graph: &mut Value, plan: &Value, day: i64) {
                 json!(i(&site["forage_stock"]).max(i(&rule["renewal_rate"]) * 20));
         }
     }
-    if let Some(patches) = state["frontier"]["patches"].as_object_mut() {
+    if let Some(patches) = state.get_mut("frontier")
+        .and_then(|frontier| frontier.get_mut("patches"))
+        .and_then(Value::as_object_mut) {
         for (key, patch) in patches {
             if patch.get("transferred_food").is_some() {
                 continue;

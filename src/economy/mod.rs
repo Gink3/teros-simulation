@@ -9,6 +9,7 @@ pub mod commerce;
 pub mod connections;
 pub mod farming;
 pub mod food_support;
+pub mod established_catchments;
 pub mod journeys;
 pub mod knowledge;
 pub mod routes;
@@ -369,5 +370,6 @@ pub fn validate(world: &Value) -> Vec<String> {
     errors.extend(journeys::validate(society, graph));
     errors.extend(farming::validate(society, graph));
     errors.extend(commerce::validate(society, graph));
+    errors.extend(established_catchments::errors(world));
     errors
 }
