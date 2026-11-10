@@ -12,6 +12,7 @@ pub mod migration;
 pub mod organizations;
 pub mod politics;
 pub mod learned_values;
+pub mod social_learning;
 pub mod reproduction;
 pub mod ruins;
 pub mod survival;

@@ -34,50 +34,57 @@ const DENOMINATOR: i64 = 100_000_000;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Policy {
-    version: i64,
-    enabled_day: i64,
-    review_interval_days: i64,
-    max_change_bps: i64,
-    axes: Vec<String>,
-    origin: String,
+pub(crate) struct Policy {
+    pub(crate) version: i64,
+    pub(crate) enabled_day: i64,
+    pub(crate) review_interval_days: i64,
+    pub(crate) max_change_bps: i64,
+    pub(crate) axes: Vec<String>,
+    pub(crate) origin: String,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Axis {
-    position: i64,
-    importance: i64,
-    conviction: i64,
-    remainder: i64,
+pub(crate) struct Axis {
+    pub(crate) position: i64,
+    pub(crate) importance: i64,
+    pub(crate) conviction: i64,
+    pub(crate) remainder: i64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Change {
-    before: Axis,
-    after: Axis,
-    response: i64,
+pub(crate) struct Change {
+    pub(crate) before: Axis,
+    pub(crate) after: Axis,
+    pub(crate) response: i64,
+    #[serde(default, skip_serializing_if = "not_introduced")]
+    pub(crate) introduced: bool,
+}
+fn not_introduced(value: &bool) -> bool {
+    !*value
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Review {
-    decision: Value,
-    observation: Value,
-    changes: BTreeMap<String, Change>,
-    max_change_bps: i64,
-    review_interval_days: i64,
-    previous_review_day: i64,
-    receipt: i64,
+pub(crate) struct Review {
+    pub(crate) decision: Value,
+    pub(crate) observation: Value,
+    pub(crate) changes: BTreeMap<String, Change>,
+    pub(crate) max_change_bps: i64,
+    pub(crate) review_interval_days: i64,
+    pub(crate) previous_review_day: i64,
+    pub(crate) receipt: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) source: Option<Value>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Learned {
-    version: i64,
-    since_day: i64,
-    last_review_day: i64,
-    axes: BTreeMap<String, Axis>,
-    latest_review: Option<Review>,
+pub(crate) struct Learned {
+    pub(crate) version: i64,
+    pub(crate) since_day: i64,
+    pub(crate) last_review_day: i64,
+    pub(crate) axes: BTreeMap<String, Axis>,
+    pub(crate) latest_review: Option<Review>,
 }
-fn decode<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> Result<T> {
+pub(crate) fn decode<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> Result<T> {
     serde_json::from_value(value.clone()).map_err(|e| format!("Invalid {what}: {e}"))
 }
 pub fn enabled(state: &Value) -> bool {
@@ -178,13 +185,13 @@ pub fn values(state: &Value, id: &str) -> Value {
     }
     out
 }
-fn axis_valid(axis: &Axis) -> bool {
+pub(crate) fn axis_valid(axis: &Axis) -> bool {
     (0..=10_000).contains(&axis.position)
         && (0..=10_000).contains(&axis.importance)
         && (0..=10_000).contains(&axis.conviction)
         && (-DENOMINATOR + 1..DENOMINATOR).contains(&axis.remainder)
 }
-fn evolve(before: &Axis, response: i64, cap: i64) -> Axis {
+pub(crate) fn evolve(before: &Axis, response: i64, cap: i64) -> Axis {
     // Even maximum conviction leaves 5% receptivity. Importance zero is genuine
     // indifference; this policy does not secretly teach someone to care.
     let receptivity = 10_000 - before.conviction * 95 / 100;
@@ -308,6 +315,7 @@ pub fn review(world: &mut Value, person_id: &str, day: i64) -> Result<()> {
                         before,
                         after: after.clone(),
                         response,
+                        introduced: false,
                     },
                 );
                 learned.axes.insert(axis.clone(), after);
@@ -324,6 +332,7 @@ pub fn review(world: &mut Value, person_id: &str, day: i64) -> Result<()> {
         review_interval_days: policy.review_interval_days,
         previous_review_day,
         receipt: 0,
+        source: None,
     };
     let limit = actions::receipt_limit(&world["regional_graph"]);
     super::remember_decision_with_limit(&mut world["society"], &decision, limit);
@@ -352,7 +361,7 @@ pub fn review(world: &mut Value, person_id: &str, day: i64) -> Result<()> {
 
 pub fn errors(state: &Value, day: i64) -> Vec<String> {
     if !enabled(state) {
-        return if state["people"]
+        let mut errors = if state["people"]
             .as_object()
             .into_iter()
             .flat_map(|p| p.values())
@@ -362,6 +371,8 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
         } else {
             vec![]
         };
+        errors.extend(super::social_learning::errors(state, day));
+        return errors;
     }
     let result = (|| -> Result<()> {
         let policy: Policy = decode(&state["politics"]["learning"], "learning policy")?;
@@ -404,78 +415,93 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
                     return Err(format!("Invalid political choice weight for {id}"));
                 }
             }
-            if let Some(review) = record.latest_review {
+            if let Some(ref review) = record.latest_review {
                 let d = &review.decision;
                 let expected_id = identity(s(&state["world"]), id, record.last_review_day);
                 let observed = &review.observation;
-                if review.receipt <= 0
-                    || review.previous_review_day < record.since_day
-                    || !(1..=365).contains(&review.review_interval_days)
-                    || record.last_review_day - review.previous_review_day
-                        < review.review_interval_days
-                    || !(1..=200).contains(&review.max_change_bps)
-                    || d["id"] != expected_id
-                    || d["actor_id"] != *id
-                    || d["actor_name"] != person["name"]
-                    || d["day"] != record.last_review_day
-                    || d["action"] != "political_reconsideration"
-                    || !d["accepted"].is_boolean()
-                    || d["seed"] != state["seed"]
-                    || record
-                        .last_review_day
-                        .saturating_sub(i(&person["born_day"]))
-                        < 16 * 365
-                    || s(&d["group_name"]).is_empty()
-                    || s(&d["reason"]).is_empty()
-                    || !whole(&d["options"]["reconsider"], 0, 1_000_000)
-                    || !whole(&d["options"]["wait"], 0, 1_000_000)
-                    || d["accepted"]
-                        != choose(
-                            i(&state["seed"]),
-                            &expected_id,
-                            i(&d["options"]["reconsider"]),
-                            i(&d["options"]["wait"]),
+                if review.source.is_some() {
+                    super::social_learning::review_errors(state, id, &record, &review)?;
+                } else {
+                    if review.receipt <= 0
+                        || review.previous_review_day < record.since_day
+                        || !(1..=365).contains(&review.review_interval_days)
+                        || record.last_review_day - review.previous_review_day
+                            < review.review_interval_days
+                        || !(1..=200).contains(&review.max_change_bps)
+                        || d["id"] != expected_id
+                        || d["actor_id"] != *id
+                        || d["actor_name"] != person["name"]
+                        || d["day"] != record.last_review_day
+                        || d["action"] != "political_reconsideration"
+                        || !d["accepted"].is_boolean()
+                        || d["seed"] != state["seed"]
+                        || record
+                            .last_review_day
+                            .saturating_sub(i(&person["born_day"]))
+                            < 16 * 365
+                        || s(&d["group_name"]).is_empty()
+                        || s(&d["reason"]).is_empty()
+                        || !whole(&d["options"]["reconsider"], 0, 1_000_000)
+                        || !whole(&d["options"]["wait"], 0, 1_000_000)
+                        || d["accepted"]
+                            != choose(
+                                i(&state["seed"]),
+                                &expected_id,
+                                i(&d["options"]["reconsider"]),
+                                i(&d["options"]["wait"]),
+                            )
+                        || d["chosen"]
+                            != if d["accepted"] == true {
+                                "political_reconsideration"
+                            } else {
+                                "wait"
+                            }
+                        || d["member_ids"] != json!([id])
+                        || s(&d["group_id"]).is_empty()
+                        || s(&observed["location"]).is_empty()
+                        || !whole(
+                            &observed["day"],
+                            record.last_review_day,
+                            record.last_review_day,
                         )
-                    || d["chosen"]
-                        != if d["accepted"] == true {
-                            "political_reconsideration"
-                        } else {
-                            "wait"
-                        }
-                    || d["member_ids"] != json!([id])
-                    || s(&d["group_id"]).is_empty()
-                    || s(&observed["location"]).is_empty()
-                    || !whole(
-                        &observed["day"],
-                        record.last_review_day,
-                        record.last_review_day,
-                    )
-                    || !whole(&observed["score"], 0, 49)
-                    || s(&observed["cause"]).is_empty()
-                    || observed["allocation"] != "equal shared meal"
-                    || !observed["received"]
-                        .as_f64()
-                        .is_some_and(|v| v.is_finite() && (0.0..0.5).contains(&v))
-                    || i(&observed["score"])
-                        != (observed["received"].as_f64().unwrap_or(-1.0) * 100.0).round() as i64
-                {
-                    return Err(format!(
-                        "Invalid retained political reconsideration for {id}"
-                    ));
+                        || !whole(&observed["score"], 0, 49)
+                        || s(&observed["cause"]).is_empty()
+                        || observed["allocation"] != "equal shared meal"
+                        || !observed["received"]
+                            .as_f64()
+                            .is_some_and(|v| v.is_finite() && (0.0..0.5).contains(&v))
+                        || i(&observed["score"])
+                            != (observed["received"].as_f64().unwrap_or(-1.0) * 100.0).round()
+                                as i64
+                    {
+                        return Err(format!(
+                            "Invalid retained political reconsideration for {id}"
+                        ));
+                    }
                 }
                 if d["accepted"] != true && !review.changes.is_empty() {
                     return Err(format!("Refused reconsideration changed values for {id}"));
                 }
-                for (axis, change) in review.changes {
+                for (axis, change) in &review.changes {
                     let current = record
                         .axes
-                        .get(&axis)
+                        .get(axis)
                         .ok_or("Review refers to an unknown value")?;
                     if !axis_valid(&change.before)
                         || !axis_valid(&change.after)
                         || !(-200..=200).contains(&change.response)
-                        || evolve(&change.before, change.response, review.max_change_bps)
-                            != change.after
+                        || if review.source.is_some() {
+                            super::social_learning::expected_axis(
+                                review,
+                                &change.before,
+                                change.response,
+                                change.introduced,
+                            )? != change.after
+                        } else {
+                            change.introduced
+                                || evolve(&change.before, change.response, review.max_change_bps)
+                                    != change.after
+                        }
                         || current.position != change.after.position
                         || current.remainder != change.after.remainder
                     {
@@ -490,7 +516,9 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
         }
         Ok(())
     })();
-    result.err().into_iter().collect()
+    let mut errors: Vec<_> = result.err().into_iter().collect();
+    errors.extend(super::social_learning::errors(state, day));
+    errors
 }
 
 /// Bind retained choices to durable history, decoding each needed 64-event block
@@ -535,11 +563,17 @@ pub fn world_errors(world: &Value) -> Vec<String> {
                     .ok_or("Missing political review receipt")?;
                 if row["subject"] != id
                     || row["domain"] != "welfare"
-                    || row["kind"] != "political_reconsideration"
+                    || row["kind"]
+                        != if proof["source"].is_null() {
+                            "political_reconsideration"
+                        } else {
+                            "political_conversation"
+                        }
                     || row["at"] != i(&proof["decision"]["day"]) * crate::DAY
                     || !crate::util::same(&row["data"]["decision"], &proof["decision"])
                     || !crate::util::same(&row["data"]["changes"], &proof["changes"])
                     || !crate::util::same(&row["data"]["experience"], &proof["observation"])
+                    || !crate::util::same(&row["data"]["source"], &proof["source"])
                     || row["data"]["review_policy"]["max_change_bps"] != proof["max_change_bps"]
                     || row["data"]["review_policy"]["review_interval_days"]
                         != proof["review_interval_days"]

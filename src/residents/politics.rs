@@ -280,6 +280,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             );
         }
     }
+    super::social_learning::advance(world,day)?;
     world["society"]["politics"]["last_day"] = json!(day);
     Ok(())
 }

@@ -63,7 +63,9 @@ An opt-in [resident-chosen political learning model](docs/PoliticalLearning.md)
 adds fixed-point values and evidence-backed reconsideration without a lifetime
 profile tether. Enable new worlds with `generate --values-model=learned_v2`, or
 upgrade a completed-day copy with `advance --enable-learned-values`. Legacy behavior
-remains the default; culture, fantasy peoples and magic remain future work.
+remains the default. Optional [local social learning](docs/SocialLearning.md) adds
+voluntary caregiver/acquaintance conversations with `--enable-social-learning`.
+Full culture generation, fantasy peoples and magic remain future work.
 
 ## Ownership and verification
 

@@ -15,7 +15,7 @@ pub fn major(row: &Value) -> bool {
     match domain {
         "government" | "control" | "conflict" | "population" => true,
         "scouting" => ["camp_scout_departed", "camp_report_returned"].contains(&kind),
-        "welfare" => kind == "political_reconsideration",
+        "welfare" => ["political_reconsideration", "political_conversation"].contains(&kind),
         "ruin" => !["salvage_spoilage", "weathering"].contains(&kind),
         "industry" => ["tool_timber", "tool_repair"].contains(&kind),
         "development" => kind == "shelter_completed",

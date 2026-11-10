@@ -388,3 +388,111 @@ fn learned_values_cli_is_explicit_persistent_and_cannot_upgrade_partial_days() {
     assert!(!rejected.exists());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn social_learning_cli_requires_explicit_values_and_preserves_input_on_upgrade_errors() {
+    let dir = directory();
+    let opening = dir.join("opening.json");
+    let output = dir.join("social.json");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let args = [
+        "generate",
+        "--seed=42",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--biome=forest",
+        "--settler-parties=1",
+        "--output",
+        opening.to_str().unwrap(),
+    ];
+    assert!(run(&args).status.success());
+    let before = fs::read(&opening).unwrap();
+    let bad = run(&[
+        "advance",
+        "--input",
+        opening.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+        "--days=1",
+        "--enable-social-learning",
+    ]);
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("Enable learned values"));
+    assert!(!output.exists());
+    assert_eq!(fs::read(&opening).unwrap(), before);
+    let ok = run(&[
+        "advance",
+        "--input",
+        opening.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+        "--days=14",
+        "--enable-learned-values",
+        "--enable-social-learning",
+    ]);
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    assert_eq!(fs::read(&opening).unwrap(), before);
+    let world: serde_json::Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+    assert_eq!(
+        world["society"]["politics"]["social_learning"]["version"],
+        1
+    );
+    assert!(run(&["validate", "--input", output.to_str().unwrap()])
+        .status
+        .success());
+    let checkpoint = dir.join("partial.json");
+    let rejected = dir.join("rejected.json");
+    assert!(run(&[
+        "step",
+        "--input",
+        opening.to_str().unwrap(),
+        "--output",
+        checkpoint.to_str().unwrap(),
+        "--jobs=1"
+    ])
+    .status
+    .success());
+    let bad = run(&[
+        "advance",
+        "--input",
+        checkpoint.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--enable-learned-values",
+        "--enable-social-learning",
+    ]);
+    assert!(!bad.status.success());
+    assert!(!rejected.exists());
+    for extra in ["--enable-social-learning=false", "--enable-social-learning"] {
+        let mut args = args.to_vec();
+        args.push(extra);
+        let bad = run(&args);
+        assert!(!bad.status.success());
+        assert_eq!(fs::read(&opening).unwrap(), before);
+    }
+    let generated = dir.join("generated-social.json");
+    let mut args = args.to_vec();
+    *args.last_mut().unwrap() = generated.to_str().unwrap();
+    args.extend(["--values-model=learned_v2", "--enable-social-learning"]);
+    let ok = run(&args);
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    assert!(run(&["validate", "--input", generated.to_str().unwrap()])
+        .status
+        .success());
+    fs::remove_dir_all(dir).unwrap();
+}

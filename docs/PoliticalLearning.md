@@ -2,8 +2,10 @@
 
 Rust card **419**, extending the unfinished political-preference work on **371**.
 This is the first execution component of the optional learned-values design in
-Teros's `docs/FantasySimulation.md`. It does not implement cultures, ancestry,
-childhood education, persuasion, magical ability or research.
+Teros's `docs/FantasySimulation.md`. The core does not implement cultures, ancestry, structured
+childhood education, persuasion, magical ability or research. The optional
+[social-learning extension](SocialLearning.md) now supplies actual local
+caregiver/acquaintance exposure on top of it.
 
 ## Enable it explicitly
 
@@ -59,8 +61,9 @@ other evidenced learning, rather than inference from a profile name.
 
 Newborns receive the enabled record through ordinary resident initialization.
 Their starting six-axis profile remains the existing declared profile assignment;
-parental learned positions are not copied as genes. Replacing that assignment with
-actual childhood education is separate work, not claimed by this component.
+parental learned positions are not copied as genes. Actual subsequent caregiver
+conversations are available through the social extension; replacing that opening
+assignment with a full childhood education model remains separate work.
 
 ## Actual decisions and effects
 
@@ -139,7 +142,8 @@ The integrated gate also retains the source-backed legacy month/year/campaign
 and checkpoint cases. Test results and commit IDs are recorded on card 419.
 
 Still required by the broader simulation design: known-report persuasion,
-importance/conviction learning, actual childhood/cultural exposure, ancestry
+importance/conviction learning, broader childhood/cultural exposure beyond local
+conversations, ancestry
 priors and targeted attitudes, broader welfare/legitimacy evidence, shared study
 and research jobs, new-axis policy use, UI consumers and measured large-population
 learning workloads. No full fantasy implementation or new throughput claim is
