@@ -1,0 +1,118 @@
+use serde_json::{json, Value};
+use std::io::Read;
+use teros_simulation::{government, history, util};
+
+fn fixture(name: &str) -> Value {
+    let bytes: &[u8] = match name {
+        "charter" => include_bytes!("fixtures/government-charter-enact.json.gz"),
+        "contribution" => include_bytes!("fixtures/government-contribution.json.gz"),
+        "reform" => include_bytes!("fixtures/government-reform-accept.json.gz"),
+        "refuse" => include_bytes!("fixtures/government-reform-refuse.json.gz"),
+        _ => unreachable!(),
+    };
+    let mut raw = String::new();
+    flate2::read::GzDecoder::new(bytes)
+        .read_to_string(&mut raw)
+        .unwrap();
+    let mut value: Value = serde_json::from_str(&raw).unwrap();
+    util::canonicalize_in_place(&mut value);
+    value
+}
+
+fn check(name: &str) {
+    let f = fixture(name);
+    let mut world = f["before"].clone();
+    let p = &f["proposal"];
+    let fresh = government::propose(
+        &world["society"],
+        &world["regional_graph"],
+        util::s(&p["kind"]),
+        util::s(&p["person_id"]),
+        util::s(&p["target"]),
+        util::i(&p["day"]),
+    );
+    assert!(
+        util::same(&fresh, p),
+        "{name} proposal differs: {}",
+        diff(&fresh, p, "proposal")
+    );
+    let result = government::commit(&mut world, p).unwrap();
+    assert!(
+        util::same(&result, &f["result"]),
+        "{name} commit result differs: {result}"
+    );
+    let day = util::i(&p["day"]);
+    world["regional_graph"]["simulation_day"] = serde_json::json!(day);
+    if util::i(&world["regional_graph"]["action_day"]) < day {
+        world["regional_graph"]["action_day"] = serde_json::json!(day);
+        world["regional_graph"]["committed_actions"] = serde_json::json!({});
+    }
+    let _ = history::sample(&mut world, day);
+    for field in ["regional_graph", "society", "setting_history"] {
+        let mut actual = world[field].clone();
+        let mut expected = f["after"][field].clone();
+        if field == "setting_history" {
+            // The daily replay stream is deliberately asserted here. Its
+            // current direct-action mismatch is tracked with the root history
+            // integration, which owns the scheduler replay cursor.
+            actual = json!({"events":actual["events"],"chronicle":actual["chronicle"],"replay":actual["replay"]});
+            expected = json!({"events":expected["events"],"chronicle":expected["chronicle"],"replay":expected["replay"]});
+        }
+        assert!(
+            util::same(&actual, &expected),
+            "{name} after-state differs in {}",
+            diff(&actual, &expected, field)
+        );
+    }
+}
+
+fn diff(a: &Value, b: &Value, path: &str) -> String {
+    if util::same(a, b) {
+        return String::new();
+    }
+    if let (Some(x), Some(y)) = (a.as_object(), b.as_object()) {
+        for key in x.keys().chain(y.keys()) {
+            match (x.get(key), y.get(key)) {
+                (Some(a), Some(b)) => {
+                    let d = diff(a, b, &format!("{path}.{key}"));
+                    if !d.is_empty() {
+                        return d;
+                    }
+                }
+                _ => return format!("{path}.{key} missing"),
+            }
+        }
+    }
+    if let (Some(x), Some(y)) = (a.as_array(), b.as_array()) {
+        for (i, (a, b)) in x.iter().zip(y).enumerate() {
+            let d = diff(a, b, &format!("{path}[{i}]"));
+            if !d.is_empty() {
+                return d;
+            }
+        }
+        if x.len() != y.len() {
+            return format!("{path} array length {} vs {}", x.len(), y.len());
+        }
+    }
+    format!("{path}: {} vs {}", a, b)
+}
+
+#[test]
+fn charter_enact_matches_godot_source() {
+    check("charter");
+}
+
+#[test]
+fn public_contribution_matches_godot_source() {
+    check("contribution");
+}
+
+#[test]
+fn incumbent_reform_response_matches_godot_source() {
+    check("reform");
+}
+
+#[test]
+fn incumbent_reform_refusal_matches_godot_source() {
+    check("refuse");
+}

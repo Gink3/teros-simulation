@@ -3,7 +3,7 @@ use super::{frontier, integer, ruins, strv, survival};
 use serde_json::{json, Map, Value};
 
 fn key(chunk: &Value) -> String {
-    format!("{},{}", chunk[0], chunk[1])
+    format!("{},{}", integer(&chunk[0], 0), integer(&chunk[1], 0))
 }
 fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
     let x = integer(&chunk[0], 0);
@@ -98,6 +98,7 @@ pub fn options(
     patch: &Value,
     population: i64,
     workers: &[String],
+    day: i64,
 ) -> Result<Value, String> {
     let mut o = json!({"rest":1});
     let chunk = &party["chunk"];
@@ -127,9 +128,7 @@ pub fn options(
         o["survey"] = json!(30);
         return Ok(o);
     }
-    if integer(&party["fatigue"], 0) < 6
-        && integer(&party["last_day"], 0) - integer(&known[&at]["observed_day"], 0) >= 7
-    {
+    if integer(&party["fatigue"], 0) < 6 && day - integer(&known[&at]["observed_day"], 0) >= 7 {
         o["survey"] = json!(3);
     }
     if party["status"] == "camped" {
@@ -188,8 +187,22 @@ pub fn options(
             }
         }
     }
-    if admission_available(state, graph, party) {
-        return Err("frontier admission requests remain unported".into());
+    if crate::households::admissions::enabled(state, graph) {
+        let pending = crate::households::admissions::pending(state, strv(&party["id"]));
+        let quote = crate::households::admissions::quote(state, graph, party, day);
+        if quote.as_object().is_some_and(|m| !m.is_empty()) {
+            o["seek_admission"] = json!(20);
+        }
+        if pending.as_object().is_some_and(|m| !m.is_empty())
+            && crate::households::admissions::current(state, graph, &pending, day)
+        {
+            if integer(&party["food"], 0) >= population * 2 {
+                o["wait_admission"] = json!(25);
+            }
+            if crate::households::admissions::can_enter(state, graph, party, day) {
+                o["enter_settlement"] = json!(50);
+            }
+        }
     }
     let avoid = &party["avoid_chunk"];
     let avoiding = avoid.as_array().is_some_and(|a| {
@@ -210,11 +223,15 @@ pub fn options(
         }
     }
     if party.get("arrival_group").is_some() {
-        let pending = &state["admissions"]["pending"][strv(&party["id"])];
-        if !pending.is_null() {
-            return Err(
-                "frontier admission follow-through requires household_admissions port".into(),
-            );
+        let pending = crate::households::admissions::pending(state, strv(&party["id"]));
+        if pending.as_object().is_some_and(|m| !m.is_empty())
+            && crate::households::admissions::current(state, graph, &pending, day)
+            && integer(&party["hunger"], 0) < 2
+        {
+            if integer(&party["food"], 0) >= population * 2 {
+                o["wait_admission"] = json!(60);
+            }
+            return Ok(o);
         }
         if let Some(site_idx) = ruins::site_index(graph, chunk) {
             let host = &graph["sites"][site_idx];
@@ -243,78 +260,6 @@ pub fn options(
     Ok(o)
 }
 
-fn admission_available(state: &Value, graph: &Value, party: &Value) -> bool {
-    if !state["admissions"].is_object() || crate::util::i(&graph["day_work"]["version"]) < 7 {
-        return false;
-    }
-    let id = strv(&party["id"]);
-    let day = integer(&party["last_day"], 0);
-    let at = key(&party["chunk"]);
-    if !state["admissions"]["pending"][id].is_null()
-        || party["status"] != "searching"
-        || party["travel"].as_object().is_some_and(|m| !m.is_empty())
-        || integer(&party["project"]["reserved_timber"], 0) > 0
-        || integer(&party["project"]["labor"], 0) > 0
-        || state["admissions"]["records"]
-            .as_object()
-            .map_or(0, |m| m.len())
-            >= 256
-        || day - integer(&party["admission_review_day"], -1000) < 7
-    {
-        return false;
-    }
-    let Some(si) = ruins::site_index(graph, &party["chunk"]) else {
-        return false;
-    };
-    let site = &graph["sites"][si];
-    if state["frontier"]["parties"][id]["known"][&at]["ruin"]["id"] != site["id"]
-        || ["abandoned", "ruined"].contains(&strv(&site["status"]))
-        || integer(&site["population"], 0) < 1
-    {
-        return false;
-    }
-    let roster = members(state, id);
-    if roster.is_empty()
-        || roster
-            .iter()
-            .any(|p| strv(&state["people"][p]["location"]) != id)
-        || !roster
-            .iter()
-            .any(|p| day - integer(&state["people"][p]["born_day"], day) >= 16 * 365)
-    {
-        return false;
-    }
-    let mut has_host = false;
-    if let Some(parties) = state["frontier"]["parties"].as_object() {
-        for (hid, h) in parties {
-            if h["status"] != "established" || strv(&h["settlement_id"]) != strv(&site["id"]) {
-                continue;
-            }
-            let local = members(state, strv(&site["id"]));
-            let own = h["household_members"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|pid| local.iter().any(|x| x == strv(pid)));
-            if !own {
-                continue;
-            }
-            if local.iter().any(|pid| {
-                h["household_members"]
-                    .as_array()
-                    .is_some_and(|a| a.iter().any(|x| strv(x) == pid))
-                    && day - integer(&state["people"][pid]["born_day"], day) >= 18 * 365
-            }) {
-                has_host = true;
-                break;
-            }
-            let _ = hid;
-        }
-    }
-    has_host
-        && integer(&site["food_reserve"], 0) + integer(&party["food"], 0)
-            >= (integer(&site["population"], 0) + roster.len() as i64) * 4
-}
 pub fn choose(
     state: &Value,
     plan: &Value,
@@ -332,7 +277,7 @@ pub fn choose(
         state,
         party,
         population,
-        &options(state, plan, graph, party, patch, population, adults)?,
+        &options(state, plan, graph, party, patch, population, adults, day)?,
     );
     let seed = integer(&state["seed"], 0);
     let pid = strv(&party["id"]);
@@ -396,12 +341,13 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     if !world["society"]["frontier"]["parties"].is_object() {
         return Ok(());
     }
-    let plan = world["regional_plan"].clone();
+    let plan = world["regional_plan"].take();
     let mut state = world["society"].take();
     let mut graph = world["regional_graph"].take();
     let result = advance_owned(world, &mut state, &plan, &mut graph, day);
     world["society"] = state;
     world["regional_graph"] = graph;
+    world["regional_plan"] = plan;
     result
 }
 
@@ -498,8 +444,9 @@ fn advance_owned(
                 action == "forage",
             );
         }
-        state["decisions"][&action_id] = decision.clone();
-        let cause = format!("decision/{action_id}");
+        super::remember_decision(state, &decision);
+        let cause = "frontier_needs";
+        let action_cause = format!("decision/{action_id}");
         std::mem::swap(&mut history_world["society"], state);
         std::mem::swap(&mut history_world["regional_graph"], graph);
         crate::history::record(
@@ -509,7 +456,7 @@ fn advance_owned(
             &id,
             json!({"action_id":action_id,"decision":decision}),
             day,
-            &cause,
+            cause,
             chunk.clone(),
         );
         std::mem::swap(&mut history_world["regional_graph"], graph);
@@ -537,6 +484,7 @@ fn advance_owned(
             &action_id,
         )?;
         if survival_on && action == "forage" {
+            let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
                 state,
@@ -545,8 +493,8 @@ fn advance_owned(
                 &action_id,
                 &effects,
                 day,
-                &cause,
-                &chunk,
+                &action_cause,
+                &post_chunk,
             );
             consume_meal(
                 history_world,
@@ -558,6 +506,7 @@ fn advance_owned(
                 &chunk,
             );
         } else {
+            let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
                 state,
@@ -566,8 +515,8 @@ fn advance_owned(
                 &action_id,
                 &effects,
                 day,
-                &cause,
-                &chunk,
+                &action_cause,
+                &post_chunk,
             );
         }
     }
@@ -735,8 +684,23 @@ fn execute(
             json!(integer(&party["fatigue"], 0).saturating_sub(2).max(0));
         return Ok(effects);
     }
-    if ["seek_admission", "enter_settlement", "wait_admission"].contains(&action) {
-        return Err("frontier admissions follow-through remains unported".into());
+    if action == "seek_admission" {
+        return Ok(crate::households::admissions::request(
+            state, graph, id, &workers, day, action_id,
+        ));
+    }
+    if action == "enter_settlement" {
+        return Ok(crate::households::admissions::enter(
+            state, graph, id, &workers, day, action_id,
+        ));
+    }
+    if action == "wait_admission" {
+        if !super::reserve_labor_in_state(state, day, action_id, "admission_wait", id, &workers) {
+            return Err("workers_unavailable".into());
+        }
+        state["frontier"]["parties"][id]["fatigue"] =
+            json!(integer(&party["fatigue"], 0).saturating_sub(2).max(0));
+        return Ok(effects);
     }
     if survival::enabled(state, graph)
         && !super::reserve_labor_in_state(
@@ -778,6 +742,10 @@ fn execute(
             let r = ruins::take_timber(state, graph, id, workers.len() as i64);
             let n = integer(&r["quantity"], 0);
             state["frontier"]["parties"][id]["timber"] = json!(integer(&party["timber"], 0) + n);
+            state["frontier"]["parties"][id]["tool_uses"] =
+                json!(integer(&party["tool_uses"], 0).saturating_sub(1));
+            state["frontier"]["parties"][id]["ledger"]["tool_uses"] =
+                json!(integer(&party["ledger"]["tool_uses"], 0) + 1);
             state["frontier"]["parties"][id]["ledger"]["gathered_timber"] =
                 json!(integer(&party["ledger"]["gathered_timber"], 0) + n);
             effects["timber"] = json!(n);
@@ -885,14 +853,6 @@ fn execute(
                 json!(integer(&party["tool_uses"], 0).saturating_sub(1));
             state["frontier"]["parties"][id]["ledger"]["tool_uses"] =
                 json!(integer(&party["ledger"]["tool_uses"], 0) + 1);
-            state["frontier"]["parties"][id]["ledger"]["construction_timber"] = json!(
-                integer(&party["ledger"]["construction_timber"], 0)
-                    + if integer(&party["project"]["reserved_timber"], 0) == 0 {
-                        quote_timber(&party)
-                    } else {
-                        0
-                    }
-            );
             effects["construction_labor"] = json!(labor);
             if integer(&state["frontier"]["parties"][id]["project"]["labor"], 0) >= need {
                 let roster = members(state, id);
@@ -928,6 +888,9 @@ fn execute(
                         roster.len() as i64,
                         &name,
                     );
+                    // The shared constructor's legacy lookup accepts an integer chunk grid;
+                    // normalized exports may store that grid as integral floats.
+                    site["elevation"] = chunk["elevation"].clone();
                     site["founding_day"] = json!(day);
                     site["founder_ids"] = json!(roster);
                     site["structures"] = json!([{"kind":"lean_to","capacity":roster.len(),"labor":need,"timber":quote_timber(&party)}]);
@@ -949,13 +912,14 @@ fn execute(
                         patch["timber"].clone();
                     site_id = strv(&site["id"]).to_owned();
                     site_name = site["name"].clone();
-                    state["sites"][&site_id] = json!({"name":site_name,"theme":theme,"tools":party["tools"],"tool_uses":party["tool_uses"],"timber":party["timber"],"founding_day":day,"standing_timber":patch["timber"]});
+                    state["sites"][&site_id] = json!({"name":site_name,"theme":theme,"tools":state["frontier"]["parties"][id]["tools"],"tool_uses":state["frontier"]["parties"][id]["tool_uses"],"timber":state["frontier"]["parties"][id]["timber"],"founding_day":day,"standing_timber":patch["timber"]});
                     state["frontier"]["patches"][&k]["timber"] = json!(0);
                     graph["sites"]
                         .as_array_mut()
                         .ok_or("regional sites must be an array")?
                         .push(site);
                     effects = json!({"outcome":"settlement_founded","site_id":site_id,"site_name":site_name,"founder_ids":roster,"labor":workers.len()});
+                    effects["construction_labor"] = json!(labor);
                 }
                 let party_now = state["frontier"]["parties"][id].clone();
                 super::assets::deposit(state, &site_id, &party_now);
@@ -976,7 +940,7 @@ fn execute(
                 p["ledger"]["transferred_food"] =
                     json!(integer(&p["ledger"]["transferred_food"], 0) + transferred_food);
                 p["ledger"]["construction_timber"] =
-                    json!(integer(&p["ledger"]["construction_timber"], 0) + 0);
+                    json!(integer(&p["ledger"]["construction_timber"], 0) + quote_timber(&party));
                 p["tools"] = json!({});
                 p["tool_uses"] = json!(0);
                 p["timber"] = json!(0);

@@ -136,7 +136,21 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
 /// Validate geography-owned persisted state.
 pub fn validate(world: &Value) -> Vec<String> {
     let mut errors = regional_world::validate(&world["regional_plan"]);
-    let established = world.get("initialization").and_then(Value::as_str) != Some("settlers");
+    // Native exports often use `initialization` for a human-readable scenario
+    // note. A resident-founded settlement can also have been created from an
+    // established atlas and then saved after its generated sites were replaced
+    // by the actual founder graph. Presence of the frontier registry is the
+    // stable source signal that opening atlas sites are no longer mandatory.
+    let established = world
+        .get("society")
+        .and_then(|s| s.get("frontier"))
+        .is_none()
+        && world
+            .get("generation_settings")
+            .and_then(|s| s.get("initialization"))
+            .and_then(Value::as_str)
+            .or_else(|| world.get("initialization").and_then(Value::as_str))
+            != Some("settlers");
     errors.extend(regional_graph::validate(
         &world["regional_graph"],
         &world["regional_plan"],

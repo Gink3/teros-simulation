@@ -140,16 +140,18 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation inspect --input=FILE");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE]\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "generate" => generate(&opts),
         "advance" => advance(&opts),
+        "step" => step(&opts),
         "probe" => probe(&opts),
+        "benchmark" => benchmark(&opts),
         "validate" => {
             reject_unknown(&opts, &["input"])?;
-            let world = load(required(&opts, "input")?)?;
-            let errors = scheduler::validate(&world);
+            let mut world = load(required(&opts, "input")?)?;
+            let errors = scheduler::validate_checkpoint(&mut world);
             if errors.is_empty() {
                 println!("SETTING_VALIDATE_OK");
                 Ok(())
@@ -201,6 +203,10 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         settings.insert(k.clone(), json!(v));
     }
     let mut world = geography::generate(&Value::Object(settings))?;
+    let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
+    if !body_errors.is_empty() {
+        return Err(body_errors.join("; "));
+    }
     scheduler::initialize(&mut world)?;
     if world["initialization"] == "settlers" {
         let expected = i(&world["generation_settings"]["settler_parties"]) * 4;
@@ -251,12 +257,9 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     if !(1..=1_000_000).contains(&days) || start_day + days > 1_000_000 {
         return Err("Requested dates must fit day0..1000000".into());
     }
-    let errors = scheduler::validate(&world);
+    let errors = scheduler::validate_checkpoint(&mut world);
     if !errors.is_empty() {
         return Err(errors.join("; "));
-    }
-    if world["regional_graph"].get("day_work").is_some() {
-        return Err("Legacy in-flight regional cursors require a verified cursor migration before Rust execution".into());
     }
     if opts.contains_key("enable-food-support") {
         let plan = world["regional_plan"].take();
@@ -270,6 +273,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         world["regional_plan"] = plan;
         world["regional_graph"] = graph;
         world["food_support_version"] = json!(2);
+    }
+    let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
+    if !body_errors.is_empty() {
+        return Err(body_errors.join("; "));
     }
     scheduler::initialize(&mut world)?;
     let setup = started.elapsed().as_secs_f64();
@@ -295,22 +302,149 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         }
     }
     let simulation = simulate.elapsed().as_secs_f64();
+    let final_checks = Instant::now();
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {
         return Err(errors.join("; "));
     }
+    let validation_seconds = final_checks.elapsed().as_secs_f64();
+    let writing = Instant::now();
     save(&world, output)?;
+    let save_seconds = writing.elapsed().as_secs_f64();
+    let event_count = array(&world["setting_history"]["events"]).len();
+    let teardown = Instant::now();
+    drop(world);
+    let teardown_seconds = teardown.elapsed().as_secs_f64();
     if let Some(profile) = opts.get("profile-output") {
         save(
-            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"seconds":{"setup":setup,"simulate":simulation}}),
+            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"seconds":{"setup":setup,"simulate":simulation,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
             profile,
         )?;
     }
     println!(
         "SETTING_ADVANCE_OK day={} events={}",
         start_day + days,
-        array(&world["setting_history"]["events"]).len()
+        event_count
     );
+    Ok(())
+}
+fn step(opts: &BTreeMap<String, String>) -> Result<()> {
+    reject_unknown(opts, &["input", "output", "jobs"])?;
+    let input = required(opts, "input")?;
+    let output = required(opts, "output")?;
+    if resolved_path(input)? == resolved_path(output)? {
+        return Err("Input and output paths must differ".into());
+    }
+    let jobs = number(opts, "jobs", 1)?;
+    if jobs < 1 {
+        return Err("Job count must be positive".into());
+    }
+    let mut world = load(input)?;
+    let errors = scheduler::validate_checkpoint(&mut world);
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
+    }
+    let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
+    if !body_errors.is_empty() {
+        return Err(body_errors.join("; "));
+    }
+    scheduler::initialize(&mut world)?;
+    let mut completed_days = 0;
+    for _ in 0..jobs {
+        if scheduler::process_job(&mut world)?.is_some() {
+            completed_days += 1;
+        }
+    }
+    let errors = scheduler::validate_checkpoint(&mut world);
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
+    }
+    let day = i(&world["regional_graph"]["simulation_day"]);
+    let pending = world["regional_graph"].get("day_work").cloned();
+    save(&world, output)?;
+    println!(
+        "SETTING_STEP_OK {}",
+        json!({"jobs":jobs,"completed_days":completed_days,"day":day,"pending_day":pending.as_ref().map(|w|i(&w["day"])),"stage":pending.as_ref().map(|w|i(&w["stage"]))})
+    );
+    Ok(())
+}
+fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
+    reject_unknown(opts, &["input", "output", "days", "trials"])?;
+    let input = required(opts, "input")?;
+    let output = required(opts, "output")?;
+    if resolved_path(input)? == resolved_path(output)? {
+        return Err("Input and output paths must differ".into());
+    }
+    let days = number(opts, "days", 0)?;
+    let trials = number(opts, "trials", 3)?;
+    if !(1..=1_000_000).contains(&days) || !(1..=20).contains(&trials) {
+        return Err("Use days1..1000000 and trials1..20".into());
+    }
+    let reading = Instant::now();
+    let source = load(input)?;
+    let read_seconds = reading.elapsed().as_secs_f64();
+    if source["regional_graph"].get("day_work").is_some() {
+        return Err("Benchmark requires a completed-day export".into());
+    }
+    let errors = scheduler::validate(&source);
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
+    }
+    let body_errors = teros_simulation::embodiment::portable_errors(&source["society"]);
+    if !body_errors.is_empty() {
+        return Err(body_errors.join("; "));
+    }
+    let start = i(&source["regional_graph"]["simulation_day"]);
+    if start + days > 1_000_000 {
+        return Err("Benchmark dates exceed the calendar".into());
+    }
+    let residents = source["society"]["people"]
+        .as_object()
+        .map_or(0, |m| m.values().filter(|p| p["alive"] == true).count());
+    let mut rows = Vec::new();
+    let mut expected_digest = None;
+    for trial in 1..=trials {
+        let setup = Instant::now();
+        let mut world = source.clone();
+        let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
+        if !body_errors.is_empty() {
+            return Err(body_errors.join("; "));
+        }
+        scheduler::initialize(&mut world)?;
+        let setup = setup.elapsed().as_secs_f64();
+        let sim = Instant::now();
+        for _ in 0..days {
+            scheduler::process_day(&mut world)?;
+        }
+        let simulate = sim.elapsed().as_secs_f64();
+        let validation = Instant::now();
+        let errors = scheduler::validate(&world);
+        if !errors.is_empty() {
+            return Err(errors.join("; "));
+        }
+        let validate_seconds = validation.elapsed().as_secs_f64();
+        let serial = Instant::now();
+        let bytes = serde_json::to_vec(&world).map_err(|e| e.to_string())?;
+        let serialize_seconds = serial.elapsed().as_secs_f64();
+        let hash = teros_simulation::codec::digest(&bytes);
+        if expected_digest.as_ref().is_some_and(|old| old != &hash) {
+            return Err("Benchmark trials produced different world state".into());
+        }
+        expected_digest = Some(hash.clone());
+        let byte_count = bytes.len();
+        let teardown = Instant::now();
+        drop(bytes);
+        drop(world);
+        let teardown_seconds = teardown.elapsed().as_secs_f64();
+        let row = json!({"trial":trial,"days":days,"seconds":{"setup":setup,"simulate":simulate,"validate":validate_seconds,"serialize":serialize_seconds,"teardown":teardown_seconds},"output_bytes":byte_count,"state_sha256":hash});
+        println!("SETTING_BENCHMARK_TRIAL {row}");
+        rows.push(row);
+    }
+    save(
+        &json!({"kind":"teros_rust_benchmark","format_version":1,"start_day":start,"days":days,"opening_residents":residents,"read_parse_seconds":read_seconds,"trials":rows,"build":if cfg!(debug_assertions){"debug"}else{"release"},"crate_version":env!("CARGO_PKG_VERSION")}),
+        output,
+    )?;
+    println!("SETTING_BENCHMARK_OK trials={trials} days={days}");
     Ok(())
 }
 fn probe(opts: &BTreeMap<String, String>) -> Result<()> {

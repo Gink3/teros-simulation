@@ -17,7 +17,7 @@ def differences(expected, actual, path=""):
             yield path + "/length", len(expected), len(actual)
         for index, (left, right) in enumerate(zip(expected, actual)):
             yield from differences(left, right, f"{path}/{index}")
-    elif expected != actual:
+    elif isinstance(expected, bool) != isinstance(actual, bool) or expected != actual:
         yield path, expected, actual
 
 

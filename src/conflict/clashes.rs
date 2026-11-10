@@ -417,7 +417,11 @@ pub fn validate(world: &Value) -> Vec<String> {
     let Some(root) = state.get("clashes") else {
         return Vec::new();
     };
-    let day = crate::util::i(&world["regional_graph"]["simulation_day"]);
+    let day = if world["regional_graph"]["day_work"].is_object() {
+        crate::util::i(&world["regional_graph"]["day_work"]["day"])
+    } else {
+        crate::util::i(&world["regional_graph"]["simulation_day"])
+    };
     if !root.is_object()
         || !crate::util::whole(&root["version"], 1, 1)
         || !crate::util::whole(&root["started_day"], 0, day)
@@ -426,103 +430,183 @@ pub fn validate(world: &Value) -> Vec<String> {
         || !root["records"].is_object()
         || root["records"].as_object().map_or(usize::MAX, |m| m.len()) > LIMIT
         || !crate::util::whole(&root["rules"]["casualty_bps"], 0, 10_000)
+        || !root["origin"].is_string()
+        || !state["militia"].is_object()
     {
         return vec!["Invalid armed clash model".into()];
     }
     for (id, row) in root["records"].as_object().unwrap() {
-        if crate::util::s(&row["id"]) != id
-            || !["open", "resolved", "cancelled"].contains(&crate::util::s(&row["status"]))
-            || !crate::util::whole(&row["issued_day"], 0, day)
+        if !row.is_object()
+            || ![
+                "id",
+                "day",
+                "site",
+                "contest",
+                "attack",
+                "defend",
+                "attacker",
+                "defender",
+                "attackers",
+                "defenders",
+                "opening",
+                "station",
+                "rules",
+                "responses",
+                "status",
+                "result",
+            ]
+            .iter()
+            .all(|k| row.get(*k).is_some())
+            || crate::util::s(&row["id"]) != id
+            || !["open", "resolved"].contains(&crate::util::s(&row["status"]))
+            || !crate::util::whole(&row["day"], crate::util::i(&root["started_day"]), day)
+            || !state["sites"].get(crate::util::s(&row["site"])).is_some()
+            || !state["militia"]["calls"]
+                .get(crate::util::s(&row["attack"]))
+                .is_some()
+            || !state["militia"]["calls"]
+                .get(crate::util::s(&row["defend"]))
+                .is_some()
+            || !row["attacker"].is_object()
+            || !row["defender"].is_object()
             || !row["attackers"].is_object()
             || !row["defenders"].is_object()
+            || row["attackers"].as_object().map_or(true, |m| m.is_empty())
+            || row["defenders"].as_object().map_or(true, |m| m.is_empty())
             || row["attackers"].as_object().map_or(usize::MAX, |m| m.len()) > CREW
             || row["defenders"].as_object().map_or(usize::MAX, |m| m.len()) > CREW
             || !row["opening"].is_object()
+            || !row["station"].is_object()
+            || !row["responses"].is_object()
+            || row["responses"].as_object().map_or(usize::MAX, |m| m.len()) > CREW * 2
+            || !row["result"].is_object()
+            || !crate::util::whole(&row["rules"]["casualty_bps"], 0, 10_000)
         {
-            return vec![format!("Invalid armed clash record {id}")];
+            return vec![format!("Invalid ordered clash {id}")];
         }
         for side in [&row["attackers"], &row["defenders"]] {
             if side.as_object().unwrap().values().any(|entry| {
                 !entry["lease"].is_object()
-                    || !entry["signature"].is_object()
                     || crate::util::s(&entry["lease"]["status"]) != "enlisted"
             }) {
                 return vec![format!("Clash {id} contains an invalid named participant")];
             }
         }
-        if row["status"] == "resolved" && !row["result"].is_object() {
+        if row["status"] == "resolved" && row["result"].as_object().map_or(true, |m| m.is_empty()) {
             return vec![format!("Resolved clash {id} has no casualty result")];
+        }
+        if row["status"] == "open" && row["result"].as_object().is_some_and(|m| !m.is_empty()) {
+            return vec![format!("Unresolved clash {id} already has an outcome")];
         }
     }
     Vec::new()
 }
 
 pub fn run_stage(world: &mut Value, day: i64) -> Result<(), String> {
-    let state = &world["society"];
-    if state.get("clashes").is_none()
-        || state["institutions"]["autonomous"] != true
-        || crate::util::i(&state["clashes"]["last_day"]) >= day
+    while !process_job(world, day)? {}
+    Ok(())
+}
+
+/// Perform one source-sized clash work item, retaining the cursor in day_work.
+pub fn process_job(world: &mut Value, day: i64) -> Result<bool, String> {
+    if !world["society"]["clashes"].is_object()
+        || world["society"]["institutions"]["autonomous"] != true
+        || crate::util::i(&world["society"]["clashes"]["last_day"]) >= day
     {
-        return Ok(());
+        return Ok(true);
     }
-    let mut calls = crate::util::object(&world["society"]["militia"]["calls"])
-        .into_iter()
-        .flat_map(|m| m.keys().cloned())
-        .collect::<Vec<_>>();
-    calls.sort();
-    for call_id in calls {
-        let person =
-            crate::util::s(&world["society"]["militia"]["calls"][&call_id]["leader"]).to_owned();
-        let p = propose(
-            &world["society"],
-            &world["regional_graph"],
-            "clash_order",
-            &person,
-            &call_id,
-            day,
-        );
-        if !p.as_object().map_or(true, |m| m.is_empty()) {
-            let _ = commit(world, &p)?;
-        }
+    if !world["regional_graph"]["day_work"]["clash_work"].is_object() {
+        let mut ids = crate::util::keys(&world["society"]["militia"]["calls"]);
+        ids.sort();
+        world["regional_graph"]["day_work"]["clash_work"] =
+            json!({"version":1,"serial":1,"phase":0,"index":0,"member":0,"roster":ids});
+        return Ok(false);
     }
-    let mut rows = crate::util::object(&world["society"]["clashes"]["records"])
-        .into_iter()
-        .flat_map(|m| m.keys().cloned())
+    let mut w = world["regional_graph"]["day_work"]["clash_work"].clone();
+    w["serial"] = json!(crate::util::i(&w["serial"]) + 1);
+    let phase = crate::util::i(&w["phase"]);
+    let index = crate::util::i(&w["index"]) as usize;
+    let member = crate::util::i(&w["member"]) as usize;
+    let roster = crate::util::array(&w["roster"])
+        .iter()
+        .map(|v| crate::util::s(v).to_owned())
         .collect::<Vec<_>>();
-    rows.sort();
-    for id in rows {
-        let row = world["society"]["clashes"]["records"][&id].clone();
-        if row["status"] != "open" || crate::util::i(&row["day"]) != day {
-            continue;
-        }
-        let mut roster = std::collections::BTreeMap::new();
-        for (side, kind) in [
-            (&row["attackers"], "clash_attack"),
-            (&row["defenders"], "clash_defend"),
-        ] {
-            if let Some(entries) = side.as_object() {
-                for e in entries.values() {
-                    roster.insert(crate::util::s(&e["lease"]["person_id"]).to_owned(), kind);
-                }
-            }
-        }
-        for (person, kind) in roster {
+    if phase == 0 {
+        if index >= roster.len() {
+            let mut ids = crate::util::keys(&world["society"]["clashes"]["records"]);
+            ids.sort();
+            w["phase"] = json!(1);
+            w["index"] = json!(0);
+            w["member"] = json!(0);
+            w["roster"] = json!(ids)
+        } else {
+            let id = &roster[index];
+            let person =
+                crate::util::s(&world["society"]["militia"]["calls"][id]["leader"]).to_owned();
             let p = propose(
                 &world["society"],
                 &world["regional_graph"],
-                kind,
+                "clash_order",
                 &person,
-                &id,
+                id,
                 day,
             );
             if !p.as_object().map_or(true, |m| m.is_empty()) {
-                let _ = commit(world, &p)?;
+                commit(world, &p)?;
+            }
+            w["index"] = json!(index + 1)
+        }
+    } else if phase == 1 {
+        if index >= roster.len() {
+            world["society"]["clashes"]["last_day"] = json!(day);
+            world["regional_graph"]["day_work"]
+                .as_object_mut()
+                .map(|m| m.remove("clash_work"));
+            return Ok(true);
+        }
+        let id = &roster[index];
+        let row = world["society"]["clashes"]["records"][id].clone();
+        if row["status"] != "open" {
+            w["index"] = json!(index + 1);
+            w["member"] = json!(0)
+        } else {
+            let mut people = std::collections::BTreeMap::<String, &str>::new();
+            for (side, kind) in [
+                (&row["attackers"], "clash_attack"),
+                (&row["defenders"], "clash_defend"),
+            ] {
+                if let Some(entries) = side.as_object() {
+                    for e in entries.values() {
+                        people.insert(crate::util::s(&e["lease"]["person_id"]).to_owned(), kind);
+                    }
+                }
+            }
+            let ids = people.keys().cloned().collect::<Vec<_>>();
+            if member < ids.len() {
+                let person = &ids[member];
+                let p = propose(
+                    &world["society"],
+                    &world["regional_graph"],
+                    people[person],
+                    person,
+                    id,
+                    day,
+                );
+                if !p.as_object().map_or(true, |m| m.is_empty()) {
+                    commit(world, &p)?;
+                }
+                w["member"] = json!(member + 1)
+            } else {
+                resolve(world, id, day)?;
+                w["index"] = json!(index + 1);
+                w["member"] = json!(0)
             }
         }
-        resolve(world, &id, day)?;
+    } else {
+        return Err("Invalid clash work phase".into());
     }
-    world["society"]["clashes"]["last_day"] = json!(day);
-    Ok(())
+    world["regional_graph"]["day_work"]["clash_work"] = w;
+    Ok(false)
 }
 
 pub fn resolve(world: &mut Value, id: &str, day: i64) -> Result<bool, String> {

@@ -138,7 +138,7 @@ pub fn propose(state: &Value, graph: &Value, household: &str, day: i64) -> Optio
     if site["status"] == "abandoned"
         || site["status"] == "ruined"
         || integer(&site["population"], 0) <= 0
-        || (strv(&site["owner_household"]) != household
+        || (site.get("owner_household").map(strv).unwrap_or(household) != household
             && !super::admitted(state, strv(&site["id"]), household))
         || site["structures"].as_array().map_or(0, |a| a.len()) >= 256
     {

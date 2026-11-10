@@ -14,7 +14,7 @@ Reference: Teros source working tree based on `409f9b3f013dbd744aa221779f1a6a343
 | `overworld_plan.gd`, `geography.gd` | Outside export boundary | These build playable local tile geography; the export tool consumes the regional atlas instead. |
 | `ecology.gd` | Outside current macro export boundary | Local ecosystem patch simulation is part of playable terrain materialization, not the regional export contract. |
 
-`generate` creates the regional export envelope, with the source-compatible empty graph for settler initialization and generated regional graph for established initialization. Wildlife state is initialized at day 0 and advanced at the finish stage. Local terrain modules (`overworld_plan.gd`, `geography.gd`) and local ecosystem simulation (`ecology.gd`) are outside the macro export boundary.
+`generate` creates the regional export envelope, with the source-compatible empty graph for settler initialization and generated regional graph for established initialization. Validation treats a saved resident-founded frontier as a dynamic graph even when its descriptive `initialization` field contains scenario prose, and uses `generation_settings.initialization` when available. Wildlife state is initialized at day 0 and advanced at the finish stage. Local terrain modules (`overworld_plan.gd`, `geography.gd`) and local ecosystem simulation (`ecology.gd`) are outside the macro export boundary.
 
 ## Determinism note
 

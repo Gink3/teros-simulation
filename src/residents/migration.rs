@@ -267,6 +267,134 @@ pub fn execute(world: &mut Value, day: i64) -> Result<(), String> {
     world["society"]["frontier"]["pending_departures"] = json!({});
     Ok(())
 }
+
+/// Validate the retained consent and reserved labor while a household departure is pending.
+pub fn pending_errors(state: &Value, graph: &Value) -> Vec<String> {
+    let Some(pending) = state["frontier"]["pending_departures"].as_object() else {
+        return vec![];
+    };
+    if pending.is_empty() {
+        return vec![];
+    }
+    let work = &graph["day_work"];
+    if !work.is_object() || !crate::util::whole(&work["stage"], 1, 8) {
+        return vec!["Household approval has no unfinished regional day".into()];
+    }
+    let day = integer(&work["day"], -1);
+    let claims = &state["frontier"]["labor_claims"];
+    if integer(&claims["day"], -1) != day || !claims["people"].is_object() || pending.len() > 128 {
+        return vec!["Invalid pending household labor".into()];
+    }
+    for (id, p) in pending {
+        if !state["frontier"]["parties"][id].is_object()
+            || !p.is_object()
+            || p.as_object().map_or(0, |m| m.len()) != 7
+            || ![
+                "action_id",
+                "home",
+                "members",
+                "adults",
+                "target",
+                "assets",
+                "decision",
+            ]
+            .iter()
+            .all(|k| p.get(k).is_some())
+        {
+            return vec!["Invalid pending household departure".into()];
+        }
+        let action = format!(
+            "{}/household-departure/{id}/day/{day}",
+            strv(&graph["world"])
+        );
+        if strv(&p["action_id"]) != action
+            || !p["home"].is_string()
+            || !p["members"]
+                .as_array()
+                .is_some_and(|a| !a.is_empty() && a.len() <= 100000)
+            || !p["adults"].as_array().is_some_and(|a| {
+                !a.is_empty() && a.len() <= p["members"].as_array().map_or(0, |m| m.len())
+            })
+            || !p["target"].as_array().is_some_and(|a| {
+                a.len() == 2
+                    && crate::util::whole(&a[0], 0, integer(&graph["chunk_grid"][0], 0) - 1)
+                    && crate::util::whole(&a[1], 0, integer(&graph["chunk_grid"][1], 0) - 1)
+            })
+        {
+            return vec!["Invalid pending household inputs".into()];
+        }
+        if !p["assets"].as_object().is_some_and(|m| m.len() == 3)
+            || !["axe", "timber", "tool_uses"]
+                .iter()
+                .all(|k| crate::util::whole(&p["assets"][*k], 0, 100_000_000))
+        {
+            return vec!["Invalid pending household property".into()];
+        }
+        let d = &p["decision"];
+        let adults = crate::util::array(&p["adults"]);
+        let members = crate::util::array(&p["members"]);
+        if !d.is_object()
+            || !crate::chronicle::decision_proof(d, day * crate::DAY)
+            || !state["people"][strv(&adults[0])].is_object()
+            || strv(&d["id"]) != action
+            || strv(&d["action"]) != "household_departure"
+            || strv(&d["chosen"]) != "leave"
+            || strv(&d["actor_id"]) != strv(&adults[0])
+            || strv(&d["actor_name"]) != strv(&state["people"][strv(&adults[0])]["name"])
+            || strv(&d["group_name"]) != strv(&state["frontier"]["parties"][id]["name"])
+        {
+            return vec!["Invalid retained household decision".into()];
+        }
+        if state["decisions"]
+            .get(&action)
+            .is_some_and(|saved| !crate::util::same(saved, d))
+        {
+            return vec!["Pending household decision disagrees with retained consent".into()];
+        }
+        if d["accepted"] != true
+            || integer(&d["day"], -1) != day
+            || strv(&d["group_id"]) != id
+            || strv(&d["home"]) != strv(&p["home"])
+            || !crate::util::same(&d["member_ids"], &p["members"])
+            || !crate::util::same(&d["adult_ids"], &p["adults"])
+            || !crate::util::same(&d["known_target"], &p["target"])
+            || !d["votes"]
+                .as_array()
+                .is_some_and(|a| a.len() == adults.len())
+        {
+            return vec!["Household packing has no recorded consent".into()];
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for member in members {
+            if !member.is_string()
+                || !state["people"].get(strv(member)).is_some()
+                || !seen.insert(strv(member).to_owned())
+            {
+                return vec!["Invalid departing household roster".into()];
+            }
+        }
+        seen.clear();
+        for (ix, adult) in adults.iter().enumerate() {
+            let aid = strv(adult);
+            let vote = &d["votes"][ix];
+            if !adult.is_string()
+                || !members.iter().any(|m| strv(m) == aid)
+                || !seen.insert(aid.to_owned())
+                || day - integer(&state["people"][aid]["born_day"], day) < 16 * 365
+                || strv(&claims["people"][aid]) != action
+                || strv(&state["labor"]["claims"][aid]) != action
+                || strv(&vote["person_id"]) != aid
+                || strv(&vote["chosen"]) != "leave"
+                || strv(&vote["person_name"]) != strv(&state["people"][aid]["name"])
+                || !crate::util::whole(&vote["weights"]["leave"], 1, 1_000_000)
+                || !crate::util::whole(&vote["weights"]["stay"], 0, 1_000_000)
+            {
+                return vec!["Invalid pending household consent/labor".into()];
+            }
+        }
+    }
+    vec![]
+}
 fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
     if integer(&world["regional_graph"]["simulation_day"], -2) != day - 1 {
         return json!({"outcome":"stale_frontier"});

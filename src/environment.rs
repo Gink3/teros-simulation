@@ -932,7 +932,7 @@ fn build_demanded_road(world: &mut Value, labor: &mut Value, day: i64) -> Result
     Ok(())
 }
 fn advance_roads(world: &mut Value, day: i64) -> Result<()> {
-    let traffic = world["rust_execution"]["traffic"]
+    let traffic = world["regional_graph"]["day_work"]["traffic"]
         .get("all")
         .cloned()
         .unwrap_or(json!({}));

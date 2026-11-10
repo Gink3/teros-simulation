@@ -245,6 +245,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         let response = world["society"]["politics"]["profiles"][strv(&political["profile"])]
             ["food_response"]
             .clone();
+        let mut changes = serde_json::Map::new();
         for (axis, delta) in response.as_object().into_iter().flat_map(|m| m.iter()) {
             let before = integer(&political["experience"][axis], 0);
             let after = (before + integer(delta, 0)).clamp(-20, 20);
@@ -252,14 +253,18 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 continue;
             }
             world["society"]["people"][&id]["politics"]["experience"][axis] = json!(after);
+            changes.insert(axis.clone(), json!({"from":before,"to":after}));
+        }
+        if !changes.is_empty() {
+            let cause = strv(&political["observations"]["food"]["cause"]);
             crate::history::record(
                 world,
                 "welfare",
                 "opinion_changed",
                 &id,
-                json!({"person_id":id,"person_name":person_name,"changes":{axis:{"from":before,"to":after}},"experience":political["observations"]["food"],"process":"authored bounded response to personally experienced underfeeding"}),
+                json!({"person_id":id,"person_name":person_name,"changes":changes,"experience":political["observations"]["food"],"process":"authored bounded response to personally experienced underfeeding"}),
                 day,
-                "food_observation",
+                &cause,
                 json!([]),
             );
         }
@@ -315,53 +320,259 @@ pub fn snapshot(state: &Value) -> Value {
     }
     out
 }
+pub fn snapshot_errors(value: &Value) -> Vec<String> {
+    if !value.is_object()
+        || value.as_object().map_or(0, |o| o.len()) != 5
+        || !value["locations"].is_object()
+        || value["locations"].as_object().map_or(1025, |o| o.len()) > 1024
+    {
+        return vec!["Invalid welfare snapshot".into()];
+    }
+    let mut known = 0;
+    let mut unknown = 0;
+    let mut low = 0;
+    let mut rows = vec![value];
+    rows.extend(value["locations"].as_object().unwrap().values());
+    for row in rows {
+        if !row.is_object()
+            || !["known", "unknown", "low", "mean"]
+                .iter()
+                .all(|key| row.get(*key).is_some())
+            || !crate::util::whole(&row["known"], 0, 100_000)
+            || !crate::util::whole(&row["unknown"], 0, 100_000)
+            || !crate::util::whole(&row["low"], 0, integer(&row["known"], -1))
+            || (row["mean"].is_null() != (integer(&row["known"], -1) == 0))
+            || (!row["mean"].is_null() && !crate::util::whole(&row["mean"], 0, 100))
+        {
+            return vec!["Invalid welfare counts".into()];
+        }
+    }
+    for row in value["locations"].as_object().unwrap().values() {
+        known += integer(&row["known"], 0);
+        unknown += integer(&row["unknown"], 0);
+        low += integer(&row["low"], 0);
+    }
+    if known != integer(&value["known"], -1)
+        || unknown != integer(&value["unknown"], -1)
+        || low != integer(&value["low"], -1)
+    {
+        return vec!["Welfare snapshot duplicates residents".into()];
+    }
+    vec![]
+}
+
+fn vector(value: &Value, keys: &[&str], partial: bool, low: i64, high: i64) -> bool {
+    let Some(map) = value.as_object() else {
+        return false;
+    };
+    if !partial && map.len() != keys.len() {
+        return false;
+    }
+    map.iter()
+        .all(|(key, value)| keys.contains(&key.as_str()) && crate::util::whole(value, low, high))
+}
+
 pub fn errors(state: &Value, day: i64) -> Vec<String> {
     if state.get("politics").is_none() {
+        if state["people"]
+            .as_object()
+            .into_iter()
+            .flat_map(|m| m.values())
+            .any(|person| person.get("politics").is_some())
+        {
+            return vec!["Resident preferences have no shared profiles".into()];
+        }
         return vec![];
     }
     let p = &state["politics"];
-    if integer(&p["version"], 0) != 1
+    if !p.is_object()
+        || ![
+            "version",
+            "started_day",
+            "last_day",
+            "profiles",
+            "ideologies",
+            "origin",
+        ]
+        .iter()
+        .all(|key| p.get(*key).is_some())
+        || integer(&p["version"], 0) != 1
         || !p["profiles"].is_object()
+        || p["profiles"]
+            .as_object()
+            .map_or(true, |m| m.is_empty() || m.len() > 32)
         || !p["ideologies"].is_object()
+        || p["ideologies"]
+            .as_object()
+            .map_or(true, |m| m.is_empty() || m.len() > 32)
         || !crate::util::whole(&p["started_day"], 0, day)
         || !crate::util::whole(&p["last_day"], integer(&p["started_day"], 0), day)
     {
         return vec!["Invalid resident politics state".into()];
+    }
+    for profile in p["profiles"].as_object().unwrap().values() {
+        if !profile.is_object()
+            || !["preferences", "needs", "food_response"]
+                .iter()
+                .all(|key| profile.get(*key).is_some())
+            || !vector(&profile["preferences"], &AXES, false, 0, 100)
+            || !vector(&profile["needs"], &["food", "shelter"], false, 1, 100)
+            || !vector(&profile["food_response"], &AXES, true, -2, 2)
+        {
+            return vec!["Invalid shared political profile".into()];
+        }
+    }
+    if p["ideologies"]
+        .as_object()
+        .unwrap()
+        .values()
+        .any(|v| !vector(v, &AXES, false, 0, 100))
+    {
+        return vec!["Invalid ideology affinity profile".into()];
     }
     for (id, person) in state["people"]
         .as_object()
         .into_iter()
         .flat_map(|m| m.iter())
     {
-        if person.get("politics").is_none() {
-            continue;
-        }
-        let x = &person["politics"];
-        if p["profiles"].get(strv(&x["profile"])).is_none()
-            || !x["overrides"].is_object()
-            || !x["experience"].is_object()
-            || !x["components"].is_object()
+        let x = person.get("politics").unwrap_or(&Value::Null);
+        if !x.is_object()
+            || ![
+                "profile",
+                "overrides",
+                "experience",
+                "observations",
+                "grievances",
+                "components",
+                "need_weights",
+                "satisfaction",
+                "assessments",
+                "since_day",
+                "last_day",
+                "last_belief_day",
+            ]
+            .iter()
+            .all(|key| x.get(*key).is_some())
+            || p["profiles"].get(strv(&x["profile"])).is_none()
+            || !vector(&x["overrides"], &AXES, true, 0, 100)
+            || !vector(&x["experience"], &AXES, true, -20, 20)
+            || !vector(&x["need_weights"], &["food", "shelter"], false, 1, 100)
+            || !x["observations"].is_object()
+            || x["observations"].as_object().map_or(3, |m| m.len()) > 2
             || !x["grievances"].is_object()
-            || !crate::util::whole(&x["since_day"], -10000, day)
-            || !crate::util::whole(&x["last_day"], -10000, day)
-            || !crate::util::whole(&x["last_belief_day"], -10000, day)
+            || x["grievances"].as_object().map_or(3, |m| m.len()) > 2
+            || !x["components"].is_object()
+            || x["components"].as_object().map_or(0, |m| m.len()) != 2
+            || !x["assessments"].is_object()
+            || x["assessments"].as_object().map_or(0, |m| m.len()) != ASSESSMENTS.len()
         {
             return vec![format!("Invalid resident politics record {id}")];
         }
-        for a in AXES {
-            if let Some(v) = x["overrides"].get(a) {
-                if !crate::util::whole(v, 0, 100) {
-                    return vec![format!("Invalid political override {id}")];
-                }
-            }
-            if let Some(v) = x["experience"].get(a) {
-                if !crate::util::whole(v, -20, 20) {
-                    return vec![format!("Invalid political experience {id}")];
-                }
+        for key in ["since_day", "last_day", "last_belief_day"] {
+            if !crate::util::whole(&x[key], integer(&p["started_day"], 0), day) {
+                return vec![format!("Invalid resident welfare date {id}")];
             }
         }
-        if !x["satisfaction"].is_null() && !crate::util::whole(&x["satisfaction"], 0, 100) {
-            return vec![format!("Invalid welfare score {id}")];
+        if integer(&x["last_day"], -1) < integer(&x["since_day"], 0)
+            || integer(&x["last_belief_day"], -1) < integer(&x["since_day"], 0)
+            || integer(&x["last_belief_day"], -1) > integer(&x["last_day"], -1)
+        {
+            return vec![format!("Inconsistent resident welfare dates {id}")];
+        }
+        let mut total = 0;
+        let mut weight = 0;
+        for component in ["food", "shelter"] {
+            let score = &x["components"][component];
+            if !score.is_null() {
+                if !crate::util::whole(score, 0, 100) {
+                    return vec![format!("Invalid satisfaction component {id}")];
+                }
+                let need = integer(&x["need_weights"][component], 0);
+                total += integer(score, 0) * need;
+                weight += need;
+            }
+        }
+        let satisfaction = if weight > 0 {
+            json!(total / weight)
+        } else {
+            Value::Null
+        };
+        if (!x["satisfaction"].is_null() && !crate::util::whole(&x["satisfaction"], 0, 100))
+            || !crate::util::same(&x["satisfaction"], &satisfaction)
+        {
+            return vec![format!(
+                "Satisfaction does not match its component weights {id}"
+            )];
+        }
+        for key in ASSESSMENTS {
+            if !x["assessments"]
+                .get(key)
+                .is_some_and(|v| v.is_null() || crate::util::whole(v, 0, 100))
+            {
+                return vec![format!("Invalid separate political assessment {id}")];
+            }
+        }
+        for (key, observation) in x["observations"].as_object().unwrap() {
+            if !["food", "shelter"].contains(&key.as_str())
+                || !observation.is_object()
+                || !["day", "score", "cause", "location"]
+                    .iter()
+                    .all(|field| observation.get(*field).is_some())
+                || !crate::util::whole(&observation["day"], 0, day)
+                || !crate::util::whole(&observation["score"], 0, 100)
+                || !observation["cause"].is_string()
+                || !observation["location"].is_string()
+            {
+                return vec![format!("Invalid personal experience {id}")];
+            }
+            if key == "food"
+                && (!observation["received"]
+                    .as_f64()
+                    .is_some_and(|n| n.is_finite() && (0.0..=1.0).contains(&n))
+                    || integer(&observation["score"], -1)
+                        != (observation["received"].as_f64().unwrap_or(-1.0) * 100.0).round()
+                            as i64
+                    || observation["allocation"] != "equal shared meal")
+            {
+                return vec![format!("Invalid experienced meal {id}")];
+            }
+        }
+        for (key, grievance) in x["grievances"].as_object().unwrap() {
+            if !["food", "shelter"].contains(&key.as_str())
+                || !grievance.is_object()
+                || ![
+                    "component",
+                    "score",
+                    "since_day",
+                    "last_day",
+                    "cause",
+                    "location",
+                    "person_id",
+                    "person_name",
+                    "responsible",
+                ]
+                .iter()
+                .all(|field| grievance.get(*field).is_some())
+                || grievance["component"] != key.as_str()
+                || grievance["person_id"] != id.as_str()
+                || grievance["person_name"] != person["name"]
+                || !grievance["cause"].is_string()
+                || !grievance["location"].is_string()
+                || !grievance["responsible"].is_null()
+                || !crate::util::whole(&grievance["score"], 0, 49)
+                || !crate::util::whole(
+                    &grievance["since_day"],
+                    integer(&x["since_day"], 0),
+                    integer(&x["last_day"], day),
+                )
+                || !crate::util::whole(
+                    &grievance["last_day"],
+                    integer(&grievance["since_day"], 0),
+                    integer(&x["last_day"], day),
+                )
+            {
+                return vec![format!("Invalid attributed grievance {id}")];
+            }
         }
     }
     vec![]

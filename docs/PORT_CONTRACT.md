@@ -5,9 +5,10 @@ Reference source: /home/gink/proj/teros working tree (includes pending camp reco
 Use serde_json::Value as the initial persistence boundary so original fields are not silently dropped. Prefer owned domain records and indexed local work where it helps; do not JSON stringify/parse in inner loops. Determinism, named actors, labor/resource conservation and exact resume matter more than a superficial benchmark.
 
 Root owns Cargo.toml, src/lib.rs, src/main.rs, src/util.rs, src/history.rs, orchestration, Python integration and top-level docs. Agents own only these folders:
-- geography: src/geography/ and tests/geography*, docs/geography-port.md
-- residents: src/residents/ and tests/residents*, docs/residents-port.md
-- economy: src/economy/ and tests/economy*, docs/economy-port.md
+- geography agent: src/geography/, src/conflict/, src/government/, associated tests/docs
+- residents agent: src/residents/ and tests/residents*, docs/residents-port.md
+- economy agent: src/economy/ and tests/economy*, docs/economy-port.md
+- root: src/households/, src/environment.rs, history/replay, CLI, scheduler and integration.
 
 Domain API:
 ```

@@ -3,11 +3,12 @@
 Engine-independent Rust execution core for Teros world generation and resident-driven
 history. The Python setting workbench remains in the sibling `teros` repository.
 
-**Migration is in progress.** Generation, named opening families, selected food,
-farming, reproduction, geography/wildlife and portable history components are being
-checked against the existing implementation. Full daily execution is not accepted:
-unported stages return errors instead of producing a reduced simulation. Do not
-use the current port as a replacement for long-running worlds yet.
+**Migration validation is in progress.** The daily execution pipeline is implemented
+in Rust, including resident settlement, households, politics, government, conflict,
+food, farming, trade, travel, ecology, infrastructure and portable history. A complete
+30-day world and focused domain fixtures match the reference engine. Long-running
+world comparisons still expose behavioral differences; keep the reference backend
+for production work until these are resolved. No complete speedup is claimed yet.
 
 Build with Rust1.75 or newer:
 
@@ -16,14 +17,18 @@ cargo test
 cargo build --release
 ```
 
-The binary has `generate`, `advance`, `validate`, `inspect` and test-only `probe`
+The binary has `generate`, `advance`, `step`, `benchmark`, `validate`, `inspect` and test-only `probe`
 commands. `advance` preserves its input and writes a separate output only after
 successful execution and validation. It emits the existing progress/sample protocol
-for the Python background dashboard. Original prepared GDScript partial-day cursors
-are rejected until an explicit, verified migration exists.
+for the Python background dashboard. Current source partial-day cursors can be resumed at atomic job boundaries; native
+checkpoint fixtures check that continuation reaches the same completed day.
+Standalone execution rejects characters actively bound to Godot scene bodies.
 
 ```sh
 target/release/teros-simulation inspect --input=/path/to/world.json
+target/release/teros-simulation advance --input=/path/to/world.json --days=30 --output=build/day30.json
+target/release/teros-simulation step --input=/path/to/world.json --jobs=10 --output=build/checkpoint.json
+target/release/teros-simulation benchmark --input=/path/to/world.json --days=30 --trials=3 --output=build/benchmark.json
 # Generate reference fixtures from the original repository for a parity audit:
 ../teros/run.sh --headless --script res://tools/export_rust_parity_fixtures.gd
 # Run probe from the original repository's working directory or use absolute paths:

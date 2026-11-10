@@ -20,6 +20,35 @@ fn linked(graph: &Value, a: &str, b: &str) -> bool {
     })
 }
 
+fn ordered_reports(book: &Value) -> Vec<Value> {
+    let mut reports = book["observations"]
+        .as_object()
+        .into_iter()
+        .flat_map(|rows| rows.values())
+        .cloned()
+        .collect::<Vec<_>>();
+    reports.sort_by(|a, b| {
+        i(&a["distance"])
+            .cmp(&i(&b["distance"]))
+            .then_with(|| s(&a["id"]).cmp(s(&b["id"])))
+    });
+    reports
+}
+
+fn project_kind(maintenance: bool, cancel: bool, assets: &Value, project: &Value) -> &'static str {
+    if maintenance && i(&assets["timber"]) < 1 {
+        "connection_upkeep_timber"
+    } else if maintenance {
+        "connection_maintain"
+    } else if cancel {
+        "connection_cancel"
+    } else if i(&project["escrow"]) > 0 || i(&assets["timber"]) >= i(&project["cost"]) {
+        "connection_build"
+    } else {
+        "connection_timber"
+    }
+}
+
 fn planned_road(plan: &Value, home: &Value, target: &Value) -> Value {
     let start = (i(&home["chunk"][0]), i(&home["chunk"][1]));
     let finish = (i(&target["chunk"][0]), i(&target["chunk"][1]));
@@ -50,32 +79,46 @@ fn project_work(
     day: i64,
 ) -> Result<bool, String> {
     let hid = s(&home["id"]).to_owned();
-    if !world["society"]["sites"][&hid]["connections"].is_object() {
-        world["society"]["sites"][&hid]["connections"] =
-            json!({"version":1,"cursor":0,"observations":{},"projects":[]});
-    }
-    let book = world["society"]["sites"][&hid]["connections"].clone();
+    let book = if world["society"]["sites"][&hid]["connections"].is_object() {
+        world["society"]["sites"][&hid]["connections"].clone()
+    } else {
+        json!({"version":1,"cursor":0,"observations":{},"projects":[]})
+    };
     let mut project = crate::util::array(&book["projects"])
         .iter()
         .find(|p| s(&p["household_id"]) == household && s(&p["status"]) == "active")
         .cloned()
         .unwrap_or(Value::Null);
+    let assets = crate::residents::assets::account(&world["society"], &hid, household);
+    let meta = world["society"]["sites"][&hid].clone();
+    let mut maintenance = false;
+    if project.is_null() {
+        for candidate in crate::util::array(&book["projects"]) {
+            if s(&candidate["household_id"]) != household || s(&candidate["status"]) != "complete" {
+                continue;
+            }
+            let road_id = s(&candidate["road"]["id"]);
+            let Some(road) = crate::util::find(&world["regional_graph"]["roads"], road_id) else {
+                continue;
+            };
+            if i(&road["condition"]) <= 75 && i(&road["traffic"]) > 0 {
+                project = candidate.clone();
+                maintenance = true;
+                break;
+            }
+        }
+    }
+    let cancel = !maintenance
+        && s(&project["status"]) == "active"
+        && (linked(&world["regional_graph"], &hid, s(&project["target"]))
+            || crate::util::array(&world["regional_graph"]["roads"]).len() >= 512);
     if project.is_null() {
         if crate::util::array(&world["regional_graph"]["roads"]).len() >= 512
             || crate::util::array(&book["projects"]).len() >= PROJECT_LIMIT
         {
             return Ok(false);
         }
-        let mut reports = crate::util::array(&book["observations"])
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>();
-        reports.sort_by(|a, b| {
-            i(&a["distance"])
-                .cmp(&i(&b["distance"]))
-                .then_with(|| s(&a["id"]).cmp(s(&b["id"])))
-        });
-        for report in reports {
+        for report in ordered_reports(&book) {
             let target_id = s(&report["id"]);
             if report["occupied"] != true
                 || day - i(&report["day"]) > 180
@@ -104,26 +147,23 @@ fn project_work(
             return Ok(false);
         }
     }
-    let assets = crate::residents::assets::account(&world["society"], &hid, household);
-    let meta = world["society"]["sites"][&hid].clone();
-    let kind = if i(&assets["timber"]) < i(&project["cost"]) {
-        "connection_timber"
-    } else {
-        "connection_build"
-    };
-    let skill = if kind == "connection_timber" {
+    let kind = project_kind(maintenance, cancel, &assets, &project);
+    let skill = if kind == "connection_timber" || kind == "connection_upkeep_timber" {
         "woodcutting"
     } else {
         "building"
     };
-    if i(&assets["axe"]) <= 0
-        || i(&assets["tool_uses"]) <= 0
-        || i(&meta["tools"]["axe"]) <= 0
-        || i(&meta["tool_uses"]) <= 0
+    if kind != "connection_cancel"
+        && (i(&assets["axe"]) <= 0
+            || i(&assets["tool_uses"]) <= 0
+            || i(&meta["tools"]["axe"]) <= 0
+            || i(&meta["tool_uses"]) <= 0)
     {
         return Ok(false);
     }
-    if kind == "connection_timber" && i(&meta["standing_timber"]) <= 0 {
+    if (kind == "connection_timber" || kind == "connection_upkeep_timber")
+        && i(&meta["standing_timber"]) <= 0
+    {
         return Ok(false);
     }
     let action_id = format!(
@@ -138,7 +178,14 @@ fn project_work(
             .any(|p| s(p) == id)
             && i(&world["society"]["people"][id]["skills"][skill]) >= 1
     });
-    let needed = if kind == "connection_timber" {
+    let needed = if kind == "connection_cancel"
+        || kind == "connection_upkeep_timber"
+        || kind == "connection_maintain"
+    {
+        1
+    } else if kind == "connection_maintain" {
+        1
+    } else if kind == "connection_timber" {
         (i(&project["cost"]) - i(&assets["timber"])).min(i(&meta["standing_timber"]))
     } else {
         i(&project["required_labor"]) - i(&project["labor"])
@@ -151,7 +198,12 @@ fn project_work(
     if workers.is_empty() {
         return Ok(false);
     }
-    let proposal = json!({"kind":kind,"action_id":action_id,"day":day,"site":hid,"household_id":household,"workers":workers.len(),"eligible_workers":workers,"project":project,"information":project["information"]});
+    let mut proposal = json!({"kind":kind,"action_id":action_id,"day":day,"site":hid,"household_id":household,"workers":workers.len(),"eligible_workers":workers,"project":project,"information":project["information"]});
+    let contract =
+        crate::government::contract_for(&world["society"], &world["regional_graph"], &proposal);
+    if contract.as_object().map_or(false, |m| !m.is_empty()) {
+        proposal["public_contract"] = contract;
+    }
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
         Err(e) if e == "decision_declined" => return Ok(true),
@@ -159,6 +211,10 @@ fn project_work(
         Err(e) => return Err(e),
     }
     let actor = s(&world["society"]["decisions"][&action_id]["actor_id"]).to_owned();
+    if !world["society"]["sites"][&hid]["connections"].is_object() {
+        world["society"]["sites"][&hid]["connections"] =
+            json!({"version":1,"cursor":0,"observations":{},"projects":[]});
+    }
     if !world["society"]["sites"][&hid]["connections"]["projects"]
         .as_array()
         .unwrap()
@@ -179,11 +235,23 @@ fn project_work(
         .unwrap();
     let n = crate::util::array(&world["society"]["decisions"][&action_id]["labor"]["workers"]).len()
         as i64;
-    let mut effect = json!({"action_id":action_id,"workers":world["society"]["decisions"][&action_id]["labor"]["workers"],"household_id":household});
-    if kind == "connection_timber" {
-        let qty = n
-            .min((i(&project["cost"]) - i(&assets["timber"])).max(0))
-            .min(i(&meta["standing_timber"]));
+    let mut effect = json!({"workers":world["society"]["decisions"][&action_id]["labor"]["workers"],"household_id":household});
+    if kind == "connection_cancel" {
+        let refund = i(&project["escrow"]);
+        crate::residents::assets::receive_external(&mut world["society"], &hid, household, refund);
+        world["society"]["sites"][&hid]["connections"]["projects"][pi]["refunded"] =
+            json!(i(&project["refunded"]) + refund);
+        world["society"]["sites"][&hid]["connections"]["projects"][pi]["escrow"] = json!(0);
+        world["society"]["sites"][&hid]["connections"]["projects"][pi]["status"] =
+            json!("cancelled");
+        effect["refunded"] = json!(refund);
+    } else if kind == "connection_timber" || kind == "connection_upkeep_timber" {
+        let requested = if kind == "connection_upkeep_timber" {
+            1
+        } else {
+            (i(&project["cost"]) - i(&assets["timber"])).max(0)
+        };
+        let qty = n.min(requested).min(i(&meta["standing_timber"]));
         if !crate::residents::assets::spend_external(&mut world["society"], &hid, household, 0, 1) {
             return Err("resident_assets_unavailable".into());
         }
@@ -200,6 +268,33 @@ fn project_work(
         world["society"]["sites"][&hid]["connections"]["projects"][pi]["tool_uses"] =
             json!(i(&project["tool_uses"]) + 1);
         effect["timber"] = json!(qty);
+    } else if kind == "connection_maintain" {
+        if !crate::residents::assets::spend_external(&mut world["society"], &hid, household, 1, 1) {
+            return Err("resident_assets_unavailable".into());
+        }
+        let road_id = s(&project["road"]["id"]).to_owned();
+        let road_index = crate::util::array(&world["regional_graph"]["roads"])
+            .iter()
+            .position(|road| s(&road["id"]) == road_id)
+            .ok_or("connection road disappeared")?;
+        let before = i(&world["regional_graph"]["roads"][road_index]["condition"]);
+        world["regional_graph"]["roads"][road_index]["condition"] = json!((before + 25).min(100));
+        world["regional_graph"]["roads"][road_index]["last_maintained_day"] = json!(day);
+        for (field, value) in [
+            ("debited", i(&project["debited"]) + 1),
+            ("consumed", i(&project["consumed"]) + 1),
+            ("tool_uses", i(&project["tool_uses"]) + 1),
+            (
+                "maintenance_materials",
+                i(&project["maintenance_materials"]) + 1,
+            ),
+            ("maintenance_labor", i(&project["maintenance_labor"]) + 1),
+        ] {
+            world["society"]["sites"][&hid]["connections"]["projects"][pi][field] = json!(value);
+        }
+        effect["road"] = json!(road_id);
+        effect["condition_before"] = json!(before);
+        effect["condition_after"] = json!((before + 25).min(100));
     } else {
         let timber = if i(&project["escrow"]) == 0 {
             i(&project["cost"])
@@ -239,6 +334,12 @@ fn project_work(
     }
     world["society"]["sites"][&hid]["connections"]["projects"][pi]["last_day"] = json!(day);
     effect["project"] = world["society"]["sites"][&hid]["connections"]["projects"][pi].clone();
+    let parent = s(&effect["project"]["origin_action"]);
+    let cause = if !parent.is_empty() && parent != action_id {
+        format!("decision/{parent}")
+    } else {
+        "resident_access_to_other_communities".to_owned()
+    };
     let receipt = crate::history::record(
         world,
         "connection",
@@ -246,10 +347,11 @@ fn project_work(
         &hid,
         json!({"action_id":action_id,"effects":effect,"information":project["information"]}),
         day,
-        "resident_access_to_other_communities",
+        &cause,
         home["chunk"].clone(),
     );
     crate::actions::complete(world, &action_id, receipt)?;
+    crate::government::pay_contract(world, &proposal, receipt)?;
     let _ = actor;
     Ok(true)
 }
@@ -299,11 +401,11 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         if project_work(world, &hh, &party, &site, day)? {
             continue;
         }
-        if !world["society"]["sites"][&home]["connections"].is_object() {
-            world["society"]["sites"][&home]["connections"] =
-                json!({"version":1,"cursor":0,"observations":{},"projects":[]});
-        }
-        let book = world["society"]["sites"][&home]["connections"].clone();
+        let book = if world["society"]["sites"][&home]["connections"].is_object() {
+            world["society"]["sites"][&home]["connections"].clone()
+        } else {
+            json!({"version":1,"cursor":0,"observations":{},"projects":[]})
+        };
         if crate::util::array(&book["projects"]).len() >= PROJECT_LIMIT || day.rem_euclid(7) != 0 {
             continue;
         }
@@ -337,6 +439,10 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 continue;
             }
             return Err(e);
+        }
+        if !world["society"]["sites"][&home]["connections"].is_object() {
+            world["society"]["sites"][&home]["connections"] =
+                json!({"version":1,"cursor":0,"observations":{},"projects":[]});
         }
         world["society"]["sites"][&home]["connections"]["cursor"] = json!(cursor + 1);
         let actor = s(&world["society"]["decisions"][&aid]["actor_id"]).to_owned();
@@ -426,5 +532,33 @@ mod tests {
         assert!(pts
             .iter()
             .all(|(x, y)| (x - 1).pow(2) + (y - 1).pow(2) <= RADIUS * RADIUS));
+    }
+
+    #[test]
+    fn dictionary_observations_are_sorted_into_project_candidates() {
+        let book = json!({"observations":{
+            "settlement/2/0":{"id":"settlement/2/0","distance":4},
+            "settlement/1/0":{"id":"settlement/1/0","distance":4},
+            "settlement/0/0":{"id":"settlement/0/0","distance":2}
+        }});
+        let rows = ordered_reports(&book);
+        assert_eq!(
+            rows.iter().map(|r| s(&r["id"])).collect::<Vec<_>>(),
+            vec!["settlement/0/0", "settlement/1/0", "settlement/2/0"]
+        );
+    }
+
+    #[test]
+    fn funded_active_project_builds_without_gathering_duplicate_timber() {
+        let project = json!({"cost":3,"escrow":3});
+        let assets = json!({"timber":0});
+        assert_eq!(
+            project_kind(false, false, &assets, &project),
+            "connection_build"
+        );
+        assert_eq!(
+            project_kind(false, false, &assets, &json!({"cost":3,"escrow":0})),
+            "connection_timber"
+        );
     }
 }

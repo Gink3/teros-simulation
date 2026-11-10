@@ -8,8 +8,9 @@ Source modules assigned: `resident_militia.gd`, `resident_militia_day.gd`,
 
 - JSON persistence initialization for militia, campaigns, clashes, bandit plans,
   and scouting state, without inventing earlier records.
-- Basic structural validation for these registries and their first-order
-  references.
+- Registry, identity, date, cursor and first-order reference validation;
+  a real resolved day-53 Godot clash export is checked by
+  \`tests/conflict_reference.rs\`.
 - Source fallback-choice rules for campaign, militia, and clash decisions;
   militia held-lease permits, held-record lookup, total axe accounting, and the
   seven-day lease constant.
@@ -21,6 +22,11 @@ Source modules assigned: `resident_militia.gd`, `resident_militia_day.gd`,
 - Camp scouting target selection for stale resident reports and direct roads.
 - Conflict microstages run in source scheduler order. Campaign reconciliation,
   member decisions, campaign starts and local joining are executable.
+- Campaign, clash and militia day work uses persisted `campaign_work`,
+  `clash_work` and `militia_work` cursors in `regional_graph.day_work`.
+  `conflict::process_job(world, step, day)` advances one source-sized job;
+  `run_stage` drains the same cursor to completion for ordinary full-day runs.
+  Cursor shape, stage ownership, and legal phase positions are validated.
 - Militia and clash action proposals and commits, militia daily transitions,
   seeded clash casualties, gear durability, named mortality and history events.
 - Weekly camp scout departure, explicit ration consumption and return admission
@@ -31,18 +37,20 @@ Source modules assigned: `resident_militia.gd`, `resident_militia_day.gd`,
 
 ## Still incomplete
 
-The Rust conflict module is still partial. Daily domain stages execute as
-single Rust operations, so the source's resumable within-stage campaign, clash,
-and militia job cursors are not represented yet. Some validation is structural;
-full campaign/militia/clash signature, equipment, workday, casualty and history
-cross-checks remain. Scout travel, observation, failure/refuge handling, and
+The Rust conflict module is still partial. Campaign action receipts and militia
+command, volunteer, household lending and duty proofs are checked, while the
+complete source ledgers for militia property, clashes, combat evidence and
+cross-domain workday/casualty history still need more coverage. Scout travel,
+observation, failure/refuge handling, and
 return when a home camp is unavailable depend on the regional scouting and
 mobile-group pipeline and are not yet ported here. Bandit food preparation uses
 finite transfers but does not reproduce every shared-work reservation proof;
 scout dispatch can now retire only history-confirmed empty dissolved groups
 while retaining the source's 64-group headroom.
 
-The current tests cover model initialization and selected proposal behavior;
-they do not establish full conflict execution parity. Do not treat this
-subsystem as accepted until source action, stage-resume, and persistence
-fixtures cover those behaviors.
+The current tests cover model initialization, selected proposals, seeded clash
+outcomes, a resolved source clash import, camp scouting and return behavior, and
+JSON round trips for every campaign, clash and militia work cursor. They do not
+yet establish full campaign, militia and clash action-stage parity or all saved
+mid-job outcomes. Do not treat this subsystem as accepted until those source
+action and persistence fixtures cover the remaining behavior.

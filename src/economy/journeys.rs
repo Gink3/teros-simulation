@@ -118,7 +118,15 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         let Some((tid, workers, target)) = choices.into_iter().next() else {
             continue;
         };
-        if workers.is_empty() || crate::util::array(&world["regional_graph"]["groups"]).len() >= 512
+        let retired = crate::conflict::bandit_scouting::retirable_group_ids(
+            &world["regional_graph"],
+            &world["setting_history"],
+        );
+        if workers.is_empty()
+            || crate::util::array(&world["regional_graph"]["groups"])
+                .len()
+                .saturating_sub(retired.len())
+                >= 512
         {
             continue;
         }
@@ -126,13 +134,21 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             "{}/resident-migration/{hid}/to/{tid}/day/{day}",
             s(&world["regional_graph"]["world"])
         );
-        let proposal = json!({"kind":"resident_migration_departure","action_id":aid,"day":day,"source":hid,"target":tid,"admission_policy":"return_home_if_refused","eligible_workers":workers,"workers":1});
+        let proposal = json!({"kind":"resident_migration_departure","action_id":aid,"day":day,"source":hid,"target":tid,"admission_policy":"return_home_if_refused","retire_groups":retired,"eligible_workers":workers,"workers":1});
         match crate::actions::claim(world, &proposal) {
             Ok(()) => {}
             Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
             Err(e) => return Err(e),
         }
         let actor = s(&world["society"]["decisions"][&aid]["actor_id"]).to_owned();
+        let retired_ids = crate::util::array(&proposal["retire_groups"])
+            .iter()
+            .map(|v| s(v).to_owned())
+            .collect::<std::collections::BTreeSet<_>>();
+        world["regional_graph"]["groups"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|g| !retired_ids.contains(s(&g["id"])));
         let gid = format!("migrant/{hid}/{day}");
         world["regional_graph"]["groups"].as_array_mut().unwrap().push(json!({"id":gid,"kind":"migrant","source":hid,"origin_controller":home["controller"],"raid_target":"","destination":tid,"location":hid,"route":[hid,tid],"route_index":0,"population":1,"provisions":RATIONS,"provision_batches":{"migration allocation":RATIONS},"created_day":day,"last_step_day":day,"status":"traveling","growth_days":0}));
         world["society"]["groups"][&gid] = json!({"name":format!("{} migration party",s(&world["society"]["people"][&actor]["name"])),"migration":{"person_id":actor,"home":hid,"target":tid,"admission_policy":"return_home_if_refused","phase":"outbound","departed_day":day}});
@@ -287,7 +303,11 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             )
         };
         let proposal = json!({"kind":if traveling{"migrant_travel"}else{"migrant_residence"},"action_id":aid,"day":day,"group":gid});
-        crate::actions::claim(world, &proposal)?;
+        match crate::actions::claim(world, &proposal) {
+            Ok(()) => {}
+            Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
+            Err(e) => return Err(e),
+        }
         let ix = crate::util::array(&world["regional_graph"]["groups"])
             .iter()
             .position(|g| s(&g["id"]) == gid)

@@ -31,6 +31,10 @@ fn obj(v: &mut Value) {
     }
 }
 
+fn history_number(value: f64) -> f64 {
+    (value * 1_000_000_000_000.0).round() / 1_000_000_000_000.0
+}
+
 /// Initialize economy ledgers without inferring any historical production.
 pub fn initialize(world: &mut Value) -> Result<(), String> {
     if !world.is_object() {
@@ -40,10 +44,17 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
         .pointer("/regional_graph/simulation_day")
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    commerce::prepare_mobile_survival_roster(world, day + 1);
     let food_policy_enabled =
         crate::util::s(&world["generation_settings"]["food_support"]) == "catchment";
-    let plan = world.get("regional_plan").cloned().unwrap_or(Value::Null);
+    let needs_commerce_policy = world
+        .get("society")
+        .and_then(|state| state.get("commerce"))
+        .and_then(Value::as_object)
+        .map_or(false, |commerce| {
+            !commerce.contains_key("travel_policy") || !commerce.contains_key("routing")
+        });
+    let plan =
+        needs_commerce_policy.then(|| world.get("regional_plan").cloned().unwrap_or(Value::Null));
     let society = world
         .get_mut("society")
         .ok_or("world export has no society")?;
@@ -52,8 +63,8 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
         let rules: Value = serde_json::from_str(FOOD_RULES).expect("static food rules");
         society["food_support"] = json!({"version":2,"started_day":day,"rules":rules,"sites":{},"origin":"finite food support begins here; no past production or imports inferred"});
     }
-    if society.get("commerce").is_some() {
-        commerce::initialize_travel(society, &plan, day);
+    if society.get("commerce").is_some() && needs_commerce_policy {
+        commerce::initialize_travel(society, plan.as_ref().unwrap(), day);
     }
     Ok(())
 }
@@ -79,9 +90,7 @@ mod tests {
         let mut world = json!({"regional_plan":{},"regional_graph":{"simulation_day":0,"sites":[]},"society":{"food_support":{"version":2,"started_day":0,"rules":{},"sites":{}},"commerce":{"version":1,"wallets":{},"orders":{},"sequence":0,"opening_coins":0}}});
         let before = world.clone();
         assert!(run_stage(&mut world, "subsistence", 1).is_ok());
-        assert!(run_stage(&mut world, "resource_renewal", 1)
-            .unwrap_err()
-            .contains("incomplete"));
+        assert!(run_stage(&mut world, "resource_renewal", 1).is_ok());
         assert_eq!(world, before);
     }
 
@@ -129,7 +138,13 @@ mod tests {
 /// stage with no implemented port yet remains a documented partial port.
 pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String> {
     match stage {
-        "open" => initialize(world),
+        "open" => {
+            initialize(world)?;
+            if crate::util::i(&world["regional_graph"]["day_work"]["version"]) >= 15 {
+                commerce::prepare_mobile_survival_roster(world, day);
+            }
+            Ok(())
+        }
         "crop_growth" => {
             farming::grow(world, day);
             Ok(())
@@ -142,32 +157,17 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
         "settlement_loss" => food_support::advance_settlement_loss(world, day),
         "group_life" => commerce::advance_mobile_groups(world, day),
         "resident_departures" => {
-            commerce::prepare_mobile_survival(world, day)?;
-            journeys::dispatch(world, day)
+            commerce::prepare_mobile_survival_roster(world, day);
+            while !commerce::process_mobile_survival_job(world, day)? {}
+            Ok(())
         }
         "resident_travel" => journeys::advance(world, day),
         "connections" => connections::advance(world, day),
         "scout_dispatch" => scouting::dispatch(world, day),
         "scout_travel" => scouting::advance(world, day),
         "monthly_ledgers" => record_food_ledgers(world, day),
-        "ruin_weathering" | "roads" | "resource_renewal" => {
-            let assigned = match stage {
-                "resident_departures" | "resident_travel" => {
-                    "resident journeys and mobile survival"
-                }
-                "caravan_dispatch" | "caravan_travel" => "regional commerce",
-                "subsistence" => "settlement and mobile group food actions",
-                "connections" | "roads" => "settlement connections and road lifecycle",
-                "scout_dispatch" | "scout_travel" => "regional and bandit scouting",
-                "settlement_loss" | "group_life" | "ruin_weathering" => "regional lifecycle",
-                "resource_renewal" => "finite resource renewal",
-                _ => "economy domain",
-            };
-            let _ = day;
-            Err(format!(
-                "Economy stage '{stage}' is assigned to {assigned} but its Rust port is incomplete"
-            ))
-        }
+        // These stages are dispatched to root's environment domain.
+        "ruin_weathering" | "roads" | "resource_renewal" => Ok(()),
         "household_departures"
         | "shelter"
         | "frontier"
@@ -181,10 +181,47 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     }
 }
 
+/// Advance one source work item for resumable stages. The root scheduler owns
+/// the shared cursor and repeats a stage until this function reports done.
+pub fn process_job(world: &mut Value, step: &str, day: i64) -> Result<bool, String> {
+    match step {
+        "resident_departures" => commerce::process_mobile_survival_job(world, day),
+        "caravan_travel" => commerce::process_caravan_job(world, day),
+        "subsistence" | "settlement_loss" | "monthly_ledgers" => {
+            let index =
+                crate::util::i(&world["regional_graph"]["day_work"]["index"]).max(0) as usize;
+            let Some(id) = crate::util::array(&world["regional_graph"]["day_work"]["settlements"])
+                .get(index)
+                .map(crate::util::s)
+                .filter(|id| !id.is_empty())
+            else {
+                return Ok(true);
+            };
+            let id = id.to_owned();
+            match step {
+                "subsistence" => food_support::advance_settlement(world, &id, day)?,
+                "settlement_loss" => food_support::advance_settlement_loss_for(world, &id, day)?,
+                "monthly_ledgers" => record_food_ledgers_for(world, day, Some(&id))?,
+                _ => unreachable!(),
+            }
+            Ok(true)
+        }
+        _ => Ok(true),
+    }
+}
+
 /// Emit the source monthly food and forage balance receipts. Regional lifecycle
 /// selects each settlement in turn; this Rust stage has no inner cursor, so it
 /// applies the same operation to the captured roster in stable ID order.
 fn record_food_ledgers(world: &mut Value, day: i64) -> Result<(), String> {
+    record_food_ledgers_for(world, day, None)
+}
+
+fn record_food_ledgers_for(
+    world: &mut Value,
+    day: i64,
+    selected: Option<&str>,
+) -> Result<(), String> {
     if day.rem_euclid(30) != 0 {
         return Ok(());
     }
@@ -194,6 +231,9 @@ fn record_food_ledgers(world: &mut Value, day: i64) -> Result<(), String> {
         .map(|site| crate::util::s(&site["id"]).to_owned())
         .collect();
     ids.sort();
+    if let Some(selected) = selected {
+        ids.retain(|id| id == selected);
+    }
     let period = (day - 1).div_euclid(30);
     for id in ids {
         let Some(site) = crate::util::find(&world["regional_graph"]["sites"], &id).cloned() else {
@@ -207,8 +247,8 @@ fn record_food_ledgers(world: &mut Value, day: i64) -> Result<(), String> {
         );
         let moisture = climate["moisture"].as_f64().unwrap_or(0.5);
         let elevation = climate["elevation"].as_f64().unwrap_or(0.5);
-        let yield_factor = (0.55 + moisture * 0.9)
-            * (1.1 - (elevation - 0.4).max(0.0) * 0.75).clamp(0.65, 1.1);
+        let yield_factor =
+            (0.55 + moisture * 0.9) * (1.1 - (elevation - 0.4).max(0.0) * 0.75).clamp(0.65, 1.1);
         let food_receipt = crate::history::record(
             world,
             "settlement",
@@ -224,9 +264,9 @@ fn record_food_ledgers(world: &mut Value, day: i64) -> Result<(), String> {
                 "received":site.get("ledger_received").cloned().unwrap_or(json!(0)),
                 "closing":site["food_reserve"],
                 "population":site["population"],
-                "regional_moisture":climate["moisture"],
-                "regional_elevation":climate["elevation"],
-                "agricultural_yield_factor":((yield_factor*10000.0).round()/10000.0),
+                "regional_moisture":history_number(moisture),
+                "regional_elevation":history_number(elevation),
+                "agricultural_yield_factor":history_number(yield_factor),
                 "action_receipts":site.get("food_action_window").cloned().unwrap_or(json!([]))
             }),
             day,

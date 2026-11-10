@@ -54,9 +54,25 @@ pub fn report_for(state: &Value, location: &str, site: &str, day: i64) -> Value 
     let Some(people) = state["people"].as_object() else {
         return json!({});
     };
+    let mut members = people
+        .iter()
+        .filter(|(_, p)| p["alive"] == true && s(&p["location"]) == location)
+        .map(|(id, _)| id.clone())
+        .collect::<Vec<_>>();
+    members.sort();
+    for_members(state, &members, site, day)
+}
+
+/// Return the newest still-fresh report held by one of the supplied named
+/// people, recording which person supplied the chosen report.
+pub fn for_members(state: &Value, members: &[String], site: &str, day: i64) -> Value {
+    let Some(people) = state["people"].as_object() else {
+        return json!({});
+    };
     let mut best: Option<(i64, String, Value)> = None;
-    for (id, p) in people {
-        if p["alive"] != true || s(&p["location"]) != location {
+    for id in members {
+        let Some(p) = people.get(id) else { continue };
+        if p["alive"] != true {
             continue;
         }
         let r = &p["knowledge"][site];
@@ -141,5 +157,19 @@ mod tests {
         let older = json!({"site_id":"s","observed_day":4});
         learn(&mut person, &older, 7, "");
         assert_eq!(person["knowledge"]["s"]["observed_day"], 5);
+    }
+
+    #[test]
+    fn for_members_selects_newest_fresh_report_from_named_roster() {
+        let state = json!({"people":{
+            "a":{"alive":true,"location":"elsewhere","knowledge":{"target":{"site_id":"target","observed_day":4}}},
+            "b":{"alive":true,"location":"elsewhere","knowledge":{"target":{"site_id":"target","observed_day":9}}},
+            "c":{"alive":false,"knowledge":{"target":{"site_id":"target","observed_day":10}}}
+        }});
+        assert_eq!(
+            for_members(&state, &["a".into(), "b".into(), "c".into()], "target", 10),
+            json!({"site_id":"target","observed_day":9,"holder_id":"b"})
+        );
+        assert_eq!(for_members(&state, &["a".into()], "target", 35), json!({}));
     }
 }

@@ -77,7 +77,15 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         {
             continue;
         }
-        if crate::util::array(&world["regional_graph"]["groups"]).len() >= 512 {
+        let retired = crate::conflict::bandit_scouting::retirable_group_ids(
+            &world["regional_graph"],
+            &world["setting_history"],
+        );
+        if crate::util::array(&world["regional_graph"]["groups"])
+            .len()
+            .saturating_sub(retired.len())
+            >= 512
+        {
             continue;
         }
         let mut adults = 0;
@@ -146,13 +154,21 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         if eligible.is_empty() {
             continue;
         }
-        let proposal = json!({"kind":"scout_departure","action_id":id,"day":day,"source":hid,"target":tid,"eligible_workers":[eligible[0]],"workers":1});
+        let proposal = json!({"kind":"scout_departure","action_id":id,"day":day,"source":hid,"target":tid,"retire_groups":retired,"eligible_workers":[eligible[0]],"workers":1});
         match crate::actions::claim(world, &proposal) {
             Ok(()) => {}
             Err(e) if e == "decision_declined" || e == "workers_unavailable" => continue,
             Err(e) => return Err(e),
         }
         let actor = s(&world["society"]["decisions"][&id]["actor_id"]).to_owned();
+        let retired_ids = crate::util::array(&proposal["retire_groups"])
+            .iter()
+            .map(|v| s(v).to_owned())
+            .collect::<std::collections::BTreeSet<_>>();
+        world["regional_graph"]["groups"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|g| !retired_ids.contains(s(&g["id"])));
         let gid = format!("scout/{hid}/{day}");
         world["regional_graph"]["groups"].as_array_mut().unwrap().push(json!({"id":gid,"kind":"scout","source":hid,"origin_controller":home["controller"],"raid_target":"","destination":hid,"location":hid,"route":[hid,tid,hid],"route_index":0,"population":1,"provisions":RATIONS,"provision_batches":{"scout allocation":RATIONS},"created_day":day,"last_step_day":day,"status":"traveling","growth_days":0}));
         world["society"]["groups"][&gid] = json!({"name":format!("{} scouting party",s(&world["society"]["people"][&actor]["name"])),"scouting":{"home":hid,"target":tid,"person_id":actor,"phase":"outbound","dispatched_day":day,"purpose":if contact_policy(&world["society"],&hid){"community_contacts"}else{"food_information"}}});
@@ -186,11 +202,85 @@ fn observe(world: &mut Value, gid: &str, site_id: &str, day: i64) -> Result<Valu
         s(&world["regional_graph"]["world"])
     );
     let p = json!({"kind":"site_scouting","action_id":aid,"day":day,"group":gid,"site":site_id});
-    crate::actions::claim(world, &p)?;
+    match crate::actions::claim(world, &p) {
+        Ok(()) => {}
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+            return Ok(json!({}));
+        }
+        Err(e) => return Err(e),
+    }
     let actor = s(&world["society"]["groups"][gid]["scouting"]["person_id"]).to_owned();
     let target = site(&world["regional_graph"], site_id);
-    let report = crate::economy::knowledge::facts(
+    let mut report = crate::economy::knowledge::facts(
         &target,
+        &world["society"]["people"][&actor],
+        day,
+        "local_scout",
+    );
+    let notice = crate::economy::commerce::advertisement(&world["society"], site_id, day);
+    if notice.as_object().map_or(false, |m| !m.is_empty()) {
+        report["market"] = notice;
+    }
+    crate::economy::knowledge::learn(
+        &mut world["society"]["people"][&actor],
+        &report,
+        day,
+        &actor,
+    );
+    crate::economy::commerce::share_notices(&mut world["society"], site_id, &actor, day);
+    let receipt = crate::history::record(
+        world,
+        "scouting",
+        "observed",
+        gid,
+        json!({"action_id":aid,"report":report}),
+        day,
+        "local_observation",
+        target["chunk"].clone(),
+    );
+    crate::actions::complete(world, &aid, receipt)?;
+    Ok(report)
+}
+
+/// Group-local bandit reconnaissance used by the regional lifecycle before a
+/// raid attempt. This is distinct from dispatched resident scout parties.
+pub fn recon(world: &mut Value, group_id: &str, day: i64) -> Result<(), String> {
+    if world["society"].as_object().map_or(true, |m| m.is_empty()) {
+        return Ok(());
+    }
+    let Some(group) = crate::util::find(&world["regional_graph"]["groups"], group_id).cloned()
+    else {
+        return Ok(());
+    };
+    let site_id = s(&group["location"]).to_owned();
+    if s(&group["kind"]) != "bandit" || s(&group["raid_target"]) != site_id {
+        return Ok(());
+    }
+    if crate::economy::knowledge::report_for(&world["society"], group_id, &site_id, day)
+        .as_object()
+        .map_or(false, |o| !o.is_empty())
+    {
+        return Ok(());
+    }
+    let action_id = format!(
+        "{}/scout/observe/{group_id}/at/{site_id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let proposal = json!({"kind":"site_scouting","action_id":action_id,"day":day,"group":group_id,"site":site_id});
+    match crate::actions::claim(world, &proposal) {
+        Ok(()) => {}
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(()),
+        Err(e) => return Err(e),
+    }
+    let actor = s(&world["society"]["decisions"][&action_id]["actor_id"]).to_owned();
+    let site = crate::util::find(&world["regional_graph"]["sites"], &site_id)
+        .cloned()
+        .unwrap_or(Value::Null);
+    if site.is_null() {
+        return Err("bandit recon target disappeared".into());
+    }
+    let report = crate::economy::knowledge::facts(
+        &site,
         &world["society"]["people"][&actor],
         day,
         "local_scout",
@@ -205,14 +295,14 @@ fn observe(world: &mut Value, gid: &str, site_id: &str, day: i64) -> Result<Valu
         world,
         "scouting",
         "observed",
-        gid,
-        json!({"action_id":aid,"report":report}),
+        group_id,
+        json!({"action_id":action_id,"report":report}),
         day,
         "local_observation",
-        target["chunk"].clone(),
+        site["chunk"].clone(),
     );
-    crate::actions::complete(world, &aid, receipt)?;
-    Ok(report)
+    crate::actions::complete(world, &action_id, receipt)?;
+    Ok(())
 }
 
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
@@ -261,10 +351,14 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             world["society"]["groups"][&gid]["scouting"] = mission;
             continue;
         }
-        if s(&mission["phase"]) == "outbound" && s(&group["location"]) == s(&mission["target"]) {
+        if s(&mission["phase"]) == "observing" {
             let report = observe(world, &gid, s(&group["location"]), day)?;
-            mission["phase"] = json!("returning");
-            mission["report"] = report;
+            if report.as_object().map_or(false, |m| !m.is_empty()) {
+                mission["phase"] = json!("returning");
+                mission["report"] = report;
+            }
+            world["society"]["groups"][&gid]["scouting"] = mission;
+            continue;
         }
         let route = crate::util::array(&group["route"]).to_vec();
         let next = i(&group["route_index"]).max(0) as usize + 1;
@@ -277,7 +371,14 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                     s(&world["regional_graph"]["world"])
                 );
                 let proposal = json!({"kind":"scout_travel","action_id":aid,"day":day,"group":gid});
-                crate::actions::claim(world, &proposal)?;
+                match crate::actions::claim(world, &proposal) {
+                    Ok(()) => {}
+                    Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+                        world["society"]["groups"][&gid]["scouting"] = mission;
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                }
                 let ix = crate::util::array(&world["regional_graph"]["groups"])
                     .iter()
                     .position(|g| s(&g["id"]) == gid)
@@ -285,6 +386,9 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 world["regional_graph"]["groups"][ix]["route_index"] = json!(next);
                 world["regional_graph"]["groups"][ix]["location"] = json!(to);
                 world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);
+                if next == 1 && s(&mission["phase"]) == "outbound" {
+                    mission["phase"] = json!("observing");
+                }
                 let mut effect = json!({"action_id":aid,"from":from,"location":to,"route_index":next,"population":1,"destination":group["destination"]});
                 let mut camp_pending = false;
                 if next + 1 == route.len() {
@@ -343,6 +447,50 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                                 world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
                                 mission["phase"] = json!("failed");
                                 effect["outcome"] = json!("home_unavailable");
+                                let home_site = world["regional_graph"]["sites"][h].clone();
+                                let reserved =
+                                    crate::util::array(&world["regional_graph"]["groups"])
+                                        .iter()
+                                        .any(|other| {
+                                            s(&other["id"]) != gid
+                                                && !["scout", "migrant", "caravan"]
+                                                    .contains(&s(&other["kind"]))
+                                                && s(&other["status"]) != "dissolved"
+                                                && s(&other["destination"]) == home
+                                        });
+                                if s(&home_site["status"]) == "ruined"
+                                    && i(&home_site["condition"]) >= 20
+                                    && s(&home_site["occupant_group"]).is_empty()
+                                    && s(&home_site["frontier_claim"]).is_empty()
+                                    && !reserved
+                                {
+                                    world["regional_graph"]["groups"][ix]["kind"] =
+                                        json!("displaced");
+                                    world["regional_graph"]["groups"][ix]["status"] =
+                                        json!("settled");
+                                    world["regional_graph"]["sites"][h]["occupant_group"] =
+                                        json!(gid);
+                                } else {
+                                    let stranded = world["regional_graph"]["groups"][ix].clone();
+                                    let refuge = crate::economy::commerce::plan_mobile_group_route(
+                                        world, &stranded,
+                                    );
+                                    if refuge["route"].is_array() {
+                                        world["regional_graph"]["groups"][ix]["kind"] =
+                                            json!("displaced");
+                                        world["regional_graph"]["groups"][ix]["destination"] =
+                                            refuge["destination"].clone();
+                                        let mut revised = route.clone();
+                                        revised.extend(
+                                            crate::util::array(&refuge["route"])
+                                                .iter()
+                                                .skip(1)
+                                                .cloned(),
+                                        );
+                                        world["regional_graph"]["groups"][ix]["route"] =
+                                            json!(revised);
+                                    }
+                                }
                             }
                         }
                     }
@@ -393,11 +541,55 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn scouting_dispatch_requires_open_road_and_food_reserve() {
         let g = json!({"simulation_day":2,"world":"w","sites":[{"id":"a","kind":"settlement","population":2,"food_reserve":24,"status":"stable"},{"id":"b","kind":"settlement"}],"roads":[],"groups":[]});
         let mut w = json!({"regional_graph":g,"society":{"frontier":{"parties":{}},"people":{},"sites":{},"groups":{},"decisions":{}}});
         assert!(dispatch(&mut w, 3).is_ok());
         assert!(crate::util::array(&w["regional_graph"]["groups"]).is_empty());
+    }
+
+    #[test]
+    fn refused_scout_travel_keeps_party_in_place_and_does_not_abort_stage() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":153,"day_work":{"version":17},"sites":[
+                {"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},
+                {"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}
+            ],"roads":[{"id":"r","from":"home","to":"target","condition":100}],
+            "groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation":10},"created_day":1,"last_step_day":147,"status":"traveling"}],
+            "committed_actions":{}
+        },
+        "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"travel":0,"wait":100000},"decision_counter":0}},"groups":{"scout/home/1":{"scouting":{"home":"home","target":"target","person_id":"p","phase":"returning","dispatched_day":1}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
+        "setting_history":crate::history::empty("w")});
+        assert!(advance(&mut world, 154).is_ok());
+        assert_eq!(world["regional_graph"]["groups"][0]["location"], "target");
+        assert_eq!(world["regional_graph"]["groups"][0]["route_index"], 1);
+        assert_eq!(
+            world["regional_graph"]["committed_actions"]
+                ["w/regional/group-travel/scout/home/1/day/154"],
+            0
+        );
+        assert_eq!(
+            world["society"]["groups"]["scout/home/1"]["scouting"]["phase"],
+            "returning"
+        );
+    }
+
+    #[test]
+    fn refused_scout_observation_remains_pending_for_a_later_day() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":9,"sites":[{"id":"home","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":2,"food_reserve":20,"housing_capacity":4,"chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[{"id":"scout/home/1","kind":"scout","source":"home","destination":"home","location":"target","route":["home","target","home"],"route_index":1,"population":1,"provisions":10,"provision_batches":{"scout allocation":10},"created_day":1,"last_step_day":3,"status":"traveling"}],"committed_actions":{}},
+            "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"scout":0,"wait":100000},"decision_counter":0}},"groups":{"scout/home/1":{"scouting":{"home":"home","target":"target","person_id":"p","phase":"observing","dispatched_day":1}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(advance(&mut world, 10).is_ok());
+        assert_eq!(
+            world["society"]["groups"]["scout/home/1"]["scouting"]["phase"],
+            "observing"
+        );
+        assert!(world["society"]["groups"]["scout/home/1"]["scouting"]
+            .get("report")
+            .is_none());
     }
 }

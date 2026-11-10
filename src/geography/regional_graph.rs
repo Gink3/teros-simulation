@@ -51,12 +51,12 @@ pub fn build(plan: &Value) -> Value {
     if chunks.is_empty() {
         return json!({});
     }
-    let gx = plan["chunk_grid"][0].as_u64().unwrap_or(0) as usize;
-    let gy = plan["chunk_grid"][1].as_u64().unwrap_or(0) as usize;
+    let gx = crate::util::i(&plan["chunk_grid"][0]).max(0) as usize;
+    let gy = crate::util::i(&plan["chunk_grid"][1]).max(0) as usize;
     if gx == 0 || gy == 0 {
         return json!({});
     }
-    let seed = plan["seed"].as_i64().unwrap_or(0);
+    let seed = crate::util::i(&plan["seed"]);
     let world = format!("{}/seed/{seed}", plan["profile_id"].as_str().unwrap_or(""));
     let target = ((chunks.len() as f64).sqrt() * 0.55)
         .floor()
@@ -223,11 +223,16 @@ pub fn build(plan: &Value) -> Value {
 }
 
 pub fn settlement_record(plan: &Value, x: usize, y: usize, pop: i64, name: &str) -> Value {
-    let gx = plan["chunk_grid"][0].as_u64().unwrap_or(0) as usize;
-    let c = &plan["chunks"][y * gx + x];
+    let gx = crate::util::i(&plan["chunk_grid"][0]).max(0) as usize;
+    let Some(c) = plan["chunks"]
+        .as_array()
+        .and_then(|chunks| chunks.get(y * gx + x))
+    else {
+        return json!({});
+    };
     let id = format!("settlement/{x}/{y}");
     let f = forage_profile(&c["biomes"], plan["seed"].as_i64().unwrap_or(0), &id);
-    let cs = plan["chunk_size"].as_i64().unwrap_or(128);
+    let cs = crate::util::i(&plan["chunk_size"]).max(1);
     json!({"id":id,"kind":"settlement","name":name,"settlement_type":"hamlet","chunk":[x,y],"position":[x as i64*cs+cs/2,y as i64*cs+cs/2],"biomes":c["biomes"],"elevation":c["elevation"],"controller":"","status":"founded","population":pop,"condition":75,"services":[],"resource_sites":[],"food_reserve":0,"housing_capacity":pop,"stress_days":0,"surplus_days":0,"abandoned_days":0,"growth_days":0,"ledger_period":-1,"ledger_opening_reserve":0,"ledger_harvested":0,"ledger_consumed":0,"ledger_spoiled":0,"ledger_transferred":0,"forage_stock":f.0,"forage_capacity":f.1,"forage_rate":f.2,"forage_last_day":0,"forage_ledger_period":-1,"forage_ledger_opening":0,"forage_ledger_regrown":0,"forage_ledger_gathered":0,"food_action_window":[],"ruin_since_day":-1,"last_ruin_decay_day":-1,"ruin_event_id":0,"occupant_group":""})
 }
 
@@ -773,13 +778,13 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
     {
         return vec!["Regional graph exceeds bounds".into()];
     }
-    let expected = build(plan);
-    // Settler initialization intentionally starts from the canonical empty graph;
-    // established worlds retain all generated opening sites. Runtime-created
-    // sites, roads, factions and groups are allowed after this baseline.
     let saved_sites = value["sites"].as_array().unwrap();
-    let expected_sites = expected["sites"].as_array().unwrap();
     if established && !saved_sites.is_empty() {
+        // Settler initialization intentionally starts from the canonical empty
+        // graph. Regenerate the opening atlas only when validating an established
+        // graph whose saved sites can actually be compared to that baseline.
+        let expected = build(plan);
+        let expected_sites = expected["sites"].as_array().unwrap();
         for base in expected_sites {
             let id = base["id"].as_str().unwrap_or("");
             let Some(site) = saved_sites.iter().find(|s| s["id"].as_str() == Some(id)) else {

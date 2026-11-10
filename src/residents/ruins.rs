@@ -259,7 +259,11 @@ pub fn food_available(state: &Value, graph: &Value, party: &Value, patch: &Value
 }
 pub fn take_food(state: &mut Value, graph: &mut Value, party_id: &str, requested: i64) -> Value {
     let party = state["frontier"]["parties"][party_id].clone();
-    let key = format!("{},{}", party["chunk"][0], party["chunk"][1]);
+    let key = format!(
+        "{},{}",
+        integer(&party["chunk"][0], 0),
+        integer(&party["chunk"][1], 0)
+    );
     let patch = state["frontier"]["patches"][&key].clone();
     let available = food_available(state, graph, &party, &patch);
     let amount = requested.max(0).min(available);
@@ -267,7 +271,7 @@ pub fn take_food(state: &mut Value, graph: &mut Value, party_id: &str, requested
         state["frontier"]["patches"][&key]["food"] = json!(integer(&patch["food"], 0) - amount);
         state["frontier"]["patches"][&key]["gathered_food"] =
             json!(integer(&patch["gathered_food"], 0) + amount);
-        return json!({"quantity":amount,"source":format!("habitat/{},{}",party["chunk"][0],party["chunk"][1])});
+        return json!({"quantity":amount,"source":format!("habitat/{},{}",integer(&party["chunk"][0],0),integer(&party["chunk"][1],0))});
     };
     graph["sites"][i]["forage_stock"] =
         json!(integer(&graph["sites"][i]["forage_stock"], 0) - amount);
@@ -289,7 +293,11 @@ pub fn timber_available(state: &Value, graph: &Value, party: &Value, patch: &Val
 }
 pub fn take_timber(state: &mut Value, graph: &Value, party_id: &str, requested: i64) -> Value {
     let party = state["frontier"]["parties"][party_id].clone();
-    let key = format!("{},{}", party["chunk"][0], party["chunk"][1]);
+    let key = format!(
+        "{},{}",
+        integer(&party["chunk"][0], 0),
+        integer(&party["chunk"][1], 0)
+    );
     let patch = state["frontier"]["patches"][&key].clone();
     let amount = requested
         .max(0)
@@ -298,7 +306,7 @@ pub fn take_timber(state: &mut Value, graph: &Value, party_id: &str, requested: 
         state["frontier"]["patches"][&key]["timber"] = json!(integer(&patch["timber"], 0) - amount);
         state["frontier"]["patches"][&key]["gathered_timber"] =
             json!(integer(&patch["gathered_timber"], 0) + amount);
-        return json!({"quantity":amount,"source":format!("habitat/{},{}",party["chunk"][0],party["chunk"][1])});
+        return json!({"quantity":amount,"source":format!("habitat/{},{}",integer(&party["chunk"][0],0),integer(&party["chunk"][1],0))});
     };
     let site_id = strv(&graph["sites"][i]["id"]).to_owned();
     if state["sites"][&site_id]

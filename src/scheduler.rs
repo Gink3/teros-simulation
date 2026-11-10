@@ -36,20 +36,20 @@ pub fn initialize(world: &mut Value) -> Result<()> {
     economy::initialize(world)?;
     Ok(())
 }
-pub fn validate(world: &Value) -> Vec<String> {
+fn validate_state(world: &Value, day: i64) -> Vec<String> {
     let mut errors = Vec::new();
-    if world["kind"] != "teros_setting_export" {
-        errors.push("Input must be a Teros setting export".into());
-    }
-    errors.extend(geography::validate(world));
     errors.extend(residents::validate(world));
+    errors.extend(crate::embodiment::errors(world));
     errors.extend(crate::households::validate(world));
+    errors.extend(crate::government::validate(world));
+    errors.extend(crate::households::handover::errors(world));
+    errors.extend(crate::households::seizure::errors(world));
     errors.extend(economy::validate(world));
     errors.extend(conflict::validate(world));
     if world["setting_history"].is_object() {
         errors.extend(history::validate(
             &world["setting_history"],
-            i(&world["regional_graph"]["simulation_day"]) * crate::DAY,
+            day * crate::DAY,
         ));
         errors.extend(crate::replay::binding_errors(
             &world["setting_history"],
@@ -59,6 +59,250 @@ pub fn validate(world: &Value) -> Vec<String> {
     }
     errors
 }
+pub fn validate(world: &Value) -> Vec<String> {
+    let mut errors = Vec::new();
+    if world["kind"] != "teros_setting_export" {
+        errors.push("Input must be a Teros setting export".into());
+    }
+    errors.extend(geography::validate(world));
+    errors.extend(validate_state(
+        world,
+        i(&world["regional_graph"]["simulation_day"]),
+    ));
+    errors
+}
+/// Validate an atomic job boundary without copying the entire resident registry.
+/// State receipts may be dated on the in-progress day; wildlife remains at the
+/// last completed day until the final job. The original calendar is restored.
+pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
+    if world["regional_graph"].get("day_work").is_none() {
+        return validate(world);
+    }
+    let mut errors = cursor_errors(world);
+    if !errors.is_empty() {
+        return errors;
+    }
+    if world["kind"] != "teros_setting_export" {
+        errors.push("Input must be a Teros setting export".into());
+    }
+    errors.extend(geography::regional_world::validate(&world["regional_plan"]));
+    let previous = world["regional_graph"]["simulation_day"].clone();
+    let completed = i(&previous);
+    let observed = i(&world["regional_graph"]["day_work"]["day"]);
+    world["regional_graph"]["simulation_day"] = json!(observed);
+    let established = world["society"].get("frontier").is_none()
+        && world["generation_settings"]
+            .get("initialization")
+            .and_then(Value::as_str)
+            .or_else(|| world.get("initialization").and_then(Value::as_str))
+            != Some("settlers");
+    errors.extend(geography::regional_graph::validate(
+        &world["regional_graph"],
+        &world["regional_plan"],
+        established,
+    ));
+    errors.extend(validate_state(world, observed));
+    world["regional_graph"]["simulation_day"] = previous;
+    if world.get("regional_wildlife").is_some() {
+        errors.extend(geography::wildlife::errors(
+            &world["regional_wildlife"],
+            &world["regional_plan"],
+            completed,
+        ));
+    }
+    errors
+}
+pub fn cursor_errors(world: &Value) -> Vec<String> {
+    let graph = &world["regional_graph"];
+    let Some(w) = graph.get("day_work") else {
+        return Vec::new();
+    };
+    let day = i(&graph["simulation_day"]) + 1;
+    let phase = i(&w["stage"]);
+    let index = i(&w["index"]);
+    let sites = crate::util::array(&w["settlements"]);
+    if !w.is_object()
+        || !crate::util::whole(&w["version"], 1, 17)
+        || i(&w["day"]) != day
+        || i(&graph["action_day"]) != day
+        || !crate::util::whole(&w["stage"], 1, 26)
+        || !w["settlements"].is_array()
+        || sites.len() > 256
+        || !w["causes"].is_object()
+        || !w["traffic"].is_object()
+        || w["traffic"].as_object().map_or(0, |m| m.len()) != 3
+        || index < 0
+        || index > 0.max(sites.len() as i64 - 1)
+    {
+        return vec!["Invalid durable regional cursor".into()];
+    }
+    let repeated = [7, 15].contains(&phase) || (phase == 25 && day % 30 == 0);
+    if !repeated && index != 0 {
+        return vec!["Regional entity cursor is outside a repeated stage".into()];
+    }
+    if phase < 7 && (!sites.is_empty() || !crate::util::keys(&w["causes"]).is_empty()) {
+        return vec!["Premature regional settlement roster".into()];
+    }
+    let mut previous = "";
+    for id in sites {
+        let id = crate::util::s(id);
+        if id.is_empty()
+            || (!previous.is_empty() && id <= previous)
+            || !crate::util::array(&graph["sites"])
+                .iter()
+                .any(|s| s["kind"] == "settlement" && crate::util::s(&s["id"]) == id)
+        {
+            return vec!["Invalid frozen settlement roster".into()];
+        }
+        previous = id;
+    }
+    let expected = if phase == 7 {
+        index as usize
+    } else if phase > 7 {
+        sites.len()
+    } else {
+        0
+    };
+    if crate::util::keys(&w["causes"]).len() != expected {
+        return vec!["Regional food causes disagree with source cursor".into()];
+    }
+    if phase >= 7
+        && crate::util::array(&graph["sites"]).iter().any(|s| {
+            s["kind"] == "settlement"
+                && !sites.contains(&s["id"])
+                && (phase <= 20 || i(&s["founding_day"]) != day)
+        })
+    {
+        return vec!["Incomplete frozen settlement roster".into()];
+    }
+    for id in sites.iter().take(expected) {
+        let cause = &w["causes"][crate::util::s(id)];
+        if !cause
+            .as_str()
+            .is_some_and(|s| !s.is_empty() && s.len() <= 512)
+        {
+            return vec!["Invalid durable food cause".into()];
+        }
+    }
+    let mut receipts = std::collections::BTreeSet::new();
+    for key in ["commerce", "scout", "all"] {
+        let flows = &w["traffic"][key];
+        if !flows.is_object() || crate::util::keys(flows).len() > 4096 {
+            return vec!["Invalid durable traffic ledger".into()];
+        }
+        let allowed = match key {
+            "commerce" => [13, 14].contains(&phase) || (phase == 12 && i(&w["version"]) >= 12),
+            "scout" => [14, 15, 16].contains(&phase),
+            _ => phase >= 17,
+        };
+        if !allowed && !flows.as_object().unwrap().is_empty() {
+            return vec!["Durable traffic precedes its source phase".into()];
+        }
+        for (pair, flow) in flows.as_object().unwrap() {
+            if pair.is_empty() || pair.len() > 512 || flow.as_object().map_or(0, |m| m.len()) != 2 {
+                return vec!["Invalid durable road flow key or shape".into()];
+            }
+            if !crate::util::whole(&flow["population"], 0, 100_000_000)
+                || !flow["receipts"].is_array()
+            {
+                return vec!["Invalid durable road flow".into()];
+            }
+            for r in crate::util::array(&flow["receipts"]) {
+                let id = crate::util::s(r);
+                if !id
+                    .strip_prefix("history/")
+                    .and_then(|s| s.parse::<i64>().ok())
+                    .is_some_and(|id| id > 0)
+                    || !receipts.insert(id)
+                {
+                    return vec!["Duplicate or invalid durable traffic receipt".into()];
+                }
+            }
+        }
+    }
+    let known = [
+        "version",
+        "day",
+        "stage",
+        "index",
+        "settlements",
+        "causes",
+        "traffic",
+        "association_work",
+        "leadership_work",
+        "contest_work",
+        "militia_work",
+        "tool_work",
+        "campaign_work",
+        "admission_work",
+        "clash_work",
+        "handover_work",
+        "caravan_work",
+        "survival_work",
+        "seizure_work",
+    ];
+    if w.as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| k.ends_with("_work"))
+        .count()
+        > 1
+    {
+        return vec!["Overlapping durable domain jobs".into()];
+    }
+    for (key, minimum, required_stage, max_phase, max_version) in [
+        ("association_work", 1, 22, 5, 1),
+        ("leadership_work", 2, 2, 4, 1),
+        ("contest_work", 3, 2, 3, 1),
+        ("militia_work", 4, 2, 7, 2),
+        ("tool_work", 5, 4, -1, 1),
+        ("campaign_work", 6, 2, 4, 1),
+        ("admission_work", 7, 4, -1, 1),
+        ("clash_work", 8, 2, 1, 1),
+        ("handover_work", 10, 2, 1, 1),
+        ("caravan_work", 12, 12, -1, 1),
+        ("survival_work", 15, 1, -1, 1),
+        ("seizure_work", 16, 2, 1, 1),
+    ] {
+        if let Some(cursor) = w.get(key) {
+            if i(&w["version"]) < minimum
+                || phase != required_stage
+                || !crate::util::whole(&cursor["version"], 1, max_version)
+                || (max_phase >= 0 && !crate::util::whole(&cursor["phase"], 0, max_phase))
+                || (cursor.get("serial").is_some()
+                    && !crate::util::whole(&cursor["serial"], 1, 100_000_000))
+            {
+                return vec![format!("Invalid {key} phase or version")];
+            }
+        } else if (key == "caravan_work" || key == "survival_work")
+            && i(&w["version"]) >= minimum
+            && phase == required_stage
+        {
+            return vec![format!("Missing captured {key} roster")];
+        }
+    }
+    for (k, v) in w.as_object().unwrap() {
+        if !known.contains(&k.as_str()) {
+            return vec![format!("Unknown regional cursor field {k}")];
+        }
+        if k.ends_with("_work") {
+            if !v.is_object() {
+                return vec![format!("Invalid {k} model")];
+            }
+            if let Some(index) = v.get("index") {
+                let maximum = v
+                    .get("roster")
+                    .or_else(|| v.get("households"))
+                    .and_then(Value::as_array)
+                    .map_or(100_000, |a| a.len());
+                if !crate::util::whole(index, 0, maximum as i64) {
+                    return vec![format!("Invalid {k} entity index")];
+                }
+            }
+        }
+    }
+    Vec::new()
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Domain {
     Residents,
@@ -67,6 +311,7 @@ pub enum Domain {
     Conflict,
     Environment,
     Households,
+    Government,
 }
 pub fn stage_operations(stage: &'static str) -> Vec<(Domain, &'static str)> {
     use Domain::*;
@@ -81,6 +326,9 @@ pub fn stage_operations(stage: &'static str) -> Vec<(Domain, &'static str)> {
             (Geography, stage),
         ];
     }
+    if stage == "institutions" {
+        return vec![(Government, stage)];
+    }
     if stage == "crop_work" {
         return vec![(Households, stage), (Economy, stage)];
     }
@@ -90,10 +338,10 @@ pub fn stage_operations(stage: &'static str) -> Vec<(Domain, &'static str)> {
             (Residents, "reform_contestation"),
             (Conflict, "reform_campaigns"),
             (Conflict, "reform_clashes"),
-            (Residents, "reform_office_handover"),
-            (Residents, "reform_office_seizure"),
+            (Households, "reform_office_handover"),
+            (Households, "reform_office_seizure"),
             (Conflict, "reform_militia"),
-            (Residents, "reform_institution_reforms"),
+            (Government, "reform_institution_reforms"),
         ]
     } else {
         vec![
@@ -104,63 +352,214 @@ pub fn stage_operations(stage: &'static str) -> Vec<(Domain, &'static str)> {
         ]
     }
 }
-pub fn process_day(world: &mut Value) -> Result<Value> {
+fn empty_work(day: i64) -> Value {
+    json!({"version":17,"day":day,"stage":0,"index":0,"settlements":[],"causes":{},"traffic":{"commerce":{},"scout":{},"all":{}}})
+}
+fn operation_enabled(step: &str, version: i64) -> bool {
+    let minimum = match step {
+        "reform_leadership" => 2,
+        "reform_contestation" => 3,
+        "reform_militia" => 4,
+        "reform_campaigns" => 6,
+        "reform_clashes" => 8,
+        "reform_office_handover" => 10,
+        "reform_office_seizure" => 16,
+        _ => 1,
+    };
+    version >= minimum
+}
+fn incremental(domain: Domain, step: &str) -> bool {
+    match domain {
+        Domain::Residents => {
+            ["reform_leadership", "reform_contestation", "associations"].contains(&step)
+        }
+        Domain::Conflict => {
+            ["reform_campaigns", "reform_clashes", "reform_militia"].contains(&step)
+        }
+        Domain::Households => [
+            "crop_work",
+            "reform_office_handover",
+            "reform_office_seizure",
+        ]
+        .contains(&step),
+        Domain::Economy => [
+            "resident_departures",
+            "caravan_travel",
+            "subsistence",
+            "settlement_loss",
+            "monthly_ledgers",
+        ]
+        .contains(&step),
+        _ => false,
+    }
+}
+fn job(world: &mut Value, domain: Domain, step: &str, day: i64, version: i64) -> Result<bool> {
+    if incremental(domain, step) {
+        return match domain {
+            Domain::Residents => residents::process_job(world, step, day),
+            Domain::Conflict => conflict::process_job(world, step, day),
+            Domain::Economy => economy::process_job(world, step, day),
+            Domain::Households => {
+                if step == "crop_work" {
+                    if version >= 7
+                        && !crate::households::jobs::process_job(world, "admissions", day)?
+                    {
+                        return Ok(false);
+                    }
+                    if version >= 5
+                        && !crate::households::jobs::process_job(world, "toolwork", day)?
+                    {
+                        return Ok(false);
+                    }
+                    Ok(true)
+                } else {
+                    crate::households::jobs::process_job(world, step, day)
+                }
+            }
+            _ => unreachable!(),
+        };
+    }
+    match domain {
+        Domain::Residents => residents::run_stage(world, step, day)?,
+        Domain::Economy => economy::run_stage(world, step, day)?,
+        Domain::Conflict => {
+            conflict::run_stage(world, step, day)?;
+            if step == "open" && world["society"].as_object().is_some_and(|s| !s.is_empty()) {
+                world["regional_graph"]["named_registry"] = json!(1);
+            }
+        }
+        Domain::Geography => geography::run_stage(world, step, day)?,
+        Domain::Government => crate::government::run_stage(world, step, day)?,
+        Domain::Households => crate::households::run_stage(world, step, day)?,
+        Domain::Environment => crate::environment::run_stage(world, step, day)?,
+    }
+    Ok(true)
+}
+fn finish_resident_traffic(world: &mut Value) {
+    let source = world["regional_graph"]["day_work"]["traffic"]["commerce"].take();
+    world["regional_graph"]["day_work"]["traffic"]["commerce"] = json!({});
+    if let Value::Object(flows) = source {
+        for (key, mut flow) in flows {
+            let target = &mut world["regional_graph"]["day_work"]["traffic"]["scout"];
+            if !target[&key].is_object() {
+                target[&key] = flow;
+                continue;
+            }
+            target[&key]["population"] =
+                json!(i(&target[&key]["population"]) + i(&flow["population"]));
+            if let Value::Array(receipts) = flow["receipts"].take() {
+                target[&key]["receipts"]
+                    .as_array_mut()
+                    .map(|a| a.extend(receipts));
+            }
+        }
+    }
+}
+/// Execute one source-compatible regional job. A sample is returned only when a
+/// complete day commits; intermediate cursors remain durable in day_work.
+pub fn process_job(world: &mut Value) -> Result<Option<Value>> {
     let day = i(&world["regional_graph"]["simulation_day"]) + 1;
     if world["regional_graph"].get("day_work").is_none() {
-        world["regional_graph"]["day_work"] = json!({"version":17,"day":day,"stage":0,"index":0,"settlements":[],"causes":{},"traffic":{"commerce":{},"scout":{},"all":{}}});
+        world["regional_graph"]["day_work"] = empty_work(day);
+        world.as_object_mut().map(|m| m.remove("rust_execution"));
         if i(&world["regional_graph"]["action_day"]) != day {
             world["regional_graph"]["action_day"] = json!(day);
             world["regional_graph"]["committed_actions"] = json!({});
         }
     }
-    let cursor = world["rust_execution"].get("stage").map(i).unwrap_or(0);
-    if cursor < 0 || cursor >= STAGES.len() as i64 {
-        return Err("Invalid Rust stage cursor".into());
+    let version = i(&world["regional_graph"]["day_work"]["version"]);
+    let phase = i(&world["regional_graph"]["day_work"]["stage"]);
+    if !(1..=17).contains(&version)
+        || i(&world["regional_graph"]["day_work"]["day"]) != day
+        || phase < 0
+        || phase >= STAGES.len() as i64
+    {
+        return Err("Invalid regional job cursor".into());
     }
-    let operation_cursor = world["rust_execution"].get("operation").map(i).unwrap_or(0);
-    for (index, stage) in STAGES.iter().enumerate().skip(cursor as usize) {
-        world["regional_graph"]["day_work"]["stage"] = json!(index);
-        let operations = stage_operations(stage);
-        let start = if index == cursor as usize {
-            operation_cursor
-        } else {
-            0
-        };
-        if start < 0 || start >= operations.len() as i64 {
-            return Err("Invalid Rust operation cursor".into());
+    let stage = STAGES[phase as usize];
+    for (domain, step) in stage_operations(stage) {
+        if !operation_enabled(step, version) {
+            continue;
         }
-        for (op, (domain, step)) in operations.into_iter().enumerate().skip(start as usize) {
-            let runtime = crate::util::ensure_object(&mut world["rust_execution"]);
-            runtime.insert("version".into(), json!(1));
-            runtime.insert("day".into(), json!(day));
-            runtime.insert("stage".into(), json!(index));
-            runtime.insert("operation".into(), json!(op));
-            match domain {
-                Domain::Residents => residents::run_stage(world, step, day)?,
-                Domain::Economy => economy::run_stage(world, step, day)?,
-                Domain::Geography => geography::run_stage(world, step, day)?,
-                Domain::Conflict => conflict::run_stage(world, step, day)?,
-                Domain::Households => crate::households::run_stage(world, step, day)?,
-                Domain::Environment => crate::environment::run_stage(world, step, day)?,
-            }
-            if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
-                return Err(error.into());
-            }
+        let runtime = crate::util::ensure_object(&mut world["rust_execution"]);
+        runtime.insert("version".into(), json!(1));
+        runtime.insert("day".into(), json!(day));
+        runtime.insert("stage".into(), json!(phase));
+        let done = job(world, domain, step, day, version)
+            .map_err(|error| format!("Day {day}, stage {stage} ({domain:?}/{step}): {error}"))?;
+        if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
+            return Err(format!("Day {day}, stage {stage}: {error}"));
+        }
+        if step == "caravan_travel" {
+            crate::embodiment::synchronize_deaths(world);
+        }
+        if !done {
+            return Ok(None);
         }
     }
-    world["regional_graph"]["simulation_day"] = json!(day);
-    world["regional_graph"]
-        .as_object_mut()
-        .map(|m| m.remove("day_work"));
-    world
-        .as_object_mut()
-        .ok_or("World must be an object")?
-        .remove("rust_execution");
-    let sample = history::sample(world, day);
-    if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
-        return Err(error.into());
+    crate::embodiment::synchronize_deaths(world);
+    if stage == "caravan_dispatch" {
+        let mut settlements = crate::util::array(&world["regional_graph"]["sites"])
+            .iter()
+            .filter(|s| s["kind"] == "settlement")
+            .map(|s| s["id"].clone())
+            .collect::<Vec<_>>();
+        settlements.sort_by(|a, b| crate::util::s(a).cmp(crate::util::s(b)));
+        world["regional_graph"]["day_work"]["settlements"] = json!(settlements);
     }
-    Ok(sample)
+    if stage == "resident_travel" {
+        finish_resident_traffic(world);
+    }
+    if stage == "scout_dispatch" && version >= 12 {
+        economy::commerce::prepare_caravan_roster(world);
+    }
+    if stage == "finish" {
+        world["regional_graph"]["simulation_day"] = json!(day);
+        world["regional_graph"]
+            .as_object_mut()
+            .map(|m| m.remove("day_work"));
+        world.as_object_mut().map(|m| m.remove("rust_execution"));
+        let sample = history::sample(world, day);
+        if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
+            return Err(error.to_owned());
+        }
+        return Ok(Some(sample));
+    }
+    let index = i(&world["regional_graph"]["day_work"]["index"]);
+    let repeated = ["subsistence", "settlement_loss"].contains(&stage)
+        || (stage == "monthly_ledgers" && day % 30 == 0);
+    let count =
+        crate::util::array(&world["regional_graph"]["day_work"]["settlements"]).len() as i64;
+    if repeated && index + 1 < count {
+        world["regional_graph"]["day_work"]["index"] = json!(index + 1);
+    } else {
+        world["regional_graph"]["day_work"]["index"] = json!(0);
+        world["regional_graph"]["day_work"]["stage"] = json!(phase + 1);
+    }
+    Ok(None)
+}
+fn progress_stamp(world: &Value) -> Value {
+    let w = &world["regional_graph"]["day_work"];
+    let mut result = json!({"phase":w["stage"],"index":w["index"],"day":w["day"]});
+    if let Some(w) = w.as_object() {
+        for (k, v) in w {
+            if k.ends_with("_work") {
+                result[k] = json!({"serial":v["serial"],"phase":v["phase"],"index":v["index"],"member":v["member"]});
+            }
+        }
+    }
+    result
+}
+pub fn process_day(world: &mut Value) -> Result<Value> {
+    loop {
+        let before = progress_stamp(world);
+        if let Some(sample) = process_job(world)? {
+            return Ok(sample);
+        }
+        if before == progress_stamp(world) {
+            return Err("Regional job did not advance its durable cursor".into());
+        }
+    }
 }
 #[cfg(test)]
 mod tests {

@@ -3,6 +3,7 @@
 //! The persisted world remains JSON at the domain boundary to retain legacy fields.
 use serde_json::{json, Map, Value};
 pub mod assets;
+pub mod contested;
 pub mod development;
 pub mod frontier;
 pub mod frontier_day;
@@ -225,9 +226,6 @@ fn category(kind: &str) -> &str {
         "campaign_close",
         "office_yield",
         "office_accept",
-        "office_seize",
-        "seizure_back",
-        "seizure_resist",
         "admission_response",
     ]
     .contains(&kind)
@@ -239,6 +237,9 @@ fn category(kind: &str) -> &str {
         "clash_order",
         "clash_attack",
         "clash_defend",
+        "office_seize",
+        "seizure_back",
+        "seizure_resist",
     ]
     .contains(&kind)
     {
@@ -369,15 +370,7 @@ fn initialize_institutions(state: &mut Value, day: i64) {
         state["militia"] = json!({"version":1,"started_day":day,"last_day":day,"sequence":0,"calls":{},"records":{},"assignments":{},"ledger":{},"opening_axes":-1,"equipment_day":-1,"origin":"equipment enrollment starts at first actual call; no earlier armed service inferred"})
     }
 }
-fn initialize_contested_authority(state: &mut Value, day: i64) {
-    if state.get("institutions").is_none()
-        || state.get("organizations").is_none()
-        || state.get("contested_authority").is_some()
-    {
-        return;
-    }
-    state["contested_authority"] = json!({"version":1,"started_day":day,"last_day":day,"sequence":0,"cases":{},"origin":"no earlier contests inferred"});
-}
+
 fn entity_name(state: &Value, id: &str) -> String {
     for (root, rows) in [("campaigns", "records"), ("organizations", "movements")] {
         if let Some(name) = state[root][rows][id]["name"].as_str() {
@@ -394,20 +387,30 @@ fn entity_name(state: &Value, id: &str) -> String {
 
 /// Return living named residents in a location, in stable identity order.
 pub fn members(world: &Value, location: &str) -> Vec<String> {
-    let Some(people) = society(world)
-        .and_then(|s| s.get("people"))
-        .and_then(Value::as_object)
-    else {
+    let Some(state) = society(world) else {
         return vec![];
     };
-    let mut ids: Vec<_> = people
-        .iter()
-        .filter_map(|(id, p)| {
-            (p.get("alive").and_then(Value::as_bool) == Some(true)
-                && strv(&p["location"]) == location)
-                .then_some(id.clone())
-        })
-        .collect();
+    let mut ids: Vec<String> = if let Some(roster) =
+        state["frontier"]["parties"][location]["household_members"].as_array()
+    {
+        roster
+            .iter()
+            .filter_map(|v| {
+                let id = strv(v);
+                let p = &state["people"][id];
+                (p["alive"] == true && strv(&p["location"]) == location).then(|| id.to_owned())
+            })
+            .collect()
+    } else {
+        state["people"]
+            .as_object()
+            .into_iter()
+            .flat_map(|people| people.iter())
+            .filter_map(|(id, p)| {
+                (p["alive"] == true && strv(&p["location"]) == location).then(|| id.clone())
+            })
+            .collect()
+    };
     ids.sort();
     ids
 }
@@ -446,14 +449,27 @@ pub fn available_workers_in_state(
     {
         return vec![];
     }
-    let mut ids: Vec<String> = state["people"]
-        .as_object()
-        .into_iter()
-        .flat_map(|people| people.iter())
-        .filter_map(|(id, p)| {
-            (p["alive"] == true && strv(&p["location"]) == location).then_some(id.clone())
-        })
-        .collect();
+    let mut ids: Vec<String> = if let Some(roster) =
+        state["frontier"]["parties"][location]["household_members"].as_array()
+    {
+        roster
+            .iter()
+            .filter_map(|v| {
+                let id = strv(v);
+                let p = &state["people"][id];
+                (p["alive"] == true && strv(&p["location"]) == location).then(|| id.to_owned())
+            })
+            .collect()
+    } else {
+        state["people"]
+            .as_object()
+            .into_iter()
+            .flat_map(|people| people.iter())
+            .filter_map(|(id, p)| {
+                (p["alive"] == true && strv(&p["location"]) == location).then(|| id.clone())
+            })
+            .collect()
+    };
     ids.sort();
     ids.into_iter()
         .filter(|id| {
@@ -786,6 +802,7 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
                 .map_or(true, |o| o.is_empty())
         });
     }
+    let available_adults = eligible.clone();
     let mut workers = vec![];
     if work {
         let mut required = integer(
@@ -828,6 +845,15 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     }
     let mut actor = if eligible.is_empty() {
         None
+    } else if [
+        "coordinator_nominate",
+        "coordinator_ballot",
+        "coordinator_accept",
+    ]
+    .contains(&kind)
+        && eligible.iter().any(|id| id == strv(&proposal["person_id"]))
+    {
+        Some(strv(&proposal["person_id"]).to_owned())
     } else if kind.starts_with("militia_") {
         Some(strv(&proposal["person_id"]).to_owned())
     } else {
@@ -941,7 +967,7 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         .map(|a| state["people"][a]["name"].clone())
         .unwrap_or(json!(""));
     let group_name = entity_name(state, location);
-    let accepted = actor.is_some()
+    let mut accepted = actor.is_some()
         && act > 0
         && (crate::geography::roll(
             integer(&state["seed"], 0),
@@ -950,14 +976,100 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
             (act + wait_weight).max(1) as usize,
         ) as i64)
             < act;
-    let member_ids = if work {
+    let mut member_ids = if work {
         workers.clone()
     } else if kind == "settlement_migration" {
         actor.iter().cloned().collect()
     } else {
-        roster
+        roster.clone()
     };
     let mut decision = json!({"id":id,"day":day,"action":kind,"accepted":accepted,"actor_id":actor.clone().unwrap_or_default(),"actor_name":actor_name,"group_id":location,"group_name":group_name,"member_ids":member_ids,"options":{(cat):act,"wait":wait_weight},"chosen":if accepted {kind} else {"wait"},"reason":if actor.is_some() {"weighted feasible action versus wait"} else {"no available adult can act"},"welfare_choice":welfare});
+    if accepted && kind == "displacement_departure" {
+        let mut selected = vec![actor.clone().unwrap_or_default()];
+        let population = integer(&proposal["group"]["population"], 0).max(0) as usize;
+        for person in &roster {
+            if selected.len() >= population {
+                break;
+            }
+            if !selected.contains(person)
+                && (day - integer(&state["people"][person]["born_day"], day) < 16 * 365
+                    || available_adults.contains(person))
+            {
+                selected.push(person.clone());
+            }
+        }
+        workers = selected
+            .iter()
+            .filter(|person| available_adults.contains(person))
+            .cloned()
+            .collect();
+        member_ids = selected.clone();
+        decision["member_ids"] = json!(selected);
+        if selected.len() != population {
+            accepted = false;
+            decision["accepted"] = json!(false);
+            decision["chosen"] = json!("wait");
+            decision["reason"] = json!("departure members unavailable");
+        }
+    }
+    if accepted
+        && (kind == "bandit_food_raid"
+            || kind == "displacement_departure" && proposal["group"]["kind"] == "bandit")
+    {
+        let target = if kind == "bandit_food_raid" {
+            strv(&proposal["target"])
+        } else {
+            strv(&proposal["group"]["raid_target"])
+        };
+        let information = crate::economy::knowledge::for_members(&state, &member_ids, target, day);
+        if information.as_object().map_or(true, |m| m.is_empty())
+            || information["food_status"] != "surplus"
+            || information["occupied"] != true
+        {
+            accepted = false;
+            decision["accepted"] = json!(false);
+            decision["chosen"] = json!("wait");
+            decision["reason"] = json!("no fresh observed food opportunity");
+        } else {
+            decision["information"] = information;
+        }
+    }
+    if accepted && kind == "resident_migration_departure" {
+        let people = vec![actor.clone().unwrap_or_default()];
+        decision["information"] =
+            crate::economy::knowledge::for_members(&state, &people, strv(&proposal["target"]), day);
+        decision["journey"] = json!({"home":proposal["source"],"target":proposal["target"],"admission_policy":proposal.get("admission_policy").cloned().unwrap_or(json!(""))});
+    }
+    if accepted
+        && kind.starts_with("connection_")
+        && proposal
+            .get("information")
+            .is_some_and(|v| !v.is_null() && !v.as_object().map_or(false, |m| m.is_empty()))
+    {
+        decision["information"] = proposal["information"].clone();
+    }
+    if accepted && kind == "commerce_departure" {
+        decision["information"] = proposal.get("information").cloned().unwrap_or(json!({}));
+        if proposal.get("route_plan").is_some() {
+            decision["route_plan"] = proposal["route_plan"].clone();
+        }
+    }
+    if kind == "stock_to_group" {
+        if proposal["receipt_data"]["survival_priority"].is_object() {
+            decision["survival_priority"] = proposal["receipt_data"]["survival_priority"].clone();
+        }
+        if proposal["receipt_data"]["camp_recon"].is_object() {
+            decision["camp_recon"] = proposal["receipt_data"]["camp_recon"].clone();
+        }
+    }
+    if kind == "bandit_scout_departure" {
+        decision["camp_recon"] = json!({"address":proposal["address"],"home_group":proposal["group"],"camp":proposal["camp"],"rations":crate::conflict::bandit_scouting::RATIONS,"wait_until":day+crate::conflict::bandit_scouting::WAIT_DAYS});
+    }
+    if kind == "commerce_replan" && proposal.get("route_revision").is_some() {
+        decision["route_revision"] = proposal["route_revision"].clone();
+    }
+    decision["accepted"] = json!(accepted);
+    decision["chosen"] = json!(if accepted { kind } else { "wait" });
     if actor
         .as_ref()
         .map_or(true, |a| state["people"][a].get("politics").is_none())
@@ -984,6 +1096,31 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
             decision[key] = proposal[key].clone();
         }
     }
+    if kind.starts_with("institution_") && proposal.get("civic_context").is_none() {
+        let expected = proposal.get("expected_bill").unwrap_or(&Value::Null);
+        let bill_kind = proposal
+            .get("bill_kind")
+            .filter(|v| !v.is_null())
+            .or_else(|| expected.get("bill_kind"))
+            .cloned()
+            .unwrap_or(json!(""));
+        let platform = proposal
+            .get("platform")
+            .filter(|v| !v.is_null())
+            .or_else(|| expected.get("platform"))
+            .cloned()
+            .unwrap_or(json!({}));
+        decision["civic_context"] = json!({"place":proposal.get("place").cloned().unwrap_or(json!("")),"proposal_id":proposal.get("target").cloned().unwrap_or(json!("")),"bill_kind":bill_kind,"program_fit":proposal.get("program_fit").cloned().unwrap_or(Value::Null),"platform":platform});
+        if proposal.get("response_weights").is_some() {
+            decision["civic_context"]["response_weights"] = proposal["response_weights"].clone();
+        }
+        if proposal.get("sponsor").is_some() {
+            decision["civic_context"]["sponsor_id"] = proposal["sponsor"]["id"].clone();
+        }
+    }
+    if ["office_seize", "seizure_back", "seizure_resist"].contains(&kind) {
+        decision["seizure_context"] = crate::households::seizure::context(proposal);
+    }
     if [
         "coordinator_nominate",
         "coordinator_ballot",
@@ -991,8 +1128,27 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     ]
     .contains(&kind)
     {
-        decision["leadership_context"] = json!({"movement":proposal.get("movement").cloned().unwrap_or(json!("")),"place":proposal.get("place").cloned().unwrap_or(json!("")),"nominee":proposal.get("nominee").cloned().unwrap_or_else(||proposal.get("person_id").cloned().unwrap_or(json!(""))),"electorate":proposal.get("electorate").cloned().unwrap_or(json!([])),"required":proposal.get("required").cloned().unwrap_or(json!(0)),"election":proposal.get("election_id").cloned().unwrap_or_else(||proposal.get("target").cloned().unwrap_or(json!("")))});
-        if proposal.get("ballot_weights").is_some() {
+        if let Some(context) = proposal.get("leadership_context") {
+            let mut saved = json!({});
+            for key in [
+                "election",
+                "movement",
+                "place",
+                "nominee",
+                "electorate",
+                "required",
+                "ballot_weights",
+            ] {
+                if let Some(value) = context.get(key) {
+                    saved[key] = value.clone();
+                }
+            }
+            decision["leadership_context"] = saved;
+        } else {
+            decision["leadership_context"] = json!({"movement":proposal.get("movement").cloned().unwrap_or(json!("")),"place":proposal.get("place").cloned().unwrap_or(json!("")),"nominee":proposal.get("nominee").cloned().unwrap_or_else(||proposal.get("person_id").cloned().unwrap_or(json!(""))),"electorate":proposal.get("electorate").cloned().unwrap_or(json!([])),"required":proposal.get("required").cloned().unwrap_or(json!(0)),"election":proposal.get("election_id").cloned().unwrap_or_else(||proposal.get("target").cloned().unwrap_or(json!("")))});
+        }
+        if proposal.get("leadership_context").is_none() && proposal.get("ballot_weights").is_some()
+        {
             decision["leadership_context"]["ballot_weights"] = proposal["ballot_weights"].clone();
         }
     }
@@ -1028,6 +1184,21 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         if proposal.get(key).is_some() {
             decision[key] = proposal[key].clone();
         }
+    }
+    if crate::conflict::militia::KINDS.contains(&kind) {
+        decision["militia_context"] = json!({"kind":kind,"target":proposal.get("target").cloned().unwrap_or(json!("")),"site":proposal.get("place").cloned().unwrap_or(json!("")),"household":proposal.get("household").cloned().unwrap_or(json!("")),"call":proposal.get("call").cloned().unwrap_or(json!("")),"contest":proposal.get("contest").cloned().unwrap_or(json!("")),"side":proposal.get("side").cloned().unwrap_or(json!(""))});
+        for key in ["campaign", "food", "service_terms"] {
+            if proposal.get(key).is_some() {
+                decision["militia_context"][key] = proposal[key].clone();
+            }
+        }
+        if proposal.get("loan_weights").is_some() {
+            decision["militia_context"]["loan_weights"] = proposal["loan_weights"].clone();
+            decision["militia_context"]["loan_inputs"] = json!({"owned":proposal["expected_owned"],"depot":proposal["expected_depot"],"uses":proposal["uses"]});
+        }
+    }
+    if kind == "bandit_scout_departure" {
+        decision["camp_recon"] = json!({"address":proposal["address"],"home_group":proposal["group"],"camp":proposal["camp"],"rations":crate::conflict::bandit_scouting::RATIONS,"wait_until":day+crate::conflict::bandit_scouting::WAIT_DAYS});
     }
     if kind.starts_with("bandit_") {
         if proposal.get("bandit_context").is_some() {
@@ -1085,6 +1256,31 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         }
     }
     Ok(decision)
+}
+
+/// Persist a source-created decision in the bounded named-decision roster.
+pub fn remember_decision(state: &mut Value, decision: &Value) {
+    let id = strv(&decision["id"]).to_owned();
+    if id.is_empty() {
+        return;
+    }
+    if !state["decisions"].is_object() {
+        state["decisions"] = json!({});
+    }
+    if !state["decision_order"].is_array() {
+        state["decision_order"] = json!([]);
+    }
+    state["decisions"][&id] = decision.clone();
+    state["decision_order"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(id));
+    while state["decision_order"].as_array().unwrap().len() > 2048 {
+        let dropped = state["decision_order"].as_array_mut().unwrap().remove(0);
+        if let Some(key) = dropped.as_str() {
+            state["decisions"].as_object_mut().unwrap().remove(key);
+        }
+    }
 }
 
 /// Ask named residents to fund settlement harvest/gather work, and cap output at their capacity.
@@ -1307,23 +1503,33 @@ pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<(), 
     if kind == "settlement_food_day" {
         let consumed = integer(&p["effects"]["food_consumed"], 0);
         let population = integer(&p["effects"]["population"], 0);
+        let meal_cause = if receipt > 0 {
+            format!("history/{receipt}")
+        } else {
+            format!("regional_action/{action_id}")
+        };
         politics::meal(
             &mut world["society"],
             &strv(&p["site"]),
             day,
             consumed,
             population,
-            &format!("history/{receipt}"),
+            &meal_cause,
         );
     }
     if kind == "group_provision_consumption" {
+        let meal_cause = if receipt > 0 {
+            format!("history/{receipt}")
+        } else {
+            format!("regional_action/{action_id}")
+        };
         politics::meal(
             &mut world["society"],
             &strv(&p["group"]),
             day,
             integer(&p["quantity"], 0),
             integer(&p["expected"]["population"], 0),
-            &format!("history/{receipt}"),
+            &meal_cause,
         );
     }
     let mut moved = vec![];
@@ -1411,6 +1617,11 @@ pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<(), 
             .iter()
             .map(|id| world["society"]["people"][id]["name"].clone())
             .collect();
+        let cause = if receipt == 0 {
+            format!("regional_action/{action_id}")
+        } else {
+            format!("history/{receipt}")
+        };
         crate::history::record(
             world,
             "population",
@@ -1418,7 +1629,7 @@ pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<(), 
             &location,
             json!({"action_id":action_id,"people":moved,"names":names,"process":kind}),
             day,
-            &format!("history/{receipt}"),
+            &cause,
             json!([]),
         );
     }
@@ -1450,7 +1661,6 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
         "frontier",
         "household_departures",
         "welfare",
-        "associations",
         "reproduction",
         "reform_leadership",
         "reform_contestation",
@@ -1464,7 +1674,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
             && world["society"]["institutions"].is_object()
             && world["society"]["organizations"].is_object()
         {
-            initialize_contested_authority(&mut world["society"], day - 1);
+            contested::initialize(&mut world["society"], day - 1);
         }
         if version >= 5
             && world["society"]["frontier"].is_object()
@@ -1514,10 +1724,29 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     if stage == "reform_leadership" {
         return leadership::advance(world, day);
     }
+    if stage == "reform_contestation" {
+        return contested::advance(world, day);
+    }
+    if stage == "associations" {
+        return organizations::advance(world, day);
+    }
     if OWNED.contains(&stage) {
         return Err(format!("resident stage {stage} is not yet ported"));
     }
     Ok(())
+}
+
+/// Advance one resident-owned durable scheduler unit.
+pub fn process_job(world: &mut Value, step: &str, day: i64) -> Result<bool, String> {
+    match step {
+        "associations" => organizations::process_job(world, step, day),
+        "reform_leadership" => leadership::process_job(world, step, day),
+        "reform_contestation" => contested::process_job(world, step, day),
+        _ => {
+            run_stage(world, step, day)?;
+            Ok(true)
+        }
+    }
 }
 
 /// Report structural and census inconsistencies in persisted resident state.
@@ -1537,6 +1766,17 @@ pub fn validate(world: &Value) -> Vec<String> {
         }
         if p["alive"] == true {
             *counts.entry(strv(&p["location"]).to_owned()).or_default() += 1;
+        }
+        let household = strv(&p["household_id"]);
+        if !household.is_empty()
+            && state["frontier"]["parties"][household].is_object()
+            && !state["frontier"]["parties"][household]["household_members"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|v| strv(v) == id))
+        {
+            errors.push(format!(
+                "resident is missing from its household roster {household}/{id}"
+            ));
         }
     }
     if let Some(parties) = state["frontier"]["parties"].as_object() {
@@ -1559,6 +1799,8 @@ pub fn validate(world: &Value) -> Vec<String> {
     }
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));
+    errors.extend(contested::work_errors(world));
+    errors.extend(migration::pending_errors(state, &world["regional_graph"]));
     errors.extend(politics::errors(
         state,
         integer(&world["regional_graph"]["simulation_day"], 0),
@@ -1581,6 +1823,12 @@ pub fn snapshot_fields(world: &Value) -> Map<String, Value> {
     let mut fields = Map::new();
     if world["society"]["politics"].is_object() {
         fields.insert("politics".into(), politics::snapshot(&world["society"]));
+    }
+    if world["society"]["organizations"].is_object() {
+        fields.insert(
+            "associations".into(),
+            organizations::snapshot(&world["society"]),
+        );
     }
     fields
 }

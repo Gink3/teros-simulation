@@ -1,0 +1,7 @@
+mod common;
+use serde_json::Value;
+use std::io::Read;
+use teros_simulation::{scheduler,util};
+fn diff(a:&Value,b:&Value,p:&str)->Option<String>{if util::same(a,b){return None;}if let(Some(a),Some(b))=(a.as_object(),b.as_object()){for k in a.keys().chain(b.keys()){match(a.get(k),b.get(k)){(Some(a),Some(b))=>{if let Some(d)=diff(a,b,&format!("{p}.{k}")){return Some(d);}},_=>return Some(format!("{p}.{k}:missing"))}}}if let(Some(a),Some(b))=(a.as_array(),b.as_array()){if a.len()!=b.len(){return Some(format!("{p}: length {} vs {}",a.len(),b.len()));}for(n,(a,b))in a.iter().zip(b).enumerate(){if let Some(d)=diff(a,b,&format!("{p}[{n}]")){return Some(d);}}}Some(format!("{p}:actual {a},expected {b}"))}
+#[test]
+fn complete_month_matches_source_state_and_history(){let mut raw=String::new();flate2::read::GzDecoder::new(&include_bytes!("fixtures/world-forest-16-30.json.gz")[..]).read_to_string(&mut raw).unwrap();let mut f:Value=serde_json::from_str(&raw).unwrap();util::canonicalize_in_place(&mut f);let mut world=f["before"].clone();assert!(scheduler::validate(&world).is_empty());scheduler::initialize(&mut world).unwrap();for _ in 0..util::i(&f["days"]){scheduler::process_day(&mut world).unwrap();}assert!(scheduler::validate(&world).is_empty(),"{:?}",scheduler::validate(&world));for field in ["regional_plan","regional_graph","society","regional_wildlife","setting_history"]{let actual=common::semantic_blocks(&world[field]);let expected=common::semantic_blocks(&f["after"][field]);if let Some(d)=diff(&actual,&expected,field){panic!("{d}");}}}

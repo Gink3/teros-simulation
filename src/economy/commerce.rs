@@ -56,7 +56,9 @@ pub fn prepare_mobile_survival_roster(world: &mut Value, day: i64) {
         roster.push(id);
     }
     roster.sort();
-    world["rust_execution"]["mobile_survival_work"] = json!({"version":1,"day":day,"index":0,"roster":roster,"observations":observations,"attempts":{}});
+    if !world["regional_graph"]["day_work"]["survival_work"].is_object() {
+        world["regional_graph"]["day_work"]["survival_work"] = json!({"version":1,"index":0,"roster":roster,"observations":observations,"attempts":{}});
+    }
 }
 fn s(v: &Value) -> &str {
     crate::util::s(v)
@@ -70,15 +72,16 @@ pub fn record_traffic(
     population: i64,
     receipt: i64,
 ) {
-    if !world["rust_execution"]["traffic"][channel].is_object() {
-        world["rust_execution"]["traffic"][channel] = json!({});
+    if !world["regional_graph"]["day_work"]["traffic"][channel].is_object() {
+        world["regional_graph"]["day_work"]["traffic"][channel] = json!({});
     }
     let (a, b) = if from <= to { (from, to) } else { (to, from) };
     let key = format!("{a}|{b}");
-    if !world["rust_execution"]["traffic"][channel][&key].is_object() {
-        world["rust_execution"]["traffic"][channel][&key] = json!({"population":0,"receipts":[]});
+    if !world["regional_graph"]["day_work"]["traffic"][channel][&key].is_object() {
+        world["regional_graph"]["day_work"]["traffic"][channel][&key] =
+            json!({"population":0,"receipts":[]});
     }
-    let flow = &mut world["rust_execution"]["traffic"][channel][&key];
+    let flow = &mut world["regional_graph"]["day_work"]["traffic"][channel][&key];
     flow["population"] = json!(i(&flow["population"]) + population);
     flow["receipts"]
         .as_array_mut()
@@ -170,6 +173,41 @@ pub fn advertisement(state: &Value, site: &str, day: i64) -> Value {
         return json!({});
     }
     json!({"id":o["id"],"buyer":o["buyer"],"remaining":o["remaining"],"bid":o["bid"],"expires":o["expires"],"issued_day":o["issued_day"],"issuer_id":o["issuer_id"],"issuer_name":o["issuer_name"]})
+}
+
+/// Pass fresh market notices carried by a visiting observer to the settlement's
+/// current residents. Observation dates remain the original source dates.
+pub fn share_notices(state: &mut Value, site: &str, actor_id: &str, day: i64) {
+    let actor = state["people"][actor_id].clone();
+    let reports: Vec<Value> = actor["knowledge"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+        .filter(|r| {
+            r["market"].as_object().map_or(false, |m| !m.is_empty())
+                && day - i(&r["observed_day"]) <= 30
+                && i(&r["observed_day"]) <= day
+        })
+        .cloned()
+        .collect();
+    let mut residents: Vec<String> = state["people"]
+        .as_object()
+        .into_iter()
+        .flat_map(|people| people.iter())
+        .filter(|(_, person)| person["alive"] == true && s(&person["location"]) == site)
+        .map(|(id, _)| id.clone())
+        .collect();
+    residents.sort();
+    for report in reports {
+        for resident in &residents {
+            crate::economy::knowledge::learn(
+                &mut state["people"][resident],
+                &report,
+                day,
+                actor_id,
+            );
+        }
+    }
 }
 
 pub fn propose_order(state: &Value, graph: &Value, site: &Value, day: i64) -> Value {
@@ -544,11 +582,7 @@ pub fn propose_departure(
     for p in crate::util::array(&graph["sites"]) {
         let _ = p;
     }
-    let retired: Vec<String> = crate::util::array(&history["events"])
-        .iter()
-        .filter(|e| s(&e["kind"]) == "group_retired")
-        .map(|e| s(&e["subject"]).to_owned())
-        .collect();
+    let retired = crate::conflict::bandit_scouting::retirable_group_ids(graph, history);
     if crate::util::array(&graph["groups"])
         .len()
         .saturating_sub(retired.len())
@@ -640,7 +674,13 @@ pub fn commit_departure(world: &mut Value, p: &Value) -> Result<Value, String> {
         return Err("stale_inputs".into());
     }
     let id = s(&p["action_id"]).to_owned();
-    crate::actions::claim(world, p)?;
+    match crate::actions::claim(world, p) {
+        Ok(()) => {}
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+            return Ok(json!({"committed":false,"reason":e,"action_id":id}));
+        }
+        Err(e) => return Err(e),
+    }
     let source_id = s(&p["source"]).to_owned();
     let source = site(&world["regional_graph"], &source_id)
         .cloned()
@@ -832,7 +872,13 @@ pub fn commit_stock_to_group(world: &mut Value, p: &Value) -> Result<Value, Stri
         return Err("stale_inputs".into());
     }
     let aid = s(&p["action_id"]).to_owned();
-    crate::actions::claim_action(&mut world["regional_graph"], &aid, day)?;
+    match crate::actions::claim(world, p) {
+        Ok(()) => {}
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" => {
+            return Ok(json!({"committed":false,"action_id":aid,"reason":e}));
+        }
+        Err(e) => return Err(e),
+    }
     let qty = i(&p["quantity"]);
     let field = s(&p["stock_field"]).to_owned();
     let ledger = s(&p["ledger_field"]).to_owned();
@@ -920,7 +966,7 @@ pub fn commit_group_provision_consumption(world: &mut Value, p: &Value) -> Resul
         return Err("stale_inputs".into());
     }
     let aid = s(&p["action_id"]).to_owned();
-    crate::actions::claim_action(&mut world["regional_graph"], &aid, day)?;
+    crate::actions::claim(world, p)?;
     let mut left = i(&p["quantity"]);
     let mut sources = json!({});
     let mut keys = crate::util::keys(&world["regional_graph"]["groups"][ix]["provision_batches"]);
@@ -958,7 +1004,7 @@ pub fn commit_group_provision_consumption(world: &mut Value, p: &Value) -> Resul
         s(&p["cause"]),
         json!([]),
     );
-    crate::actions::complete_action(&mut world["regional_graph"], &aid, receipt);
+    crate::actions::complete(world, &aid, receipt)?;
     Ok(
         json!({"committed":true,"action_id":aid,"receipt":receipt,"quantity":p["quantity"],"sources":sources}),
     )
@@ -1060,22 +1106,32 @@ pub fn prepare_mobile_group_supply(
     group_id: &str,
     day: i64,
 ) -> Result<(), String> {
+    prepare_mobile_group_supply_with_priority(world, group_id, day, &json!({})).map(|_| ())
+}
+
+fn prepare_mobile_group_supply_with_priority(
+    world: &mut Value,
+    group_id: &str,
+    day: i64,
+    priority: &Value,
+) -> Result<Vec<Value>, String> {
+    let mut attempts = Vec::new();
     let Some(gi) = crate::util::array(&world["regional_graph"]["groups"])
         .iter()
         .position(|g| s(&g["id"]) == group_id)
     else {
-        return Ok(());
+        return Ok(attempts);
     };
     let group = world["regional_graph"]["groups"][gi].clone();
     if i(&group["provisions"]) >= i(&group["population"]) {
-        return Ok(());
+        return Ok(attempts);
     }
     let location = s(&group["location"]).to_owned();
     let Some(si) = crate::util::array(&world["regional_graph"]["sites"])
         .iter()
         .position(|x| s(&x["id"]) == location)
     else {
-        return Ok(());
+        return Ok(attempts);
     };
     let site = world["regional_graph"]["sites"][si].clone();
     let mut sources = Vec::new();
@@ -1116,6 +1172,11 @@ pub fn prepare_mobile_group_supply(
         if requested <= 0 || i(&site[stock]) <= 0 {
             continue;
         }
+        let mut receipt_data =
+            json!({"group":group_id,"source":"local supplies before travel","consumer":"group"});
+        if priority.as_object().map_or(false, |m| !m.is_empty()) {
+            receipt_data["survival_priority"] = priority.clone();
+        }
         let proposal = propose_stock_to_group(
             &group,
             &site,
@@ -1130,12 +1191,13 @@ pub fn prepare_mobile_group_supply(
             domain,
             receipt,
             &location,
-            &json!({"group":group_id,"source":"local supplies before travel","consumer":"group"}),
+            &receipt_data,
         );
         if proposal.get("kind").is_none() {
             continue;
         }
         let result = commit_stock_to_group(world, &proposal)?;
+        attempts.push(json!({"action_id":proposal["action_id"],"quantity":proposal["quantity"],"committed":result["committed"]==true,"receipt":result.get("receipt").cloned().unwrap_or(json!(0)),"reason":result.get("reason").cloned().unwrap_or(json!(""))}));
         if result["committed"] == true {
             let current = crate::util::find(&world["regional_graph"]["groups"], group_id)
                 .cloned()
@@ -1152,7 +1214,98 @@ pub fn prepare_mobile_group_supply(
             );
         }
     }
-    Ok(())
+    Ok(attempts)
+}
+
+fn renew_habitat_for_mobile_group(
+    world: &mut Value,
+    site_id: &str,
+    day: i64,
+) -> Result<Value, String> {
+    let Some(index) = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .position(|site| s(&site["id"]) == site_id)
+    else {
+        return Ok(json!({}));
+    };
+    let site = world["regional_graph"]["sites"][index].clone();
+    if s(&site["kind"]) != "settlement" || i(&site["forage_last_day"]) >= day {
+        return Ok(json!({}));
+    }
+    let keys = [
+        "forage_stock",
+        "forage_capacity",
+        "forage_rate",
+        "forage_last_day",
+        "forage_ledger_period",
+        "forage_ledger_opening",
+        "forage_ledger_regrown",
+        "forage_ledger_gathered",
+        "food_reserve",
+        "ledger_period",
+        "ledger_opening_reserve",
+        "ledger_harvested",
+        "ledger_consumed",
+        "ledger_spoiled",
+        "ledger_transferred",
+    ];
+    let mut expected = json!({});
+    for key in keys {
+        expected[key] = json!(i(&site[key]));
+    }
+    if site.get("ledger_received").is_some() {
+        expected["ledger_received"] = json!(i(&site["ledger_received"]));
+    }
+    let period = (day - 1).div_euclid(30);
+    let growth = (i(&site["forage_capacity"]) - i(&site["forage_stock"]))
+        .max(0)
+        .min(i(&site["forage_rate"]) * (day - i(&site["forage_last_day"])));
+    let mut after = expected.clone();
+    if i(&site["ledger_period"]) != period {
+        after["ledger_period"] = json!(period);
+        after["ledger_opening_reserve"] = site["food_reserve"].clone();
+        for key in [
+            "ledger_harvested",
+            "ledger_consumed",
+            "ledger_spoiled",
+            "ledger_transferred",
+            "ledger_received",
+        ] {
+            if after.get(key).is_some() {
+                after[key] = json!(0);
+            }
+        }
+    }
+    if i(&site["forage_ledger_period"]) != period {
+        after["forage_ledger_period"] = json!(period);
+        after["forage_ledger_opening"] = site["forage_stock"].clone();
+        after["forage_ledger_regrown"] = json!(0);
+        after["forage_ledger_gathered"] = json!(0);
+    }
+    after["forage_stock"] = json!(i(&site["forage_stock"]) + growth);
+    after["forage_last_day"] = json!(day);
+    after["forage_ledger_regrown"] = json!(i(&after["forage_ledger_regrown"]) + growth);
+    let action_id = format!(
+        "{}/regional/habitat-renewal/{site_id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let proposal = json!({"kind":"habitat_renewal","action_id":action_id,"day":day,"site":site_id,"expected":expected,"after":after,"growth":growth});
+    crate::actions::claim(world, &proposal)?;
+    for (key, value) in after.as_object().ok_or("invalid habitat renewal")? {
+        world["regional_graph"]["sites"][index][key] = value.clone();
+    }
+    let receipt = crate::history::record(
+        world,
+        "ecology",
+        "habitat_renewal",
+        site_id,
+        json!({"action_id":action_id,"process":"scheduled finite habitat regrowth and accounting boundary","quantity":growth,"stock_before":site["forage_stock"],"stock_after":world["regional_graph"]["sites"][index]["forage_stock"],"capacity":site["forage_capacity"],"previous_day":site["forage_last_day"],"day":day}),
+        day,
+        &format!("regional_calendar/day/{day}"),
+        site["chunk"].clone(),
+    );
+    crate::actions::complete(world, &action_id, receipt)?;
+    Ok(json!({"committed":true,"action_id":action_id,"receipt":receipt,"growth":growth}))
 }
 
 pub fn propose_bandit_raid(
@@ -1270,6 +1423,482 @@ pub fn commit_bandit_raid(
     Ok(result)
 }
 
+fn eligible_group_ruin(site: &Value, group: &Value) -> bool {
+    !site.is_null()
+        && s(&site["kind"]) == "settlement"
+        && s(&site["status"]) == "ruined"
+        && i(&site["condition"]) >= 20
+        && s(&site["frontier_claim"]).is_empty()
+        && (s(&site["occupant_group"]).is_empty() || s(&site["occupant_group"]) == s(&group["id"]))
+}
+
+fn founding_site_score(site: &Value) -> i64 {
+    let mut score = 0;
+    for biome in crate::util::array(&site["biomes"]) {
+        score += match s(biome) {
+            "grassland" => 12,
+            "wetland" => 10,
+            "woodland" => 9,
+            "dense_woods" => 5,
+            "hills" | "upland" => 4,
+            "mountains" => -12,
+            _ => 0,
+        };
+    }
+    let elevation = site["elevation"].as_f64().unwrap_or(0.5);
+    if (0.25..=0.68).contains(&elevation) {
+        score += 8;
+    }
+    score
+        + ((i(&site["forage_capacity"]) as f64 / 18.0).floor() as i64).min(24)
+        + i(&site["condition"]) / 5
+}
+
+pub(crate) fn plan_mobile_group_route(world: &Value, group: &Value) -> Value {
+    let graph = &world["regional_graph"];
+    let location = s(&group["location"]);
+    let destination_id = s(&group["destination"]);
+    let destination = crate::util::find(&graph["sites"], destination_id).unwrap_or(&Value::Null);
+    let raid_target = s(&group["raid_target"]);
+    let goal = crate::conflict::bandit_plans::active(&world["society"], s(&group["id"]));
+    let planned_raid = !raid_target.is_empty()
+        && crate::conflict::bandit_plans::enabled(&world["society"], graph)
+        && goal
+            .map(|intent| s(&intent["phase"]) == "traveling" && s(&intent["target"]) == raid_target)
+            .unwrap_or(false);
+    if planned_raid {
+        if !eligible_group_ruin(destination, group) {
+            return json!({});
+        }
+        let approach = crate::economy::routes::path(graph, location, raid_target);
+        let escape = crate::economy::routes::path(graph, raid_target, destination_id);
+        if approach.len() < 2 || escape.len() < 2 {
+            return json!({});
+        }
+        let mut route = approach;
+        route.extend(escape.into_iter().skip(1));
+        return json!({"destination":destination_id,"route":route});
+    }
+    if !raid_target.is_empty()
+        && s(&group["kind"]) == "bandit"
+        && eligible_group_ruin(destination, group)
+    {
+        let target = crate::util::find(&graph["sites"], raid_target).unwrap_or(&Value::Null);
+        if !target.is_null()
+            && s(&target["kind"]) == "settlement"
+            && !["abandoned", "ruined"].contains(&s(&target["status"]))
+        {
+            let mut approach = crate::economy::routes::path(graph, location, raid_target);
+            let escape = crate::economy::routes::path(graph, raid_target, destination_id);
+            if approach.len() >= 2 && escape.len() > 1 {
+                approach.extend(escape.into_iter().skip(1));
+                return json!({"destination":destination_id,"route":approach});
+            }
+        }
+    }
+    if eligible_group_ruin(destination, group) {
+        let route = crate::economy::routes::path(graph, location, destination_id);
+        if route.len() > 1 {
+            return json!({"destination":destination_id,"route":route});
+        }
+    }
+    let mut candidates = Vec::new();
+    for site in crate::util::array(&graph["sites"]) {
+        if !eligible_group_ruin(site, group) {
+            continue;
+        }
+        let reserved = crate::util::array(&graph["groups"]).iter().any(|other| {
+            !["scout", "migrant", "caravan"].contains(&s(&other["kind"]))
+                && s(&other["id"]) != s(&group["id"])
+                && s(&other["destination"]) == s(&site["id"])
+                && s(&other["status"]) != "dissolved"
+        });
+        if reserved {
+            continue;
+        }
+        let route = crate::economy::routes::path(graph, location, s(&site["id"]));
+        if route.len() > 1 {
+            candidates.push((site, route));
+        }
+    }
+    candidates.sort_by(|(a, ar), (b, br)| {
+        founding_site_score(b)
+            .cmp(&founding_site_score(a))
+            .then_with(|| ar.len().cmp(&br.len()))
+            .then_with(|| s(&a["id"]).cmp(s(&b["id"])))
+    });
+    candidates.first().map_or(
+        json!({}),
+        |(site, route)| json!({"destination":site["id"],"route":route}),
+    )
+}
+
+fn commit_group_route_blocked(world: &mut Value, group_id: &str, day: i64) -> Result<(), String> {
+    let graph = &world["regional_graph"];
+    let Some(group) = crate::util::find(&graph["groups"], group_id).cloned() else {
+        return Ok(());
+    };
+    if !["traveling", "stranded"].contains(&s(&group["status"]))
+        || i(&group["created_day"]) >= day
+        || day - i(&group["last_step_day"]) < 7
+        || group_has_reachable_ruin(&world["regional_graph"], &group)
+    {
+        return Ok(());
+    }
+    let was_stranded = s(&group["status"]) == "stranded";
+    let action_id = format!(
+        "{}/regional/group-route-blocked/{group_id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let proposal = json!({"kind":"group_route_blocked","action_id":action_id,"day":day,"group":group_id,"expected":{"status":group["status"],"last_step_day":group["last_step_day"],"location":group["location"],"destination":group["destination"],"population":group["population"]}});
+    if crate::actions::claim(world, &proposal).is_err() {
+        return Ok(());
+    }
+    if let Some(row) = world["regional_graph"]["groups"]
+        .as_array_mut()
+        .and_then(|rows| rows.iter_mut().find(|v| s(&v["id"]) == group_id))
+    {
+        row["status"] = json!("stranded");
+        row["last_step_day"] = json!(day);
+    }
+    let receipt = crate::history::record(
+        world,
+        "group",
+        if was_stranded {
+            "route_wait"
+        } else {
+            "route_blocked"
+        },
+        group_id,
+        json!({"action_id":action_id,"location":group["location"],"destination":group["destination"],"reason":"no eligible ruin reachable on open roads"}),
+        day,
+        &format!("regional_calendar/day/{day}"),
+        json!([]),
+    );
+    crate::actions::complete(world, &action_id, receipt)?;
+    Ok(())
+}
+
+fn group_has_reachable_ruin(graph: &Value, group: &Value) -> bool {
+    let destination =
+        crate::util::find(&graph["sites"], s(&group["destination"])).unwrap_or(&Value::Null);
+    if eligible_group_ruin(destination, group)
+        && crate::economy::routes::path(graph, s(&group["location"]), s(&destination["id"])).len()
+            > 1
+    {
+        return true;
+    }
+    crate::util::array(&graph["sites"]).iter().any(|site| {
+        if !eligible_group_ruin(site, group) {
+            return false;
+        }
+        let reserved = crate::util::array(&graph["groups"]).iter().any(|other| {
+            !["scout", "migrant", "caravan"].contains(&s(&other["kind"]))
+                && s(&other["id"]) != s(&group["id"])
+                && s(&other["destination"]) == s(&site["id"])
+                && s(&other["status"]) != "dissolved"
+        });
+        !reserved
+            && crate::economy::routes::path(graph, s(&group["location"]), s(&site["id"])).len() > 1
+    })
+}
+
+fn resolve_group_raid(world: &mut Value, group_id: &str, day: i64) -> Result<(), String> {
+    let Some(group) = crate::util::find(&world["regional_graph"]["groups"], group_id).cloned()
+    else {
+        return Ok(());
+    };
+    if s(&group["kind"]) != "bandit"
+        || s(&group["raid_target"]).is_empty()
+        || s(&group["location"]) != s(&group["raid_target"])
+    {
+        return Ok(());
+    }
+    let target = s(&group["raid_target"]).to_owned();
+    let Some(site) = crate::util::find(&world["regional_graph"]["sites"], &target).cloned() else {
+        return Ok(());
+    };
+    let intent = crate::conflict::bandit_plans::active(&world["society"], group_id);
+    let inspect =
+        crate::conflict::bandit_plans::enabled(&world["society"], &world["regional_graph"])
+            && intent
+                .map(|v| s(&v["phase"]) == "traveling" && s(&v["target"]) == target)
+                .unwrap_or(false);
+    let proposal = propose_bandit_raid(
+        &group,
+        &site,
+        day - 1,
+        day,
+        s(&world["regional_graph"]["world"]),
+        inspect,
+    );
+    if proposal.get("kind").is_some() {
+        commit_bandit_raid(world, &proposal, inspect)?;
+    }
+    Ok(())
+}
+
+fn group_growth_progress(
+    world: &mut Value,
+    group_id: &str,
+    site_id: &str,
+    day: i64,
+) -> Result<(), String> {
+    let Some(group) = crate::util::find(&world["regional_graph"]["groups"], group_id).cloned()
+    else {
+        return Ok(());
+    };
+    let Some(site) = crate::util::find(&world["regional_graph"]["sites"], site_id).cloned() else {
+        return Ok(());
+    };
+    if i(&world["regional_graph"]["simulation_day"]) != day - 1
+        || s(&group["status"]) != "settled"
+        || i(&group["population"]) <= 0
+        || s(&group["location"]) != site_id
+        || s(&site["occupant_group"]) != group_id
+    {
+        return Ok(());
+    }
+    let mut fed = 0;
+    let mut starved = false;
+    for event in crate::util::array(&world["setting_history"]["events"]) {
+        if s(&event["subject"]) != group_id || i(&event["at"]) != day * crate::DAY {
+            continue;
+        }
+        if s(&event["domain"]) == "group"
+            && s(&event["kind"]) == "provision_consumption"
+            && s(&event["data"]["sink"]) == "daily subsistence"
+        {
+            fed += i(&event["data"]["quantity"]);
+        }
+        if s(&event["domain"]) == "group" && s(&event["kind"]) == "starvation" {
+            starved = true;
+        }
+    }
+    let supported = !starved
+        && fed >= i(&group["population"])
+        && i(&site["condition"]) >= 40
+        && i(&site["forage_rate"]) > i(&group["population"]);
+    let previous = i(&group["growth_days"]);
+    let next = if supported { previous + 1 } else { 0 };
+    if next == previous {
+        return Ok(());
+    }
+    let action_id = format!(
+        "{}/regional/group-growth-progress/{group_id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let p = json!({"kind":"group_growth_progress","action_id":action_id,"day":day,"group":group_id,"site":site_id,"next_growth_days":next,"fed_quantity":fed,"supported":supported,"expected":{"status":group["status"],"population":group["population"],"location":group["location"],"growth_days":previous,"site_occupant":site["occupant_group"],"site_condition":site["condition"],"forage_rate":site["forage_rate"]}});
+    if crate::actions::claim(world, &p).is_err() {
+        return Ok(());
+    }
+    if let Some(row) = world["regional_graph"]["groups"]
+        .as_array_mut()
+        .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == group_id))
+    {
+        row["growth_days"] = json!(next);
+    }
+    let receipt = if next >= 180 || previous > 0 && next == 0 {
+        crate::history::record(
+            world,
+            "group",
+            if next >= 180 {
+                "growth_threshold"
+            } else {
+                "growth_stalled"
+            },
+            group_id,
+            json!({"action_id":action_id,"growth_days":next,"previous_growth_days":previous,"fed_quantity":fed,"location":group["location"],"reason":if next>=180{"180 fed days reached"}else{"subsistence or habitat support ended"}}),
+            day,
+            &format!("regional_calendar/day/{day}"),
+            site["chunk"].clone(),
+        )
+    } else {
+        0
+    };
+    crate::actions::complete(world, &action_id, receipt)?;
+    Ok(())
+}
+
+fn group_growth_birth(
+    world: &mut Value,
+    group_id: &str,
+    site_id: &str,
+    day: i64,
+    unmet: i64,
+) -> Result<(), String> {
+    if world["society"].get("reproduction").is_some() || unmet > 0 {
+        return Ok(());
+    }
+    let Some(group) = crate::util::find(&world["regional_graph"]["groups"], group_id).cloned()
+    else {
+        return Ok(());
+    };
+    let Some(site) = crate::util::find(&world["regional_graph"]["sites"], site_id).cloned() else {
+        return Ok(());
+    };
+    if s(&group["status"]) != "settled"
+        || i(&group["population"]) <= 0
+        || i(&group["growth_days"]) < 180
+        || s(&group["location"]) != site_id
+        || s(&site["occupant_group"]) != group_id
+        || i(&site["condition"]) < 40
+        || i(&site["forage_rate"]) <= i(&group["population"])
+    {
+        return Ok(());
+    }
+    let action_id = format!(
+        "{}/regional/group-birth/{group_id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let p = json!({"kind":"group_growth_birth","action_id":action_id,"day":day,"group":group_id,"site":site_id,"unmet_need":unmet,"expected":{"population":group["population"],"growth_days":group["growth_days"],"status":group["status"],"provisions":group["provisions"],"provision_batches":group["provision_batches"],"site_condition":site["condition"],"forage_rate":site["forage_rate"],"site_occupant":site["occupant_group"]}});
+    if crate::actions::claim(world, &p).is_err() {
+        return Ok(());
+    }
+    if let Some(row) = world["regional_graph"]["groups"]
+        .as_array_mut()
+        .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == group_id))
+    {
+        row["population"] = json!(i(&group["population"]) + 1);
+        row["growth_days"] = json!(0);
+    }
+    let receipt = crate::history::record(
+        world,
+        "group",
+        "birth",
+        group_id,
+        json!({"action_id":action_id,"quantity":1,"source":"sustained habitat surplus","population_before":group["population"],"population_after":i(&group["population"])+1,"habitat_rate":site["forage_rate"]}),
+        day,
+        &format!("regional_calendar/day/{day}"),
+        json!([]),
+    );
+    crate::actions::complete(world, &action_id, receipt)?;
+    Ok(())
+}
+
+fn refound_displaced_group(
+    world: &mut Value,
+    group_id: &str,
+    site_id: &str,
+    day: i64,
+) -> Result<(), String> {
+    let Some(group) = crate::util::find(&world["regional_graph"]["groups"], group_id).cloned()
+    else {
+        return Ok(());
+    };
+    let Some(site) = crate::util::find(&world["regional_graph"]["sites"], site_id).cloned() else {
+        return Ok(());
+    };
+    if s(&group["status"]) != "settled"
+        || s(&group["kind"]) != "displaced"
+        || i(&group["population"]) < 4
+        || i(&group["provisions"]) != 0
+        || i(&site["housing_capacity"]) < i(&group["population"])
+        || s(&group["location"]) != site_id
+        || s(&site["occupant_group"]) != group_id
+        || s(&site["kind"]) != "settlement"
+        || s(&site["status"]) != "ruined"
+        || i(&site["condition"]) < 40
+        || i(&site["population"]) != 0
+        || !s(&site["frontier_claim"]).is_empty()
+    {
+        return Ok(());
+    }
+    let faction_id = s(&group["origin_controller"]).to_owned();
+    let faction = crate::util::find(&world["regional_graph"]["factions"], &faction_id)
+        .cloned()
+        .unwrap_or(Value::Null);
+    let mut members = crate::util::array(&faction["member_sites"]).to_vec();
+    let action_id = format!(
+        "{}/regional/group-refounding/{group_id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let p = json!({"kind":"group_refounding","action_id":action_id,"day":day,"group":group_id,"site":site_id,"faction":if faction.is_null(){""}else{&faction_id},"expected":{"group_status":group["status"],"group_kind":group["kind"],"group_population":group["population"],"group_provisions":group["provisions"],"group_location":group["location"],"group_origin_controller":faction_id,"site_status":site["status"],"site_condition":site["condition"],"site_population":site["population"],"site_occupant":site["occupant_group"],"site_controller":site["controller"],"site_housing":site["housing_capacity"],"site_ruin_since":site["ruin_since_day"],"site_last_decay":site["last_ruin_decay_day"],"site_ruin_event":site["ruin_event_id"],"faction_members":members}});
+    if crate::actions::claim(world, &p).is_err() {
+        return Ok(());
+    }
+    let population = i(&group["population"]);
+    let controller = s(&site["controller"]).to_owned();
+    let active = !faction.is_null();
+    if let Some(row) = world["regional_graph"]["sites"]
+        .as_array_mut()
+        .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == site_id))
+    {
+        row["occupant_group"] = json!("");
+        row["population"] = json!(population);
+        row["resident_forage_buffer"] = json!(true);
+        row["condition"] = json!(i(&site["condition"]).max(40));
+        row["status"] = json!("founded");
+        row["stress_days"] = json!(0);
+        row["surplus_days"] = json!(0);
+        row["growth_days"] = json!(0);
+        row["abandoned_days"] = json!(0);
+        row["ruin_since_day"] = json!(-1);
+        row["last_ruin_decay_day"] = json!(-1);
+        row["ruin_event_id"] = json!(0);
+        if active {
+            row["controller"] = json!(faction_id);
+        }
+    }
+    if active {
+        if !members.iter().any(|v| s(v) == site_id) {
+            members.push(json!(site_id));
+        }
+        members.sort_by(|a, b| s(a).cmp(s(b)));
+        if let Some(f) = world["regional_graph"]["factions"]
+            .as_array_mut()
+            .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == faction_id))
+        {
+            f["member_sites"] = json!(members);
+        }
+    }
+    if let Some(row) = world["regional_graph"]["groups"]
+        .as_array_mut()
+        .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == group_id))
+    {
+        row["population"] = json!(0);
+        row["status"] = json!("dissolved");
+        row["growth_days"] = json!(0);
+    }
+    let mut cause = format!("regional_calendar/day/{day}");
+    let reform = crate::history::record(
+        world,
+        "group",
+        "community_reformed",
+        group_id,
+        json!({"action_id":action_id,"site":site_id,"population":population,"reason":"sustained habitat carrying capacity","status_before":site["status"],"controller":if active{json!(faction_id)}else{json!("")}}),
+        day,
+        &cause,
+        json!([]),
+    );
+    cause = format!("history/{reform}");
+    if active {
+        let reclaim = crate::history::record(
+            world,
+            "control",
+            "site_reclaimed",
+            site_id,
+            json!({"action_id":action_id,"from":controller,"to":faction_id,"reason":"displaced cohort rejoined its active origin faction"}),
+            day,
+            &cause,
+            json!([]),
+        );
+        cause = format!("history/{reclaim}");
+    }
+    let refounded = crate::history::record(
+        world,
+        "settlement",
+        "refounded",
+        site_id,
+        json!({"action_id":action_id,"group":group_id,"population":population,"condition":i(&site["condition"]).max(40),"controller":if active{json!(faction_id)}else{json!(site["controller"])}}),
+        day,
+        &cause,
+        site["chunk"].clone(),
+    );
+    crate::actions::complete(world, &action_id, refounded)?;
+    Ok(())
+}
+
 pub fn advance_mobile_groups(world: &mut Value, day: i64) -> Result<(), String> {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
@@ -1284,121 +1913,51 @@ pub fn advance_mobile_groups(world: &mut Value, day: i64) -> Result<(), String> 
         .map(|g| s(&g["id"]).to_owned())
         .collect();
     ids.sort();
-    let mut traffic = world["rust_execution"]["traffic"]["all"].clone();
+    let mut traffic = world["regional_graph"]["day_work"]["traffic"]["all"].clone();
     if !traffic.is_object() {
         traffic = json!({});
     }
     for id in ids {
         crate::conflict::group_begin(world, &id, day)?;
-        let Some(mut group) = crate::util::find(&world["regional_graph"]["groups"], &id).cloned()
-        else {
+        if crate::util::find(&world["regional_graph"]["groups"], &id).is_none() {
             continue;
-        };
-        if s(&group["kind"]) == "bandit"
-            && !s(&group["raid_target"]).is_empty()
-            && s(&group["location"]) == s(&group["raid_target"])
-        {
-            let target = s(&group["raid_target"]).to_owned();
-            let Some(site) = crate::util::find(&world["regional_graph"]["sites"], &target).cloned()
-            else {
-                continue;
-            };
-            let intent = crate::conflict::bandit_plans::active(&world["society"], &id);
-            let inspect =
-                crate::conflict::bandit_plans::enabled(&world["society"], &world["regional_graph"])
-                    && intent
-                        .map(|v| s(&v["phase"]) == "traveling" && s(&v["target"]) == target)
-                        .unwrap_or(false);
-            let raid = propose_bandit_raid(
-                &group,
-                &site,
-                day - 1,
-                day,
-                s(&world["regional_graph"]["world"]),
-                inspect,
-            );
-            if raid.get("kind").is_some() {
-                commit_bandit_raid(world, &raid, inspect)?;
-            }
         }
+        crate::economy::scouting::recon(world, &id, day)?;
+        resolve_group_raid(world, &id, day)?;
         prepare_mobile_group_supply(world, &id, day)?;
-        group = crate::util::find(&world["regional_graph"]["groups"], &id)
+        let mut group = crate::util::find(&world["regional_graph"]["groups"], &id)
             .cloned()
             .unwrap_or(Value::Null);
         let needs_travel = ["traveling", "stranded"].contains(&s(&group["status"]))
             && day - i(&group["last_step_day"]) >= 7;
         if needs_travel {
-            let mut route = crate::util::array(&group["route"])
+            let plan = plan_mobile_group_route(world, &group);
+            let suffix = crate::util::array(&plan["route"])
                 .iter()
                 .map(|v| s(v).to_owned())
                 .collect::<Vec<_>>();
-            let mut at = i(&group["route_index"]).max(0) as usize;
-            if route.is_empty() || route.get(at).map(String::as_str) != Some(s(&group["location"]))
+            let old_route = crate::util::array(&group["route"])
+                .iter()
+                .map(|v| s(v).to_owned())
+                .collect::<Vec<_>>();
+            let at = i(&group["route_index"]).max(0) as usize;
+            let route_valid = at < old_route.len()
+                && old_route.get(at).map(String::as_str) == Some(s(&group["location"]));
+            let mut route = if route_valid {
+                old_route[..=at].to_vec()
+            } else {
+                Vec::new()
+            };
+            if !route.is_empty()
+                && suffix.first().map(String::as_str) == Some(s(&group["location"]))
             {
-                let destination = s(&group["destination"]);
-                route = crate::economy::routes::path(
-                    &world["regional_graph"],
-                    s(&group["location"]),
-                    destination,
-                );
-                at = 0;
+                route.extend(suffix.into_iter().skip(1));
+            }
+            if route.len() < 2 {
+                commit_group_route_blocked(world, &id, day)?;
             }
             if at + 1 < route.len() {
-                let from = s(&group["location"]).to_owned();
-                let to = route[at + 1].clone();
-                let road = crate::util::array(&world["regional_graph"]["roads"])
-                    .iter()
-                    .find(|r| {
-                        ((s(&r["from"]) == from && s(&r["to"]) == to)
-                            || (s(&r["to"]) == from && s(&r["from"]) == to))
-                            && i(&r["condition"]) > 0
-                    })
-                    .cloned();
-                if let Some(road) = road {
-                    let aid = format!(
-                        "{}/regional/group-travel/{id}/day/{day}",
-                        s(&world["regional_graph"]["world"])
-                    );
-                    let p = json!({"kind":"group_travel_step","action_id":aid,"day":day,"group":id,"workers":0});
-                    crate::actions::claim(world, &p)?;
-                    let ix = crate::util::array(&world["regional_graph"]["groups"])
-                        .iter()
-                        .position(|g| s(&g["id"]) == id)
-                        .unwrap();
-                    world["regional_graph"]["groups"][ix]["route"] = json!(route);
-                    world["regional_graph"]["groups"][ix]["route_index"] = json!(at + 1);
-                    world["regional_graph"]["groups"][ix]["location"] = json!(to);
-                    world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);
-                    let receipt = crate::history::record(
-                        world,
-                        "group",
-                        "travel",
-                        &id,
-                        json!({"action_id":aid,"from":from,"location":to,"route_index":at+1,"destination":group["destination"],"population":group["population"],"road":road["id"]}),
-                        day,
-                        "regional_calendar",
-                        json!([]),
-                    );
-                    crate::actions::complete(world, &aid, receipt)?;
-                    // Arrival is a separate named decision in the source. A
-                    // failed/refused arrival leaves the group traveling at
-                    // the ruin, with its travel receipt intact.
-                    if at + 1 == route.len() {
-                        commit_group_arrival(world, &id, day, &format!("history/{receipt}"))?;
-                    }
-                    let mut ep = [from, to];
-                    ep.sort();
-                    let key = format!("{}|{}", ep[0], ep[1]);
-                    if !traffic[&key].is_object() {
-                        traffic[&key] = json!({"population":0,"receipts":[]});
-                    }
-                    traffic[&key]["population"] =
-                        json!(i(&traffic[&key]["population"]) + i(&group["population"]));
-                    traffic[&key]["receipts"]
-                        .as_array_mut()
-                        .unwrap()
-                        .push(json!(format!("history/{receipt}")));
-                }
+                advance_group_travel(world, &id, day, &group, &route, at, &plan, &mut traffic)?;
             }
         }
         group = crate::util::find(&world["regional_graph"]["groups"], &id)
@@ -1437,10 +1996,27 @@ pub fn advance_mobile_groups(world: &mut Value, day: i64) -> Result<(), String> 
                 commit_group_starvation(world, &starvation)?;
             }
         }
+        group = crate::util::find(&world["regional_graph"]["groups"], &id)
+            .cloned()
+            .unwrap_or(Value::Null);
+        if s(&group["status"]) == "settled" {
+            let site_id = s(&group["location"]).to_owned();
+            group_growth_progress(world, &id, &site_id, day)?;
+            group_growth_birth(world, &id, &site_id, day, shortfall)?;
+            group = crate::util::find(&world["regional_graph"]["groups"], &id)
+                .cloned()
+                .unwrap_or(Value::Null);
+            if s(&group["kind"]) == "displaced"
+                && i(&group["population"]) >= 4
+                && i(&group["provisions"]) == 0
+            {
+                refound_displaced_group(world, &id, &site_id, day)?;
+            }
+        }
         crate::conflict::group_finish(world, &id, day)?;
     }
     crate::conflict::groups_finish(world, day)?;
-    if let Some(scout) = world["rust_execution"]["traffic"]["scout"].as_object() {
+    if let Some(scout) = world["regional_graph"]["day_work"]["traffic"]["scout"].as_object() {
         for (key, flow) in scout {
             if !traffic[key].is_object() {
                 traffic[key] = json!({"population":0,"receipts":[]});
@@ -1455,12 +2031,123 @@ pub fn advance_mobile_groups(world: &mut Value, day: i64) -> Result<(), String> 
             }
         }
     }
-    if !world["rust_execution"]["traffic"].is_object() {
-        world["rust_execution"]["traffic"] = json!({});
-    }
-    world["rust_execution"]["traffic"]["scout"] = json!({});
-    world["rust_execution"]["traffic"]["all"] = traffic;
+    world["regional_graph"]["day_work"]["traffic"]["scout"] = json!({});
+    world["regional_graph"]["day_work"]["traffic"]["all"] = traffic;
     Ok(())
+}
+
+fn advance_group_travel(
+    world: &mut Value,
+    id: &str,
+    day: i64,
+    group: &Value,
+    route: &[String],
+    at: usize,
+    plan: &Value,
+    traffic: &mut Value,
+) -> Result<(), String> {
+    let from = s(&group["location"]).to_owned();
+    let to = route[at + 1].clone();
+    let road = crate::util::array(&world["regional_graph"]["roads"])
+        .iter()
+        .find(|r| {
+            ((s(&r["from"]) == from && s(&r["to"]) == to)
+                || (s(&r["to"]) == from && s(&r["from"]) == to))
+                && i(&r["condition"]) > 0
+        })
+        .cloned();
+    let Some(road) = road else { return Ok(()) };
+    let aid = format!(
+        "{}/regional/group-travel/{id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    let proposal =
+        json!({"kind":"group_travel_step","action_id":aid,"day":day,"group":id,"workers":0});
+    match crate::actions::claim(world, &proposal) {
+        Ok(()) => {}
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(()),
+        Err(e) => return Err(e),
+    }
+    let ix = crate::util::array(&world["regional_graph"]["groups"])
+        .iter()
+        .position(|g| s(&g["id"]) == id)
+        .ok_or("missing_group")?;
+    world["regional_graph"]["groups"][ix]["route"] = json!(route);
+    world["regional_graph"]["groups"][ix]["destination"] = plan["destination"].clone();
+    world["regional_graph"]["groups"][ix]["route_index"] = json!(at + 1);
+    world["regional_graph"]["groups"][ix]["location"] = json!(to);
+    world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);
+    let receipt = crate::history::record(
+        world,
+        "group",
+        "travel",
+        id,
+        json!({"action_id":aid,"from":from,"location":to,"route_index":at+1,"destination":group["destination"],"population":group["population"],"road":road["id"]}),
+        day,
+        "regional_calendar",
+        json!([]),
+    );
+    crate::actions::complete(world, &aid, receipt)?;
+    if at + 1 == route.len() {
+        commit_group_arrival(world, id, day, &format!("history/{receipt}"))?;
+    }
+    crate::economy::scouting::recon(world, id, day)?;
+    resolve_group_raid(world, id, day)?;
+    let mut endpoints = [from, to];
+    endpoints.sort();
+    let key = format!("{}|{}", endpoints[0], endpoints[1]);
+    if !traffic[&key].is_object() {
+        traffic[&key] = json!({"population":0,"receipts":[]});
+    }
+    traffic[&key]["population"] = json!(i(&traffic[&key]["population"]) + i(&group["population"]));
+    traffic[&key]["receipts"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(format!("history/{receipt}")));
+    Ok(())
+}
+
+/// Propose occupation of a reached ruin using the source's complete expected
+/// participant snapshot. The travel receipt is retained as the decision cause.
+pub fn propose_group_arrival(
+    graph: &Value,
+    group: &Value,
+    site: &Value,
+    graph_day: i64,
+    day: i64,
+    world: &str,
+    cause: &str,
+) -> Value {
+    if day != graph_day + 1 || group.is_null() || site.is_null() {
+        return json!({});
+    }
+    let route = crate::util::array(&group["route"]);
+    if s(&group["status"]) != "traveling"
+        || i(&group["population"]) <= 0
+        || i(&group["created_day"]) >= day
+        || route.len() < 2
+        || i(&group["route_index"]) != (route.len() - 1) as i64
+        || s(&group["location"]) != s(&site["id"])
+        || s(&group["destination"]) != s(&site["id"])
+        || s(route.last().unwrap()) != s(&site["id"])
+        || s(&site["kind"]) != "settlement"
+        || s(&site["status"]) != "ruined"
+        || i(&site["condition"]) < 20
+        || !s(&site["frontier_claim"]).is_empty()
+        || (!s(&site["occupant_group"]).is_empty() && s(&site["occupant_group"]) != s(&group["id"]))
+    {
+        return json!({});
+    }
+    let from = s(&route[route.len() - 2]);
+    if !crate::util::array(&graph["roads"]).iter().any(|road| {
+        i(&road["condition"]) > 0
+            && ((s(&road["from"]) == from && s(&road["to"]) == s(&site["id"]))
+                || (s(&road["to"]) == from && s(&road["from"]) == s(&site["id"])))
+    }) {
+        return json!({});
+    }
+    let group_id = s(&group["id"]);
+    json!({"kind":"group_arrival","action_id":format!("{world}/regional/group-arrival/{group_id}/day/{day}"),"day":day,"group":group_id,"site":site["id"],"cause":cause,"expected":{"group_status":group["status"],"group_destination":group["destination"],"group_location":group["location"],"group_route":route,"group_route_index":group["route_index"],"group_population":group["population"],"site_status":site["status"],"site_condition":site["condition"],"site_occupant":site.get("occupant_group").cloned().unwrap_or(json!(""))}})
 }
 
 fn commit_group_arrival(
@@ -1477,50 +2164,19 @@ fn commit_group_arrival(
     let Some(site) = crate::util::find(&world["regional_graph"]["sites"], &site_id).cloned() else {
         return Ok(());
     };
-    let route = crate::util::array(&group["route"]);
-    let index = i(&group["route_index"]);
-    if s(&group["status"]) != "traveling"
-        || i(&group["population"]) <= 0
-        || i(&group["created_day"]) >= day
-        || route.len() < 2
-        || index < 0
-        || index as usize != route.len() - 1
-        || s(&group["destination"]) != site_id
-        || s(route.last().unwrap()) != site_id
-        || s(&site["kind"]) != "settlement"
-        || s(&site["status"]) != "ruined"
-        || i(&site["condition"]) < 20
-        || !s(&site["frontier_claim"]).is_empty()
-        || (!s(&site["occupant_group"]).is_empty() && s(&site["occupant_group"]) != group_id)
-    {
-        return Ok(());
-    }
-    let from = s(&route[route.len() - 2]).to_owned();
-    let road_open = crate::util::array(&world["regional_graph"]["roads"])
-        .iter()
-        .any(|r| {
-            i(&r["condition"]) > 0
-                && ((s(&r["from"]) == from && s(&r["to"]) == site_id)
-                    || (s(&r["to"]) == from && s(&r["from"]) == site_id))
-        });
-    if !road_open {
-        return Ok(());
-    }
-    let action_id = format!(
-        "{}/regional/group-arrival/{group_id}/day/{day}",
-        s(&world["regional_graph"]["world"])
+    let proposal = propose_group_arrival(
+        &world["regional_graph"],
+        &group,
+        &site,
+        day - 1,
+        day,
+        s(&world["regional_graph"]["world"]),
+        cause,
     );
-    let proposal = json!({
-        "kind":"group_arrival", "action_id":action_id, "day":day,
-        "group":group_id, "site":site_id, "cause":cause,
-        "expected":{
-            "group_status":group["status"], "group_destination":group["destination"],
-            "group_location":group["location"], "group_route":group["route"],
-            "group_route_index":group["route_index"], "group_population":group["population"],
-            "site_status":site["status"], "site_condition":site["condition"],
-            "site_occupant":site["occupant_group"]
-        }
-    });
+    if proposal.as_object().map_or(true, |v| v.is_empty()) {
+        return Ok(());
+    }
+    let action_id = s(&proposal["action_id"]).to_owned();
     if crate::actions::claim(world, &proposal).is_err() {
         return Ok(());
     }
@@ -1556,28 +2212,61 @@ pub fn prepare_mobile_survival(world: &mut Value, day: i64) -> Result<(), String
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
-    let captured = crate::util::array(&world["rust_execution"]["mobile_survival_work"]["roster"])
-        .iter()
-        .map(|x| s(x).to_owned())
-        .collect::<Vec<_>>();
-    let mut ids = if captured.is_empty() {
-        crate::util::array(&world["regional_graph"]["groups"])
-            .iter()
-            .filter(|g| {
-                s(&g["status"]) != "dissolved"
-                    && i(&g["created_day"]) < day
-                    && i(&g["provisions"]) < i(&g["population"])
-            })
-            .map(|g| s(&g["id"]).to_owned())
-            .collect::<Vec<_>>()
-    } else {
-        captured
-    };
-    ids.sort();
-    for id in ids {
-        prepare_mobile_group_supply(world, &id, day)?;
-    }
+    prepare_mobile_survival_roster(world, day);
+    while !process_mobile_survival_job(world, day)? {}
     Ok(())
+}
+
+/// Process one group from the source's open-stage hunger roster. The cursor is
+/// stored on `regional_graph.day_work` so a partially processed day resumes at
+/// the same group with its original opening observations.
+pub fn process_mobile_survival_job(world: &mut Value, day: i64) -> Result<bool, String> {
+    if i(&world["regional_graph"]["day_work"]["version"]) < 15 {
+        crate::economy::journeys::dispatch(world, day)?;
+        return Ok(true);
+    }
+    if !world["regional_graph"]["day_work"]["survival_work"].is_object() {
+        return Err("survival_work cursor was not prepared".into());
+    }
+    let cursor = world["regional_graph"]["day_work"]["survival_work"].clone();
+    let roster = crate::util::array(&cursor["roster"]);
+    let index = i(&cursor["index"]).max(0) as usize;
+    if index >= roster.len() {
+        world["regional_graph"]["day_work"]
+            .as_object_mut()
+            .unwrap()
+            .remove("survival_work");
+        crate::economy::journeys::dispatch(world, day)?;
+        return Ok(true);
+    }
+    let id = s(&roster[index]).to_owned();
+    let group = crate::util::find(&world["regional_graph"]["groups"], &id)
+        .cloned()
+        .unwrap_or(Value::Null);
+    let opening = cursor["observations"][&id].clone();
+    let renewal = renew_habitat_for_mobile_group(world, s(&group["location"]), day)?;
+    let group = crate::util::find(&world["regional_graph"]["groups"], &id)
+        .cloned()
+        .unwrap_or(group);
+    let before = json!({"location":group["location"],"population":group["population"],"provisions":group["provisions"],"forage":crate::util::find(&world["regional_graph"]["sites"],s(&group["location"])).map(|v|v["forage_stock"].clone()).unwrap_or(json!(0)),"salvage":if group["status"]=="settled"{crate::util::find(&world["regional_graph"]["sites"],s(&group["location"])).filter(|v|v["status"]=="ruined"&&s(&v["occupant_group"])==id).map(|v|v["food_reserve"].clone()).unwrap_or(json!(0))}else{json!(0)},"forage_day":crate::util::find(&world["regional_graph"]["sites"],s(&group["location"])).map(|v|v["forage_last_day"].clone()).unwrap_or(json!(-1))});
+    let priority = json!({"day":day,"group":id,"opening":opening,"before":before,"policy":"food work before optional activity"});
+    let actions = prepare_mobile_group_supply_with_priority(world, &id, day, &priority)?;
+    let after = crate::util::find(&world["regional_graph"]["groups"], &id)
+        .map(|g| i(&g["provisions"]))
+        .unwrap_or(0);
+    world["regional_graph"]["day_work"]["survival_work"]["attempts"][&id] =
+        json!({"before":before,"after":after,"actions":actions,"renewal":renewal});
+    world["regional_graph"]["day_work"]["survival_work"]["index"] = json!(index + 1);
+    if index + 1 >= roster.len() {
+        world["regional_graph"]["day_work"]
+            .as_object_mut()
+            .unwrap()
+            .remove("survival_work");
+        crate::economy::journeys::dispatch(world, day)?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
 }
 
 fn deliver(world: &mut Value, group_id: &str, day: i64) -> Value {
@@ -1659,280 +2348,354 @@ fn deliver(world: &mut Value, group_id: &str, day: i64) -> Value {
     world["society"]["groups"][group_id]["commerce"]["earned"] =
         json!(i(&world["society"]["groups"][group_id]["commerce"]["earned"]) + paid);
     world["society"]["groups"][group_id]["commerce"]["phase"] = json!("returning");
-    json!({"outcome":if qty>0{"accepted"}else{"rejected"},"order_id":order_id,"delivered":qty,"paid":paid,"cargo_remaining":i(&world["regional_graph"]["groups"].as_array().and_then(|g|g.iter().find(|g|s(&g["id"])==group_id)).unwrap_or(&Value::Null)["provision_batches"][&batch])})
+    let mut result = json!({"outcome":if qty>0{"accepted"}else{"rejected"},"order_id":order_id,"delivered":qty,"paid":paid,"cargo_remaining":i(&world["regional_graph"]["groups"].as_array().and_then(|g|g.iter().find(|g|s(&g["id"])==group_id)).unwrap_or(&Value::Null)["provision_batches"][&batch])});
+    if trip["routing"].get("plan").is_some() {
+        let person = s(&trip["person_id"]).to_owned();
+        let observer = world["society"]["people"][&person].clone();
+        let target = world["regional_graph"]["sites"][index].clone();
+        let mut observation =
+            crate::economy::knowledge::facts(&target, &observer, day, "local_market_notice");
+        let notice = advertisement(&world["society"], &target_id, day);
+        if notice.as_object().map_or(false, |m| !m.is_empty()) {
+            observation["market"] = notice;
+        }
+        crate::economy::knowledge::learn(
+            &mut world["society"]["people"][&person],
+            &observation,
+            day,
+            &person,
+        );
+        result["observation"] = observation;
+    }
+    result
 }
 
 /// Advance caravans in stable ID order, consuming their own rations batch and
 /// applying delivery/return transfers without creating food or coin.
+pub fn advance_caravan_group(world: &mut Value, id: &str, day: i64) -> Result<(), String> {
+    let id = id.to_owned();
+
+    let mut group = crate::util::find(&world["regional_graph"]["groups"], &id)
+        .cloned()
+        .unwrap_or(Value::Null);
+    let mut trip = world["society"]["groups"][&id]["commerce"].clone();
+    let support_enabled = crate::economy::food_support::enabled(&world["society"]);
+    let spoil = if support_enabled {
+        crate::economy::food_support::spoil_cargo(&mut group, &mut trip, day)
+    } else {
+        0
+    };
+    let ix = world["regional_graph"]["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|g| s(&g["id"]) == id)
+        .unwrap();
+    world["regional_graph"]["groups"][ix] = group.clone();
+    if support_enabled {
+        world["society"]["groups"][&id]["commerce"]["spoilage"] = trip["spoilage"].clone();
+    }
+    if spoil > 0 {
+        crate::history::record(
+            world,
+            "commerce",
+            "cargo_spoiled",
+            &id,
+            json!({"quantity":spoil,"remaining":group["provisions"]}),
+            day,
+            "cargo_decay",
+            json!([]),
+        );
+    }
+    prepare_mobile_group_supply(world, &id, day)?;
+    group = crate::util::find(&world["regional_graph"]["groups"], &id)
+        .cloned()
+        .unwrap_or(Value::Null);
+    let meal_id = format!(
+        "{}/regional/group-consumption/{id}/day/{day}/daily",
+        s(&world["regional_graph"]["world"])
+    );
+    if world["regional_graph"]["committed_actions"]
+        .get(&meal_id)
+        .is_none()
+    {
+        if i(&group["provisions"]) > 0 {
+            crate::actions::claim_action(&mut world["regional_graph"], &meal_id, day)?;
+            let cargo_before = i(&group["provision_batches"][s(&trip["batch"])]);
+            let mut actual = crate::util::find_mut(&mut world["regional_graph"]["groups"], &id)
+                .ok_or("missing_caravan")?;
+            let eaten = consume_batch(&mut actual, &trip, 1);
+            let receipt = crate::history::record(
+                world,
+                "group",
+                "provision_consumption",
+                &id,
+                json!({"action_id":meal_id,"phase":"daily","quantity":eaten,"cause":"merchant_subsistence","location":group["location"]}),
+                day,
+                "merchant_subsistence",
+                json!([]),
+            );
+            crate::actions::complete_action(&mut world["regional_graph"], &meal_id, receipt);
+            let cargo_after = crate::util::find(&world["regional_graph"]["groups"], &id)
+                .map(|g| i(&g["provision_batches"][s(&trip["batch"])]))
+                .unwrap_or(0);
+            world["society"]["groups"][&id]["commerce"]["eaten"] = json!(
+                i(&world["society"]["groups"][&id]["commerce"]["eaten"]) + cargo_before
+                    - cargo_after
+            );
+            group = crate::util::find(&world["regional_graph"]["groups"], &id)
+                .cloned()
+                .unwrap_or(Value::Null);
+        } else {
+            return Ok(());
+        }
+    }
+    let idx = i(&group["route_index"]) + 1;
+    let traveling = idx < crate::util::array(&group["route"]).len() as i64;
+    let mut days = STEP_DAYS;
+    if trip["routing"].get("plan").is_some() {
+        days = crate::economy::routes::leg_days(&trip, i(&group["route_index"]).max(0) as usize);
+    }
+    if day - i(&group["last_step_day"]) < days {
+        return Ok(());
+    }
+    if !traveling && s(&trip["phase"]) == "returning" {
+        let home = s(&trip["home"]).to_owned();
+        let home_site = site(&world["regional_graph"], &home)
+            .cloned()
+            .unwrap_or(Value::Null);
+        if home_owner(&world["society"], &home)
+            == s(&world["society"]["people"][s(&trip["person_id"])]["household_id"])
+            && !["abandoned", "ruined"].contains(&s(&home_site["status"]))
+        {
+            let leftover = i(&group["provisions"]);
+            crate::economy::food_support::record(
+                &mut world["society"],
+                &home,
+                "returns",
+                day,
+                leftover,
+            );
+            if let Some(h) = world["regional_graph"]["sites"]
+                .as_array_mut()
+                .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
+            {
+                h["food_reserve"] = json!(i(&h["food_reserve"]) + leftover);
+                h["ledger_received"] = json!(i(&h["ledger_received"]) + leftover);
+            }
+            world["society"]["groups"][&id]["commerce"]["gifted"] =
+                json!(i(&trip["gifted"]) + i(&group["provision_batches"][s(&trip["batch"])]));
+            world["regional_graph"]["groups"][ix]["provisions"] = json!(0);
+            world["regional_graph"]["groups"][ix]["provision_batches"] = json!({});
+            if i(&home_site["population"]) >= i(&home_site["housing_capacity"]) {
+                world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
+                world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
+            } else {
+                if let Some(h) = world["regional_graph"]["sites"]
+                    .as_array_mut()
+                    .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
+                {
+                    h["population"] = json!(i(&h["population"]) + 1);
+                }
+                world["society"]["people"][s(&trip["person_id"])]["location"] = json!(home);
+                world["regional_graph"]["groups"][ix]["population"] = json!(0);
+                world["regional_graph"]["groups"][ix]["status"] = json!("dissolved");
+                world["society"]["groups"][&id]["commerce"]["phase"] = json!("complete");
+            }
+        } else {
+            world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
+            world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
+        }
+    }
+    if !traveling {
+        return Ok(());
+    }
+    let next = s(&group["route"][idx as usize]).to_owned();
+    let road = crate::util::array(&world["regional_graph"]["roads"])
+        .iter()
+        .find(|r| {
+            ((s(&r["from"]) == s(&group["location"]) && s(&r["to"]) == next)
+                || (s(&r["to"]) == s(&group["location"]) && s(&r["from"]) == next))
+                && i(&r["condition"]) > 0
+        });
+    if road.is_none() {
+        let proposal = crate::economy::routes::propose_replan(
+            &world["society"],
+            &world["regional_graph"],
+            &id,
+            day,
+        );
+        if proposal.as_object().map_or(false, |m| !m.is_empty()) {
+            let _ = crate::economy::routes::commit_replan(world, &proposal)?;
+        }
+        return Ok(());
+    }
+    let origin = s(&group["location"]).to_owned();
+    let aid = format!(
+        "{}/regional/group-travel/{id}/day/{day}",
+        s(&world["regional_graph"]["world"])
+    );
+    crate::actions::claim_action(&mut world["regional_graph"], &aid, day)?;
+    world["regional_graph"]["groups"][ix]["route_index"] = json!(idx);
+    world["regional_graph"]["groups"][ix]["location"] = json!(next);
+    world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);
+    if idx == crate::economy::routes::delivery(&trip) && s(&trip["phase"]) == "outbound" {
+        let outcome = deliver(world, &id, day);
+        let outcome_kind = s(&outcome["outcome"]).to_owned();
+        crate::history::record(
+            world,
+            "commerce",
+            &outcome_kind,
+            &id,
+            outcome,
+            day,
+            "merchant_delivery_journey",
+            json!([]),
+        );
+    }
+    if idx + 1 == crate::util::array(&group["route"]).len() as i64
+        && s(&world["society"]["groups"][&id]["commerce"]["phase"]) == "returning"
+    {
+        let home = s(&trip["home"]).to_owned();
+        let home_site = site(&world["regional_graph"], &home)
+            .cloned()
+            .unwrap_or(Value::Null);
+        let person = s(&trip["person_id"]).to_owned();
+        let leftover = i(&world["regional_graph"]["groups"][ix]["provisions"]);
+        let available = home_owner(&world["society"], &home)
+            == s(&world["society"]["people"][&person]["household_id"])
+            && !["abandoned", "ruined"].contains(&s(&home_site["status"]));
+        if available {
+            crate::economy::food_support::record(
+                &mut world["society"],
+                &home,
+                "returns",
+                day,
+                leftover,
+            );
+            if let Some(h) = world["regional_graph"]["sites"]
+                .as_array_mut()
+                .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
+            {
+                h["food_reserve"] = json!(i(&h["food_reserve"]) + leftover);
+                h["ledger_received"] = json!(i(&h["ledger_received"]) + leftover);
+            }
+            let gift =
+                i(&world["regional_graph"]["groups"][ix]["provision_batches"][s(&trip["batch"])]);
+            world["society"]["groups"][&id]["commerce"]["gifted"] =
+                json!(i(&trip["gifted"]) + gift);
+            world["regional_graph"]["groups"][ix]["provisions"] = json!(0);
+            world["regional_graph"]["groups"][ix]["provision_batches"] = json!({});
+            if i(&home_site["population"]) >= i(&home_site["housing_capacity"]) {
+                world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
+                world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
+            } else {
+                if let Some(h) = world["regional_graph"]["sites"]
+                    .as_array_mut()
+                    .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
+                {
+                    h["population"] = json!(i(&h["population"]) + 1);
+                }
+                world["society"]["people"][&person]["location"] = json!(home);
+                world["regional_graph"]["groups"][ix]["population"] = json!(0);
+                world["regional_graph"]["groups"][ix]["status"] = json!("dissolved");
+                world["society"]["groups"][&id]["commerce"]["phase"] = json!("complete");
+            }
+        } else {
+            world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
+            world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
+        }
+    }
+    let receipt = crate::history::record(
+        world,
+        "group",
+        "travel",
+        &id,
+        json!({"action_id":aid,"from":origin,"location":next,"route_index":idx,"destination":group["destination"],"population":group["population"]}),
+        day,
+        "merchant_delivery_journey",
+        json!([]),
+    );
+    crate::actions::complete_action(&mut world["regional_graph"], &aid, receipt);
+    let mut pair = [origin.clone(), next.clone()];
+    pair.sort();
+    let key = format!("{}|{}", pair[0], pair[1]);
+    for channel in ["commerce", "all"] {
+        if !world["regional_graph"]["day_work"]["traffic"][channel].is_object() {
+            world["regional_graph"]["day_work"]["traffic"][channel] = json!({});
+        }
+        if world["regional_graph"]["day_work"]["traffic"][channel]
+            .get(&key)
+            .is_none()
+        {
+            world["regional_graph"]["day_work"]["traffic"][channel][&key] =
+                json!({"population":0,"receipts":[]});
+        }
+        let traffic = &mut world["regional_graph"]["day_work"]["traffic"][channel][&key];
+        traffic["population"] = json!(i(&traffic["population"]) + 1);
+        traffic["receipts"]
+            .as_array_mut()
+            .map(|a| a.push(json!(format!("history/{receipt}"))));
+    }
+    Ok(())
+}
+
+pub fn prepare_caravan_roster(world: &mut Value) {
+    if world["regional_graph"]["day_work"]["caravan_work"].is_object() {
+        return;
+    }
+    let mut roster: Vec<String> = crate::util::array(&world["regional_graph"]["groups"])
+        .iter()
+        .filter(|g| s(&g["kind"]) == "caravan" && s(&g["status"]) != "dissolved")
+        .map(|g| s(&g["id"]).to_owned())
+        .collect();
+    roster.sort();
+    world["regional_graph"]["day_work"]["caravan_work"] =
+        json!({"version":1,"index":0,"roster":roster});
+}
+
+/// Process one captured caravan entry. `false` means another roster item remains.
+pub fn process_caravan_job(world: &mut Value, day: i64) -> Result<bool, String> {
+    if world["society"]["commerce"].is_null()
+        || i(&world["regional_graph"]["simulation_day"]) != day - 1
+    {
+        return Ok(true);
+    }
+    if !world["regional_graph"]["day_work"]["caravan_work"].is_object() {
+        return Err("caravan_work cursor was not prepared".into());
+    }
+    let work = world["regional_graph"]["day_work"]["caravan_work"].clone();
+    let roster = crate::util::array(&work["roster"]);
+    let index = i(&work["index"]).max(0) as usize;
+    if index >= roster.len() {
+        world["regional_graph"]["day_work"]
+            .as_object_mut()
+            .unwrap()
+            .remove("caravan_work");
+        return Ok(true);
+    }
+    let id = s(&roster[index]).to_owned();
+    advance_caravan_group(world, &id, day)?;
+    world["regional_graph"]["day_work"]["caravan_work"]["index"] = json!(index + 1);
+    if index + 1 >= roster.len() {
+        world["regional_graph"]["day_work"]
+            .as_object_mut()
+            .unwrap()
+            .remove("caravan_work");
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     if world["society"]["commerce"].is_null()
         || i(&world["regional_graph"]["simulation_day"]) != day - 1
     {
         return Ok(());
     }
-    let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["groups"])
-        .iter()
-        .filter(|g| s(&g["kind"]) == "caravan" && s(&g["status"]) != "dissolved")
-        .map(|g| s(&g["id"]).to_owned())
-        .collect();
-    ids.sort();
-    for id in ids {
-        let mut group = crate::util::find(&world["regional_graph"]["groups"], &id)
-            .cloned()
-            .unwrap_or(Value::Null);
-        let mut trip = world["society"]["groups"][&id]["commerce"].clone();
-        let support_enabled = crate::economy::food_support::enabled(&world["society"]);
-        let spoil = if support_enabled {
-            crate::economy::food_support::spoil_cargo(&mut group, &mut trip, day)
-        } else {
-            0
-        };
-        let ix = world["regional_graph"]["groups"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .position(|g| s(&g["id"]) == id)
-            .unwrap();
-        world["regional_graph"]["groups"][ix] = group.clone();
-        if support_enabled {
-            world["society"]["groups"][&id]["commerce"]["spoilage"] = trip["spoilage"].clone();
-        }
-        if spoil > 0 {
-            crate::history::record(
-                world,
-                "commerce",
-                "cargo_spoiled",
-                &id,
-                json!({"quantity":spoil,"remaining":group["provisions"]}),
-                day,
-                "cargo_decay",
-                json!([]),
-            );
-        }
-        prepare_mobile_group_supply(world, &id, day)?;
-        group = crate::util::find(&world["regional_graph"]["groups"], &id)
-            .cloned()
-            .unwrap_or(Value::Null);
-        let meal_id = format!(
-            "{}/regional/group-consumption/{id}/day/{day}/daily",
-            s(&world["regional_graph"]["world"])
-        );
-        if world["regional_graph"]["committed_actions"]
-            .get(&meal_id)
-            .is_none()
-        {
-            if i(&group["provisions"]) > 0 {
-                crate::actions::claim_action(&mut world["regional_graph"], &meal_id, day)?;
-                let cargo_before = i(&group["provision_batches"][s(&trip["batch"])]);
-                let mut actual = crate::util::find_mut(&mut world["regional_graph"]["groups"], &id)
-                    .ok_or("missing_caravan")?;
-                let eaten = consume_batch(&mut actual, &trip, 1);
-                let receipt = crate::history::record(
-                    world,
-                    "group",
-                    "provision_consumption",
-                    &id,
-                    json!({"action_id":meal_id,"phase":"daily","quantity":eaten,"cause":"merchant_subsistence","location":group["location"]}),
-                    day,
-                    "merchant_subsistence",
-                    json!([]),
-                );
-                crate::actions::complete_action(&mut world["regional_graph"], &meal_id, receipt);
-                let cargo_after = crate::util::find(&world["regional_graph"]["groups"], &id)
-                    .map(|g| i(&g["provision_batches"][s(&trip["batch"])]))
-                    .unwrap_or(0);
-                world["society"]["groups"][&id]["commerce"]["eaten"] = json!(
-                    i(&world["society"]["groups"][&id]["commerce"]["eaten"]) + cargo_before
-                        - cargo_after
-                );
-                group = crate::util::find(&world["regional_graph"]["groups"], &id)
-                    .cloned()
-                    .unwrap_or(Value::Null);
-            } else {
-                continue;
-            }
-        }
-        let idx = i(&group["route_index"]) + 1;
-        let traveling = idx < crate::util::array(&group["route"]).len() as i64;
-        let mut days = STEP_DAYS;
-        if trip["routing"].get("plan").is_some() {
-            days = i(&trip["routing"]["plan"]["legs"][i(&group["route_index"]) as usize]["days"])
-                .max(1);
-        }
-        if day - i(&group["last_step_day"]) < days {
-            continue;
-        }
-        if !traveling && s(&trip["phase"]) == "returning" {
-            let home = s(&trip["home"]).to_owned();
-            let home_site = site(&world["regional_graph"], &home)
-                .cloned()
-                .unwrap_or(Value::Null);
-            if home_owner(&world["society"], &home)
-                == s(&world["society"]["people"][s(&trip["person_id"])]["household_id"])
-                && !["abandoned", "ruined"].contains(&s(&home_site["status"]))
-            {
-                let leftover = i(&group["provisions"]);
-                crate::economy::food_support::record(
-                    &mut world["society"],
-                    &home,
-                    "returns",
-                    day,
-                    leftover,
-                );
-                if let Some(h) = world["regional_graph"]["sites"]
-                    .as_array_mut()
-                    .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
-                {
-                    h["food_reserve"] = json!(i(&h["food_reserve"]) + leftover);
-                    h["ledger_received"] = json!(i(&h["ledger_received"]) + leftover);
-                }
-                world["society"]["groups"][&id]["commerce"]["gifted"] =
-                    json!(i(&trip["gifted"]) + i(&group["provision_batches"][s(&trip["batch"])]));
-                world["regional_graph"]["groups"][ix]["provisions"] = json!(0);
-                world["regional_graph"]["groups"][ix]["provision_batches"] = json!({});
-                if i(&home_site["population"]) >= i(&home_site["housing_capacity"]) {
-                    world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
-                    world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
-                } else {
-                    if let Some(h) = world["regional_graph"]["sites"]
-                        .as_array_mut()
-                        .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
-                    {
-                        h["population"] = json!(i(&h["population"]) + 1);
-                    }
-                    world["society"]["people"][s(&trip["person_id"])]["location"] = json!(home);
-                    world["regional_graph"]["groups"][ix]["population"] = json!(0);
-                    world["regional_graph"]["groups"][ix]["status"] = json!("dissolved");
-                    world["society"]["groups"][&id]["commerce"]["phase"] = json!("complete");
-                }
-            } else {
-                world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
-                world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
-            }
-        }
-        if !traveling {
-            continue;
-        }
-        let next = s(&group["route"][idx as usize]).to_owned();
-        let road = crate::util::array(&world["regional_graph"]["roads"])
-            .iter()
-            .find(|r| {
-                ((s(&r["from"]) == s(&group["location"]) && s(&r["to"]) == next)
-                    || (s(&r["to"]) == s(&group["location"]) && s(&r["from"]) == next))
-                    && i(&r["condition"]) > 0
-            });
-        if road.is_none() {
-            continue;
-        }
-        let origin = s(&group["location"]).to_owned();
-        let aid = format!(
-            "{}/regional/group-travel/{id}/day/{day}",
-            s(&world["regional_graph"]["world"])
-        );
-        crate::actions::claim_action(&mut world["regional_graph"], &aid, day)?;
-        world["regional_graph"]["groups"][ix]["route_index"] = json!(idx);
-        world["regional_graph"]["groups"][ix]["location"] = json!(next);
-        world["regional_graph"]["groups"][ix]["last_step_day"] = json!(day);
-        if idx == crate::economy::routes::delivery(&trip) && s(&trip["phase"]) == "outbound" {
-            let outcome = deliver(world, &id, day);
-            let outcome_kind = s(&outcome["outcome"]).to_owned();
-            crate::history::record(
-                world,
-                "commerce",
-                &outcome_kind,
-                &id,
-                outcome,
-                day,
-                "merchant_delivery_journey",
-                json!([]),
-            );
-        }
-        if idx + 1 == crate::util::array(&group["route"]).len() as i64
-            && s(&world["society"]["groups"][&id]["commerce"]["phase"]) == "returning"
-        {
-            let home = s(&trip["home"]).to_owned();
-            let home_site = site(&world["regional_graph"], &home)
-                .cloned()
-                .unwrap_or(Value::Null);
-            let person = s(&trip["person_id"]).to_owned();
-            let leftover = i(&world["regional_graph"]["groups"][ix]["provisions"]);
-            let available = home_owner(&world["society"], &home)
-                == s(&world["society"]["people"][&person]["household_id"])
-                && !["abandoned", "ruined"].contains(&s(&home_site["status"]));
-            if available {
-                crate::economy::food_support::record(
-                    &mut world["society"],
-                    &home,
-                    "returns",
-                    day,
-                    leftover,
-                );
-                if let Some(h) = world["regional_graph"]["sites"]
-                    .as_array_mut()
-                    .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
-                {
-                    h["food_reserve"] = json!(i(&h["food_reserve"]) + leftover);
-                    h["ledger_received"] = json!(i(&h["ledger_received"]) + leftover);
-                }
-                let gift =
-                    i(&world["regional_graph"]["groups"][ix]["provision_batches"]
-                        [s(&trip["batch"])]);
-                world["society"]["groups"][&id]["commerce"]["gifted"] =
-                    json!(i(&trip["gifted"]) + gift);
-                world["regional_graph"]["groups"][ix]["provisions"] = json!(0);
-                world["regional_graph"]["groups"][ix]["provision_batches"] = json!({});
-                if i(&home_site["population"]) >= i(&home_site["housing_capacity"]) {
-                    world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
-                    world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
-                } else {
-                    if let Some(h) = world["regional_graph"]["sites"]
-                        .as_array_mut()
-                        .and_then(|a| a.iter_mut().find(|v| s(&v["id"]) == home))
-                    {
-                        h["population"] = json!(i(&h["population"]) + 1);
-                    }
-                    world["society"]["people"][&person]["location"] = json!(home);
-                    world["regional_graph"]["groups"][ix]["population"] = json!(0);
-                    world["regional_graph"]["groups"][ix]["status"] = json!("dissolved");
-                    world["society"]["groups"][&id]["commerce"]["phase"] = json!("complete");
-                }
-            } else {
-                world["regional_graph"]["groups"][ix]["status"] = json!("stranded");
-                world["society"]["groups"][&id]["commerce"]["phase"] = json!("stranded");
-            }
-        }
-        let receipt = crate::history::record(
-            world,
-            "group",
-            "travel",
-            &id,
-            json!({"action_id":aid,"from":origin,"location":next,"route_index":idx,"destination":group["destination"],"population":group["population"]}),
-            day,
-            "merchant_delivery_journey",
-            json!([]),
-        );
-        crate::actions::complete_action(&mut world["regional_graph"], &aid, receipt);
-        let mut pair = [origin.clone(), next.clone()];
-        pair.sort();
-        let key = format!("{}|{}", pair[0], pair[1]);
-        for channel in ["commerce", "all"] {
-            if !world["rust_execution"]["traffic"][channel].is_object() {
-                world["rust_execution"]["traffic"][channel] = json!({});
-            }
-            if world["rust_execution"]["traffic"][channel]
-                .get(&key)
-                .is_none()
-            {
-                world["rust_execution"]["traffic"][channel][&key] =
-                    json!({"population":0,"receipts":[]});
-            }
-            let traffic = &mut world["rust_execution"]["traffic"][channel][&key];
-            traffic["population"] = json!(i(&traffic["population"]) + 1);
-            traffic["receipts"]
-                .as_array_mut()
-                .map(|a| a.push(json!(format!("history/{receipt}"))));
-        }
-    }
+    prepare_caravan_roster(world);
+    while !process_caravan_job(world, day)? {}
     Ok(())
 }
 
@@ -2050,6 +2813,11 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
             cash += i(&p["coins"]);
         }
     }
+    let public = public_cash(state);
+    if public["valid"] != true {
+        return vec!["Invalid public currency ledger".into()];
+    }
+    cash += i(&public["total"]);
     if opening_sum != i(&c["opening_coins"]) || cash != opening_sum {
         return vec!["Regional currency has been created or lost".into()];
     }
@@ -2120,9 +2888,104 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
     vec![]
 }
 
+/// Include institution treasuries in the source commerce currency invariant.
+/// Public opening capital is zero; contributions transfer existing currency.
+fn public_cash(state: &Value) -> Value {
+    let Some(root) = state.get("institutions") else {
+        return json!({"valid":true,"total":0});
+    };
+    if !root.is_object() {
+        return json!({"valid":false,"total":0});
+    }
+    let Some(treasuries) = root.get("treasuries") else {
+        return json!({"valid":true,"total":0});
+    };
+    let Some(rows) = treasuries.as_object() else {
+        return json!({"valid":false,"total":0});
+    };
+    let mut total = 0;
+    for wallet in rows.values() {
+        if !wallet.is_object()
+            || [
+                "owner", "location", "opening", "coins", "escrow", "received", "spent",
+            ]
+            .iter()
+            .any(|key| wallet.get(key).is_none())
+            || ["opening", "coins", "escrow", "received", "spent"]
+                .iter()
+                .any(|key| !crate::util::whole(&wallet[key], 0, 100_000_000))
+            || i(&wallet["opening"]) != 0
+            || i(&wallet["coins"]) + i(&wallet["escrow"])
+                != i(&wallet["received"]) - i(&wallet["spent"])
+        {
+            return json!({"valid":false,"total":0});
+        }
+        total += i(&wallet["coins"]) + i(&wallet["escrow"]);
+    }
+    json!({"valid":true,"total":total})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_contributions_remain_in_the_regional_currency_total() {
+        let state = json!({"institutions":{"treasuries":{"polity/s":{"owner":"polity/s","location":"s","opening":0,"coins":1,"escrow":2,"received":3,"spent":0}}}});
+        assert_eq!(public_cash(&state), json!({"valid":true,"total":3}));
+        let invalid = json!({"institutions":{"treasuries":{"polity/s":{"owner":"polity/s","location":"s","opening":0,"coins":1,"escrow":2,"received":2,"spent":0}}}});
+        assert_eq!(public_cash(&invalid), json!({"valid":false,"total":0}));
+    }
+
+    #[test]
+    fn ruined_site_group_arrival_uses_a_separate_named_action() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":0,
+                "groups":[{"id":"g","kind":"migrant","status":"traveling","location":"b","destination":"b","route":["a","b"],"route_index":1,"population":1,"created_day":0,"source":"a","provisions":3}],
+                "sites":[{"id":"b","kind":"settlement","status":"ruined","condition":30,"frontier_claim":"","occupant_group":"","chunk":[1,0]}],
+                "roads":[{"id":"r","from":"a","to":"b","condition":100}],"committed_actions":{}},
+            "society":{"seed":7,"people":{"p":{"alive":true,"location":"g","born_day":-6000,"name":"P","weights":{"travel":100,"wait":0},"decision_counter":0}},"groups":{"g":{"name":"Travelers"}}},
+            "setting_history":crate::history::empty("w")
+        });
+        commit_group_arrival(&mut world, "g", 1, "history/12").unwrap();
+        assert_eq!(world["regional_graph"]["groups"][0]["status"], "settled");
+        assert_eq!(world["regional_graph"]["sites"][0]["occupant_group"], "g");
+        assert_eq!(
+            world["regional_graph"]["committed_actions"]["w/regional/group-arrival/g/day/1"]
+                .as_i64()
+                .unwrap()
+                > 0,
+            true
+        );
+        let occupied = world["setting_history"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|event| event["kind"] == "occupied")
+            .unwrap();
+        assert_eq!(occupied["domain"], "ruin");
+        assert_eq!(occupied["cause"], "history/12");
+    }
+
+    #[test]
+    fn displaced_group_route_chooses_best_open_reachable_ruin() {
+        let world = json!({
+            "regional_graph":{"sites":[
+                {"id":"home","kind":"settlement","status":"active"},
+                {"id":"plain","kind":"settlement","status":"ruined","condition":50,"biomes":["grassland"],"elevation":0.4,"forage_capacity":72,"occupant_group":"","frontier_claim":""},
+                {"id":"mountain","kind":"settlement","status":"ruined","condition":90,"biomes":["mountains"],"elevation":0.9,"forage_capacity":18,"occupant_group":"","frontier_claim":""}
+            ],"roads":[
+                {"from":"home","to":"plain","condition":80},
+                {"from":"home","to":"mountain","condition":80}
+            ],"groups":[]},
+            "society":{}
+        });
+        let group = json!({"id":"g","kind":"displaced","location":"home","destination":"missing","raid_target":""});
+        let plan = plan_mobile_group_route(&world, &group);
+        assert_eq!(plan["destination"], "plain");
+        assert_eq!(plan["route"], json!(["home", "plain"]));
+    }
+
     #[test]
     fn mobile_survival_captures_the_opening_hungry_roster() {
         let mut world = json!({"regional_graph":{"day_work":{"version":15},"groups":[
@@ -2132,13 +2995,82 @@ mod tests {
         ],"sites":[{"id":"s","forage_stock":7,"forage_last_day":2,"food_reserve":9,"status":"stable","occupant_group":""}]},"rust_execution":{}});
         prepare_mobile_survival_roster(&mut world, 4);
         assert_eq!(
-            world["rust_execution"]["mobile_survival_work"]["roster"],
+            world["regional_graph"]["day_work"]["survival_work"]["roster"],
             json!(["g2"])
         );
         assert_eq!(
-            world["rust_execution"]["mobile_survival_work"]["observations"]["g2"],
+            world["regional_graph"]["day_work"]["survival_work"]["observations"]["g2"],
             json!({"location":"s","population":2,"provisions":1,"forage":7,"salvage":0,"forage_day":2})
         );
+    }
+
+    #[test]
+    fn caravan_work_cursor_advances_one_captured_merchant_per_call() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":3,"day_work":{"version":17,"day":4,"traffic":{"commerce":{},"scout":{},"all":{}},"caravan_work":{"version":1,"index":0,"roster":["c1","c2"]}},"groups":[
+                {"id":"c1","kind":"caravan","status":"traveling","location":"s","route":["s","t"],"route_index":0,"last_step_day":3,"created_day":1,"population":1,"provisions":0,"provision_batches":{}},
+                {"id":"c2","kind":"caravan","status":"traveling","location":"s","route":["s","t"],"route_index":0,"last_step_day":3,"created_day":1,"population":1,"provisions":0,"provision_batches":{}}
+            ],"sites":[],"roads":[],"committed_actions":{}},
+            "society":{"commerce":{"version":1},"groups":{"c1":{"commerce":{"batch":"cargo"}},"c2":{"commerce":{"batch":"cargo"}}}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(!process_caravan_job(&mut world, 4).unwrap());
+        assert_eq!(
+            world["regional_graph"]["day_work"]["caravan_work"]["index"],
+            1
+        );
+        assert!(process_caravan_job(&mut world, 4).unwrap());
+        assert!(world["regional_graph"]["day_work"]
+            .get("caravan_work")
+            .is_none());
+    }
+
+    #[test]
+    fn mobile_survival_work_cursor_processes_each_frozen_member_once() {
+        let empty_observation = json!({"location":"missing","population":1,"provisions":0,"forage":0,"salvage":0,"forage_day":-1});
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":3,"day_work":{"version":17,"day":4,"survival_work":{"version":1,"index":0,"roster":["g1","g2"],"observations":{"g1":empty_observation,"g2":empty_observation},"attempts":{}},"causes":{},"traffic":{"commerce":{},"scout":{},"all":{}}},"groups":[
+                {"id":"g1","kind":"migrant","status":"traveling","location":"missing","created_day":1,"population":1,"provisions":0,"provision_batches":{}},
+                {"id":"g2","kind":"migrant","status":"traveling","location":"missing","created_day":1,"population":1,"provisions":0,"provision_batches":{}}
+            ],"sites":[],"roads":[],"committed_actions":{}},
+            "society":{"people":{},"groups":{},"commerce":{}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(!process_mobile_survival_job(&mut world, 4).unwrap());
+        assert_eq!(
+            world["regional_graph"]["day_work"]["survival_work"]["index"],
+            1
+        );
+        assert!(process_mobile_survival_job(&mut world, 4).unwrap());
+        assert!(world["regional_graph"]["day_work"]
+            .get("survival_work")
+            .is_none());
+    }
+
+    #[test]
+    fn resident_departures_dispatch_journeys_without_a_survival_cursor() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":9,"day_work":{"version":14},"sites":[],"roads":[],"groups":[]},
+            "society":{"people":{},"groups":{},"decisions":{}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(process_mobile_survival_job(&mut world, 10).unwrap());
+        assert!(world["regional_graph"]["day_work"]
+            .get("survival_work")
+            .is_none());
+    }
+
+    #[test]
+    fn empty_survival_cursor_completes_and_dispatches_journeys() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":9,"day_work":{"version":15,"survival_work":{"version":1,"index":0,"roster":[],"observations":{},"attempts":{}}},"sites":[],"roads":[],"groups":[]},
+            "society":{"people":{},"groups":{},"decisions":{}},
+            "setting_history":crate::history::empty("w")
+        });
+        assert!(process_mobile_survival_job(&mut world, 10).unwrap());
+        assert!(world["regional_graph"]["day_work"]
+            .get("survival_work")
+            .is_none());
     }
 
     #[test]
@@ -2200,8 +3132,34 @@ mod tests {
     }
 
     #[test]
+    fn refused_merchant_departure_is_nonfatal_and_leaves_only_the_action_lease() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":1,"sites":[{"id":"home","kind":"settlement","status":"stable","population":5,"food_reserve":1000,"controller":"","chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":4,"food_reserve":5,"controller":"","chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[],"committed_actions":{}},
+            "society":{"seed":1,"people":{"m":{"id":"m","name":"Mira","alive":true,"born_day":-30*365,"location":"home","household_id":"h","weights":{"work":100,"trade":0,"wait":100000},"merchant_purse":{"opening":100,"coins":100,"spent":0,"received":0},"knowledge":{"target":{"site_id":"target","observed_day":1,"market":{"id":"order/1","buyer":"buyer","remaining":16,"bid":3,"expires":30}}}},"helper":{"id":"helper","alive":true,"born_day":-25*365,"location":"home","household_id":"h","weights":{"work":100}},"buyer":{"id":"buyer","alive":true,"born_day":-25*365,"location":"target","household_id":"b"}},"commerce":{"version":1,"wallets":{"h":{"location":"home","coins":100},"b":{"location":"target","coins":100}},"orders":{}},"frontier":{"parties":{"h":{"status":"established","settlement_id":"home"},"b":{"status":"established","settlement_id":"target"}}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
+            "setting_history":crate::history::empty("w")
+        });
+        let proposal = propose_departure(
+            &world["society"],
+            &world["regional_graph"],
+            "m",
+            "target",
+            2,
+            &world["setting_history"],
+        );
+        let action_id = s(&proposal["action_id"]).to_owned();
+        let result = commit_departure(&mut world, &proposal).unwrap();
+        assert_eq!(result["committed"], false);
+        assert_eq!(result["reason"], "decision_declined");
+        assert_eq!(
+            world["regional_graph"]["groups"].as_array().unwrap().len(),
+            0
+        );
+        assert_eq!(world["regional_graph"]["committed_actions"][action_id], 0);
+    }
+
+    #[test]
     fn provision_proposal_and_commit_conserve_stock_and_record_batch_sources() {
-        let mut world = json!({"regional_graph":{"world":"w","simulation_day":0,"sites":[{"id":"s","food_reserve":10,"ledger_transferred":0,"chunk":[0,0]}],"groups":[{"id":"g","kind":"bandit","status":"traveling","location":"s","population":1,"provisions":2,"provision_batches":{"old":2}}],"committed_actions":{}},"society":{},"setting_history":crate::history::empty("w")});
+        let mut world = json!({"regional_graph":{"world":"w","simulation_day":0,"sites":[{"id":"s","food_reserve":10,"ledger_transferred":0,"chunk":[0,0]}],"groups":[{"id":"g","kind":"bandit","status":"traveling","location":"s","population":1,"provisions":2,"provision_batches":{"old":2}}],"committed_actions":{}},"society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"g","weights":{"work":100000,"wait":0}},"q":{"id":"q","name":"Quin","alive":true,"born_day":-6000,"location":"g","weights":{"work":100000,"wait":0}}},"groups":{"g":{"name":"Bandits"}},"decisions":{},"decision_order":[],"pending":{}},"setting_history":crate::history::empty("w")});
         let proposal = propose_stock_to_group(
             &world["regional_graph"]["groups"][0],
             &world["regional_graph"]["sites"][0],
@@ -2251,5 +3209,38 @@ mod tests {
                 .map(crate::util::i)
                 .sum();
         assert_eq!(total, 8);
+    }
+
+    #[test]
+    fn group_meal_receipt_updates_named_political_food_evidence() {
+        let mut world = json!({
+            "regional_graph":{"world":"w","simulation_day":0,"groups":[{"id":"scout/home/1","kind":"scout","status":"traveling","location":"scout/home/1","population":1,"provisions":2,"provision_batches":{"scout allocation":2}}],"sites":[],"committed_actions":{}},
+            "society":{"world":"w","seed":1,"people":{"p":{"id":"p","name":"Pax","alive":true,"born_day":-6000,"location":"scout/home/1","weights":{"work":100,"wait":0}}},"groups":{"scout/home/1":{"name":"Pax scouting party"}},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":-1,"claims":{},"actions":{}}},
+            "setting_history":crate::history::empty("w")
+        });
+        crate::residents::politics::initialize(&mut world["society"], 0);
+        let meal = propose_group_provision_consumption(
+            &world["regional_graph"]["groups"][0],
+            0,
+            1,
+            "w",
+            "daily",
+            1,
+            "scout_subsistence",
+        );
+        let result = commit_group_provision_consumption(&mut world, &meal).unwrap();
+        assert_eq!(result["committed"], true);
+        assert_eq!(
+            world["society"]["people"]["p"]["politics"]["observations"]["food"]["day"],
+            1
+        );
+        assert_eq!(
+            world["society"]["people"]["p"]["politics"]["observations"]["food"]["received"],
+            1.0
+        );
+        assert_eq!(
+            world["society"]["people"]["p"]["politics"]["observations"]["food"]["cause"],
+            format!("history/{}", result["receipt"].as_i64().unwrap())
+        );
     }
 }

@@ -6,14 +6,17 @@ pub fn empty(world: &str) -> Value {
 }
 
 fn name(state: &Value, id: &str) -> String {
-    for collection in ["people", "sites", "groups", "factions"] {
-        if let Some(value) = state[collection].get(id) {
-            if !s(&value["name"]).is_empty() {
-                return s(&value["name"]).into();
-            }
+    for (root, rows) in [("campaigns", "records"), ("organizations", "movements")] {
+        if let Some(row) = state[root][rows].get(id) {
+            return s(&row["name"]).to_owned();
         }
     }
-    id.into()
+    for collection in ["people", "sites", "factions", "groups"] {
+        if let Some(row) = state[collection].get(id) {
+            return s(&row["name"]).to_owned();
+        }
+    }
+    id.to_owned()
 }
 fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
     let mut data = data.clone();
@@ -176,6 +179,10 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
         if !fields.is_empty() {
             row.insert("fields".into(), json!(fields));
         }
+        let connections = crate::economy::connections::snapshot(&world["society"], id);
+        if !connections.is_empty() {
+            row.insert("connections".into(), json!(connections));
+        }
         let projects = &world["society"]["sites"][id]["development"]["projects"];
         if let Some(projects) = projects.as_object() {
             if !projects.is_empty() {
@@ -210,14 +217,13 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
     }
     if let Some(parties) = world["society"]["frontier"]["parties"].as_object() {
         for (id, party) in parties {
-            let count = world["society"]["people"]
-                .as_object()
-                .map(|m| {
-                    m.values()
-                        .filter(|p| p["alive"] == true && s(&p["location"]) == id)
-                        .count()
+            let count = array(&party["household_members"])
+                .iter()
+                .filter(|person| {
+                    let p = &world["society"]["people"][s(person)];
+                    p["alive"] == true && s(&p["location"]) == id
                 })
-                .unwrap_or(0);
+                .count();
             let mut project = party["project"].clone();
             if project.is_object() {
                 project["household_journey"] = json!(i(&party["journey"]));
@@ -280,13 +286,29 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
         roads.insert(s(&road["id"]).into(),json!({"condition":i(&road["condition"]),"traffic":i(&road["traffic"]),"group_traffic":i(&road["group_traffic"]),"capacity":i(&road["capacity"]),"surface":s(&road["surface"]),"status":if i(&road["condition"])>0{"open"}else{"closed"}}));
     }
     let mut row = json!({"at":day*crate::DAY,"day":day,"population":census,"settlements":settlements,"regions":regions,"factions":factions,"markets":{},"regional_sites":regional_sites,"regional_groups":regional_groups,"regional_roads":roads,"regional_resources":resources,"region_world":world["regional_graph"]["world"]});
+    if let Some(records) = world["society"]["clashes"]["records"].as_object() {
+        let mut exchanges = 0;
+        let mut casualties = 0;
+        for clash in records.values() {
+            if clash["status"] != "resolved" {
+                continue;
+            }
+            if !array(&clash["result"]["attacking"]).is_empty()
+                && !array(&clash["result"]["defending"]).is_empty()
+            {
+                exchanges += 1;
+            }
+            casualties += array(&clash["result"]["casualties"]).len();
+        }
+        row["clashes"] =
+            json!({"orders":records.len(),"exchanges":exchanges,"casualties":casualties});
+    }
     if crate::economy::food_support::enabled(&world["society"]) {
         row["food_support_version"] = json!(1);
     }
-    if let Some(institutions) = world["society"].get("institutions") {
-        if institutions["polities"].as_object().map_or(true, |m| m.is_empty()) {
-            row["institutions"] = json!({});
-        }
+    if world["society"].get("institutions").is_some() {
+        row["institutions"] =
+            crate::government::snapshot(&world["society"], &world["regional_graph"]);
     }
     if let Some(organizations) = world["society"].get("organizations") {
         let mut associations = serde_json::Map::new();

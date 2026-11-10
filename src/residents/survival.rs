@@ -111,7 +111,7 @@ pub fn observe(
     let index = super::ruins::site_index(graph, chunk);
     let site = index.map(|i| &graph["sites"][i]);
     let available = super::ruins::food_available(state, graph, party, patch);
-    let key = format!("{},{}", chunk[0], chunk[1]);
+    let key = format!("{},{}", integer(&chunk[0], 0), integer(&chunk[1], 0));
     let source = site.map(|s| strv(&s["id"])).unwrap_or_else(|| "");
     let access = site
         .map(|s| strv(&s["wild_food_access"]).to_owned())

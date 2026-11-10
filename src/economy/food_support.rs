@@ -204,8 +204,11 @@ pub fn evidence(
     extra_work_milli: i64,
 ) -> Value {
     let id = s(&site["id"]);
-    let node = state
-        .pointer(&format!("/food_support/sites/{id}"))
+    // Site IDs contain slashes (for example `settlement/3/7`), so JSON
+    // pointers interpret an ID as several nested keys.  Index the map by the
+    // complete ID instead.
+    let node = state["food_support"]["sites"]
+        .get(id)
         .cloned()
         .unwrap_or(json!({"farm":[],"imports":[],"exports":[],"returns":[],"losses":[]}));
     let mut adults = extra_adults.max(0);
@@ -353,6 +356,18 @@ pub fn completed_food(state: &mut Value, site: &Value, day: i64, result: &Value)
 /// Execute the source settlement food calendar: seasonal production, resident
 /// work choice, finite forage/food stocks, spoilage, meals and dated receipts.
 pub fn advance_settlements(world: &mut Value, day: i64) -> Result<(), String> {
+    advance_settlements_selected(world, day, None)
+}
+
+pub fn advance_settlement(world: &mut Value, site_id: &str, day: i64) -> Result<(), String> {
+    advance_settlements_selected(world, day, Some(site_id))
+}
+
+fn advance_settlements_selected(
+    world: &mut Value,
+    day: i64,
+    selected: Option<&str>,
+) -> Result<(), String> {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
@@ -362,6 +377,9 @@ pub fn advance_settlements(world: &mut Value, day: i64) -> Result<(), String> {
         .map(|v| s(&v["id"]).to_owned())
         .collect();
     ids.sort();
+    if let Some(selected) = selected {
+        ids.retain(|id| id == selected);
+    }
     for id in ids {
         let ix = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
@@ -464,10 +482,11 @@ pub fn advance_settlements(world: &mut Value, day: i64) -> Result<(), String> {
         crate::actions::complete(world, &action_id, 0)?;
         let result = json!({"harvest":effects["harvest"],"spoiled":effects["storage_spoilage"],"ruin_spoiled":effects["ruin_spoilage"]});
         completed_food(&mut world["society"], &site, day, &result);
-        if !world["rust_execution"]["causes"].is_object() {
-            world["rust_execution"]["causes"] = json!({});
+        if !world["regional_graph"]["day_work"]["causes"].is_object() {
+            world["regional_graph"]["day_work"]["causes"] = json!({});
         }
-        world["rust_execution"]["causes"][&id] = json!(format!("regional_action/{action_id}"));
+        world["regional_graph"]["day_work"]["causes"][&id] =
+            json!(format!("regional_action/{action_id}"));
         let current = world["regional_graph"]["sites"][ix].clone();
         let row = crate::util::array(&current["food_action_window"])
             .iter()
@@ -547,6 +566,8 @@ pub fn advance_settlements(world: &mut Value, day: i64) -> Result<(), String> {
                 world["regional_graph"]["sites"][ix]["growth_days"] = json!(growth);
                 world["regional_graph"]["sites"][ix]["condition"] = json!(condition);
                 crate::actions::complete(world, &condition_id, 0)?;
+                world["regional_graph"]["day_work"]["causes"][&id] =
+                    json!(format!("regional_action/{condition_id}"));
             }
         }
     }
@@ -699,6 +720,22 @@ fn dispatch_displaced_group(
 }
 
 pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String> {
+    advance_settlement_loss_selected(world, day, None)
+}
+
+pub fn advance_settlement_loss_for(
+    world: &mut Value,
+    site_id: &str,
+    day: i64,
+) -> Result<(), String> {
+    advance_settlement_loss_selected(world, day, Some(site_id))
+}
+
+fn advance_settlement_loss_selected(
+    world: &mut Value,
+    day: i64,
+    selected: Option<&str>,
+) -> Result<(), String> {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
@@ -708,6 +745,9 @@ pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String
         .map(|v| s(&v["id"]).to_owned())
         .collect();
     ids.sort();
+    if let Some(selected) = selected {
+        ids.retain(|id| id == selected);
+    }
     for id in ids {
         let ix = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
@@ -718,7 +758,7 @@ pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String
             && i(&site["stress_days"]) >= 10
             && i(&site["stress_days"]) % 10 == 0
         {
-            let cause = world["rust_execution"]["causes"]
+            let cause = world["regional_graph"]["day_work"]["causes"]
                 .get(&id)
                 .map(s)
                 .filter(|v| !v.is_empty())
@@ -781,11 +821,23 @@ pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String
         if !changed {
             continue;
         }
+        let control_plan = if old != "ruined" && status == "ruined" {
+            settlement_ruin_control_plan(&world["regional_graph"], &site)
+        } else {
+            json!({})
+        };
+        if old != "ruined"
+            && status == "ruined"
+            && !s(&site["controller"]).is_empty()
+            && control_plan.as_object().map_or(true, |m| m.is_empty())
+        {
+            continue;
+        }
         let aid = format!(
             "{}/regional/settlement-phase/{id}/day/{day}",
             s(&world["regional_graph"]["world"])
         );
-        let cause = world["rust_execution"]["causes"]
+        let cause = world["regional_graph"]["day_work"]["causes"]
             .get(&id)
             .map(s)
             .filter(|v| !v.is_empty())
@@ -817,11 +869,157 @@ pub fn advance_settlement_loss(world: &mut Value, day: i64) -> Result<(), String
             );
             if status == "ruined" {
                 world["regional_graph"]["sites"][ix]["ruin_event_id"] = json!(receipt);
+                apply_settlement_ruin_control(world, ix, &control_plan, day, &aid, receipt);
             }
         }
         crate::actions::complete(world, &aid, receipt)?;
     }
     Ok(())
+}
+
+fn settlement_ruin_control_plan(graph: &Value, site: &Value) -> Value {
+    let controller = s(&site["controller"]);
+    if controller.is_empty() {
+        return json!({});
+    }
+    let Some(faction) = crate::util::find(&graph["factions"], controller) else {
+        return json!({});
+    };
+    let mut members = crate::util::array(&faction["member_sites"]).to_vec();
+    members.retain(|id| s(id) != s(&site["id"]));
+    let capital = s(&faction["capital"]).to_owned();
+    let mut replacement = String::new();
+    let mut dissolve = false;
+    let mut neutralize = Vec::<Value>::new();
+    if capital == s(&site["id"]) {
+        let mut candidates = crate::util::array(&graph["sites"])
+            .iter()
+            .filter(|other| {
+                s(&other["kind"]) == "settlement"
+                    && s(&other["controller"]) == controller
+                    && members.iter().any(|id| s(id) == s(&other["id"]))
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        candidates.sort_by(|a, b| {
+            let active_a = !["abandoned", "ruined"].contains(&s(&a["status"]));
+            let active_b = !["abandoned", "ruined"].contains(&s(&b["status"]));
+            let distance = |v: &Value| {
+                (i(&v["chunk"][0]) - i(&site["chunk"][0])).pow(2)
+                    + (i(&v["chunk"][1]) - i(&site["chunk"][1])).pow(2)
+            };
+            active_b
+                .cmp(&active_a)
+                .then_with(|| distance(&a).cmp(&distance(&b)))
+                .then_with(|| s(&a["id"]).cmp(s(&b["id"])))
+        });
+        if let Some(candidate) = candidates.first() {
+            replacement = s(&candidate["id"]).to_owned();
+        } else if members.is_empty() {
+            dissolve = true;
+            neutralize = crate::util::array(&graph["sites"])
+                .iter()
+                .filter(|other| {
+                    s(&other["id"]) != s(&site["id"]) && s(&other["controller"]) == controller
+                })
+                .map(|other| json!(s(&other["id"])))
+                .collect();
+            neutralize.sort_by(|a, b| s(a).cmp(s(b)));
+        }
+    }
+    json!({"faction":controller,"name":faction["name"],"capital":capital,"members_before":faction["member_sites"],"members_after":members,"replacement_capital":replacement,"dissolve":dissolve,"neutralize":neutralize})
+}
+
+fn apply_settlement_ruin_control(
+    world: &mut Value,
+    site_index: usize,
+    plan: &Value,
+    day: i64,
+    action_id: &str,
+    transition_id: i64,
+) {
+    let controller = s(&plan["faction"]).to_owned();
+    if controller.is_empty() {
+        return;
+    }
+    let site_id = s(&world["regional_graph"]["sites"][site_index]["id"]).to_owned();
+    let Some(fi) = crate::util::array(&world["regional_graph"]["factions"])
+        .iter()
+        .position(|f| s(&f["id"]) == controller)
+    else {
+        return;
+    };
+    world["regional_graph"]["factions"][fi]["member_sites"] = plan["members_after"].clone();
+    world["regional_graph"]["sites"][site_index]["controller"] = json!("");
+    let relinquished = crate::history::record(
+        world,
+        "control",
+        "site_relinquished",
+        &site_id,
+        json!({"action_id":action_id,"from":controller,"to":"","reason":"settlement_ruined"}),
+        day,
+        &format!("history/{transition_id}"),
+        world["regional_graph"]["sites"][site_index]["chunk"].clone(),
+    );
+    if s(&plan["capital"]) == site_id {
+        if !s(&plan["replacement_capital"]).is_empty() {
+            let old_capital = s(&world["regional_graph"]["factions"][fi]["capital"]).to_owned();
+            world["regional_graph"]["factions"][fi]["capital"] =
+                plan["replacement_capital"].clone();
+            crate::history::record(
+                world,
+                "faction",
+                "capital_transferred",
+                &controller,
+                json!({"action_id":action_id,"from":old_capital,"to":plan["replacement_capital"],"cause_site":site_id}),
+                day,
+                &format!("history/{relinquished}"),
+                json!([]),
+            );
+        } else if plan["dissolve"] == true {
+            let ids = crate::util::array(&plan["neutralize"])
+                .iter()
+                .map(|id| s(id).to_owned())
+                .collect::<Vec<_>>();
+            for id in ids {
+                if let Some(row) = world["regional_graph"]["sites"]
+                    .as_array_mut()
+                    .and_then(|a| {
+                        a.iter_mut()
+                            .find(|v| s(&v["id"]) == id && s(&v["controller"]) == controller)
+                    })
+                {
+                    row["controller"] = json!("");
+                    let chunk = row["chunk"].clone();
+                    crate::history::record(
+                        world,
+                        "control",
+                        "site_neutralized",
+                        &id,
+                        json!({"action_id":action_id,"from":controller,"to":"","reason":"faction_dissolved"}),
+                        day,
+                        &format!("history/{relinquished}"),
+                        chunk,
+                    );
+                }
+            }
+            let faction_name = s(&world["regional_graph"]["factions"][fi]["name"]).to_owned();
+            world["regional_graph"]["factions"]
+                .as_array_mut()
+                .unwrap()
+                .remove(fi);
+            crate::history::record(
+                world,
+                "faction",
+                "dissolved",
+                &controller,
+                json!({"action_id":action_id,"name":faction_name,"cause_site":site_id}),
+                day,
+                &format!("history/{relinquished}"),
+                json!([]),
+            );
+        }
+    }
 }
 
 pub fn snapshot(state: &Value, site: &Value, day: i64) -> Value {
@@ -831,8 +1029,8 @@ pub fn snapshot(state: &Value, site: &Value, day: i64) -> Value {
     let mut result = evidence(state, site, day, 0, -1);
     result["capacity"] = json!(from_evidence(&result));
     let id = s(&site["id"]);
-    let node = state
-        .pointer(&format!("/food_support/sites/{id}"))
+    let node = state["food_support"]["sites"]
+        .get(id)
         .cloned()
         .unwrap_or(json!({"imports":[],"farm":[]}));
     result["spoiled_total"] = json!(i(&node["spoiled"]));
@@ -1075,9 +1273,9 @@ mod tests {
             "regional_graph":{"world":"w","simulation_day":9,"sites":[
                 {"id":"src","kind":"settlement","name":"Home","status":"stable","population":1,"food_reserve":30,"ledger_transferred":0,"stress_days":10,"controller":"","chunk":[0,0]},
                 {"id":"ruin","kind":"settlement","status":"ruined","condition":40,"occupant_group":"","frontier_claim":"","forage_capacity":18,"biomes":["grassland"],"elevation":0.5,"chunk":[1,0]}
-            ],"roads":[{"id":"r","from":"src","to":"ruin","condition":100}],"groups":[],"committed_actions":{}},
+            ],"roads":[{"id":"r","from":"src","to":"ruin","condition":100}],"groups":[],"committed_actions":{},"day_work":{"causes":{"src":"regional_calendar"}}},
             "society":{"people":{"p":{"id":"p","name":"Ada","alive":true,"born_day":-30*365,"location":"src","weights":{"migration":100,"wait":0,"work":100},"decision_counter":0}},"sites":{"src":{"name":"Home"}},"groups":{},"decisions":{},"decision_order":[],"pending":{},"labor":{"day":9,"claims":{},"actions":{}},"frontier":{"parties":{}},"seed":1},
-            "setting_history":crate::history::empty("w"),"rust_execution":{"causes":{"src":"regional_calendar"}}
+            "setting_history":crate::history::empty("w")
         });
         assert!(dispatch_displaced_group(&mut world, "src", 10, "regional_calendar").unwrap());
         let group = crate::util::find(&world["regional_graph"]["groups"], "cohort/src/10").unwrap();
@@ -1138,6 +1336,20 @@ mod tests {
     }
 
     #[test]
+    fn food_support_site_ids_with_slashes_are_looked_up_as_single_keys() {
+        let state = json!({"food_support":{"version":2,"started_day":0,"sites":{
+            "settlement/3/7":{"imports":[[45,9],[135,9],[225,9],[315,9]],"exports":[],"returns":[],"farm":[[45,12],[135,12],[225,12],[315,12]],"losses":[],"refilling":false,"spoiled":6,"last_day":360,"last_support":{}}
+        }},"people":{}});
+        let site = json!({"id":"settlement/3/7","forage_rate":2,"food_ecology":{"area_km2":10}});
+        let snapshot = snapshot(&state, &site, 360);
+        assert_eq!(snapshot["spoiled_total"], 6);
+        assert_eq!(snapshot["delivered_90"], 9);
+        assert_eq!(snapshot["harvested_365"], 48);
+        assert_eq!(evidence(&state, &site, 360, 0, -1)["imports_90"], 9);
+        assert_eq!(evidence(&state, &site, 360, 0, -1)["farm_365"], 48);
+    }
+
+    #[test]
     fn settlement_food_proposal_conserves_storage_loss_meals_and_food() {
         let site = json!({"id":"s","kind":"settlement","population":4,"food_reserve":1000,"forage_stock":0,"forage_capacity":0,"forage_rate":0,"forage_last_day":0,"status":"active","ledger_period":-1,"ledger_opening_reserve":0,"ledger_harvested":0,"ledger_consumed":0,"ledger_spoiled":0,"ledger_transferred":0,"forage_ledger_period":-1,"forage_ledger_opening":0,"forage_ledger_regrown":0,"forage_ledger_gathered":0,"food_decay_remainder":0});
         let harvest = json!({"quantity":0,"work_allowed":false,"storage_policy":{"capacity":360,"decay_bps":100}});
@@ -1176,5 +1388,22 @@ mod tests {
             graph["sites"][0]["forage_rate"].as_i64().unwrap() * 20
         );
         assert_eq!(state["food_support"]["version"], 2);
+    }
+
+    #[test]
+    fn capital_ruin_transfers_to_the_best_remaining_faction_site() {
+        let graph = json!({
+            "factions":[{"id":"f","name":"League","capital":"capital","member_sites":["capital","near","active"]}],
+            "sites":[
+                {"id":"capital","kind":"settlement","status":"ruined","controller":"f","chunk":[5,5]},
+                {"id":"near","kind":"settlement","status":"ruined","controller":"f","chunk":[5,6]},
+                {"id":"active","kind":"settlement","status":"stable","controller":"f","chunk":[20,20]}
+            ]
+        });
+        let plan = settlement_ruin_control_plan(&graph, &graph["sites"][0]);
+        assert_eq!(plan["faction"], "f");
+        assert_eq!(plan["members_after"], json!(["near", "active"]));
+        assert_eq!(plan["replacement_capital"], "active");
+        assert_eq!(plan["dissolve"], false);
     }
 }

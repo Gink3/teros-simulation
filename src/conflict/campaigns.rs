@@ -93,6 +93,66 @@ pub fn command_ready(state: &Value, graph: &Value, campaign: &Value, day: i64) -
     current(state, graph, campaign, day) && members(state, campaign, day, true).len() >= 2
 }
 
+/// Check a retained campaign choice against the source action receipt.
+pub fn proof(
+    state: &Value,
+    campaign: &Value,
+    signature: &Value,
+    action: &str,
+    person: &str,
+) -> bool {
+    let day = crate::util::i(&signature["day"]);
+    let through = if crate::util::i(&campaign["closed_day"]) >= 0 {
+        crate::util::i(&campaign["closed_day"])
+    } else {
+        crate::util::i(&campaign["expires"])
+    };
+    let decision = &signature["decision"];
+    let context = &decision["campaign_context"];
+    let members = json!([person]);
+    !signature.is_null()
+        && crate::util::s(&signature["person_id"]) == person
+        && state["people"].get(person).is_some()
+        && signature["person_name"] == state["people"][person]["name"]
+        && crate::util::whole(
+            &signature["day"],
+            crate::util::i(&campaign["issued_day"]),
+            through,
+        )
+        && day - crate::util::i(&state["people"][person]["born_day"]) >= 18 * 365
+        && crate::util::s(&signature["choice"])
+            == match action {
+                "campaign_start" | "campaign_join" => "join",
+                "campaign_leave" => "leave",
+                "campaign_close" => "close",
+                _ => "",
+            }
+        && crate::util::s(&signature["decision_id"])
+            == format!(
+                "{}/campaign/{action}/{person}/{day}",
+                crate::util::s(&state["world"])
+            )
+        && decision["id"] == signature["decision_id"]
+        && decision["actor_id"] == person
+        && decision["actor_name"] == signature["person_name"]
+        && crate::util::i(&decision["day"]) == day
+        && decision["accepted"] == true
+        && decision["action"] == action
+        && decision["chosen"] == action
+        && decision["group_id"] == campaign["site"]
+        && crate::util::same(&decision["member_ids"], &members)
+        && crate::util::same(&decision["labor"]["workers"], &members)
+        && crate::util::i(&decision["labor"]["person_days"]) == 1
+        && crate::util::whole(&decision["options"]["organize"], 1, 1_000_000_000)
+        && crate::util::whole(&decision["options"]["wait"], 0, 1_000_000)
+        && context.is_object()
+        && context["campaign"] == campaign["id"]
+        && context["contest"] == campaign["contest"]
+        && context["side"] == campaign["side"]
+        && context["leader"] == campaign["leader"]
+        && crate::util::same(&context["platform"], &campaign["platform"])
+}
+
 /// Return source validation errors for the persisted model. Full record proofs
 /// are validated as campaign action proposal/commit support is ported.
 pub fn validate(world: &Value) -> Vec<String> {
@@ -100,7 +160,11 @@ pub fn validate(world: &Value) -> Vec<String> {
     let Some(root) = state.get("campaigns") else {
         return Vec::new();
     };
-    let day = crate::util::i(&world["regional_graph"]["simulation_day"]);
+    let day = if world["regional_graph"]["day_work"].is_object() {
+        crate::util::i(&world["regional_graph"]["day_work"]["day"])
+    } else {
+        crate::util::i(&world["regional_graph"]["simulation_day"])
+    };
     if !root.is_object()
         || root.as_object().map_or(0, |m| m.len()) != 6
         || !crate::util::whole(&root["version"], 1, 1)
@@ -127,6 +191,32 @@ pub fn validate(world: &Value) -> Vec<String> {
             || !c["opening"].is_object()
             || !c["closing"].is_object()
             || crate::util::i(&c["expires"]) != crate::util::i(&c["issued_day"]) + DAYS
+            || !proof(
+                state,
+                c,
+                &c["opening"],
+                "campaign_start",
+                crate::util::s(&c["leader"]),
+            )
+            || c["opening"]["choice"] != "join"
+            || c["source_call"]["id"] != c["source"]["lease"]["call"]
+            || c["source_call"]["contest"] != c["contest"]
+            || c["source_call"]["side"] != c["side"]
+            || c["source_call"]["leader"] != c["leader"]
+            || c["source_call"]["site"] != c["site"]
+            || c["source_call"]["polity"] != c["polity"]
+            || crate::util::i(&c["source"]["observed_day"]) != crate::util::i(&c["issued_day"])
+            || c["source"]["person_alive"] != true
+            || c["source"]["location"] != c["site"]
+            || c["name"]
+                .as_str()
+                .map_or(true, |name| name.is_empty() || name.len() > 256)
+            || c["objective"]
+                != if c["side"] == "challenger" {
+                    "replace original incumbent"
+                } else {
+                    "defend original incumbent"
+                }
         {
             return vec![format!("Invalid campaign record {id}")];
         }
@@ -135,16 +225,41 @@ pub fn validate(world: &Value) -> Vec<String> {
             if !state["people"][person].is_object()
                 || rows.is_empty()
                 || rows.len() > 16
-                || rows.iter().any(|v| {
-                    !["join", "leave"].contains(&crate::util::s(&v["choice"]))
-                        || !crate::util::whole(&v["day"], crate::util::i(&c["issued_day"]), day)
-                        || !v["decision"].is_object()
-                })
+                || (person == crate::util::s(&c["leader"])
+                    && (rows.len() != 1 || !crate::util::same(&rows[0], &c["opening"])))
+                || (person != crate::util::s(&c["leader"])
+                    && rows.iter().any(|v| {
+                        !["join", "leave"].contains(&crate::util::s(&v["choice"]))
+                            || !proof(
+                                state,
+                                c,
+                                v,
+                                &format!("campaign_{}", crate::util::s(&v["choice"])),
+                                person,
+                            )
+                            || !crate::util::whole(&v["day"], crate::util::i(&c["issued_day"]), day)
+                    }))
             {
                 return vec![format!(
                     "Invalid campaign participant history {id}/{person}"
                 )];
             }
+        }
+        if !c["members"].get(crate::util::s(&c["leader"])).is_some()
+            || (c["status"] == "closed"
+                && (!proof(
+                    state,
+                    c,
+                    &c["closing"],
+                    "campaign_close",
+                    crate::util::s(&c["leader"]),
+                ) || c["closing"]["choice"] != "close"
+                    || c["closing"]["day"] != c["closed_day"]))
+            || c["status"] != "closed" && !c["closing"].as_object().map_or(true, |m| m.is_empty())
+        {
+            return vec![format!(
+                "Campaign {id} lost its actual member or leader closing proof"
+            )];
         }
     }
     Vec::new()
@@ -235,64 +350,137 @@ fn reconcile(world: &mut Value, id: &str, day: i64) {
     );
 }
 
+/// Reconcile retained campaigns when an office or territorial authority changes.
+pub fn reconcile_all(world: &mut Value, day: i64) {
+    for id in sorted_keys(&world["society"]["campaigns"]["records"]) {
+        reconcile(world, &id, day);
+    }
+}
+
 /// Source order: reconcile endings, existing member withdrawal/leader closure,
 /// calls opening campaigns, then local citizens considering membership.
 pub fn run_stage(world: &mut Value, day: i64) -> Result<(), String> {
+    while !process_job(world, day)? {}
+    Ok(())
+}
+
+/// Perform one source-sized campaign work item. The cursor is retained in
+/// regional_graph.day_work so a saved world can resume within this stage.
+pub fn process_job(world: &mut Value, day: i64) -> Result<bool, String> {
     if !world["society"]["campaigns"].is_object()
         || world["society"]["institutions"]["autonomous"] != true
         || crate::util::i(&world["society"]["campaigns"]["last_day"]) >= day
     {
-        return Ok(());
+        return Ok(true);
     }
-    let ids = sorted_keys(&world["society"]["campaigns"]["records"]);
-    for id in &ids {
-        reconcile(world, id, day);
+    if !world["regional_graph"]["day_work"]["campaign_work"].is_object() {
+        world["regional_graph"]["day_work"]["campaign_work"] = json!({"version":1,"serial":1,"phase":0,"index":0,"member":0,"roster":sorted_keys(&world["society"]["campaigns"]["records"])});
+        return Ok(false);
     }
-    for id in &ids {
-        let campaign = world["society"]["campaigns"]["records"][id].clone();
-        if campaign["status"] != "open" {
-            continue;
-        }
-        for person in sorted_keys(&campaign["members"]) {
-            let kind = if person == crate::util::s(&campaign["leader"]) {
-                "campaign_close"
+    let mut w = world["regional_graph"]["day_work"]["campaign_work"].clone();
+    w["serial"] = json!(crate::util::i(&w["serial"]) + 1);
+    let phase = crate::util::i(&w["phase"]);
+    let index = crate::util::i(&w["index"]) as usize;
+    let member = crate::util::i(&w["member"]) as usize;
+    let roster = crate::util::array(&w["roster"])
+        .iter()
+        .map(|v| crate::util::s(v).to_owned())
+        .collect::<Vec<_>>();
+    match phase {
+        0 => {
+            if index >= roster.len() {
+                w["phase"] = json!(1);
+                w["index"] = json!(0);
             } else {
-                "campaign_leave"
-            };
-            attempt(world, kind, &person, id, day)?;
+                reconcile(world, &roster[index], day);
+                w["index"] = json!(index + 1);
+            }
         }
+        1 => {
+            if index >= roster.len() {
+                w["phase"] = json!(2);
+                w["index"] = json!(0);
+                w["member"] = json!(0);
+                w["roster"] = json!(sorted_keys(&world["society"]["militia"]["calls"]));
+            } else {
+                let id = &roster[index];
+                let c = world["society"]["campaigns"]["records"][id].clone();
+                if c["status"] != "open" {
+                    w["index"] = json!(index + 1);
+                    w["member"] = json!(0);
+                } else {
+                    let ids = sorted_keys(&c["members"]);
+                    if member < ids.len() {
+                        let person = &ids[member];
+                        let kind = if person == crate::util::s(&c["leader"]) {
+                            "campaign_close"
+                        } else {
+                            "campaign_leave"
+                        };
+                        attempt(world, kind, person, id, day)?;
+                        w["member"] = json!(member + 1);
+                    } else {
+                        w["index"] = json!(index + 1);
+                        w["member"] = json!(0);
+                    }
+                }
+            }
+        }
+        2 => {
+            if index >= roster.len() {
+                w["phase"] = json!(3);
+                w["index"] = json!(0);
+                w["member"] = json!(0);
+                w["roster"] = json!(sorted_keys(&world["society"]["campaigns"]["records"]));
+            } else {
+                let id = &roster[index];
+                let c = world["society"]["militia"]["calls"][id].clone();
+                if c.get("campaign").is_none() {
+                    attempt(
+                        world,
+                        "campaign_start",
+                        crate::util::s(&c["leader"]),
+                        id,
+                        day,
+                    )?;
+                }
+                w["index"] = json!(index + 1);
+            }
+        }
+        3 => {
+            if index >= roster.len() {
+                w["phase"] = json!(4);
+                w["index"] = json!(0);
+                w["member"] = json!(0);
+                w["roster"] = json!([]);
+            } else {
+                let id = &roster[index];
+                let c = world["society"]["campaigns"]["records"][id].clone();
+                let mut ids = crate::util::object(&world["society"]["people"])
+                    .into_iter()
+                    .flat_map(|m| m.iter())
+                    .filter(|(_, p)| p["alive"] == true && p["location"] == c["site"])
+                    .map(|(k, _)| k.clone())
+                    .collect::<Vec<_>>();
+                ids.sort();
+                if c["status"] != "open" || member >= ids.len() {
+                    w["index"] = json!(index + 1);
+                    w["member"] = json!(0);
+                } else {
+                    attempt(world, "campaign_join", &ids[member], id, day)?;
+                    w["member"] = json!(member + 1);
+                }
+            }
+        }
+        4 => {
+            world["society"]["campaigns"]["last_day"] = json!(day);
+            world["regional_graph"]["day_work"]
+                .as_object_mut()
+                .map(|m| m.remove("campaign_work"));
+            return Ok(true);
+        }
+        _ => return Err("Invalid campaign work phase".into()),
     }
-    for id in sorted_keys(&world["society"]["militia"]["calls"]) {
-        let call = world["society"]["militia"]["calls"][&id].clone();
-        if call.get("campaign").is_none() {
-            attempt(
-                world,
-                "campaign_start",
-                crate::util::s(&call["leader"]),
-                &id,
-                day,
-            )?;
-        }
-    }
-    for id in sorted_keys(&world["society"]["campaigns"]["records"]) {
-        let campaign = world["society"]["campaigns"]["records"][&id].clone();
-        if campaign["status"] != "open" {
-            continue;
-        }
-        let site = crate::util::s(&campaign["site"]);
-        let mut citizens = crate::util::object(&world["society"]["people"])
-            .into_iter()
-            .flat_map(|people| people.iter())
-            .filter(|(_, person)| {
-                person["alive"] == true && crate::util::s(&person["location"]) == site
-            })
-            .map(|(person, _)| person.clone())
-            .collect::<Vec<_>>();
-        citizens.sort();
-        for person in citizens {
-            attempt(world, "campaign_join", &person, &id, day)?;
-        }
-    }
-    world["society"]["campaigns"]["last_day"] = json!(day);
-    Ok(())
+    world["regional_graph"]["day_work"]["campaign_work"] = w;
+    Ok(false)
 }
