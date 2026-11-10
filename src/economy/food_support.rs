@@ -10,6 +10,46 @@ fn s(v: &Value) -> &str {
     crate::util::s(v)
 }
 
+/// Mirror `RegionalScouting.needs_contacts`: contact-enabled settlements
+/// keep a larger food reserve while a reachable settlement lacks a fresh
+/// report. This reserve is part of the food action proposal and therefore
+/// also affects named food-work decisions.
+fn needs_contacts(state: &Value, graph: &Value, home: &str, day: i64) -> bool {
+    let contact_enabled = state["frontier"]["parties"]
+        .as_object()
+        .map_or(false, |parties| {
+            parties.values().any(|p| {
+                p["connections_enabled"] == true
+                    && s(&p["status"]) == "established"
+                    && s(&p["settlement_id"]) == home
+            })
+        });
+    if !contact_enabled
+        || crate::util::array(&graph["groups"]).iter().any(|g| {
+            g["kind"] == "scout" && s(&g["source"]) == home && s(&g["status"]) != "dissolved"
+        })
+    {
+        return false;
+    }
+    crate::util::array(&graph["roads"]).iter().any(|road| {
+        let other = if s(&road["from"]) == home {
+            s(&road["to"])
+        } else if s(&road["to"]) == home {
+            s(&road["from"])
+        } else {
+            return false;
+        };
+        if i(&road["condition"]) <= 0 {
+            return false;
+        }
+        let target = crate::util::find(&graph["sites"], other).unwrap_or(&Value::Null);
+        target["kind"] == "settlement"
+            && crate::economy::knowledge::report_for(state, home, other, day)
+                .as_object()
+                .map_or(true, |report| report.is_empty())
+    })
+}
+
 pub fn enabled(state: &Value) -> bool {
     state.get("food_support").is_some()
 }
@@ -402,6 +442,9 @@ fn advance_settlements_selected(
         if !crate::economy::farming::snapshot(&world["society"], &id).is_empty() {
             harvest["reserve_days"] = json!(180);
         }
+        if needs_contacts(&world["society"], &world["regional_graph"], &id, day) {
+            harvest["reserve_days"] = json!(i(&harvest["reserve_days"]).max(8));
+        }
         self::prepare_food(&mut world["society"], &site, day, &mut harvest);
         crate::residents::food_work(world, &id, day, &mut harvest)?;
         let proposal = propose_settlement_food_day(
@@ -532,7 +575,7 @@ fn advance_settlements_selected(
                 growth = if supported {
                     i(&current["growth_days"]) + 1
                 } else {
-                    i(&current["growth_days"])
+                    0
                 };
             }
             if stress > 0 {
@@ -785,7 +828,7 @@ fn advance_settlement_loss_selected(
                     json!({"action_id":aid,"quantity":1,"source":id,"sink":"death","population_before":current["population"],"population_after":i(&current["population"])-1}),
                     day,
                     &cause,
-                    current["chunk"].clone(),
+                    json!([]),
                 );
                 crate::actions::complete(world, &aid, receipt)?;
             }
@@ -1266,6 +1309,27 @@ pub fn spoil_cargo(group: &mut Value, trip: &mut Value, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn contact_need_raises_food_reserve_only_when_unreported_neighbors_exist() {
+        let society = json!({"frontier":{"parties":{"f":{"connections_enabled":true,"status":"established","settlement_id":"home"}}},"people":{}});
+        let graph = json!({
+            "groups":[],
+            "roads":[{"from":"home","to":"neighbor","condition":100}],
+            "sites":[{"id":"neighbor","kind":"settlement"}]
+        });
+        assert!(needs_contacts(&society, &graph, "home", 12));
+        assert!(!needs_contacts(&society, &graph, "elsewhere", 12));
+        let graph_with_scout = json!({
+            "groups":[{"kind":"scout","source":"home","status":"traveling"}],
+            "roads":[{"from":"home","to":"neighbor","condition":100}],
+            "sites":[{"id":"neighbor","kind":"settlement"}]
+        });
+        assert!(!needs_contacts(&society, &graph_with_scout, "home", 12));
+        let mut society_with_report = society.clone();
+        society_with_report["people"] = json!({"reporter":{"id":"reporter","alive":true,"location":"home","knowledge":{"neighbor":{"site_id":"neighbor","observed_day":10}}}});
+        assert!(!needs_contacts(&society_with_report, &graph, "home", 12));
+    }
 
     #[test]
     fn severe_stress_departure_moves_a_named_cohort_with_finite_food() {

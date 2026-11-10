@@ -328,6 +328,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         }
     }
     let simulation = simulate.elapsed().as_secs_f64();
+    refresh_export_metadata(&mut world);
     let final_checks = Instant::now();
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {
@@ -387,6 +388,7 @@ fn step(opts: &BTreeMap<String, String>) -> Result<()> {
     }
     let day = i(&world["regional_graph"]["simulation_day"]);
     let pending = world["regional_graph"].get("day_work").cloned();
+    refresh_export_metadata(&mut world);
     save(&world, output)?;
     println!(
         "SETTING_STEP_OK {}",
@@ -444,6 +446,7 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
             scheduler::process_day_profiled(&mut world, &mut stage_profile)?;
         }
         let simulate = sim.elapsed().as_secs_f64();
+        refresh_export_metadata(&mut world);
         let validation = Instant::now();
         let errors = scheduler::validate(&world);
         if !errors.is_empty() {
@@ -606,4 +609,11 @@ fn probe(opts: &BTreeMap<String, String>) -> Result<()> {
     save(&result, required(opts, "output")?)?;
     println!("PARITY_PROBE_OK");
     Ok(())
+}
+
+fn refresh_export_metadata(world: &mut Value) {
+    world["simulated_through_day"] = world["regional_graph"]["simulation_day"].clone();
+    if world.get("regional_wildlife").is_some() {
+        world["regional_wildlife_version"] = json!(1);
+    }
 }

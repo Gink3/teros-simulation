@@ -200,7 +200,7 @@ pub fn propose(
         day
     ));
     let place = crate::util::s(&p["place"]).to_owned();
-    let mut polity = polity_at(state, &place);
+    let polity = polity_at(state, &place);
     let root = &state["institutions"];
     match kind {
         "institution_reform" => {
@@ -1008,7 +1008,7 @@ pub fn snapshot(state: &Value, graph: &Value) -> Value {
             {
                 let call = &state["militia"]["calls"][crate::util::s(&unit["call"])];
                 if crate::util::s(&call["polity"]) != id
-                    || !["pending", "enlisted", "return_due"]
+                    || !["enlisted", "return_due", "fallen"]
                         .contains(&crate::util::s(&unit["status"]))
                 {
                     continue;
@@ -1025,14 +1025,20 @@ pub fn snapshot(state: &Value, graph: &Value) -> Value {
                     continue;
                 }
                 counts["assigned"] = json!(crate::util::i(&counts["assigned"]) + 1);
+                let meal = &state["people"][person]["reproductive"]["food"];
                 if unit["status"] == "enlisted"
                     && crate::util::s(&state["people"][person]["location"])
                         == crate::util::s(&unit["site"])
                     && crate::util::i(&unit["tool"]["uses"]) > 0
                     && crate::util::array(&unit["duties"])
                         .last()
-                        .map(|v| crate::util::i(&v["day"]) == day && v["meal"]["score"] == 100)
+                        .map(|v| crate::util::i(&v["day"]) == day)
                         .unwrap_or(false)
+                    && crate::util::i(&meal["day"]) == day
+                    && crate::util::i(&meal["score"]) == 100
+                    && crate::conflict::militia::current(state, graph, call, day)
+                    && crate::conflict::militia::allegiance(state, call, person, day)
+                        == crate::util::s(&call["side"])
                 {
                     let k = format!("ready_{}", crate::util::s(&call["side"]));
                     counts[&k] = json!(crate::util::i(&counts[&k]) + 1);
@@ -1628,7 +1634,7 @@ pub fn validate(world: &Value) -> Vec<String> {
             return vec!["Municipality has no adopted charter".into()];
         }
         let mut previous = charter.clone();
-        let mut amendments = crate::util::array(&p["amendments"]).to_vec();
+        let amendments = crate::util::array(&p["amendments"]).to_vec();
         if p.get("amendments").is_some()
             && (!p["amendments"].is_array() || amendments.len() > LIMIT)
         {

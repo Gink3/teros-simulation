@@ -156,7 +156,7 @@ pub fn build(plan: &Value) -> Value {
                 TAILS.len()
             )]
         );
-        let mut site = json!({"id":id,"kind":"settlement","name":name,"settlement_type":kind,"chunk":[x,y],"position":pos,"biomes":c["biomes"],"elevation":c["elevation"],"controller":"","status":"founded","population":pop,"condition":75,"services":services,"resource_sites":[],"food_reserve":pop*180,"housing_capacity":pop+(2f64.max((pop as f64*0.25).ceil()) as i64),"stress_days":0,"surplus_days":0,"abandoned_days":0,"growth_days":0,"ledger_period":-1,"ledger_opening_reserve":0,"ledger_harvested":0,"ledger_consumed":0,"ledger_spoiled":0,"ledger_transferred":0,"forage_stock":forage.0,"forage_capacity":forage.1,"forage_rate":forage.2,"forage_last_day":0,"forage_ledger_period":-1,"forage_ledger_opening":0,"forage_ledger_regrown":0,"forage_ledger_gathered":0,"food_action_window":[],"ruin_since_day":-1,"last_ruin_decay_day":-1,"ruin_event_id":0,"occupant_group":""});
+        let site = json!({"id":id,"kind":"settlement","name":name,"settlement_type":kind,"chunk":[x,y],"position":pos,"biomes":c["biomes"],"elevation":c["elevation"],"controller":"","status":"founded","population":pop,"condition":75,"services":services,"resource_sites":[],"food_reserve":pop*180,"housing_capacity":pop+(2f64.max((pop as f64*0.25).ceil()) as i64),"stress_days":0,"surplus_days":0,"abandoned_days":0,"growth_days":0,"ledger_period":-1,"ledger_opening_reserve":0,"ledger_harvested":0,"ledger_consumed":0,"ledger_spoiled":0,"ledger_transferred":0,"forage_stock":forage.0,"forage_capacity":forage.1,"forage_rate":forage.2,"forage_last_day":0,"forage_ledger_period":-1,"forage_ledger_opening":0,"forage_ledger_regrown":0,"forage_ledger_gathered":0,"food_action_window":[],"ruin_since_day":-1,"last_ruin_decay_day":-1,"ruin_event_id":0,"occupant_group":""});
         sites.push(site);
         site_chunks.insert(idx);
     }
@@ -186,7 +186,7 @@ pub fn build(plan: &Value) -> Value {
             .push(sites[i]["id"].clone());
     }
     let mut roads = connect_sites(&sites, plan, gx, gy);
-    let resources = resource_sites(plan, gx, gy, seed, &sites, &site_chunks);
+    let resources = resource_sites(plan, gx, gy, seed, &site_chunks);
     for mut r in resources {
         let rc = (
             r["chunk"][0].as_i64().unwrap() as usize,
@@ -306,7 +306,6 @@ fn resource_sites(
     gx: usize,
     gy: usize,
     seed: i64,
-    sites: &[Value],
     taken: &HashSet<usize>,
 ) -> Vec<Value> {
     let chunks = plan["chunks"].as_array().unwrap();

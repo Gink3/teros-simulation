@@ -90,6 +90,15 @@ fn quote_timber(party: &Value) -> i64 {
 fn quote_labor(party: &Value) -> i64 {
     integer(&party["project"]["required_labor"], 8)
 }
+fn merge_effects(target: &mut Value, extra: Value) {
+    if let (Some(target), Some(extra)) = (target.as_object_mut(), extra.as_object()) {
+        target.extend(
+            extra
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
+    }
+}
 pub fn options(
     state: &Value,
     plan: &Value,
@@ -444,7 +453,7 @@ fn advance_owned(
                 action == "forage",
             );
         }
-        super::remember_decision(state, &decision);
+        super::remember_decision(state, &decision, graph);
         let cause = "frontier_needs";
         let action_cause = format!("decision/{action_id}");
         std::mem::swap(&mut history_world["society"], state);
@@ -461,6 +470,7 @@ fn advance_owned(
         );
         std::mem::swap(&mut history_world["regional_graph"], graph);
         std::mem::swap(&mut history_world["society"], state);
+        let mut empty_after_meal = false;
         if survival_on && action != "forage" {
             consume_meal(
                 history_world,
@@ -471,6 +481,7 @@ fn advance_owned(
                 Some(&action_id),
                 &chunk,
             );
+            empty_after_meal = members(state, &id).is_empty();
         }
         let effects = execute(
             state,
@@ -505,6 +516,7 @@ fn advance_owned(
                 Some(&action_id),
                 &chunk,
             );
+            empty_after_meal = members(state, &id).is_empty();
         } else {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
@@ -518,6 +530,23 @@ fn advance_owned(
                 &action_cause,
                 &post_chunk,
             );
+        }
+        // Source finishes the selected action after a starvation death, then
+        // releases a ruin claim and retires the party if the morning roster
+        // became empty.
+        if empty_after_meal {
+            let site_id = strv(&state["frontier"]["parties"][&id]["project"]["site_id"]);
+            if !site_id.is_empty() {
+                if let Some(site) = graph["sites"]
+                    .as_array_mut()
+                    .and_then(|sites| sites.iter_mut().find(|site| strv(&site["id"]) == site_id))
+                {
+                    if strv(&site["frontier_claim"]) == id {
+                        site["frontier_claim"] = json!("");
+                    }
+                }
+            }
+            state["frontier"]["parties"][&id]["status"] = json!("dissolved");
         }
     }
     Ok(())
@@ -678,7 +707,36 @@ fn execute(
     let count = roster.len() as i64;
     let k = key(&party["chunk"]);
     let mut effects = json!({"outcome":action,"labor":0});
-    crate::actions::claim_action(graph, action_id, day).map_err(|e| e.to_string())?;
+    if integer(&graph["simulation_day"], -1) != day - 1 {
+        return Ok(json!({"outcome":"stale_frontier","labor":0}));
+    }
+    if action == "build" && occupied(state, graph, &party["chunk"], id) {
+        return Ok(json!({"outcome":"site_occupied","labor":0}));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for worker in &workers {
+        let person = &state["people"][worker];
+        if !seen.insert(worker)
+            || person.is_null()
+            || person["alive"] != true
+            || strv(&person["location"]) != id
+            || day - integer(&person["born_day"], day) < 16 * 365
+        {
+            return Ok(json!({"outcome":"worker_unavailable","labor":0}));
+        }
+    }
+    let valid_options = options(state, plan, graph, &party, patch, count, &workers, day)?;
+    if workers.is_empty()
+        || capable(state, &workers, action).len() != workers.len()
+        || valid_options.get(action).is_none()
+    {
+        return Ok(json!({"outcome":"preconditions_changed","labor":0}));
+    }
+    if let Err(error) = crate::actions::claim_action(graph, action_id, day) {
+        // Frontier execution returns action-lease failures in its effects row;
+        // the caller still records the decision/effects and continues the day.
+        return Ok(json!({"outcome":error.to_string(),"labor":0}));
+    }
     if action == "rest" {
         state["frontier"]["parties"][id]["fatigue"] =
             json!(integer(&party["fatigue"], 0).saturating_sub(2).max(0));
@@ -696,7 +754,10 @@ fn execute(
     }
     if action == "wait_admission" {
         if !super::reserve_labor_in_state(state, day, action_id, "admission_wait", id, &workers) {
-            return Err("workers_unavailable".into());
+            // The source treats a named labor refusal as this action's receipt,
+            // then completes its lease. It is a valid daily outcome, not a
+            // scheduler error (notably when a worker has another same-day claim).
+            return Ok(json!({"outcome":"workers_unavailable","labor":0}));
         }
         state["frontier"]["parties"][id]["fatigue"] =
             json!(integer(&party["fatigue"], 0).saturating_sub(2).max(0));
@@ -712,7 +773,7 @@ fn execute(
             &workers,
         )
     {
-        return Err("workers_unavailable".into());
+        return Ok(json!({"outcome":"workers_unavailable","labor":0}));
     }
     state["frontier"]["parties"][id]["fatigue"] = json!((integer(&party["fatigue"], 0) + 1).min(6));
     state["frontier"]["parties"][id]["ledger"]["labor"] =
@@ -783,18 +844,21 @@ fn execute(
             effects["outcome"] = json!("camp_established");
         }
         "claim_ruin" => {
-            effects = ruins::claim(state, graph, id, day)?;
+            merge_effects(&mut effects, ruins::claim(state, graph, id, day)?);
         }
         "reassess" => {
             let i = ruins::site_index(graph, &party["chunk"]).ok_or("ruin site missing")?;
-            effects = ruins::reassess(
-                &mut state["frontier"]["parties"][id],
-                &graph["sites"][i],
-                count,
+            merge_effects(
+                &mut effects,
+                ruins::reassess(
+                    &mut state["frontier"]["parties"][id],
+                    &graph["sites"][i],
+                    count,
+                ),
             );
         }
         "abandon" => {
-            effects = ruins::abandon(state, graph, id, day);
+            merge_effects(&mut effects, ruins::abandon(state, graph, id, day));
         }
         "explore" => {
             let ns = neighbors(plan, &party["chunk"]);
@@ -810,6 +874,16 @@ fn execute(
                 };
                 if ["abandoned", "ruined"].contains(&strv(&known["ruin"]["status"])) {
                     score += 50.0;
+                }
+                // Admissions-enabled households give additional value to a
+                // remembered occupied host settlement, except their own
+                // former home (source FrontierSettlement._execute explore).
+                if crate::households::admissions::enabled(state, graph)
+                    && known["ruin"]["id"] != party["settlement_id"]
+                    && integer(&known["ruin"]["population"], 0) > 0
+                    && !["abandoned", "ruined"].contains(&strv(&known["ruin"]["status"]))
+                {
+                    score += 25.0;
                 }
                 if score > best {
                     best = score;
@@ -862,7 +936,7 @@ fn execute(
                     let completed = ruins::complete(state, graph, id, &roster, day, action_id)?;
                     site_id = strv(&completed["site_id"]).to_owned();
                     site_name = completed["site_name"].clone();
-                    effects = completed;
+                    merge_effects(&mut effects, completed);
                 } else {
                     let x = integer(&party["chunk"][0], 0) as usize;
                     let y = integer(&party["chunk"][1], 0) as usize;
@@ -956,4 +1030,126 @@ fn execute(
         _ => return Err(format!("frontier action {action} remains unported")),
     }
     Ok(effects)
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::*;
+
+    #[test]
+    fn a_valid_frontier_labor_refusal_is_a_receipt_not_a_stage_error() {
+        let worker = "person/household/adult";
+        let mut state = json!({
+            "seed": 1,
+            "frontier": {
+                "survival": {"version": 2},
+                "parties": {"household": {
+                    "id":"household", "chunk":[0,0], "food":0, "timber":0,
+                    "fatigue":0, "ledger":{"labor":0,"gathered_food":0},
+                    "project":{}, "tools":{}, "tool_uses":0,"known":{"0,0":{"observed_day":19,"viable":true,"water":true,"ruin":{}}},"travel":{}
+                }}
+            },
+            "people": {worker:{"alive":true,"location":"household","born_day":-10000,"skills":{"foraging":1}}},
+            "labor": {"version":1,"day":19,"claims":{worker:"other-action"},"actions":{}}
+        });
+        let mut graph = json!({"simulation_day":18});
+        let effects = execute(
+            &mut state,
+            &json!({}),
+            &mut graph,
+            "household",
+            "forage",
+            &json!([worker]),
+            &json!({"food":10}),
+            19,
+            "world/frontier/household/day/19",
+        )
+        .expect("source records labor refusal as a valid action outcome");
+        assert_eq!(effects, json!({"outcome":"workers_unavailable","labor":0}));
+        assert_eq!(
+            graph["committed_actions"]["world/frontier/household/day/19"],
+            0
+        );
+        assert_eq!(state["frontier"]["parties"]["household"]["food"], 0);
+    }
+
+    #[test]
+    fn action_capacity_refusal_does_not_abort_frontier_advance() {
+        let worker = "person/household/adult";
+        let mut claims = serde_json::Map::new();
+        for n in 0..crate::actions::MAX_ACTION_RECEIPTS {
+            claims.insert(format!("used/{n}"), json!(0));
+        }
+        let mut state = json!({
+            "frontier": {"survival":{"version":2},"parties":{"household":{
+                "id":"household","chunk":[0,0],"food":0,"timber":0,"fatigue":0,
+                "ledger":{"labor":0,"gathered_food":0},"project":{},"tools":{},"tool_uses":0,"known":{"0,0":{"observed_day":19,"viable":true,"water":true,"ruin":{}}},"travel":{}
+            }}},
+            "people": {worker:{"alive":true,"location":"household","born_day":-10000,"skills":{"foraging":1}}},
+            "labor": {"version":1,"day":19,"claims":{},"actions":{}}
+        });
+        let mut graph = json!({"simulation_day":18,"action_day":19,"committed_actions":claims});
+        let effects = execute(
+            &mut state,
+            &json!({}),
+            &mut graph,
+            "household",
+            "forage",
+            &json!([worker]),
+            &json!({"food":10}),
+            19,
+            "world/frontier/household/day/19",
+        )
+        .expect("source records exhausted receipt capacity as an outcome");
+        assert_eq!(effects, json!({"outcome":"action_capacity","labor":0}));
+        assert_eq!(graph["committed_actions"].as_object().unwrap().len(), 2048);
+        assert_eq!(state["frontier"]["parties"]["household"]["food"], 0);
+    }
+
+    #[test]
+    fn explore_prefers_known_hosts_when_admissions_are_enabled() {
+        let worker = "person/household/adult";
+        let neighbors = ["1,0", "2,1", "1,2", "0,1"];
+        let mut known = serde_json::Map::new();
+        known.insert(
+            "1,1".into(),
+            json!({"observed_day":1,"viable":false,"water":true,"ruin":{}}),
+        );
+        for (index, key) in neighbors.iter().enumerate() {
+            known.insert(
+                (*key).into(),
+                json!({
+                    "score":70,"observed_day":1,"viable":false,"water":true,
+                    "ruin":if index==2 {json!({"id":"settlement/1/2","status":"founded","population":4})} else {json!({})}
+                }),
+            );
+        }
+        let mut state = json!({
+            "seed":1,
+            "admissions":{"version":1},
+            "frontier":{"survival":{"version":2},"parties":{"household":{
+                "id":"household","chunk":[1,1],"food":20,"fatigue":0,"hunger":0,
+                "status":"searching","settlement_id":"old-home","known":known,"visited":{},
+                "travel":{},"avoid_chunk":[],"project":{},"tools":{},"tool_uses":0,
+                "ledger":{"labor":0}
+            }}},
+            "people":{worker:{"alive":true,"location":"household","born_day":-10000}},
+            "labor":{"version":1,"day":1,"claims":{},"actions":{}}
+        });
+        let plan = json!({"chunk_grid":[3,3],"chunks":[{"biomes":[]},{"biomes":[]},{"biomes":[]},{"biomes":[]},{"biomes":[]},{"biomes":[]},{"biomes":[]},{"biomes":[]},{"biomes":[]}],"climate":{"width_km":75}});
+        let mut graph = json!({"simulation_day":0,"sites":[]});
+        let result = execute(
+            &mut state,
+            &plan,
+            &mut graph,
+            "household",
+            "explore",
+            &json!([worker]),
+            &json!({"food":0}),
+            1,
+            "world/frontier/household/day/1",
+        )
+        .unwrap();
+        assert_eq!(result["target"], json!([1, 2]));
+    }
 }

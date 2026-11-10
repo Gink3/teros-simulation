@@ -61,6 +61,7 @@ fn migration_prepare_and_departure_match_godot_full_state() {
         )
         .unwrap_or_default()
     );
+    world = serde_json::from_str(&world.to_string()).unwrap();
     teros_simulation::residents::migration::execute(&mut world, day).unwrap();
     assert!(
         teros_simulation::util::same(

@@ -49,6 +49,12 @@ fn project_kind(maintenance: bool, cancel: bool, assets: &Value, project: &Value
     }
 }
 
+fn survey_due(site: &Value, day: i64) -> bool {
+    i(&site["population"]) > 0
+        && day.rem_euclid(7) == 0
+        && i(&site["food_reserve"]) >= i(&site["population"]) * 2
+}
+
 fn planned_road(plan: &Value, home: &Value, target: &Value) -> Value {
     let start = (i(&home["chunk"][0]), i(&home["chunk"][1]));
     let finish = (i(&target["chunk"][0]), i(&target["chunk"][1]));
@@ -406,7 +412,9 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         } else {
             json!({"version":1,"cursor":0,"observations":{},"projects":[]})
         };
-        if crate::util::array(&book["projects"]).len() >= PROJECT_LIMIT || day.rem_euclid(7) != 0 {
+        // Source only spends a named workday surveying when the settlement
+        // holds at least two days of food per resident.
+        if crate::util::array(&book["projects"]).len() >= PROJECT_LIMIT || !survey_due(&site, day) {
             continue;
         }
         let ring = ring(&world["regional_plan"], &site);
@@ -476,12 +484,24 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 .unwrap()
                 .remove(&key);
         }
+        let mut survey_effects = json!({
+            "workers": world["society"]["decisions"][&aid]["labor"]["workers"],
+            "household_id": hh,
+            "chunk": [x, y],
+        });
+        if !observation.is_null() {
+            survey_effects["observation"] = observation;
+        }
         let receipt = crate::history::record(
             world,
             "connection",
             "connection_survey",
             &home,
-            json!({"action_id":aid,"household_id":hh,"chunk":[x,y],"observation":observation}),
+            json!({
+                "action_id": aid,
+                "effects": survey_effects,
+                "information": {}
+            }),
             day,
             "resident_access_to_other_communities",
             site["chunk"].clone(),
@@ -560,5 +580,12 @@ mod tests {
             project_kind(false, false, &assets, &json!({"cost":3,"escrow":0})),
             "connection_timber"
         );
+    }
+
+    #[test]
+    fn surveys_require_two_days_of_food_per_resident_on_the_weekly_review_day() {
+        assert!(!survey_due(&json!({"population":5,"food_reserve":9}), 14));
+        assert!(survey_due(&json!({"population":5,"food_reserve":10}), 14));
+        assert!(!survey_due(&json!({"population":5,"food_reserve":100}), 15));
     }
 }

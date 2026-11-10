@@ -195,7 +195,12 @@ pub fn propose(
         p["serial"] = c["serial"].clone();
         p["platform"] = c["platform"].clone();
     }
-    p["campaign_context"] = json!({"campaign":p["campaign"],"contest":p["contest"],"side":p["side"],"leader":p["leader"],"platform":p["platform"],"source":p["source"],"source_call":p["source_call"]});
+    p["campaign_context"] = json!({"campaign":p["campaign"],"contest":p["contest"],"side":p["side"],"leader":p["leader"],"platform":p["platform"]});
+    for key in ["source", "source_call"] {
+        if let Some(value) = p.get(key) {
+            p["campaign_context"][key] = value.clone();
+        }
+    }
     p
 }
 

@@ -268,5 +268,8 @@ fn live_dashboard_receives_the_recorded_opening_census_before_advancing() {
     assert!(samples
         .windows(2)
         .all(|pair| pair[0]["day"].as_i64().unwrap() < pair[1]["day"].as_i64().unwrap()));
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(output).unwrap()).unwrap();
+    assert_eq!(saved["simulated_through_day"], 2);
+    assert_eq!(saved["regional_wildlife_version"], 1);
     fs::remove_dir_all(dir).unwrap();
 }

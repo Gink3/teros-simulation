@@ -103,3 +103,28 @@ fn welfare_day_matches_named_godot_state() {
         2
     );
 }
+
+#[test]
+fn welfare_snapshot_supports_large_world_location_census() {
+    let row = serde_json::json!({"known":0,"unknown":0,"low":0,"mean":null});
+    let mut locations = serde_json::Map::new();
+    for index in 0..4096 {
+        locations.insert(format!("site/{index}"), row.clone());
+    }
+    let mut snapshot = serde_json::json!({
+        "known":0,"unknown":0,"low":0,"mean":null,
+        "locations":locations
+    });
+    assert!(
+        teros_simulation::residents::politics::snapshot_errors(&snapshot).is_empty(),
+        "4096 locations should fit the scalable snapshot bound"
+    );
+    snapshot["locations"]
+        .as_object_mut()
+        .unwrap()
+        .insert("site/4096".into(), row);
+    assert!(
+        !teros_simulation::residents::politics::snapshot_errors(&snapshot).is_empty(),
+        "location count above 4096 should be rejected"
+    );
+}

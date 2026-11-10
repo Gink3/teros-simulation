@@ -512,17 +512,18 @@ pub fn complete_returns(world: &mut Value, day: i64) -> Result<(), String> {
             .iter()
             .position(|g| crate::util::s(&g["id"]) == crate::util::s(&mission["home_group"]))
         else {
+            return_home_unavailable(world, &id, &mission, day, si, None)?;
             continue;
         };
         let home = world["regional_graph"]["groups"][hi].clone();
         let scout = world["regional_graph"]["groups"][si].clone();
         let camp = crate::util::s(&mission["home"]).to_owned();
-        let site_occupied = crate::util::array(&world["regional_graph"]["sites"])
+        let home_site = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
-            .any(|site| {
-                crate::util::s(&site["id"]) == camp
-                    && crate::util::s(&site["occupant_group"]) == crate::util::s(&home["id"])
-            });
+            .find(|site| crate::util::s(&site["id"]) == camp);
+        let site_occupied = home_site.map_or(false, |site| {
+            crate::util::s(&site["occupant_group"]) == crate::util::s(&home["id"])
+        });
         if home["kind"] != "bandit"
             || home["status"] != "settled"
             || crate::util::i(&home["population"]) <= 0
@@ -533,6 +534,7 @@ pub fn complete_returns(world: &mut Value, day: i64) -> Result<(), String> {
             || crate::util::i(&scout["population"]) != 1
             || !site_occupied
         {
+            return_home_unavailable(world, &id, &mission, day, si, Some(hi))?;
             continue;
         }
         let person = crate::util::s(&mission["person_id"]).to_owned();
@@ -603,6 +605,116 @@ pub fn complete_returns(world: &mut Value, day: i64) -> Result<(), String> {
             ),
             chunk,
         );
+    }
+    Ok(())
+}
+
+/// Source `_return_home` fallback for a camp that becomes unavailable after
+/// the scout's final travel step but before the mobile-group finish stage.
+fn return_home_unavailable(
+    world: &mut Value,
+    mission_id: &str,
+    mission: &Value,
+    day: i64,
+    scout_index: usize,
+    home_group_index: Option<usize>,
+) -> Result<(), String> {
+    let camp = crate::util::s(&mission["home"]).to_owned();
+    let person = crate::util::s(&mission["person_id"]).to_owned();
+    let Some(home_index) = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .position(|site| crate::util::s(&site["id"]) == camp)
+    else {
+        world["regional_graph"]["groups"][scout_index]["status"] = json!("stranded");
+        world["society"]["groups"][mission_id]["scouting"]["phase"] = json!("failed");
+        world["society"]["groups"][mission_id]["scouting"]["failed_day"] = json!(day);
+        return Ok(());
+    };
+    let home = world["regional_graph"]["sites"][home_index].clone();
+    if mission.get("report").is_some()
+        && mission.get("delivered_day").is_none()
+        && crate::util::i(&home["population"]) > 0
+        && !["abandoned", "ruined"].contains(&crate::util::s(&home["status"]))
+    {
+        if let Some(home_group_index) = home_group_index {
+            let members = crate::residents::members(
+                world,
+                crate::util::s(&world["regional_graph"]["groups"][home_group_index]["id"]),
+            );
+            for recipient in members {
+                crate::economy::knowledge::learn(
+                    &mut world["society"]["people"][&recipient],
+                    &mission["report"],
+                    day,
+                    &person,
+                );
+            }
+        }
+        world["society"]["groups"][mission_id]["scouting"]["delivered_day"] = json!(day);
+    }
+    let unavailable = ["abandoned", "ruined"].contains(&crate::util::s(&home["status"]))
+        || crate::util::i(&home["population"]) >= crate::util::i(&home["housing_capacity"]);
+    if !unavailable {
+        // A status/location/population race can make home_available false even
+        // though the site can still admit the person; follow the normal return.
+        let returned =
+            crate::util::i(&world["regional_graph"]["groups"][scout_index]["provisions"]);
+        world["regional_graph"]["sites"][home_index]["population"] =
+            json!(crate::util::i(&home["population"]) + 1);
+        world["regional_graph"]["sites"][home_index]["food_reserve"] =
+            json!(crate::util::i(&home["food_reserve"]) + returned);
+        world["regional_graph"]["sites"][home_index]["ledger_received"] =
+            json!(crate::util::i(&home["ledger_received"]) + returned);
+        world["society"]["people"][&person]["location"] = json!(camp);
+        if mission.get("report").is_some() {
+            crate::economy::knowledge::learn(
+                &mut world["society"]["people"][&person],
+                &mission["report"],
+                day,
+                &person,
+            );
+        }
+        let scout = &mut world["regional_graph"]["groups"][scout_index];
+        scout["population"] = json!(0);
+        scout["provisions"] = json!(0);
+        scout["provision_batches"] = json!({});
+        scout["status"] = json!("dissolved");
+        world["society"]["groups"][mission_id]["scouting"]["phase"] = json!("complete");
+        return Ok(());
+    }
+
+    world["regional_graph"]["groups"][scout_index]["status"] = json!("stranded");
+    world["society"]["groups"][mission_id]["scouting"]["phase"] = json!("failed");
+    world["society"]["groups"][mission_id]["scouting"]["failed_day"] = json!(day);
+    let scout = world["regional_graph"]["groups"][scout_index].clone();
+    let reserved = crate::util::array(&world["regional_graph"]["groups"])
+        .iter()
+        .any(|other| {
+            crate::util::s(&other["id"]) != crate::util::s(&scout["id"])
+                && !["scout", "migrant", "caravan"].contains(&crate::util::s(&other["kind"]))
+                && crate::util::s(&other["status"]) != "dissolved"
+                && crate::util::s(&other["destination"]) == camp
+        });
+    if crate::util::s(&home["status"]) == "ruined"
+        && crate::util::i(&home["condition"]) >= 20
+        && crate::util::s(&home["occupant_group"]).is_empty()
+        && crate::util::s(&home["frontier_claim"]).is_empty()
+        && !reserved
+    {
+        world["regional_graph"]["groups"][scout_index]["kind"] = json!("displaced");
+        world["regional_graph"]["groups"][scout_index]["status"] = json!("settled");
+        world["regional_graph"]["sites"][home_index]["occupant_group"] =
+            world["regional_graph"]["groups"][scout_index]["id"].clone();
+    } else {
+        let refuge = crate::economy::commerce::plan_mobile_group_route(world, &scout);
+        if refuge["route"].is_array() {
+            world["regional_graph"]["groups"][scout_index]["kind"] = json!("displaced");
+            world["regional_graph"]["groups"][scout_index]["destination"] =
+                refuge["destination"].clone();
+            let mut route = crate::util::array(&scout["route"]).to_vec();
+            route.extend(crate::util::array(&refuge["route"]).iter().skip(1).cloned());
+            world["regional_graph"]["groups"][scout_index]["route"] = json!(route);
+        }
     }
     Ok(())
 }

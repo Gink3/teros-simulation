@@ -165,6 +165,12 @@ pub fn propose(
             return json!({});
         }
         p["call"] = call["id"].clone();
+        p["contest"] = call["contest"].clone();
+        p["side"] = call["side"].clone();
+        p["polity"] = call["polity"].clone();
+        if call.get("campaign").is_some() {
+            p["campaign"] = call["campaign"].clone();
+        }
         p["household"] = json!(household);
         p["expected_owned"] = owned;
         p["service_terms"] = json!({"call":call["id"],"household":household,"expires":(day+crate::conflict::militia::LEASE_DAYS).min(crate::util::i(&call["expires"])),"max_service_days":crate::conflict::militia::LEASE_DAYS,"joint_equipment_receipt":true,"return_owned_equipment":true});
@@ -308,7 +314,7 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
     let action = crate::util::s(&p["action_id"]).to_owned();
     let decision = world["society"]["decisions"][&action].clone();
     let signature = json!({"person_id":person,"person_name":world["society"]["people"][person]["name"],"day":day,"choice":"accepted","decision_id":action,"decision":decision});
-    let mut data = json!({"signature":signature,"effects":{}});
+    let mut data = json!({"action_id":action,"signature":signature,"effects":{}});
     let mut society = world["society"].clone();
     let opening_axes = crate::conflict::militia::total_axes(&society);
     let mut root = society["militia"].clone();

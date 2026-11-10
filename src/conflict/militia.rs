@@ -1362,7 +1362,8 @@ pub fn process_job(world: &mut Value, day: i64) -> Result<bool, String> {
                     let candidates = if call.get("campaign").is_some() {
                         crate::conflict::campaigns::members(
                             &world["society"],
-                            &world["society"]["campaigns"][crate::util::s(&call["campaign"])],
+                            &world["society"]["campaigns"]["records"]
+                                [crate::util::s(&call["campaign"])],
                             day,
                             true,
                         )

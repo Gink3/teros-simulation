@@ -206,6 +206,37 @@ fn scout_group_retirement_requires_latest_census_and_keeps_64_slots() {
 }
 
 #[test]
+fn camp_scout_late_return_claims_an_available_ruined_home() {
+    let scout_id = "scout/camp/bandit/camp/7";
+    let mut world = json!({
+        "regional_graph":{
+            "world":"fixture/seed/42","simulation_day":11,
+            "sites":[{"id":"ruin/camp","kind":"settlement","status":"ruined","condition":35,"population":0,"housing_capacity":8,"occupant_group":"","frontier_claim":"","food_reserve":0,"ledger_received":0,"chunk":[2,3]}],
+            "groups":[
+                {"id":"bandit/camp","kind":"bandit","status":"settled","location":"ruin/camp","population":2,"provisions":4,"provision_batches":{"camp/food":4}},
+                {"id":scout_id,"kind":"scout","status":"traveling","location":"ruin/camp","destination":"ruin/camp","route":["ruin/camp","settlement/old","ruin/camp"],"route_index":2,"population":1,"provisions":6,"provision_batches":{"old/food":6}}
+            ]
+        },
+        "society":{
+            "people":{"scout":{"id":"scout","name":"Cai","location":scout_id,"alive":true}},
+            "groups":{(scout_id):{"scouting":{"purpose":"camp_recon","home":"ruin/camp","home_group":"bandit/camp","target":"settlement/old","person_id":"scout","phase":"returning","dispatched_day":7,"camp_return_day":11,"home_wait_until":35,"packing":{},"report":{"site_id":"settlement/old","observed_day":8,"observer_id":"scout"}}}}
+        },
+        "setting_history":teros_simulation::history::empty("fixture/seed/42")
+    });
+    conflict::bandit_scouting::complete_returns(&mut world, 11).unwrap();
+    assert_eq!(world["regional_graph"]["groups"][1]["kind"], "displaced");
+    assert_eq!(world["regional_graph"]["groups"][1]["status"], "settled");
+    assert_eq!(
+        world["regional_graph"]["sites"][0]["occupant_group"],
+        scout_id
+    );
+    assert_eq!(
+        world["society"]["groups"][scout_id]["scouting"]["phase"],
+        "failed"
+    );
+}
+
+#[test]
 fn camp_scout_return_waits_for_home_group_then_returns_food_and_report() {
     let world_id = "fixture/seed/42";
     let mut world = json!({

@@ -126,8 +126,9 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     if stage == "finish" && world.get("regional_wildlife").is_some() {
         let last = crate::util::i(&world["regional_wildlife"]["last_day"]);
         if last < day {
-            let plan = world["regional_plan"].clone();
-            wildlife::advance(&mut world["regional_wildlife"], &plan, day)
+            let mut model = world["regional_wildlife"].take();
+            wildlife::advance(&mut model, &world["regional_plan"], day);
+            world["regional_wildlife"] = model;
         }
     }
     Ok(())

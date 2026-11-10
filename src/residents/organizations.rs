@@ -911,12 +911,14 @@ pub fn process_job(world: &mut Value, _step: &str, day: i64) -> Result<bool, Str
             } else {
                 let site = strv(&sites[index]).to_owned();
                 if work["scope"].as_object().map_or(true, |s| s.is_empty()) {
-                    let has_movement = world["society"]["organizations"]["movements"]
-                        .as_object()
-                        .is_some_and(|m| {
-                            m.values()
-                                .any(|x| x["status"] != "dissolved" && x["home"] == site)
-                        });
+                    let has_movement =
+                        world["regional_graph"]["groups"]
+                            .as_array()
+                            .is_some_and(|groups| {
+                                groups.iter().any(|group| {
+                                    group["status"] != "dissolved" && group["location"] == site
+                                })
+                            });
                     if crate::geography::roll(
                         integer(&world["society"]["seed"], 0),
                         &site,
@@ -978,13 +980,14 @@ pub fn process_job(world: &mut Value, _step: &str, day: i64) -> Result<bool, Str
                                         mid,
                                         day,
                                     );
-                                    if !p.as_object().map_or(true, |m| m.is_empty())
-                                        && commit(world, &p)?["committed"] == true
-                                    {
+                                    if !p.as_object().map_or(true, |m| m.is_empty()) {
+                                        let _ = commit(world, &p)?;
                                         work["scope"]["person"] = json!(person_index + 1);
                                         work["scope"]["owned"] = json!([]);
                                         work["scope"]["step"] = json!(0);
                                         work["scope"]["candidate"] = json!(0);
+                                    } else {
+                                        work["scope"]["candidate"] = json!(candidate + 1);
                                     }
                                 } else {
                                     work["scope"]["candidate"] = json!(candidate + 1)
@@ -1294,7 +1297,7 @@ fn advance_legacy(world: &mut Value, day: i64) -> Result<(), String> {
                 fit(
                     &world["society"],
                     &who,
-                    &world["society"]["organizations"][mid]["program"],
+                    &world["society"]["organizations"]["movements"][mid]["program"],
                 ) >= 65
             });
             if !represented {

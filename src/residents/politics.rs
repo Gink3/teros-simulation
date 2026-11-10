@@ -324,7 +324,7 @@ pub fn snapshot_errors(value: &Value) -> Vec<String> {
     if !value.is_object()
         || value.as_object().map_or(0, |o| o.len()) != 5
         || !value["locations"].is_object()
-        || value["locations"].as_object().map_or(1025, |o| o.len()) > 1024
+        || value["locations"].as_object().map_or(4097, |o| o.len()) > 4096
     {
         return vec!["Invalid welfare snapshot".into()];
     }

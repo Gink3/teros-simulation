@@ -647,7 +647,7 @@ mod tests {
 
     #[test]
     fn named_farmer_prepares_owned_field_with_a_decision_receipt() {
-        let mut person = json!({"id":"p","name":"Ada","alive":true,"location":"s","born_day":-20*365,"household_id":"h","weights":{"work":100,"wait":0},"skills":{}});
+        let mut person = json!({"id":"p","name":"Ada","alive":true,"location":"s","born_day":-20*365,"household_id":"h","weights":{"work":100,"wait":0,"construction":100},"skills":{}});
         initial_kit(&mut person);
         let plan = json!({"chunk_grid":[1,1],"cells":[{"moisture":0.5,"temperature_c":15,"latitude":30},{"moisture":0.5,"temperature_c":15,"latitude":30},{"moisture":0.5,"temperature_c":15,"latitude":30},{"moisture":0.5,"temperature_c":15,"latitude":30}]});
         let mut world = json!({"regional_plan":plan,"regional_graph":{"world":"w","seed":3,"simulation_day":0,"sites":[{"id":"s","kind":"settlement","status":"stable","population":1,"food_reserve":0,"owner_household":"h","chunk":[0,0],"elevation":0.5,"biomes":["woodland"]}],"groups":[]},"society":{"people":{"p":person},"sites":{"s":{"farming":{"version":1,"plots":[]}}},"frontier":{"parties":{"h":{"status":"established","settlement_id":"s"}}},"labor":{"day":0,"claims":{}},"decisions":{},"decision_order":[]}});

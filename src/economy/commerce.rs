@@ -358,7 +358,7 @@ pub fn run_order_stage(world: &mut Value, day: i64) -> Result<(), String> {
                 &site_id,
                 json!({"order_id":id,"issuer_id":o["issuer_id"],"issuer_name":o["issuer_name"],"mandate_action":o["action_id"]}),
                 day,
-                "decision/expired",
+                &format!("decision/{}", s(&o["action_id"])),
                 chunk,
             );
             continue;
@@ -542,7 +542,7 @@ pub fn propose_departure(
         STEP_DAYS
     };
     let report =
-        crate::economy::knowledge::report_for(state, s(&actor["location"]), target_id, day);
+        crate::economy::knowledge::for_members(state, &[person_id.to_owned()], target_id, day);
     let notice = &report["market"];
     if (crate::economy::routes::enabled(state, graph) && route_plan.get("route").is_none())
         || (!crate::economy::routes::enabled(state, graph) && !connected)
@@ -3128,6 +3128,21 @@ mod tests {
         assert_eq!(
             propose_departure(&stale, &graph, "m", "target", 2, &json!({"events":[]})),
             json!({})
+        );
+    }
+
+    #[test]
+    fn merchant_departure_uses_that_merchants_own_named_knowledge() {
+        let mut state = json!({"people":{"m":{"id":"m","name":"Mira","alive":true,"born_day":-30*365,"location":"home","household_id":"h","weights":{"work":100},"merchant_purse":{"opening":100,"coins":100,"spent":0,"received":0}},"helper":{"id":"helper","alive":true,"born_day":-25*365,"location":"home","household_id":"h","weights":{"work":100},"knowledge":{"target":{"site_id":"target","observed_day":1,"market":{"id":"order/1","buyer":"buyer","remaining":16,"bid":3,"expires":30}}}},"buyer":{"id":"buyer","alive":true,"born_day":-25*365,"location":"target","household_id":"b"}},"commerce":{"version":1,"wallets":{"h":{"location":"home","coins":100},"b":{"location":"target","coins":100}},"orders":{}},"frontier":{"parties":{"h":{"status":"established","settlement_id":"home"},"b":{"status":"established","settlement_id":"target"}}}});
+        let graph = json!({"world":"w","simulation_day":1,"sites":[{"id":"home","kind":"settlement","status":"stable","population":5,"food_reserve":1000,"controller":"","chunk":[0,0]},{"id":"target","kind":"settlement","status":"stable","population":4,"food_reserve":5,"controller":"","chunk":[1,0]}],"roads":[{"id":"r","from":"home","to":"target","condition":100}],"groups":[]});
+        assert_eq!(
+            propose_departure(&state, &graph, "m", "target", 2, &json!({"events":[]})),
+            json!({})
+        );
+        state["people"]["m"]["knowledge"] = state["people"]["helper"]["knowledge"].clone();
+        assert_eq!(
+            propose_departure(&state, &graph, "m", "target", 2, &json!({"events":[]}))["kind"],
+            "commerce_departure"
         );
     }
 

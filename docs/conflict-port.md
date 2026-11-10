@@ -35,22 +35,26 @@ Source modules assigned: `resident_militia.gd`, `resident_militia_day.gd`,
 - Raid observations are delivered to named participants and retained with the
   active bandit plan. Arrival/starvation receipt binding closes the plan.
 
-## Still incomplete
+## Remaining gaps
 
-The Rust conflict module is still partial. Campaign action receipts and militia
-command, volunteer, household lending and duty proofs are checked, while the
-complete source ledgers for militia property, clashes, combat evidence and
-cross-domain workday/casualty history still need more coverage. Scout travel,
-observation, failure/refuge handling, and
-return when a home camp is unavailable depend on the regional scouting and
-mobile-group pipeline and are not yet ported here. Bandit food preparation uses
-finite transfers but does not reproduce every shared-work reservation proof;
-scout dispatch can now retire only history-confirmed empty dissolved groups
-while retaining the source's 64-group headroom.
+The assigned standalone conflict actions and daily jobs are executable in Rust,
+including scout route arrival, report delivery, and the late home-unavailable
+fallback. The fallback uses the economy mobile-group route planner for refuge
+selection. Source fixtures now cover a resolved clash import and a scout whose
+camp becomes ruined after route arrival but before group admission.
 
-The current tests cover model initialization, selected proposals, seeded clash
-outcomes, a resolved source clash import, camp scouting and return behavior, and
-JSON round trips for every campaign, clash and militia work cursor. They do not
-yet establish full campaign, militia and clash action-stage parity or all saved
-mid-job outcomes. Do not treat this subsystem as accepted until those source
-action and persistence fixtures cover the remaining behavior.
+Remaining work is parity breadth and import validation: full ledgers and
+cross-domain evidence for militia property, clashes, combat casualties and
+workday history; more action and saved mid-job fixtures; and source proofs for
+bandit shared-work reservations. These are validation gaps, not omitted
+execution paths. Scout dispatch retains the source's rule of retiring only
+history-confirmed empty dissolved groups while preserving 64-group headroom.
+
+The tests cover model initialization, selected proposals, seeded clash
+outcomes, a resolved source clash import, camp scouting including late-home
+failure, and JSON round trips for campaign, clash and militia work cursors.
+The full source-backed campaign day90→120 continuation compares world state and
+history, including militia duty, campaign actions and report delivery. These
+fixtures still do not establish exhaustive campaign, militia or clash
+action-stage parity or every saved mid-job outcome; keep acceptance open until
+those cases are expanded.

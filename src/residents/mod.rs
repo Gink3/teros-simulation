@@ -691,8 +691,9 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
 }
 
 /// Choose and persist an actor decision for a work proposal.
-/// This API is shared with economy proposals; specialized political rules remain explicit TODOs.
+/// Shared named-choice, context, knowledge, and labor preparation for resident and economy proposals.
 pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, String> {
+    let decision_limit = crate::actions::receipt_limit(&world["regional_graph"]);
     let state = society(world).ok_or("society is not initialized")?;
     let id = strv(&proposal["action_id"]);
     let kind = strv(&proposal["kind"]);
@@ -703,15 +704,25 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     if let Some(d) = state.get("decisions").and_then(|v| v.get(id)) {
         return Ok(d.clone());
     }
-    let location = ["group", "labor_owner", "source", "site"]
-        .iter()
-        .map(|k| strv(&proposal[k]))
-        .find(|v| !v.is_empty())
-        .unwrap_or("");
+    let location = if ["displacement_departure", "scout_departure"].contains(&kind) {
+        strv(&proposal["source"])
+    } else {
+        ["group", "labor_owner", "source", "site"]
+            .iter()
+            .find_map(|field| proposal.get(*field).and_then(Value::as_str))
+            .unwrap_or("")
+    };
     let roster = members(world, location);
     let adults: Vec<String> = roster
         .iter()
-        .filter(|p| day - integer(&state["people"][*p]["born_day"], day) >= 16 * 365)
+        .filter(|p| {
+            day - integer(&state["people"][*p]["born_day"], day) >= 16 * 365
+                && !(kind == "settlement_food_day"
+                    && integer(&state["frontier"]["labor_claims"]["day"], -1) == day
+                    && state["frontier"]["labor_claims"]["people"]
+                        .get(*p)
+                        .is_some())
+        })
         .cloned()
         .collect();
     let adult_count = adults.len();
@@ -839,11 +850,16 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         if kind != "settlement_food_day" && workers.len() < required {
             workers.clear();
         }
-        if kind != "settlement_food_day" {
-            eligible = workers.clone();
-        }
     }
-    let mut actor = if eligible.is_empty() {
+    // The source truncates the actor pool to chosen workers for every work
+    // kind except settlement_food_day, whose speaker is chosen from all
+    // available adults. Keep the pre-truncation pool only for that exception.
+    let speaker_pool = if work && kind != "settlement_food_day" {
+        &workers
+    } else {
+        &available_adults
+    };
+    let actor = if speaker_pool.is_empty() {
         None
     } else if [
         "coordinator_nominate",
@@ -851,15 +867,21 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         "coordinator_accept",
     ]
     .contains(&kind)
-        && eligible.iter().any(|id| id == strv(&proposal["person_id"]))
+        && speaker_pool
+            .iter()
+            .any(|id| id == strv(&proposal["person_id"]))
     {
         Some(strv(&proposal["person_id"]).to_owned())
     } else if kind.starts_with("militia_") {
         Some(strv(&proposal["person_id"]).to_owned())
     } else {
         Some(
-            eligible
-                [crate::geography::roll(integer(&state["seed"], 0), id, "speaker", eligible.len())]
+            speaker_pool[crate::geography::roll(
+                integer(&state["seed"], 0),
+                id,
+                "speaker",
+                speaker_pool.len(),
+            )]
             .clone(),
         )
     };
@@ -872,14 +894,17 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
         }
     }
     let cat = category(kind);
+    let fallback = if ["scout", "trade"].contains(&cat) {
+        integer(
+            &state["people"][actor.as_deref().unwrap_or("")]["weights"]["work"],
+            0,
+        )
+    } else {
+        0
+    };
     let mut act = actor
         .as_ref()
-        .map(|a| {
-            integer(
-                &state["people"][a]["weights"][cat],
-                integer(&state["people"][a]["weights"]["work"], 0),
-            )
-        })
+        .map(|a| integer(&state["people"][a]["weights"][cat], fallback))
         .unwrap_or(0)
         .max(0);
     let mut welfare = json!({"base":act,"modifier":0,"effective":act});
@@ -983,7 +1008,19 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     } else {
         roster.clone()
     };
-    let mut decision = json!({"id":id,"day":day,"action":kind,"accepted":accepted,"actor_id":actor.clone().unwrap_or_default(),"actor_name":actor_name,"group_id":location,"group_name":group_name,"member_ids":member_ids,"options":{(cat):act,"wait":wait_weight},"chosen":if accepted {kind} else {"wait"},"reason":if actor.is_some() {"weighted feasible action versus wait"} else {"no available adult can act"},"welfare_choice":welfare});
+    let mut options = json!({});
+    if actor.is_some() {
+        options = json!({(cat):act,"wait":wait_weight});
+    } else {
+        member_ids.clear();
+    }
+    let mut decision = json!({"id":id,"day":day,"action":kind,"accepted":accepted,"actor_id":actor.clone().unwrap_or_default(),"actor_name":actor_name,"group_id":location,"group_name":group_name,"member_ids":member_ids,"options":options,"chosen":if accepted {kind} else {"wait"},"reason":if actor.is_some() {"weighted feasible action versus wait"} else {"no available adult can act"}});
+    if actor
+        .as_ref()
+        .is_some_and(|id| state["people"][id]["politics"].is_object())
+    {
+        decision["welfare_choice"] = welfare;
+    }
     if accepted && kind == "displacement_departure" {
         let mut selected = vec![actor.clone().unwrap_or_default()];
         let population = integer(&proposal["group"]["population"], 0).max(0) as usize;
@@ -1118,6 +1155,22 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
             decision["civic_context"]["sponsor_id"] = proposal["sponsor"]["id"].clone();
         }
     }
+    if [
+        "campaign_start",
+        "campaign_join",
+        "campaign_leave",
+        "campaign_close",
+    ]
+    .contains(&kind)
+    {
+        decision["campaign_context"] = json!({"campaign":proposal.get("campaign").cloned().unwrap_or(json!("")),"contest":proposal.get("contest").cloned().unwrap_or(json!("")),"side":proposal.get("side").cloned().unwrap_or(json!("")),"leader":proposal.get("leader").cloned().unwrap_or(json!("")),"platform":proposal.get("platform").cloned().unwrap_or(json!({}))});
+        if proposal.get("source").is_some() {
+            decision["campaign_context"]["source"] = proposal["source"].clone();
+            if proposal.get("source_call").is_some() {
+                decision["campaign_context"]["source_call"] = proposal["source_call"].clone();
+            }
+        }
+    }
     if ["office_seize", "seizure_back", "seizure_resist"].contains(&kind) {
         decision["seizure_context"] = crate::households::seizure::context(proposal);
     }
@@ -1249,7 +1302,7 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
             state["labor"]["claims"][worker] = json!(id);
         }
     }
-    while state["decision_order"].as_array().unwrap().len() > 2048 {
+    while state["decision_order"].as_array().unwrap().len() > decision_limit {
         let dropped = state["decision_order"].as_array_mut().unwrap().remove(0);
         if let Some(k) = dropped.as_str() {
             state["decisions"].as_object_mut().unwrap().remove(k);
@@ -1259,7 +1312,8 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
 }
 
 /// Persist a source-created decision in the bounded named-decision roster.
-pub fn remember_decision(state: &mut Value, decision: &Value) {
+pub fn remember_decision(state: &mut Value, decision: &Value, graph: &Value) {
+    let decision_limit = crate::actions::receipt_limit(graph);
     let id = strv(&decision["id"]).to_owned();
     if id.is_empty() {
         return;
@@ -1275,11 +1329,29 @@ pub fn remember_decision(state: &mut Value, decision: &Value) {
         .as_array_mut()
         .unwrap()
         .push(json!(id));
-    while state["decision_order"].as_array().unwrap().len() > 2048 {
+    while state["decision_order"].as_array().unwrap().len() > decision_limit {
         let dropped = state["decision_order"].as_array_mut().unwrap().remove(0);
         if let Some(key) = dropped.as_str() {
             state["decisions"].as_object_mut().unwrap().remove(key);
         }
+    }
+}
+
+#[cfg(test)]
+mod decision_budget_tests {
+    use super::*;
+
+    #[test]
+    fn resident_scaled_decision_budget_preserves_more_than_legacy_limit() {
+        let graph = json!({"action_budget":{"version":1,"per_resident":8,"limit":4096}});
+        let mut state = json!({"decisions":{},"decision_order":[]});
+        for index in 0..2500 {
+            let id = format!("daily/{index}");
+            remember_decision(&mut state, &json!({"id":id}), &graph);
+        }
+        assert_eq!(state["decision_order"].as_array().unwrap().len(), 2500);
+        assert!(state["decisions"].get("daily/0").is_some());
+        assert!(state["decisions"].get("daily/2499").is_some());
     }
 }
 
