@@ -19,8 +19,8 @@ workers, previous receipt, population and reserve in explicit expected inputs.
 This is an intentional compatibility correction, not an exact proposal fixture
 match. It preserves the intended one-person gathering/two-person repair rules.
 
-Negotiated handovers and coercive succession are being integrated with the
-municipal and conflict systems. Their source-backed action fixtures must pass
-before daily execution is accepted. Existing GDScript in-flight job cursors are
-not yet accepted by the standalone CLI; completed-day exports are the migration
-boundary until cursor conversion is verified.
+Negotiated handovers and coercive succession are integrated with municipal and
+conflict systems. Source-backed action fixtures compare the complete changed
+state and history for both. The durable scheduler preserves admission, toolwork,
+handover and seizure cursors; current source checkpoint fixtures resume to the
+same completed day. Unknown and inconsistent cursor states are rejected.
