@@ -273,3 +273,118 @@ fn live_dashboard_receives_the_recorded_opening_census_before_advancing() {
     assert_eq!(saved["regional_wildlife_version"], 1);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn learned_values_cli_is_explicit_persistent_and_cannot_upgrade_partial_days() {
+    let dir = directory();
+    let opening = dir.join("opening.json");
+    let advanced = dir.join("advanced.json");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let generated = run(&[
+        "generate",
+        "--seed=42",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--biome=forest",
+        "--settler-parties=1",
+        "--output",
+        opening.to_str().unwrap(),
+    ]);
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let bytes = fs::read(&opening).unwrap();
+    let old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(old["society"]["politics"].get("learning").is_none());
+    let out = run(&[
+        "advance",
+        "--input",
+        opening.to_str().unwrap(),
+        "--output",
+        advanced.to_str().unwrap(),
+        "--days=2",
+        "--enable-learned-values",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(fs::read(&opening).unwrap(), bytes);
+    let upgraded: serde_json::Value =
+        serde_json::from_slice(&fs::read(&advanced).unwrap()).unwrap();
+    assert_eq!(upgraded["society"]["politics"]["learning"]["version"], 2);
+    assert!(run(&["validate", "--input", advanced.to_str().unwrap()])
+        .status
+        .success());
+    let partial = dir.join("partial.json");
+    let rejected = dir.join("rejected.json");
+    assert!(run(&[
+        "step",
+        "--input",
+        opening.to_str().unwrap(),
+        "--output",
+        partial.to_str().unwrap(),
+        "--jobs=1"
+    ])
+    .status
+    .success());
+    let out = run(&[
+        "advance",
+        "--input",
+        partial.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--enable-learned-values",
+    ]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("completed-day boundary"));
+    assert!(!rejected.exists());
+    let out = run(&[
+        "advance",
+        "--input",
+        opening.to_str().unwrap(),
+        "--output",
+        rejected.to_str().unwrap(),
+        "--days=1",
+        "--enable-learned-values=false",
+    ]);
+    assert!(!out.status.success());
+    assert!(!rejected.exists());
+    let learned = dir.join("learned.json");
+    assert!(run(&[
+        "generate",
+        "--seed=42",
+        "--scope=region",
+        "--width=8",
+        "--height=8",
+        "--biome=forest",
+        "--settler-parties=1",
+        "--values-model=learned_v2",
+        "--output",
+        learned.to_str().unwrap()
+    ])
+    .status
+    .success());
+    assert!(run(&["validate", "--input", learned.to_str().unwrap()])
+        .status
+        .success());
+    let out = run(&[
+        "generate",
+        "--values-model=unknown",
+        "--output",
+        rejected.to_str().unwrap(),
+    ]);
+    assert!(!out.status.success());
+    assert!(!rejected.exists());
+    fs::remove_dir_all(dir).unwrap();
+}

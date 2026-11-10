@@ -11,6 +11,7 @@ pub mod leadership;
 pub mod migration;
 pub mod organizations;
 pub mod politics;
+pub mod learned_values;
 pub mod reproduction;
 pub mod ruins;
 pub mod survival;
@@ -1299,6 +1300,10 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
 /// Persist a source-created decision in the bounded named-decision roster.
 pub fn remember_decision(state: &mut Value, decision: &Value, graph: &Value) {
     let decision_limit = crate::actions::receipt_limit(graph);
+    remember_decision_with_limit(state, decision, decision_limit);
+}
+
+pub(crate) fn remember_decision_with_limit(state: &mut Value, decision: &Value, decision_limit: usize) {
     let id = strv(&decision["id"]).to_owned();
     if id.is_empty() {
         return;
@@ -1862,6 +1867,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         state,
         integer(&world["regional_graph"]["simulation_day"], 0),
     ));
+    errors.extend(learned_values::world_errors(world));
     if let Some(sites) = world["regional_graph"]["sites"].as_array() {
         for row in sites {
             let id = strv(&row["id"]);

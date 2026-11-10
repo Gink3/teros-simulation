@@ -198,11 +198,12 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "arrival-layout",
             "food-support",
             "action-budget",
+            "values-model",
         ],
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "output" || k == "action-budget" {
+        if k == "output" || k == "action-budget" || k == "values-model" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
@@ -210,6 +211,10 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     let budget = opts.get("action-budget").map_or("resident", String::as_str);
     if !["resident", "legacy"].contains(&budget) {
         return Err("Choose action-budget=resident|legacy".into());
+    }
+    let values_model = opts.get("values-model").map_or("legacy_v1", String::as_str);
+    if !["legacy_v1", "learned_v2"].contains(&values_model) {
+        return Err("Choose values-model=legacy_v1|learned_v2".into());
     }
     let mut world = geography::generate(&Value::Object(settings))?;
     let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
@@ -231,6 +236,10 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         teros_simulation::actions::enable_resident_budget(&mut world);
         world["generation_settings"]["action_budget"] = json!("resident");
     }
+    if values_model == "learned_v2" {
+        teros_simulation::residents::learned_values::enable(&mut world)?;
+        world["generation_settings"]["values_model"] = json!(values_model);
+    }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {
@@ -251,6 +260,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "profile-output",
             "enable-food-support",
             "enable-scalable-actions",
+            "enable-learned-values",
         ],
     )?;
     let input = required(opts, "input")?;
@@ -299,6 +309,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         teros_simulation::actions::enable_resident_budget(&mut world);
     }
     scheduler::initialize(&mut world)?;
+    if let Some(value) = opts.get("enable-learned-values") {
+        if value != "true" { return Err("Use --enable-learned-values without a value, or =true".into()); }
+        teros_simulation::residents::learned_values::enable(&mut world)?;
+    }
     let setup = started.elapsed().as_secs_f64();
     let simulate = Instant::now();
     let live = opts.contains_key("live");

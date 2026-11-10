@@ -198,6 +198,10 @@ pub fn snapshot(state: &Value) -> Value {
     Value::Object(out)
 }
 pub fn fit(state: &Value, person: &str, program: &Value) -> i64 {
+    if super::learned_values::enabled(state) {
+        let values = super::politics::preferences(state, person);
+        return 100 - AXES.iter().map(|a| (integer(&values[*a],0)-integer(&program[*a],0)).abs()).sum::<i64>() / AXES.len() as i64;
+    }
     let p = &state["people"][person]["politics"];
     let base = &state["politics"]["profiles"][strv(&p["profile"])]["preferences"];
     let mut d = 0;

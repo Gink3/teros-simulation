@@ -59,6 +59,12 @@ target/release/teros-simulation benchmark --input=build/world.json \
 Measured acceptance, compatibility limits and repeatable comparison commands are in
 [the adoption report](docs/Acceptance.md).
 
+An opt-in [resident-chosen political learning model](docs/PoliticalLearning.md)
+adds fixed-point values and evidence-backed reconsideration without a lifetime
+profile tether. Enable new worlds with `generate --values-model=learned_v2`, or
+upgrade a completed-day copy with `advance --enable-learned-values`. Legacy behavior
+remains the default; culture, fantasy peoples and magic remain future work.
+
 ## Ownership and verification
 
 Geography covers climate, hydrology, names and wildlife. Residents cover household

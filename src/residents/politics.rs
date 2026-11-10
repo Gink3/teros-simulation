@@ -1,7 +1,7 @@
 //! Personally observed welfare, bounded preference drift, and decision modifiers.
 use super::{integer, strv};
 use serde_json::{json, Value};
-const AXES: [&str; 6] = [
+pub(crate) const AXES: [&str; 6] = [
     "authority",
     "participation",
     "heredity",
@@ -60,8 +60,20 @@ pub fn new_person(state: &mut Value, id: &str, day: i64) {
         assessments.insert(k.into(), Value::Null);
     }
     state["people"][id]["politics"] = json!({"profile":profile,"overrides":{},"experience":{},"observations":{},"grievances":{},"components":{"food":null,"shelter":null},"need_weights":needs,"satisfaction":null,"assessments":assessments,"since_day":day,"last_day":day,"last_belief_day":day});
+    super::learned_values::new_person(state, id, day);
 }
 pub fn preferences(state: &Value, id: &str) -> Value {
+    let mut out = legacy_preferences(state, id);
+    if super::learned_values::enabled(state) {
+        for axis in AXES {
+            if let Some(position) = super::learned_values::position(state, id, axis) {
+                out[axis] = json!((position + 50) / 100);
+            }
+        }
+    }
+    out
+}
+pub(crate) fn legacy_preferences(state: &Value, id: &str) -> Value {
     let p = &state["people"][id]["politics"];
     let base = &state["politics"]["profiles"][strv(&p["profile"])]["preferences"];
     let mut out = json!({});
@@ -230,6 +242,10 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             Value::Null
         };
         world["society"]["people"][&id]["politics"]["last_day"] = json!(day);
+        if super::learned_values::enabled(&world["society"]) {
+            super::learned_values::review(world, &id, day)?;
+            continue;
+        }
         if day - integer(&political["last_belief_day"], day) < 7 {
             continue;
         }
@@ -570,5 +586,5 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
             }
         }
     }
-    vec![]
+    super::learned_values::errors(state, day)
 }
