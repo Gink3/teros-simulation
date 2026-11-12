@@ -1072,3 +1072,102 @@ See `food-roster-1000-year-result.json` for all four hash comparisons. Its succe
 completion released the queued same-input 10,000-resident quarter run, now active
 under `food-roster-10000-continuation/result.json`. That result and broader
 scenario/demographic acceptance remain pending.
+
+### Reuse food-job identities for receipt-backed meal observations
+
+The same settlement food job now carries its complete physical identities through
+receipt completion to reproductive and political meal observations. The food
+claim, graph stock/ledger updates and intervening history writes do not move or
+create people. At completion, the meal derives logical membership from current
+life/location facts and authoritative household membership, including legacy
+multiplicity. Selected workers are never substituted for the full meal roster.
+The hint is an explicit Rust argument, not a saved cache; public action completion
+and meal APIs retain full-query fallbacks, and other action kinds ignore it.
+Disabled food support still uses the original path rather than constructing an
+otherwise unnecessary physical list.
+
+An added complete-state differential case covers reproductive/political models
+independently enabled/absent, zero population, same-day accumulated meals,
+duplicate household entries, visitors/children/dead/away people, life/location
+changes after roster construction, real and zero receipt IDs, repeated completion
+and JSON reloads. `cargo test --all-targets` passes 259 cases across 45 targets,
+none ignored, in 303.88s. Tested source fingerprint is
+`e0169057604e233cbac468dad7c7292ed9402339f613e02f1bc7e5095a573b62`.
+The release build also passes in 375.57s with the same source fingerprint.
+Complete-world comparisons are recorded below when finished;
+`build/meal-completion/` contains the checks, pinned binaries and comparison
+manifests. The existing `food-roster-engine` quarter remains a separate run of
+the previous source. Neither that quarter nor this local test case establishes
+longer demographic/political acceptance for cards 435/375.
+
+
+### Completed shared-food-roster 10,000-resident quarter
+
+The separate `5599cc5` / source `0c1b2947` continuation from day 30 to 90 is
+now terminal success (`food-roster-10000-continuation/result.json`). All six
+native-validated checkpoints (40/50/60/70/80/90), complete 280,658,366-byte world,
+unchanged input and stage job counts match the established baseline. Final SHA256
+is `3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+This also preserves the baseline's 9,999 living residents, including founding
+parties; it does not establish new births or conflict scenarios for this quarter.
+
+Total child runtime is 1,791.921s versus the preceding roster-worker run's
+2,342.113s. Peak RSS is 2,380,808 KiB versus 2,380,288 KiB, effectively unchanged.
+Setup is 5.302s (read 1.830s, initial validation 3.473s), simulation 1,665.257s,
+checkpoint validation 82.489s/write 8.990s, final validation 25.175s, publication
+2.061s and teardown 2.414s. Enclosing subsistence is 533.147s/55,907 jobs versus
+789.493s previously; its complete physical reads are included (55,907 calls,
+133.434s). All 163,765 food observations remain. Derived logical reads are
+39,754/0.408s; total membership calls fall from 726,241 to 686,487, exactly 39,754.
+
+These are single profiled observations under changed concurrent load, not an
+isolated quarter speed guarantee. The new meal-completion change above is not
+part of this completed run. It retains a separately pinned executable and new
+comparison/annual artifacts. Cards 435/375 remain In Progress.
+
+
+### Matched meal-completion release comparisons
+
+All eight executions in `build/meal-completion/comparisons.json` pass unchanged
+inputs and complete-world byte equality against the established hashes. These
+are fresh sequential before/after pairs using pinned `food-roster-engine`
+(source `0c1b2947`) and `meal-completion/engine` (source `e0169057`), after the
+older quarter and release build finished. Quiet pairs retain pipeline timings
+but disable stage/function diagnostics and periodic checkpoints.
+
+| Quiet case | Before total | After total | Before simulation | After simulation |
+|---|---:|---:|---:|---:|
+| 100-resident opening, 30 days |2.410s|2.463s|0.630s|0.576s|
+| 1,000-resident day 200, 30 days |46.828s|45.829s|34.159s|32.856s|
+| 10,000-resident day 30, one day |29.040s|26.271s|17.779s|14.927s|
+
+The small total does not improve; these remain single measurements under ambient
+load, not statistical guarantees. The 10,000-person quiet pair's setup is
+5.158s/5.303s (read 1.727s/1.797s, initial validation 3.431s/3.506s), final
+validation 4.197s/4.202s, publication 0.949s/0.928s and teardown 0.831s/0.786s.
+Peak RSS is 1,458,340/1,457,700 KiB, effectively unchanged.
+
+The fresh ten-day diagnostic pair preserves all stage jobs, all 7,132 subsistence
+jobs and all 21,852 food observations. Total is 179.305s/154.358s; simulation is
+165.601s/140.943s. Subsistence, including physical-roster construction and meal
+completion, is 56.711s/31.374s. Complete physical reads remain 7,132
+(16.304s/16.097s); deriving logical members grows from 4,256 to 11,363
+(0.040s/0.080s). Membership enumerations fall exactly 7,107, from 111,111 to
+104,004, matching those additional meal derivations. Reproductive and political
+observer counts remain 24,973/24,998. Political meal is 23.942s/0.759s and its
+nested reproductive meal is 23.583s/0.400s. Inclusive rows overlap and must not
+be summed with stage or pipeline costs.
+
+Diagnostic setup is 5.211s/5.315s (read 1.829s/1.763s, initial validation
+3.382s/3.552s), final validation 6.470s/6.140s, publication 0.906s/0.888s,
+teardown 0.976s/0.953s and peak RSS 1,437,824/1,437,880 KiB. Final ten-day SHA256
+remains `6d770fc415c6fba8d3e066eadf786ef5c677afd6773c0cececb8d77b9482dfa9`.
+
+The current-source 1,000-resident annual validation is now active under
+`build/meal-completion/year-result.json`, checking all four validated checkpoints
+and complete world/stage jobs against the previous annual run. On success its
+controller starts the separately guarded 10,000-resident day-30-to-90 comparison
+under `quarter-continuation/result.json`, checking all six checkpoints. These
+current-source long runs remain pending; do not mistake the prior source's
+completed annual/quarter proofs for their completion or restart them on a timeout.
+Broader scaling and demographic/political acceptance on 435/375 remains open.

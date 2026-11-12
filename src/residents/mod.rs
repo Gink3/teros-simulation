@@ -1636,6 +1636,17 @@ pub fn begin(world: &mut Value, proposal: &Value) -> Result<(), String> {
 
 /// Apply person registry consequences after a source action's durable receipt exists.
 pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<(), String> {
+    complete_with_food_roster(world, action_id, receipt, None)
+}
+
+/// A complete physical roster may be reused only within the settlement food job
+/// that constructed it. Other action kinds ignore the hint.
+pub(crate) fn complete_with_food_roster(
+    world: &mut Value,
+    action_id: &str,
+    receipt: i64,
+    physical: Option<&[String]>,
+) -> Result<(), String> {
     if society(world).is_none() || world["society"]["pending"].get(action_id).is_none() {
         return Ok(());
     }
@@ -1666,13 +1677,14 @@ pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<(), 
         } else {
             format!("regional_action/{action_id}")
         };
-        politics::meal(
+        politics::meal_with_roster(
             &mut world["society"],
             &strv(&p["site"]),
             day,
             consumed,
             population,
             &meal_cause,
+            physical,
         );
     }
     if kind == "group_provision_consumption" {

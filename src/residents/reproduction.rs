@@ -134,11 +134,28 @@ pub(super) fn meal_and_members(
     population: i64,
     cause: &str,
 ) -> Option<Vec<String>> {
+    meal_and_members_with_roster(state, location, day, quantity, population, cause, None)
+}
+
+/// The hint contains complete physical identities for this same atomic food job.
+/// Membership authority and living/location facts are read when the meal occurs.
+pub(super) fn meal_and_members_with_roster(
+    state: &mut Value,
+    location: &str,
+    day: i64,
+    quantity: i64,
+    population: i64,
+    cause: &str,
+    physical: Option<&[String]>,
+) -> Option<Vec<String>> {
     let _profile_scope = crate::profiling::scope("reproduction.meal");
     if state.get("reproduction").is_none() || population <= 0 {
         return None;
     }
-    let ids = crate::residents::members_in_state(state, location);
+    let ids = physical.map_or_else(
+        || crate::residents::members_in_state(state, location),
+        |roster| super::workers::members_from_physical_roster(state, location, roster),
+    );
     for id in &ids {
         let previous = state["people"][id]["reproductive"]["food"].clone();
         let old = if integer(&previous["day"], -1) == day {
@@ -146,7 +163,8 @@ pub(super) fn meal_and_members(
         } else {
             0.0
         };
-        let received = ((old + quantity as f64 / population as f64).min(1.0) * 1_000_000_000_000.0)
+        let received = ((old + quantity as f64 / population as f64).min(1.0)
+            * 1_000_000_000_000.0)
             .round()
             / 1_000_000_000_000.0;
         state["people"][id]["reproductive"]["food"] = json!({"day":day,"received":received,"score":(received*100.0).round() as i64,"cause":cause,"location":location});

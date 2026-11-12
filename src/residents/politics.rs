@@ -118,16 +118,35 @@ pub fn meal(
     population: i64,
     cause: &str,
 ) {
+    meal_with_roster(state, location, day, quantity, population, cause, None)
+}
+
+pub(super) fn meal_with_roster(
+    state: &mut Value,
+    location: &str,
+    day: i64,
+    quantity: i64,
+    population: i64,
+    cause: &str,
+    physical: Option<&[String]>,
+) {
     let _profile_scope = crate::profiling::scope("politics.meal");
     if population <= 0 {
         return;
     }
-    let meal_members =
-        super::reproduction::meal_and_members(state, location, day, quantity, population, cause);
+    let meal_members = super::reproduction::meal_and_members_with_roster(
+        state, location, day, quantity, population, cause, physical,
+    );
     if state.get("politics").is_none() {
         return;
     }
-    let ids: Vec<_> = meal_members.unwrap_or_else(|| super::members_in_state(state, location))
+    let ids: Vec<_> = meal_members
+        .unwrap_or_else(|| {
+            physical.map_or_else(
+                || super::members_in_state(state, location),
+                |roster| super::workers::members_from_physical_roster(state, location, roster),
+            )
+        })
         .into_iter()
         .filter(|id| state["people"][id]["politics"].is_object())
         .collect();
@@ -143,10 +162,12 @@ pub fn meal(
         } else {
             0.0
         };
-        let received = ((old + quantity as f64 / population as f64).min(1.0) * 1e12).round() / 1e12;
+        let received =
+            ((old + quantity as f64 / population as f64).min(1.0) * 1e12).round() / 1e12;
         state["people"][&id]["politics"]["observations"]["food"] = json!({"day":day,"received":received,"score":(received*100.0).round()as i64,"cause":cause,"location":location,"allocation":"equal shared meal"});
     }
 }
+
 pub fn choice(state: &Value, id: &str, category: &str, base: i64) -> Value {
     let p = &state["people"][id]["politics"];
     if base <= 0 || !p.is_object() {

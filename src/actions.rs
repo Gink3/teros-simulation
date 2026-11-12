@@ -164,3 +164,15 @@ pub fn complete(world: &mut Value, action_id: &str, receipt: i64) -> Result<()> 
     complete_action(&mut world["regional_graph"], action_id, receipt);
     crate::residents::complete(world, action_id, receipt)
 }
+
+/// Finish one atomic settlement food job with its complete physical identities.
+/// This transient hint is never stored in an action, receipt or save.
+pub(crate) fn complete_with_food_roster(
+    world: &mut Value,
+    action_id: &str,
+    receipt: i64,
+    physical: Option<&[String]>,
+) -> Result<()> {
+    complete_action(&mut world["regional_graph"], action_id, receipt);
+    crate::residents::complete_with_food_roster(world, action_id, receipt, physical)
+}

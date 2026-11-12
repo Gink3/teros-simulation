@@ -93,10 +93,16 @@ measures fresh eligibility queries restricted to declared candidate identities;
 These rows include proposal revalidation and overlap the caller stages.
 `residents.physical_members` measures complete physical-address roster reads;
 `residents.members_from_physical_roster` derives fresh logical members from that
-roster, retaining household authority. Settlement food evidence and its work
-decision share the physical list only within one atomic job, rebuilding it for
-the next site or resumed job. Political meal time includes reproductive meal
-observations when that model is enabled.
+roster, retaining household authority. Settlement food evidence, its work
+decision and receipt-backed reproductive/political meal observers share the
+physical list only within one atomic job, rebuilding it for the next site or
+resumed job. The meal derives logical membership at completion, rechecking life,
+location and household authority; a worker decision's selected participants are
+not a complete meal roster. The food claim, ledger and history writes between
+construction and completion do not move or create residents. Public completion
+and meal APIs retain their full-query fallback; other action kinds ignore the
+hint. Political meal time includes reproductive meal observations when that model
+is enabled.
 Connection diagnostics cover `connections.advance`, `connections.project_work`,
 `connections.plan_road`, `connections.survey_ring` and
 `connections.survey_observation`. Project work includes candidate planning and

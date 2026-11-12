@@ -504,8 +504,10 @@ fn advance_settlements_selected(
         if needs_contacts(&world["society"], &world["regional_graph"], &id, day) {
             harvest["reserve_days"] = json!(i(&harvest["reserve_days"]).max(8));
         }
-        // Food evidence and work choices share this job's complete physical
-        // roster. Neither operation moves or creates people. Rebuild it for
+        // Food evidence, work choices and receipt-backed meal observations share
+        // this job's complete physical roster. These operations, the food claim,
+        // graph ledger updates and history writes do not move or create people.
+        // Rebuild it for
         // every site/job rather than persisting it across scheduler cursors.
         let physical = enabled(&world["society"])
             .then(|| crate::residents::physical_members(&world["society"], &id));
@@ -598,7 +600,7 @@ fn advance_settlements_selected(
                 site["chunk"].clone(),
             );
         }
-        crate::actions::complete(world, &action_id, 0)?;
+        crate::actions::complete_with_food_roster(world, &action_id, 0, physical.as_deref())?;
         let result = json!({"harvest":effects["harvest"],"spoiled":effects["storage_spoilage"],"ruin_spoiled":effects["ruin_spoilage"]});
         completed_food(&mut world["society"], &site, day, &result);
         if !world["regional_graph"]["day_work"]["causes"].is_object() {
@@ -1543,6 +1545,65 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn food_completion_roster_preserves_meals_receipts_and_repeated_completion() {
+        for authority in [false, true] {
+            for reproduction in [false, true] {
+                for politics in [false, true] {
+                    for population in [0, 4] {
+                        let mut reference = food_roster_world();
+                        if authority {
+                            reference["society"]["frontier"]["parties"]["town"]
+                                ["household_members"] =
+                                json!(["visitor", "child", "visitor", "dead", "away"]);
+                        } else {
+                            reference["society"]["frontier"]["parties"] = json!({});
+                        }
+                        if reproduction {
+                            reference["society"]["reproduction"] = json!({});
+                        }
+                        if politics {
+                            reference["society"]["politics"] = json!({});
+                        }
+                        for id in ["a", "child", "visitor", "dead", "away"] {
+                            reference["society"]["people"][id]["politics"] = json!({});
+                        }
+                        let mut indexed = reference.clone();
+                        for (day, receipt) in [(4, 0), (4, 27), (5, 28)] {
+                            let action_id = format!("food/{day}/{receipt}");
+                            let proposal = json!({"kind":"settlement_food_day","action_id":action_id,"day":day,"site":"town","effects":{"food_consumed":1,"population":population}});
+                            for world in [&mut indexed, &mut reference] {
+                                crate::actions::claim(world, &proposal).unwrap();
+                            }
+                            let physical =
+                                crate::residents::physical_members(&indexed["society"], "town");
+                            // Current facts are re-read, even for identities already in the hint.
+                            for world in [&mut indexed, &mut reference] {
+                                world["society"]["people"]["a"]["alive"] = json!(day != 5);
+                                world["society"]["people"]["visitor"]["location"] =
+                                    json!(if day == 5 { "away" } else { "town" });
+                            }
+                            for _ in 0..2 {
+                                crate::actions::complete_with_food_roster(
+                                    &mut indexed,
+                                    &action_id,
+                                    receipt,
+                                    Some(&physical),
+                                )
+                                .unwrap();
+                                crate::actions::complete(&mut reference, &action_id, receipt)
+                                    .unwrap();
+                                assert_eq!(indexed, reference, "{authority} {reproduction} {politics} {population} {day} {receipt}");
+                            }
+                            indexed = serde_json::from_str(&indexed.to_string()).unwrap();
+                            reference = serde_json::from_str(&reference.to_string()).unwrap();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn location_roster_support_counts_visitors_and_reads_current_facts() {
         let mut state = json!({"food_support":{"version":2,"started_day":0,"sites":{}},"frontier":{"parties":{"s":{"household_members":["adult"]}}},"people":{
