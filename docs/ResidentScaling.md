@@ -1580,3 +1580,71 @@ Provenance is in `build/development-roster/quarter-continuation/result.json`.
 No assigned model quarter remains running at this point. The separate replay
 validator change has already been checked against completed long-world checkpoints;
 new optional activity counters and broader 435/375 acceptance remain open.
+
+### Optional exact activity observations for scaling reports
+
+The existing `--profile-functions` flag now collects bounded aggregate counters
+alongside timing rows. Coverage is declared in `functions.counter_scope`: shared
+resident decision writes/cache hits, successful frontier choice evaluations and
+action lease checks. These are current-run observations rather than reconstructed
+history, unique people, completed actions or a world-wide decision census.
+Candidate-entry totals retain repeated evaluations and legacy roster multiplicity.
+Accepted records retain the source intention flag even when a later effect fails;
+cache hits remain separate from fresh records. Capacity refusal observations are
+not treated as a durable queue/backlog measurement.
+
+The collector evaluates observation closures only in an active session, avoids
+clocks/row allocation/pool traversal when disabled, isolates threads and session
+generations, and reports saturation rather than wrapping counts. The default/off
+profile shape is unchanged. No diagnostics enter world saves or feed decisions,
+random counters, labor, stock, receipts or history. `docs/SimulationRuns.md`
+defines each counter and its interpretation limits.
+
+`cargo test --all-targets` passes 267 cases across 45 targets, none ignored, in
+215.18s; release passes in 262.43s. Tested/release source fingerprint matches
+`3966fec4faad11e21f3d3204bef1813d33ffadcf3c34ee131f215564cebbbbeb`.
+Tests cover disabled laziness, overflow, replacement sessions, thread isolation,
+exact fresh/cache/pool counts, capacity/duplicate/invalid-index outcomes, and
+CLI equality with stage timings on/off. The CLI reports identical counter values
+in function-only and combined profiling modes while preserving complete worlds.
+
+All fourteen release executions in `build/activity-counters/` retain unchanged
+inputs and complete-world byte equality against the established hashes. The
+12-run comparison set includes 100/1,000/10,000-person cases, annual-world one-day
+continuation and the actual five-expedition/four-battle scenario. Two further
+instrumented 100/1,000-person runs match their uninstrumented worlds; the existing
+10,000-person diagnostic provides the third measured scale. Stage jobs and food
+observations match the pinned predecessor where compared. Counter arithmetic
+checks pass without saturation. No other assigned simulation remains live during
+these pairs; ambient load and single observations still limit timing conclusions.
+
+| Actual run | Fresh records / cached reads | Accepted/declined records | Eligible entries | Frontier evaluations | Lease attempts |
+|---|---:|---:|---:|---:|---:|
+| 100 opening, 30 days |208 / 0|175 / 33|306|615|969|
+| 1,000 day 200 to 230 |3,929 / 78|3,234 / 695|5,271|1,737|21,479|
+| 10,000 day 30 to 40 |7,056 / 0|6,144 / 912|13,452|17,866|34,167|
+
+These differing populations, dates and horizons are not interchangeable growth or
+throughput trials. Location pool entries are 832/14,527/28,404 respectively;
+adult-context entries are 416/7,175/14,196. Offered frontier alternatives are
+2,050/5,301/54,556, all with positive weights in these particular runs. Every
+successful frontier evaluation makes a weighted action draw here. The reports
+retain actual zero-weight behavior rather than imputing a draw. None of these
+covered lease checks observes a capacity refusal; that does not establish absent
+pressure or a zero backlog outside the measured checker.
+
+This feature adds observability, not a speed claim. Pipeline-only before/after
+totals are 2.378s/2.381s for the 100-person month, 41.744s/41.881s for the
+1,000-person month, 19.912s/20.922s for annual-world one-day continuation and
+20.695s/21.000s for the 10,000-person one-day case. The ten-day diagnostic is
+115.868s/114.891s. Additional counter-enabled runs take 2.374s and 42.619s at
+100 and 1,000 residents; peak RSS is 276,764 and 1,006,964 KiB. The 10,000-person
+diagnostic peak is 1,437,632 KiB. Timing, phase costs, build/input identities,
+commands, outputs and raw counters remain in `comparisons.json`,
+`metrics-results.json` and their profiles. The completed preceding quarter is
+recorded above; this diagnostic-only change does not queue redundant model runs.
+
+Coverage remains partial for parent 375: domain-specific choice writers outside
+the shared record path, actual pending-work/backlog measures, broader political
+acceptance scenarios and workbench presentation still need their own acceptance.
+Cards 435/375 remain In Progress; these counts do not imply their completion.

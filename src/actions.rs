@@ -56,6 +56,7 @@ pub fn is_refusal(reason: &str) -> bool {
     )
 }
 pub fn claim_action(graph: &mut Value, action_id: &str, day: i64) -> Result<()> {
+    crate::profiling::counts(|| [("action_lease.attempts", 1)]);
     if i(&graph["action_day"]) != day {
         graph["action_day"] = json!(day);
         graph["committed_actions"] = json!({});
@@ -64,16 +65,20 @@ pub fn claim_action(graph: &mut Value, action_id: &str, day: i64) -> Result<()> 
         graph["committed_actions"] = json!({});
     }
     let capacity = receipt_limit(graph);
-    let receipts = graph["committed_actions"]
-        .as_object_mut()
-        .ok_or("Invalid action receipt index")?;
+    let Some(receipts) = graph["committed_actions"].as_object_mut() else {
+        crate::profiling::counts(|| [("action_lease.invalid_index", 1)]);
+        return Err("Invalid action receipt index".into());
+    };
     if receipts.contains_key(action_id) {
+        crate::profiling::counts(|| [("action_lease.duplicate_refusals", 1)]);
         return Err("duplicate_action".into());
     }
     if receipts.len() >= capacity {
+        crate::profiling::counts(|| [("action_lease.capacity_refusals", 1)]);
         return Err("action_capacity".into());
     }
     receipts.insert(action_id.into(), json!(0));
+    crate::profiling::counts(|| [("action_lease.granted", 1)]);
     Ok(())
 }
 pub fn complete_action(graph: &mut Value, action_id: &str, receipt: i64) {
@@ -152,6 +157,40 @@ mod tests {
             graph["committed_actions"].as_object().unwrap().len(),
             MAX_ACTION_RECEIPTS
         );
+    }
+    #[test]
+    fn diagnostic_lease_outcomes_count_refusals_and_invalid_indices() {
+        let mut graph = json!({"action_day":4,"committed_actions":{}});
+        let run = crate::profiling::Session::start().unwrap();
+        claim_action(&mut graph, "first", 4).unwrap();
+        assert_eq!(
+            claim_action(&mut graph, "first", 4).unwrap_err(),
+            "duplicate_action"
+        );
+        graph["committed_actions"] = Value::Object(
+            (0..MAX_ACTION_RECEIPTS)
+                .map(|n| (format!("old/{n}"), json!(0)))
+                .collect(),
+        );
+        assert_eq!(
+            claim_action(&mut graph, "next", 4).unwrap_err(),
+            "action_capacity"
+        );
+        graph["committed_actions"] = json!([]);
+        assert_eq!(
+            claim_action(&mut graph, "next", 4).unwrap_err(),
+            "Invalid action receipt index"
+        );
+        let report = run.finish();
+        for (key, expected) in [
+            ("attempts", 4),
+            ("granted", 1),
+            ("duplicate_refusals", 1),
+            ("capacity_refusals", 1),
+            ("invalid_index", 1),
+        ] {
+            assert_eq!(report["counters"][format!("action_lease.{key}")], expected);
+        }
     }
 }
 

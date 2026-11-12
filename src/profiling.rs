@@ -9,9 +9,15 @@ struct Row {
     seconds: f64,
 }
 #[derive(Default)]
+struct Run {
+    components: BTreeMap<&'static str, Row>,
+    counters: BTreeMap<&'static str, u64>,
+    counters_saturated: bool,
+}
+#[derive(Default)]
 struct State {
     generation: u64,
-    active: Option<BTreeMap<&'static str, Row>>,
+    active: Option<Run>,
 }
 thread_local! { static PROFILE: RefCell<State> = RefCell::new(State::default()); }
 
@@ -33,7 +39,7 @@ impl Session {
                 .generation
                 .checked_add(1)
                 .ok_or("Function profile generation exhausted")?;
-            state.active = Some(BTreeMap::new());
+            state.active = Some(Run::default());
             Ok(Self {
                 generation: state.generation,
                 finished: false,
@@ -49,11 +55,11 @@ impl Session {
             if state.generation == self.generation {
                 state.active.take().unwrap_or_default()
             } else {
-                BTreeMap::new()
+                Run::default()
             }
         });
         self.finished = true;
-        json!({"enabled":true,"scope":"inclusive elapsed seconds; nested components overlap; simulation only","components":rows})
+        json!({"enabled":true,"scope":"inclusive elapsed seconds; nested components overlap; simulation only","components":rows.components,"counters":rows.counters,"counters_saturated":rows.counters_saturated,"counter_scope":["shared resident decision records and cache hits","frontier choice evaluations","action lease checks"]})
     }
 }
 impl Drop for Session {
@@ -69,6 +75,36 @@ impl Drop for Session {
         });
     }
 }
+/// Record a bounded batch of observations in the current diagnostic run.
+/// Disabled mode does not evaluate the closure, read clocks or allocate rows.
+/// A closure that changes sessions cannot write into the replacement run.
+pub fn counts<const N: usize>(observe: impl FnOnce() -> [(&'static str, u64); N]) {
+    let generation = PROFILE.with(|cell| {
+        let state = cell.borrow();
+        state.active.as_ref().map(|_| state.generation)
+    });
+    let Some(generation) = generation else { return };
+    let values = observe();
+    PROFILE.with(|cell| {
+        let mut state = cell.borrow_mut();
+        if state.generation != generation {
+            return;
+        }
+        if let Some(run) = state.active.as_mut() {
+            for (name, amount) in values {
+                let counter = run.counters.entry(name).or_default();
+                match counter.checked_add(amount) {
+                    Some(value) => *counter = value,
+                    None => {
+                        *counter = u64::MAX;
+                        run.counters_saturated = true;
+                    }
+                }
+            }
+        }
+    });
+}
+
 #[must_use]
 pub struct Scope {
     name: &'static str,
@@ -97,7 +133,7 @@ impl Drop for Scope {
                 return;
             }
             if let Some(rows) = state.active.as_mut() {
-                let row = rows.entry(self.name).or_default();
+                let row = rows.components.entry(self.name).or_default();
                 row.calls += 1;
                 row.seconds += seconds;
             }
@@ -152,5 +188,39 @@ mod tests {
         .join()
         .unwrap();
         assert_eq!(second.finish()["components"], json!({}));
+    }
+    #[test]
+    fn counters_are_lazy_bounded_and_isolated_from_replacement_sessions() {
+        let called = std::cell::Cell::new(false);
+        counts(|| {
+            called.set(true);
+            [("disabled", 1)]
+        });
+        assert!(!called.get());
+        let run = Session::start().unwrap();
+        counts(|| [("observations", 2), ("known_zero", 0)]);
+        counts(|| [("observations", 3), ("large", u64::MAX)]);
+        counts(|| [("large", 1)]);
+        let report = run.finish();
+        assert_eq!(report["counters"]["observations"], 5);
+        assert_eq!(report["counters"]["known_zero"], 0);
+        assert_eq!(report["counters"]["large"].as_u64(), Some(u64::MAX));
+        assert_eq!(report["counters_saturated"], true);
+        let first = Session::start().unwrap();
+        let mut replacement = None;
+        counts(|| {
+            first.finish();
+            replacement = Some(Session::start().unwrap());
+            [("old_run", 1)]
+        });
+        let report = replacement.unwrap().finish();
+        assert_eq!(report["counters"], json!({}));
+        assert_eq!(report["counters_saturated"], false);
+        std::thread::spawn(|| {
+            counts(|| [("outside", 1)]);
+            assert_eq!(Session::start().unwrap().finish()["counters"], json!({}));
+        })
+        .join()
+        .unwrap();
     }
 }

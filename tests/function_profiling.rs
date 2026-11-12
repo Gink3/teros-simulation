@@ -96,8 +96,25 @@ fn optional_internal_timings_preserve_full_state_and_reject_invalid_flags() {
                 >= 0.0
         );
     }
+    let counters = p["functions"]["counters"].clone();
+    assert_eq!(p["functions"]["counters_saturated"], false);
+    let count = |name: &str| counters[name].as_u64().unwrap_or(0);
+    assert!(count("resident_decision.fresh_records") > 0);
+    assert!(count("frontier_choice.evaluations") > 0);
+    assert_eq!(
+        count("resident_decision.fresh_records"),
+        count("resident_decision.accepted_records") + count("resident_decision.declined_records")
+    );
+    assert_eq!(
+        count("action_lease.attempts"),
+        count("action_lease.granted")
+            + count("action_lease.duplicate_refusals")
+            + count("action_lease.capacity_refusals")
+            + count("action_lease.invalid_index")
+    );
     let (independent, p) = run("functions-only", &["--profile-functions=true"]);
     assert_eq!(independent, plain);
+    assert_eq!(p["functions"]["counters"], counters);
     assert_eq!(p["features"]["stages"], false);
     assert_eq!(
         p["functions"]["components"]["frontier.advance"]["calls"],

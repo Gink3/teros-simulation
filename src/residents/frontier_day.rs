@@ -512,9 +512,28 @@ fn choose_indexed(
             }
         }
     }
-    Ok(
-        json!({"speaker":speaker,"chosen":chosen,"crew":capable(state,adults,&chosen),"weighted":weighted}),
-    )
+    let crew = capable(state, adults, &chosen);
+    crate::profiling::counts(|| {
+        [
+            ("frontier_choice.evaluations", 1),
+            ("frontier_choice.speaker_entries", adults.len() as u64),
+            (
+                "frontier_choice.offered_actions",
+                opts.as_object().map_or(0, |v| v.len()) as u64,
+            ),
+            (
+                "frontier_choice.positive_weight_actions",
+                weighted.values().filter(|v| integer(v, 0) > 0).count() as u64,
+            ),
+            ("frontier_choice.selected_crew_entries", crew.len() as u64),
+            (
+                "frontier_choice.weighted_action_draws",
+                u64::from(total > 0),
+            ),
+        ]
+    });
+    Ok(json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted}))
+
 }
 
 /// Advance the mobile founding households for one source scheduler day.

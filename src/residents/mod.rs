@@ -747,6 +747,7 @@ fn prepare_decision_with_physical_roster(
         return Err("proposal requires action_id and kind".into());
     }
     if let Some(d) = state.get("decisions").and_then(|v| v.get(id)) {
+        crate::profiling::counts(|| [("resident_decision.cache_hits", 1)]);
         return Ok(d.clone());
     }
     let location = if ["displacement_departure", "scout_departure"].contains(&kind) {
@@ -1348,6 +1349,32 @@ fn prepare_decision_with_physical_roster(
         .as_array_mut()
         .unwrap()
         .push(json!(id));
+    crate::profiling::counts(|| {
+        [
+            ("resident_decision.fresh_records", 1),
+            (
+                "resident_decision.accepted_records",
+                u64::from(decision["accepted"] == true),
+            ),
+            (
+                "resident_decision.declined_records",
+                u64::from(decision["accepted"] == false),
+            ),
+            ("resident_decision.location_entries", roster.len() as u64),
+            (
+                "resident_decision.adult_context_entries",
+                adult_count as u64,
+            ),
+            (
+                "resident_decision.eligible_entries",
+                available_adults.len() as u64,
+            ),
+            (
+                "resident_decision.selected_worker_entries",
+                workers.len() as u64,
+            ),
+        ]
+    });
     if work && accepted && !workers.is_empty() {
         if !state["labor"].is_object() || integer(&state["labor"]["day"], -1) < day {
             state["labor"] = json!({"version":1,"day":day,"claims":{},"actions":{}});
@@ -1418,6 +1445,46 @@ mod decision_budget_tests {
         assert!(state["decisions"].get("daily/0").is_some());
         assert!(state["decisions"].get("daily/2499").is_some());
     }
+    #[test]
+    fn decision_activity_separates_fresh_records_from_cached_queries() {
+        let opening = json!({"regional_graph":{"world":"w"},"society":{"seed":42,"decisions":{},"decision_order":[],"people":{
+            "p":{"name":"Ada","alive":true,"location":"town","born_day":-7300,"weights":{"construction":100,"wait":0}},
+            "visitor":{"alive":true,"location":"town","born_day":-7300},
+            "child":{"alive":true,"location":"town","born_day":0}}}});
+        let proposal = json!({"action_id":"build","kind":"settlement_build","day":1,"site":"town","workers":1,"eligible_workers":["p"]});
+        let mut plain = opening.clone();
+        let expected = prepare_decision(&mut plain, &proposal).unwrap();
+        assert_eq!(prepare_decision(&mut plain, &proposal).unwrap(), expected);
+        let mut measured = opening;
+        let run = crate::profiling::Session::start().unwrap();
+        assert_eq!(
+            prepare_decision(&mut measured, &proposal).unwrap(),
+            expected
+        );
+        assert_eq!(
+            prepare_decision(&mut measured, &proposal).unwrap(),
+            expected
+        );
+        let report = run.finish();
+        assert_eq!(measured, plain);
+        for (key, value) in [
+            ("fresh_records", 1),
+            ("cache_hits", 1),
+            ("accepted_records", 1),
+            ("declined_records", 0),
+            ("location_entries", 3),
+            ("adult_context_entries", 2),
+            ("eligible_entries", 1),
+            ("selected_worker_entries", 1),
+        ] {
+            assert_eq!(
+                report["counters"][format!("resident_decision.{key}")],
+                value,
+                "{key}"
+            );
+        }
+    }
+
 }
 
 /// Ask named residents to fund settlement harvest/gather work, and cap output at their capacity.

@@ -182,3 +182,36 @@ were5.916 seconds for the frontier stage component,2.321 for options, and3.578 f
 shared event recording across the simulation (including2.500 for archive append).
 These single observations are diagnostic evidence, not stable overhead estimates.
 Artifacts and build identity are in `build/scaling-current/internal-*`.
+
+## Optional activity counters
+
+`--profile-functions --profile-output=FILE` also adds `functions.counters`,
+`counter_scope` and `counters_saturated`. Default/off reports retain their prior
+shape. Counters are thread-local diagnostics and never enter world saves, resident
+counters, receipts or replay data. Observation closures run only while profiling
+is active; disabled mode performs no pool traversal, clock read or row allocation.
+A replacement session cannot receive a previous observation batch. Overflow
+saturates at `u64::MAX` and sets `counters_saturated`; exact totals require false.
+
+| Prefix | Observations and interpretation |
+|---|---|
+| `action_lease` | `attempts`, `granted`, `duplicate_refusals`, `capacity_refusals`, `invalid_index` at the shared lease checker. Grants reserve an ID before consent; they are not completed actions. Invalid proposal identities rejected before that checker are outside this count. |
+| `resident_decision` | `fresh_records` written by shared decision preparation, `accepted_records`/`declined_records` from the stored intention, and `cache_hits` on its early return. Records can precede later refusal/failure; cached reads are separate from new records. |
+| `resident_decision` pool fields | `location_entries`, `adult_context_entries`, `eligible_entries`, `selected_worker_entries` aggregate the actual existing pools for fresh records. Adult-context and worker thresholds retain each proposal's rules. Selected candidates are not committed person-days. |
+| `frontier_choice` | Successful `evaluations`, summed `speaker_entries`, `offered_actions` after survival priorities, `positive_weight_actions` after personal weights, `selected_crew_entries` and actual `weighted_action_draws`. Zero-weight fallback evaluations do not draw a weighted action; speaker selection is separate. |
+
+These are observations/entries, preserving repeated evaluations and legacy roster
+duplicates, rather than unique residents or complete-world decision totals.
+Coverage is explicit in `counter_scope`: shared resident decision storage,
+frontier choice evaluation and action leases. Other domain-specific choice writers
+are not included in the shared-record total. Missing keys indicate no observations
+at those hooks during that run; they do not establish absent activity elsewhere.
+Capacity refusals measure observed budget pressure, not a durable queue or backlog.
+No queued-work estimate is inferred from them.
+
+For covered calls, lease attempts equal grants plus the three refusal/error
+outcomes, and fresh record writes equal accepted plus declined records. These
+relationships help audit reports; they do not equate accepted intentions with
+completed effects. Counters have the same session window as function timings,
+independent of whether stage timings are enabled. Initial/final validation and IO
+remain measured by the pipeline phase fields.
