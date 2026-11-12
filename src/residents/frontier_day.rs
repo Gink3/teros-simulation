@@ -257,7 +257,10 @@ fn options_indexed(
     let chunk = &party["chunk"];
     let at = key(chunk);
     let known = &party["known"];
-    let food = ruins::food_available(state, graph, party, patch);
+    // All arguments are immutable for this query. Resolve the same first
+    // settlement once, retaining current rule checks in the ruin helpers.
+    let chunk_site = ruins::site_index(graph, chunk).map(|i| &graph["sites"][i]);
+    let food = ruins::food_available_at(state, graph, party, patch, chunk_site);
     if food > 0
         && integer(&party["fatigue"], 0) < 6
         && !capable(state, workers, "forage").is_empty()
@@ -296,9 +299,9 @@ fn options_indexed(
             .as_array()
             .and_then(|sites| sites.iter().find(|s| strv(&s["id"]) == site_id));
         let uses_ruin = !site_id.is_empty();
-        let valid = !uses_ruin || ruins::project_valid(state, graph, party, population);
+        let valid = !uses_ruin || ruins::project_valid_at(state, graph, party, population, chunk_site);
         let tool = integer(&party["tools"]["axe"], 0) > 0 && integer(&party["tool_uses"], 0) > 0;
-        let wood = ruins::timber_available(state, graph, party, patch);
+        let wood = ruins::timber_available_at(state, graph, party, patch, chunk_site);
         if !valid {
             if site.is_some_and(|s| ruins::eligible(state, graph, party, s)) {
                 o["reassess"] = json!(30);
@@ -334,8 +337,7 @@ fn options_indexed(
         return Ok(o);
     }
     if party.get("arrival_group").is_some() {
-        if let Some(site_idx) = ruins::site_index(graph, chunk) {
-            let site = &graph["sites"][site_idx];
+        if let Some(site) = chunk_site {
             if known[&at]["ruin"]["id"] != site["id"] && integer(&party["fatigue"], 0) < 6 {
                 o["survey"] = json!(40);
             }
@@ -370,7 +372,7 @@ fn options_indexed(
         {
             o["claim"] = json!(20);
         }
-        let site = ruins::site_index(graph, chunk).map(|i| &graph["sites"][i]);
+        let site = chunk_site;
         if !known[&at]["ruin"].is_null()
             && site.is_some_and(|s| ruins::eligible(state, graph, party, s))
             && known[&at]["water"] == true
@@ -390,8 +392,7 @@ fn options_indexed(
             super::communities::coordinate_options(state,graph,party,population,workers,&mut o);
             return Ok(o);
         }
-        if let Some(site_idx) = ruins::site_index(graph, chunk) {
-            let host = &graph["sites"][site_idx];
+        if let Some(host) = chunk_site {
             if integer(&host["population"], 0) > 0 && integer(&party["hunger"], 0) < 2 {
                 let owner = &state["frontier"]["parties"][strv(&host["owner_household"])];
                 if owner["arrival_group"] == party["arrival_group"] || (super::communities::enabled(state) && super::communities::related_host(state,party,host)) {

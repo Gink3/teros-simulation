@@ -2071,3 +2071,75 @@ and final state are pending. Preserve and verify its actual handle/process befor
 resuming; do not restart solely from a report/status file. This result proves the
 food-index annual horizon, not the newer local frontier-query change or broader
 political/scenario/backlog acceptance on435/375.
+
+### Reuse the first current-chunk settlement within an option query
+
+After food-address reuse, the10,000-person day30-to40 diagnostic records35,732
+frontier option evaluations/14.032s, nested in24.759s frontier processing. The
+option builder repeatedly resolves the identical first exact-chunk settlement
+for ruin food/timber/project checks and searching-household arrival/claim checks.
+All inputs to one option evaluation are immutable.
+
+That first matching borrowed row is now resolved once per option query. Existing
+ruin helpers retain current ownership, eligibility, stock, quote and project
+rules; public helper APIs still resolve current graph data on every invocation.
+No result survives a query or is reused between choosing and executing an action.
+The separate project-ID lookup for reassessment remains separate, as do admission
+and community queries with different match predicates. This preserves first-row
+legacy duplicates and the source's exact Value chunk equality rather than
+silently widening it to canonical numeric equality.
+
+Two new cases assert current option weights, one identical physical lookup,
+resource-row skipping, duplicate first-match versus project-ID behavior, numeric
+chunk representation, graph reorder and changed stock/ownership on the next call.
+The frozen named frontier/admission reference suites still pass unchanged. The
+full Rust gate passes279 actual cases across46 targets, none failed/ignored,
+in275.55s. Release and matched large-world measurements are recorded after they
+complete; this local immutable-query change does not imply broader scenario or
+long-horizon acceptance.
+
+The production release passes in362.47s, with tested/release source fingerprint
+`74bf9e6e8fb72de39baf57f69119358cfccb3a5202c8ced2ec87246de306956d`
+(85 source files, Rust1.75.0, thin LTO/one codegen unit). Pinned executable SHA is
+`cab26b2007fc7df31babd7c1fb9d6588b374a552298d06c8ec59b45d23bb7c66`.
+Compilation overlaps the preceding food-index quarter; it is not a comparable
+isolated build-speed measurement. That quarter finishes before the paired runs.
+
+All18 matched release executions pass with unchanged inputs and complete
+saved-world byte equality against83ff7d7/source6bb58b2e. They cover100/1,000-person
+months, annual-world day365-to366,10,000-person one/ten-day cases, the actual
+first-food-job checkpoint resume and authored five-expedition/four-battle case.
+Detailed stage jobs, complete activity counters, food evidence/index observations
+and frontier option evaluation counts remain identical. No decisions, repeated
+proposal validation, finite stocks, labor or historical rows are skipped.
+
+| Diagnostic horizon | Option evaluations | Option time before/after | Frontier time before/after | Whole process before/after |
+|---|---:|---:|---:|---:|
+|1,000 day200-to230|3,474|0.517s /0.410s|1.598s /1.506s|39.993s /40.019s|
+|10,000 day30-to40|35,732|13.806s /9.837s|24.454s /20.805s|90.687s /88.441s|
+|10,000 mid-food resume to31|3,614|3.626s /2.998s|4.906s /4.250s|18.308s /17.497s|
+
+The newly visible lookup row measures94,257 calls/6.854s in the10,000-person
+ten-day case, including35,732 option-query lookups and fresh queries elsewhere;
+misses count too. Its earlier total is not available because that scope was not
+instrumented in the predecessor. Do not infer a removed global-query count from
+this new row or sum it with its inclusive parent timings. Remaining searches
+outside a single option query are deliberately fresh.
+
+The10,000-person ten-day run has simulation78.987s/76.517s, setup4.596s/4.638s
+(read1.741s/1.782s, initial validation2.855s/2.857s), final validation5.165s/5.288s,
+publication0.818s/0.859s and teardown0.981s/0.996s. Peak RSS1,437,676/1,437,704KiB
+is effectively unchanged. Pipeline-only totals are2.638s/2.432s at100 residents,
+40.034s/39.545s at1,000 residents over30days,19.914s/19.530s for annual-world1day
+and18.771s/18.337s at10,000 residents for1day. The instrumented1,000-person total
+is slightly slower, retained above. These single observations under desktop load
+support the avoided repeated lookup, not statistical/universal throughput or
+memory claims. No assigned model run or compilation overlaps the pairs.
+
+Artifacts: `build/frontier-site-query/checks.json`, tested/release capabilities,
+`builds.json`, `comparisons.json`, native command logs/profiles and RSS files.
+The preceding food-index year/quarter evidence remains distinct. A matched year
+followed by the10,000-person quarter will use this immutable build; their long
+results must be inspected before claiming that horizon for this new source.
+Cards435/375 remain In Progress for residual costs, decision-hook/backlog coverage
+and broader political/scenario/UI acceptance.

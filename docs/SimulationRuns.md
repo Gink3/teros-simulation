@@ -276,3 +276,11 @@ there is no index retained across external job calls, saves, reloads or days.
 Current life, household authority, labor, skills, stocks and food facts are read
 on each operation. Disabled food support does not construct an address index.
 These inclusive timing rows are diagnostic, not additional model activity.
+
+`ruins.site_lookup` measures exact current-chunk settlement queries, including
+misses. Frontier option evaluation resolves that same first matching row once
+within its immutable arguments and shares the borrowed row with ruin food,
+timber and project checks. Eligibility, ownership and stock checks still run;
+public ruin APIs and subsequent actions perform fresh lookups. Project-ID and
+other queries with different selection rules remain separate. This component's
+calls are lookup evaluations, not discovered sites or resident decisions.

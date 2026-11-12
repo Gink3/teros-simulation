@@ -3,6 +3,7 @@ use super::{integer, strv};
 use serde_json::{json, Value};
 
 pub fn site_index(graph: &Value, chunk: &Value) -> Option<usize> {
+    let _profile_scope = crate::profiling::scope("ruins.site_lookup");
     graph["sites"]
         .as_array()?
         .iter()
@@ -78,10 +79,25 @@ pub fn quote(site: &Value, population: i64) -> Value {
     json!({"kind":"rebuild","required_timber":4,"required_labor":8,"structure_index":-1})
 }
 pub fn project_valid(state: &Value, graph: &Value, party: &Value, population: i64) -> bool {
-    let Some(index) = site_index(graph, &party["chunk"]) else {
+    project_valid_at(
+        state,
+        graph,
+        party,
+        population,
+        site_index(graph, &party["chunk"]).map(|i| &graph["sites"][i]),
+    )
+}
+
+pub(super) fn project_valid_at(
+    state: &Value,
+    graph: &Value,
+    party: &Value,
+    population: i64,
+    site: Option<&Value>,
+) -> bool {
+    let Some(site) = site else {
         return false;
     };
-    let site = &graph["sites"][index];
     if strv(&party["project"]["site_id"]) != strv(&site["id"])
         || !eligible(state, graph, party, site)
         || strv(&site["frontier_claim"]) != strv(&party["id"])
@@ -247,10 +263,25 @@ pub fn complete(
     )
 }
 pub fn food_available(state: &Value, graph: &Value, party: &Value, patch: &Value) -> i64 {
-    let Some(i) = site_index(graph, &party["chunk"]) else {
+    food_available_at(
+        state,
+        graph,
+        party,
+        patch,
+        site_index(graph, &party["chunk"]).map(|i| &graph["sites"][i]),
+    )
+}
+
+pub(super) fn food_available_at(
+    state: &Value,
+    graph: &Value,
+    party: &Value,
+    patch: &Value,
+    site: Option<&Value>,
+) -> i64 {
+    let Some(site) = site else {
         return integer(&patch["food"], 0);
     };
-    let site = &graph["sites"][i];
     if eligible(state, graph, party, site) || super::survival::common_food(state, graph, site) {
         integer(&site["forage_stock"], 0)
     } else {
@@ -282,10 +313,25 @@ pub fn take_food(state: &mut Value, graph: &mut Value, party_id: &str, requested
     json!({"quantity":amount,"source":graph["sites"][i]["id"],"source_name":graph["sites"][i]["name"]})
 }
 pub fn timber_available(state: &Value, graph: &Value, party: &Value, patch: &Value) -> i64 {
-    let Some(i) = site_index(graph, &party["chunk"]) else {
+    timber_available_at(
+        state,
+        graph,
+        party,
+        patch,
+        site_index(graph, &party["chunk"]).map(|i| &graph["sites"][i]),
+    )
+}
+
+pub(super) fn timber_available_at(
+    state: &Value,
+    graph: &Value,
+    party: &Value,
+    patch: &Value,
+    site: Option<&Value>,
+) -> i64 {
+    let Some(site) = site else {
         return integer(&patch["timber"], 0);
     };
-    let site = &graph["sites"][i];
     if strv(&site["frontier_claim"]) != strv(&party["id"]) || !eligible(state, graph, party, site) {
         return 0;
     }
@@ -377,6 +423,102 @@ mod tests {
         assert_eq!(
             quote(&json!({"condition":80}), 4),
             json!({"kind":"rebuild","required_timber":4,"required_labor":8,"structure_index":-1})
+        );
+    }
+    fn query_fixture() -> (Value, Value, Value) {
+        let state = json!({"people":{
+            "worker":{"alive":true,"location":"party","skills":{"foraging":1,"woodcutting":1,"building":1}},
+            "owner":{"alive":false,"location":"elsewhere"}},
+            "sites":{"first":{"standing_timber":9},"second":{"standing_timber":9}},
+            "frontier":{"parties":{"party":{"id":"party","status":"camped","chunk":[1,1]}}}});
+        let site = json!({"id":"first","kind":"settlement","chunk":[1,1],"status":"ruined",
+            "population":0,"condition":40,"controller":"","occupant_group":"","frontier_claim":"party",
+            "founder_ids":["owner"],"forage_stock":7,"structures":[{"capacity":2,"condition":40}]});
+        let graph =
+            json!({"sites":[{"id":"ore","kind":"resource","chunk":[1,1]},site],"groups":[]});
+        let party = json!({"id":"party","status":"camped","chunk":[1,1],"food":2,"fatigue":0,
+            "tools":{"axe":1},"tool_uses":10,"timber":0,"known":{"1,1":{"observed_day":10}},
+            "project":{"site_id":"first","kind":"repair","required_timber":1,"required_labor":4,
+                "structure_index":0,"reserved_timber":0}});
+        (state, graph, party)
+    }
+
+    fn options_once(state: &Value, graph: &Value, party: &Value) -> Value {
+        let session = crate::profiling::Session::start().unwrap();
+        let result = crate::residents::frontier_day::options(
+            state,
+            &json!({}),
+            graph,
+            party,
+            &json!({"food":13,"timber":11}),
+            1,
+            &["worker".to_owned()],
+            10,
+        )
+        .unwrap();
+        let profile = session.finish();
+        assert_eq!(profile["components"]["ruins.site_lookup"]["calls"], 1);
+        result
+    }
+
+    #[test]
+    fn immutable_option_query_shares_lookup_but_rechecks_stock_and_ownership_next_call() {
+        let (mut state, mut graph, party) = query_fixture();
+        let before = (state.clone(), graph.clone(), party.clone());
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"forage":30,"timber":20})
+        );
+        assert_eq!((state.clone(), graph.clone(), party.clone()), before);
+        graph["sites"][1]["forage_stock"] = json!(0);
+        state["sites"]["first"]["standing_timber"] = json!(0);
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"abandon":10})
+        );
+        graph["sites"][1]["forage_stock"] = json!(7);
+        state["sites"]["first"]["standing_timber"] = json!(9);
+        state["people"]["owner"]["alive"] = json!(true);
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"abandon":10})
+        );
+        state["people"]["owner"]["location"] = json!("party");
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"forage":30,"timber":20})
+        );
+    }
+
+    #[test]
+    fn option_query_keeps_first_exact_chunk_match_separate_from_project_id() {
+        let (state, mut graph, mut party) = query_fixture();
+        let mut second = graph["sites"][1].clone();
+        second["id"] = json!("second");
+        graph["sites"].as_array_mut().unwrap().push(second);
+        graph["sites"][1]["status"] = json!("stable");
+        graph["sites"][1]["population"] = json!(4);
+        graph["sites"][1]["frontier_claim"] = json!("other");
+        party["project"]["site_id"] = json!("second");
+        // The project ID points to the second eligible ruin, but the physical
+        // query still selects the first settlement at this exact chunk.
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"reassess":30,"abandon":10})
+        );
+        graph["sites"][1]["chunk"] = json!([1.0, 1.0]);
+        // Keep the source's exact Value equality, without broadening the lookup
+        // to canonical numeric equality or selecting an arbitrary eligible row.
+        assert_eq!(site_index(&graph, &party["chunk"]), Some(2));
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"forage":30,"timber":20})
+        );
+        graph["sites"].as_array_mut().unwrap().reverse();
+        assert_eq!(site_index(&graph, &party["chunk"]), Some(0));
+        assert_eq!(
+            options_once(&state, &graph, &party),
+            json!({"rest":1,"forage":30,"timber":20})
         );
     }
 }
