@@ -1912,4 +1912,41 @@ Artifacts: `build/atlas-cursor/reproduction.log`, `native-reproduction.json`,
 `checks.json`, tested/release capabilities, `acceptance.json`, native command logs,
 profiles, retained corrupted inputs and `resumed-state-comparison.json`.
 This validator-only change does not assign a redundant long model run. The
-separate civic-index quarter continues using its immutable88f0538 engine.
+separate civic-index quarter uses its immutable88f0538 engine.
+
+### Completed civic-home-index 10,000-resident quarter
+
+The assigned88f0538/source
+`f307500527d76df0d6304800597817581afd706fa33bbed4a7455cd278837b5c`
+day30-to90 continuation is terminal success. All six validated day40/50/60/70/80/90
+checkpoints, complete280,658,366-byte final world and every stage job count match
+the completed development-roster baseline. Source input remains unchanged. All
+seven publications are independently rehashed against the controller's recorded
+values. Final SHA256 is
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+Independent registry inspection finds9,999 living/10,000 retained identities and
+1,274 settlements/1,246 occupied, matching the baseline's one death. This remains
+a quiet quarter, not evidence for richer conflict or long-term survival scenarios.
+
+Actual total is1,171.215s; peak RSS2,383,648KiB. Setup is4.791s
+(read1.975s, initial validation2.815s), simulation1,073.498s, checkpoint
+validation61.185s/write8.565s, final validation18.890s, publication1.873s and
+teardown2.192s. Native tests/compilation, checkpoint acceptance checks and the
+Rust full-state comparator overlap this run; older baseline software also predates
+replay-validation/activity changes. These measured phases are not isolated or
+statistical full-cycle attribution to civic indexing.
+
+The4,226 citizenship queries are preserved:218 ordinary/1.935s and4,008 indexed/
+0.022s, with60 lazy constructions/0.778s. The predecessor made4,226 ordinary
+queries/31.535s. Municipal processing is7.540s across60 calls versus38.398s
+previously, retaining complete named state/history. All subsequent jobs rebuild
+from their own current addresses; no across-day candidate cache is saved.
+
+Artifacts: `build/citizen-roster/quarter-continuation/result.json`,
+`independent-final.json`, `population-summary.json`, native profile, checkpoints
+and logs. Session70429 has completed successfully; no assigned year/quarter model
+run remains live. The atlas durable food-roster repair is independently committed
+asfdf86c9 with source551c580c; it changes validation, not this verified model.
+Cards435/375 remain open for residual population scans, broader political/scenario
+acceptance, decision-hook/backlog coverage and presentation work outside the
+current Rust-only scope.
