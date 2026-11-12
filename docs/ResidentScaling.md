@@ -1814,3 +1814,41 @@ Actual phase costs are measured, not extrapolated to years. A new matched
 its completion must be checked before claiming long-run acceptance of this index.
 Cards435/375 remain In Progress, including residual population scans, decision
 coverage/backlog and broader political/UI acceptance.
+
+### Completed civic-home-index annual verification
+
+The pinned88f0538 engine/source
+`f307500527d76df0d6304800597817581afd706fa33bbed4a7455cd278837b5c`
+completes the actual1,000-resident365-day run. All four validated checkpoints
+(day100/200/300/365), the207,502,695-byte final world and every stage job count
+match the completed development-roster baseline. Input remains unchanged. An
+independent pass rehashes the input, final publication and four checkpoint files
+against the controller's recorded digests; all six checks pass. Final SHA256 is
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+The registry has1,012 living records,12 identities beyond the1,000 founders,
+and286 settlements/189 occupied. Parent-linked opening children are not counted
+as new identities.
+
+Actual total is471.852s with peak RSS1,714,236KiB. Setup is0.924s
+(read0.162s, initial validation0.762s), simulation411.505s, checkpoint
+validation34.045s/write3.338s, final validation19.476s, publication1.042s and
+teardown1.357s. The run overlaps native debug tests, the atlas-cursor failure
+investigation and related inspection, so these are measured costs rather than
+isolated throughput guarantees. The older baseline also predates replay-validation
+and activity instrumentation changes; do not attribute its full-cycle difference
+to civic indexing alone.
+
+Citizenship queries remain14,113 total:7,353 ordinary/4.568s and6,760 indexed/
+0.042s. There are326 lazy index constructions/0.408s across365 municipal passes;
+municipal processing is18.481s. The earlier baseline made14,113 ordinary queries/
+11.048s, with26.624s municipal processing. Named outcomes and complete saved
+histories remain identical across the horizon, including new resident identities.
+
+Artifacts are `build/citizen-roster/year-result.json`, `year-independent.json`,
+`year-profile.json`, `year-checkpoints/` and the pinned executable. On annual
+success the existing controller automatically starts the assigned10,000-resident
+day30-to90 quarter. That quarter is live, not yet accepted; preserve session70429
+and verify its live handle/process and final six checkpoint comparisons before
+claiming completion. The separate atlas durable-cursor bound bug is tracked on437;
+this successful annual run publishes completed-day checkpoints and does not prove
+its unsupported pre-fix large frozen-roster checkpoints.
