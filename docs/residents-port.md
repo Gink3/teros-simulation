@@ -30,3 +30,17 @@ The resident execution paths are implemented; verification covers the specific s
 ## Determinism and validation
 
 Founder initialization and reproduction continuation have persisted Godot reference cases in `tests/fixtures/residents_reference.json`; `tests/residents_parity.rs` compares full resident, frontier, political, contact, commerce, graph, and birth-history state. `tests/fixtures/residents-frontier-reference.json.gz` and `tests/fixtures/residents-frontier-admission.json.gz`, exercised by `tests/residents_frontier_parity.rs`, compare nine general frontier states plus full request, wait, and entry action states. `tests/fixtures/residents-migration-reference.json.gz` and `tests/residents_migration_parity.rs` check migration preparation, persisted pending state, and execution. `tests/fixtures/residents-scale-100-reference.json.gz` and `tests/residents_scale_parity.rs` run the 100-resident source opening through day30 and compare the complete world and semantic history blocks. Coverage gaps listed above are fixture/legacy-input gaps; they should not be read as known missing ordinary execution branches.
+
+## Births after household migration
+
+A due pregnancy follows its mother's actual residence. A searching or camped
+founding household is a valid residence when its ID matches her location and
+household membership and its authoritative roster contains her. Delivery appends
+the newborn to that existing roster and retains both parents, inherited traits,
+name, sex and conception decisions. Mobile households have no regional graph
+group population to increment. Settlement/group births retain their existing
+census behavior. A missing or inconsistent residence still fails explicitly.
+
+This closes a release replay failure at day 356: Quinn Hazelridge conceived in a
+settlement and subsequently traveled with `founders/4`. It does not enable new
+conceptions on the trail or remove pregnancy resource/care requirements.

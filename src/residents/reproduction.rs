@@ -513,7 +513,14 @@ fn deliver(world: &mut Value, mother_id: &str, day: i64) -> Result<(), String> {
     if world["society"]["people"].get(&father).is_none() {
         return Err("pregnancy father is missing".into());
     }
-    if site_or_group_mut(world, &location).is_none() {
+    // A household can migrate after conception. Its living roster is the
+    // authoritative census while traveling/camped; there is no graph group row.
+    let party = &world["society"]["frontier"]["parties"][&location];
+    let household_residence = party["id"] == location
+        && world["society"]["people"][mother_id]["household_id"] == location
+        && ["searching", "camped"].contains(&strv(&party["status"]))
+        && party["household_members"].as_array().is_some_and(|members| members.contains(&json!(mother_id)));
+    if site_or_group_mut(world, &location).is_none() && !household_residence {
         return Err("pregnancy residence is missing".into());
     }
     let mut babies = vec![];
@@ -860,9 +867,12 @@ mod tests {
         meal(&mut state, "s", 1, 1, 2, "test");
         assert_eq!(state["people"]["p"]["reproductive"]["food"]["score"], 100);
     }
+    fn family_world() -> Value {
+        json!({"seed":42,"world":"w","regional_graph":{"world":"w","simulation_day":0,"sites":[{"id":"s","kind":"settlement","population":2,"status":"stable","condition":100,"food_reserve":500,"forage_rate":100,"housing_capacity":8}],"groups":[]},"society":{"version":1,"world":"w","seed":42,"started_day":0,"sequence":0,"used_names":{},"people":{"mother":{"id":"mother","name":"Ada Ashley","alive":true,"location":"s","origin":"s","born_day":-8000,"decision_counter":0,"weights":{"family":1000,"wait":0},"sex":"female","genes":{"vigor":[50,50],"stature":[50,50],"temperament":[50,50]},"reproductive":{"supported_days":0,"last_birth_day":-10000,"attempt_counter":0,"pregnancy":{}}},"father":{"id":"father","name":"Bram Birch","alive":true,"location":"s","origin":"s","born_day":-8000,"decision_counter":0,"weights":{"family":1000,"wait":0},"sex":"male","genes":{"vigor":[50,50],"stature":[50,50],"temperament":[50,50]},"reproductive":{"supported_days":0,"last_birth_day":-10000,"attempt_counter":0,"pregnancy":{}}}},"sites":{},"decisions":{},"decision_order":[],"reproduction":{"version":1,"started_day":0,"last_day":0,"rules":{"adult_years":18,"maternal_max_years":45,"paternal_max_years":65,"supported_days":1,"gestation_days":1,"birth_spacing_days":365,"attempt_interval_days":1,"twins_bps":0,"triplets_bps":0,"mutation_bps":100,"related_mutation_bps":500,"close_mutation_bps":1000}}}})
+    }
     #[test]
     fn real_parent_consent_resumes_through_birth_and_keeps_provenance() {
-        let mut world = json!({"seed":42,"world":"w","regional_graph":{"world":"w","simulation_day":0,"sites":[{"id":"s","kind":"settlement","population":2,"status":"stable","condition":100,"food_reserve":500,"forage_rate":100,"housing_capacity":8}],"groups":[]},"society":{"version":1,"world":"w","seed":42,"started_day":0,"sequence":0,"used_names":{},"people":{"mother":{"id":"mother","name":"Ada Ashley","alive":true,"location":"s","origin":"s","born_day":-8000,"decision_counter":0,"weights":{"family":1000,"wait":0},"sex":"female","genes":{"vigor":[50,50],"stature":[50,50],"temperament":[50,50]},"reproductive":{"supported_days":0,"last_birth_day":-10000,"attempt_counter":0,"pregnancy":{}}},"father":{"id":"father","name":"Bram Birch","alive":true,"location":"s","origin":"s","born_day":-8000,"decision_counter":0,"weights":{"family":1000,"wait":0},"sex":"male","genes":{"vigor":[50,50],"stature":[50,50],"temperament":[50,50]},"reproductive":{"supported_days":0,"last_birth_day":-10000,"attempt_counter":0,"pregnancy":{}}}},"sites":{},"decisions":{},"decision_order":[],"reproduction":{"version":1,"started_day":0,"last_day":0,"rules":{"adult_years":18,"maternal_max_years":45,"paternal_max_years":65,"supported_days":1,"gestation_days":1,"birth_spacing_days":365,"attempt_interval_days":1,"twins_bps":0,"triplets_bps":0,"mutation_bps":100,"related_mutation_bps":500,"close_mutation_bps":1000}}}});
+        let mut world = family_world();
         meal(&mut world["society"], "s", 1, 2, 2, "recorded meal");
         advance(&mut world, 1).unwrap();
         let pregnancy = world["society"]["people"]["mother"]["reproductive"]["pregnancy"].clone();
@@ -884,4 +894,41 @@ mod tests {
             .iter()
             .all(|a| crate::util::whole(a, 0, 100)));
     }
+    #[test]
+    fn due_births_follow_actual_household_migration_without_a_graph_group() {
+        for status in ["searching", "camped"] {
+            let mut world=family_world();
+            meal(&mut world["society"],"s",1,2,2,"recorded meal");
+            advance(&mut world,1).unwrap();
+            world["regional_graph"]["simulation_day"]=json!(1);
+            world["regional_graph"]["sites"][0]["population"]=json!(0);
+            world["society"]["frontier"]=json!({"parties":{"household":{"id":"household","status":status,"household_members":["mother","father"]}}});
+            for parent in ["mother","father"] {
+                world["society"]["people"][parent]["location"]=json!("household");
+                world["society"]["people"][parent]["household_id"]=json!("household");
+            }
+            let mut resumed:Value=serde_json::from_slice(&serde_json::to_vec(&world).unwrap()).unwrap();
+            advance(&mut world,2).unwrap();advance(&mut resumed,2).unwrap();
+            assert!(crate::util::same(&world,&resumed));
+            assert_eq!(world["society"]["people"]["person/birth/0"]["location"],"household");
+            assert_eq!(world["society"]["people"]["person/birth/0"]["household_id"],"household");
+            assert_eq!(world["society"]["frontier"]["parties"]["household"]["household_members"],json!(["mother","father","person/birth/0"]));
+            assert_eq!(world["regional_graph"]["groups"],json!([]));
+            assert_eq!(world["regional_graph"]["sites"][0]["population"],0);
+            assert_eq!(world["setting_history"]["events"].as_array().unwrap().last().unwrap()["data"]["parent_decisions"].as_array().unwrap().len(),2);
+        }
+    }
+    #[test]
+    fn missing_or_inconsistent_mobile_residence_still_rejects_delivery() {
+        let mut world=family_world();
+        meal(&mut world["society"],"s",1,2,2,"recorded meal");advance(&mut world,1).unwrap();
+        world["society"]["people"]["mother"]["location"]=json!("missing");
+        world["society"]["people"]["mother"]["household_id"]=json!("missing");
+        world["society"]["frontier"]=json!({"parties":{"missing":{"id":"missing","status":"searching","household_members":["father"]}}});
+        let before=world.clone();assert!(deliver(&mut world,"mother",2).is_err());assert_eq!(world,before);
+        world["society"]["frontier"]["parties"]["missing"]["household_members"]=json!(["mother","father"]);
+        world["society"]["frontier"]["parties"]["missing"]["status"]=json!("established");
+        let before=world.clone();assert!(deliver(&mut world,"mother",2).is_err());assert_eq!(world,before);
+    }
+
 }
