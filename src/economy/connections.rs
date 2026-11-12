@@ -56,6 +56,7 @@ fn survey_due(site: &Value, day: i64) -> bool {
 }
 
 fn planned_road(plan: &Value, home: &Value, target: &Value) -> Value {
+    let _profile_scope = crate::profiling::scope("connections.plan_road");
     let start = (i(&home["chunk"][0]), i(&home["chunk"][1]));
     let finish = (i(&target["chunk"][0]), i(&target["chunk"][1]));
     let path = crate::geography::regional_graph::terrain_path(plan, start, finish);
@@ -84,6 +85,7 @@ fn project_work(
     home: &Value,
     day: i64,
 ) -> Result<bool, String> {
+    let _profile_scope = crate::profiling::scope("connections.project_work");
     let hid = s(&home["id"]).to_owned();
     let book = if world["society"]["sites"][&hid]["connections"].is_object() {
         world["society"]["sites"][&hid]["connections"].clone()
@@ -361,6 +363,7 @@ fn project_work(
     Ok(true)
 }
 fn ring(plan: &Value, home: &Value) -> Vec<(i64, i64)> {
+    let _profile_scope = crate::profiling::scope("connections.survey_ring");
     let gx = i(&plan["chunk_grid"][0]);
     let gy = i(&plan["chunk_grid"][1]);
     let hx = i(&home["chunk"][0]);
@@ -383,7 +386,25 @@ fn ring(plan: &Value, home: &Value) -> Vec<(i64, i64)> {
     pts.sort_by_key(|(x, y)| ((x - hx).pow(2) + (y - hy).pow(2), *y, *x));
     pts
 }
+
+fn survey_observation(world: &Value, home: &Value, actor: &str, x: i64, y: i64, day: i64) -> Value {
+    let _profile_scope = crate::profiling::scope("connections.survey_observation");
+    let Some(target) = crate::util::array(&world["regional_graph"]["sites"])
+        .iter()
+        .find(|site| {
+            s(&site["kind"]) == "settlement"
+                && i(&site["chunk"][0]) == x
+                && i(&site["chunk"][1]) == y
+        })
+    else {
+        return Value::Null;
+    };
+    let distance = (x - i(&home["chunk"][0])).pow(2) + (y - i(&home["chunk"][1])).pow(2);
+    json!({"id":target["id"],"name":target["name"],"chunk":target["chunk"],"occupied":i(&target["population"])>0,"day":day,"observer_id":actor,"observer_name":world["society"]["people"][actor]["name"],"distance":distance})
+}
+
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    let _profile_scope = crate::profiling::scope("connections.advance");
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
@@ -453,20 +474,13 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         }
         world["society"]["sites"][&home]["connections"]["cursor"] = json!(cursor + 1);
         let actor = s(&world["society"]["decisions"][&aid]["actor_id"]).to_owned();
-        let mut observation = Value::Null;
-        let target_sites = crate::util::array(&world["regional_graph"]["sites"]).to_vec();
-        for target in &target_sites {
-            if s(&target["kind"]) != "settlement"
-                || i(&target["chunk"][0]) != x
-                || i(&target["chunk"][1]) != y
-            {
-                continue;
-            }
-            let distance = (x - i(&site["chunk"][0])).pow(2) + (y - i(&site["chunk"][1])).pow(2);
-            observation = json!({"id":target["id"],"name":target["name"],"chunk":target["chunk"],"occupied":i(&target["population"])>0,"day":day,"observer_id":actor,"observer_name":world["society"]["people"][&actor]["name"],"distance":distance});
-            world["society"]["sites"][&home]["connections"]["observations"][s(&target["id"])] =
+        // Read the first matching site's observed fields before mutating the
+        // report book. Empty surveyed terrain requires no graph-wide copy.
+        let observation = survey_observation(world, &site, &actor, x, y, day);
+        if !observation.is_null() {
+            let target_id = s(&observation["id"]).to_owned();
+            world["society"]["sites"][&home]["connections"]["observations"][&target_id] =
                 observation.clone();
-            break;
         }
         while world["society"]["sites"][&home]["connections"]["observations"]
             .as_object()
@@ -541,6 +555,25 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn survey_records_first_matching_settlement_and_keeps_empty_terrain_unknown() {
+        let world = json!({"regional_graph":{"sites":[
+            {"id":"ore","kind":"resource","chunk":[1,0]},
+            {"id":"far","kind":"settlement","chunk":[3,0],"population":8},
+            {"id":"first","name":"Old Home","kind":"settlement","chunk":[1,0],"population":0},
+            {"id":"second","name":"New Home","kind":"settlement","chunk":[1,0],"population":6}]},
+            "society":{"people":{"observer":{"name":"Ada"}}}});
+        let home = json!({"chunk":[0,0]});
+        assert_eq!(
+            survey_observation(&world, &home, "observer", 1, 0, 7),
+            json!({"id":"first","name":"Old Home","chunk":[1,0],"occupied":false,"day":7,"observer_id":"observer","observer_name":"Ada","distance":1})
+        );
+        assert_eq!(
+            survey_observation(&world, &home, "observer", 2, 0, 7),
+            Value::Null
+        );
+    }
+
     #[test]
     fn survey_ring_is_bounded_and_stably_distance_sorted() {
         let plan = json!({"chunk_grid":[3,3],"chunks":[{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["ocean"]},{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["grassland"]}]});

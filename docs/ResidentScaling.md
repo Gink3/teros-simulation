@@ -393,3 +393,55 @@ are single local runs with varying concurrent development load, not statistical
 speed or memory claims. This establishes annual output/continuation equality
 for this case; larger and longer horizons and the full political matrix remain
 open. See `conception-1000-year-result.json` and its profile/run artifacts.
+
+## Borrow the surveyed tile's report fields
+
+Settlement surveys previously cloned every regional site, including unrelated
+food-action windows, before searching for one target tile. They now borrow the
+first matching settlement and copy only the fields that enter its report. Empty
+terrain produces no observation as before. Named work claims, survey order and
+cursor, legacy first-match behavior, occupied/unoccupied reports, report eviction
+and durable receipts retain their behavior. Route algorithms and work refusal
+rules are unchanged. New opt-in connection component rows distinguish project
+work, route planning, survey-ring construction and observation lookup.
+
+The focused survey case checks resource exclusion, legacy first-match selection,
+unoccupied settlements, observer names/dates/distances and empty terrain. Full
+`cargo test --all-targets` passes247 cases across44 targets in316.26s; release
+build passes in318.15s. The profiling contract verifies the added stage row and
+unchanged saved worlds with instrumentation disabled or enabled.
+
+Release comparison advances the actual1,000-resident day100 checkpoint to130.
+The diagnostic after-run and a fresh throughput pair all match the pinned
+baseline's complete56,560,402-byte saved world. All stage job counts match;
+inputs remain unchanged. Output SHA256:
+`03cae943d10511cc90e7c31cd92be86324e450bb8300117a64c4fdd7187fbd1f`.
+Input SHA256:
+`80d7d8af66bb8439fbc1bb79830134803a182dedf1485958227af7d726abb746`.
+
+| Stage/function timings disabled | Before | After |
+|---|---:|---:|
+| End-to-end child time |31.358s|28.812s|
+| Setup, including read and validation |2.051s|1.978s|
+| Simulation |24.875s|22.347s|
+| Final validation |3.652s|3.718s|
+| Serialization/publication |0.352s|0.343s|
+| Teardown |0.350s|0.354s|
+| Peak RSS |603,984 KiB|604,516 KiB|
+
+These are single local sequential observations, not statistical speed or memory
+claims. Both throughput trials retain pipeline profiling only. Diagnostic
+connection-stage time is0.858s after versus3.363s in the earlier baseline run
+under changing development load. The after run records5,034 project-work calls
+at0.319s,87 route plans at0.008s,652 survey rings at0.034s and168 observation
+lookups at0.007s. Inclusive component times overlap. This case supports removing
+the graph copy; route planning is not its dominant cost. Different seasons and
+later settlement development still need profiling.
+
+Before-source identity is
+`7e327e65b9848219ff2cc1ea9fdecf97cd8f116d5df6066e93e732cdf03774ea`;
+after is `55e4b171b0d05da06559dca2444e2d6d03a037c23421ee902360825a16aa6df4`.
+Ignored artifacts are `build/scaling-current/connections-results.json`, pinned
+executables/capabilities, growth-period worlds, profiles and RSS/run logs.
+The whole-year survey comparison remains pending; the earlier annual match
+established conception behavior, not this later connection optimization.

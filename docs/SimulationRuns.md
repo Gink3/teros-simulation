@@ -84,6 +84,11 @@ Food diagnostics additionally cover `food_support.advance_settlements`,
 scheduler jobs and direct all-settlement calls. Membership and decision rows
 aggregate all domains, not just subsistence. Political meal time includes
 reproductive meal observations when that model is enabled.
+Connection diagnostics cover `connections.advance`, `connections.project_work`,
+`connections.plan_road`, `connections.survey_ring` and
+`connections.survey_observation`. Project work includes candidate planning and
+named claims; survey observation measures the selected tile's report lookup.
+These rows overlap the enclosing connection stage and are not additive totals.
 This is selected diagnostic coverage, not a claim to time every engine function.
 It measures simulation calls; initial/final validation and process IO remain in
 the pipeline fields.
