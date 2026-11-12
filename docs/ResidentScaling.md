@@ -1341,3 +1341,70 @@ same-source 10,000-resident quarter, native PID 2916896, under
 retains all six checkpoints and the complete-world/job-count checks. It and the
 broader demographic/political/scaling acceptance remain pending; the ongoing
 construction optimization is a separate source and run namespace.
+
+### Complete-address rosters for construction decisions
+
+Shelter proposals already query declared household workers, but recording each
+fresh named work decision still enumerated the whole site population. A single
+construction pass now lazily builds complete physical-address identity lists when
+its first real proposal appears. Construction changes stock, structures, skills
+and claims without moving or creating residents; the lists are discarded when the
+pass ends. A decision still derives current logical membership and rechecks every
+worker fact, household authority and duplicate multiplicity. Household worker IDs
+are not substituted for complete site identities (including visitors/children).
+
+The action lease remains ahead of decision preparation. Capacity refusal therefore
+does not create decisions, history or random-counter changes. Public claim/begin
+APIs retain full-query fallbacks, and the existing cached-decision early return,
+proposal revalidation, refusal leases and finite construction accounting remain
+unchanged. Two added complete-state differential cases compare actual construction
+passes and claims against the original query path, covering completed shelters,
+authoritative duplicates, reloads, full capacity, refusal, future/shared claims,
+duplicate actions and a cached decision after participant death.
+
+`cargo test --all-targets` passes 263 cases across 45 targets, none ignored, in
+270.69s. Release passes in 347.60s with matching tested/release source fingerprint
+`07be1d409985ebcaa45cbcadcffc2def1400bcb27cf747c83ec8af0b3847020e`.
+All ten release executions in `build/development-roster/comparisons.json` retain
+unchanged inputs and complete-world byte equality against the immediate
+neighborhood-index predecessor (`9ab4c47c`). Diagnostic stage jobs and food
+observation counts match, including the separate authored scenario's five
+expeditions/four battles and complete conflict world hash `54829c43077e8a9584d7234505e353bec583ff682b78f8e64e4e16a244998aef`.
+
+| Pipeline-only pair | Before total | After total | Before simulation | After simulation |
+|---|---:|---:|---:|---:|
+| 100-resident opening, 30 days |2.648s|3.172s|0.699s|0.772s|
+| 1,000-resident day 200, 30 days |56.230s|56.475s|40.800s|40.954s|
+| 10,000-resident day 30, one day |27.748s|25.816s|14.249s|13.007s|
+
+The small total regresses in this observation; the 1,000-person pair shows no
+total improvement. The assigned preceding quarter is live throughout the pairs,
+recorded at their start/finish. These are single observations under concurrent,
+changing load, not statistical or isolated speed guarantees. Larger one-day
+setup is 6.578s/5.917s (read 2.475s/1.884s, initial validation 4.103s/4.033s),
+final validation 4.810s/5.041s, publication 1.031s/0.954s and teardown
+0.928s/0.780s. Peak RSS 1,458,148/1,458,220 KiB is effectively unchanged;
+IO/validation differences are not a construction-only saving.
+
+The ten-day diagnostic pair retains all 7,132 food jobs and 21,852 food
+observations. Construction proposals/revalidations remain 27,384 and decision
+preparations remain 7,056. Exactly 2,384 membership queries are removed, 95,116
+to 92,732, matching additional logical roster derivations (20,251 to 22,635).
+Ten lazy index constructions cost 0.091s. Shelter, including this construction,
+falls from 13.138s to 4.378s; decision preparation is 9.986s/2.054s. Inclusive
+rows overlap and cannot be summed. Total is 152.927s/144.325s; simulation is
+136.309s/127.918s. The established day-40 world hash remains unchanged.
+
+Diagnostic setup is 6.979s/7.248s (read 2.457s/2.458s, initial validation
+4.522s/4.790s), final validation 7.477s/6.892s, publication 0.892s/0.988s,
+teardown 1.124s/1.129s and RSS 1,437,496/1,437,780 KiB, effectively unchanged.
+The small authored-conflict totals 0.551s/0.575s are equality/scenario checks,
+not scaling gains.
+
+The guarded `build/development-roster/long-queue.json` controller (PID 2917467,
+session 68821) waits for the assigned neighborhood quarter's controller
+(PID 2916893, native PID 2916896) to finish successfully before running this
+source's annual and then its six-checkpoint 10,000-resident quarter. Both use
+immediate predecessor complete worlds/jobs and all four/six validated checkpoint
+hashes. Current-source long validation and broader 435/375 acceptance remain
+pending; preserve assigned processes rather than restarting on timeout.

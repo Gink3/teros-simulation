@@ -1545,6 +1545,16 @@ pub fn food_labor_error(world: &Value, proposal: &Value) -> String {
 /// Execute a resident-owned stage. Stage implementations are filled in by the parity port.
 /// Bind an intentional world proposal to named consent and labor before its effect is committed.
 pub fn begin(world: &mut Value, proposal: &Value) -> Result<(), String> {
+    begin_with_physical_roster(world, proposal, None)
+}
+
+/// A complete address roster is valid only while the caller's operation does
+/// not move or create people. Eligibility and cached decisions remain current.
+pub(crate) fn begin_with_physical_roster(
+    world: &mut Value,
+    proposal: &Value,
+    physical: Option<&[String]>,
+) -> Result<(), String> {
     if magic::enabled(&world["society"]) && ["settlement_birth","group_growth_birth"].contains(&strv(&proposal["kind"])) {
         return Err("Latent magic requires parent-backed reproduction; aggregate births are unsupported".into());
     }
@@ -1586,7 +1596,7 @@ pub fn begin(world: &mut Value, proposal: &Value) -> Result<(), String> {
     if !INTENTIONAL.contains(&kind) {
         return Ok(());
     }
-    let decision = prepare_decision(world, proposal)?;
+    let decision = prepare_decision_with_physical_roster(world, proposal, physical)?;
     let cause = if decision.get("derived_from").is_some() {
         format!("decision/{}", strv(&decision["derived_from"]))
     } else {

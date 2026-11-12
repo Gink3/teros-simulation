@@ -91,6 +91,14 @@ aggregate all domains, not just subsistence. `residents.workers_from_roster`
 measures fresh eligibility queries restricted to declared candidate identities;
 `development.propose` and `toolwork.propose` measure their enclosing proposals.
 These rows include proposal revalidation and overlap the caller stages.
+`development.index_locations` measures the lazy complete-address index built
+only when a construction pass finds a real proposal. The pass does not move or
+create people. Each decision derives logical membership and fresh eligibility
+from that complete physical list; a household's selected workers are not the
+complete roster. Action leases are claimed before decision preparation, keeping
+capacity, refusal and cached-decision ordering. Public claim/begin APIs retain
+the full-query fallback. Index construction and destruction are included in the
+enclosing shelter stage, not in the proposal timer; no index survives the pass.
 `residents.physical_members` measures complete physical-address roster reads;
 `residents.members_from_physical_roster` derives fresh logical members from that
 roster, retaining household authority. Settlement food evidence, its work

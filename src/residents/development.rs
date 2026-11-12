@@ -182,13 +182,9 @@ pub fn propose(state: &Value, graph: &Value, household: &str, day: i64) -> Optio
         "woodcutting"
     };
     let mut eligible = vec![];
-    for id in super::available_workers_from_roster(
-        state,
-        sid,
-        day,
-        kind,
-        &party["household_members"],
-    ) {
+    for id in
+        super::available_workers_from_roster(state, sid, day, kind, &party["household_members"])
+    {
         let person = &state["people"][&id];
         if party["household_members"]
             .as_array()
@@ -211,7 +207,7 @@ pub fn propose(state: &Value, graph: &Value, household: &str, day: i64) -> Optio
     )
 }
 
-fn commit(world: &mut Value, proposal: &Value) -> Result<(), String> {
+fn commit(world: &mut Value, proposal: &Value, physical: Option<&[String]>) -> Result<(), String> {
     let sid = strv(&proposal["site"]).to_owned();
     let owner = strv(&proposal["household_id"]).to_owned();
     let day = integer(&proposal["day"], -1);
@@ -221,7 +217,11 @@ fn commit(world: &mut Value, proposal: &Value) -> Result<(), String> {
     if !crate::util::same(&fresh, proposal) {
         return Err("stale_inputs".into());
     }
-    if crate::actions::claim(world, proposal).is_err() {
+    let claimed = match physical {
+        Some(roster) => crate::actions::claim_with_physical_roster(world, proposal, roster),
+        None => crate::actions::claim(world, proposal),
+    };
+    if claimed.is_err() {
         // The durable proposal lease and any resident refusal decision are retained;
         // this household simply performs no construction today.
         return Ok(());
@@ -350,6 +350,23 @@ fn commit(world: &mut Value, proposal: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Complete registry identities for a single construction pass. Construction
+/// changes resources, structures, skills and claims, but never people/addresses.
+fn physical_rosters(state: &Value) -> std::collections::BTreeMap<String, Vec<String>> {
+    let _profile_scope = crate::profiling::scope("development.index_locations");
+    let mut rosters: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (id, person) in state["people"].as_object().into_iter().flatten() {
+        rosters
+            .entry(strv(&person["location"]).to_owned())
+            .or_default()
+            .push(id.clone());
+    }
+    for ids in rosters.values_mut() {
+        ids.sort();
+    }
+    rosters
+}
+
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     if world["society"]["frontier"].is_null() {
         return Ok(());
@@ -360,11 +377,159 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
         .flat_map(|m| m.keys().cloned())
         .collect();
     ids.sort();
+    let mut rosters = None;
     for id in ids {
         let proposal = propose(&world["society"], &world["regional_graph"], &id, day);
         if let Some(p) = proposal {
-            commit(world, &p)?;
+            // Build only once a real proposal exists. No construction action
+            // moves or creates people; every decision rechecks current facts.
+            let index = rosters.get_or_insert_with(|| physical_rosters(&world["society"]));
+            let physical = index
+                .get(strv(&p["site"]))
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            commit(world, &p, Some(physical))?;
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn world() -> Value {
+        json!({"regional_graph":{"world":"w","seed":42,"simulation_day":0,"sites":[{"id":"town","kind":"settlement","status":"active","chunk":[0,0],"population":4,"housing_capacity":0,"forage_rate":20,"food_reserve":40,"owner_household":"family","structures":[]}],"groups":[]},
+        "society":{"world":"w","seed":42,"people":{
+            "a":{"id":"different-inner-id","name":"Ada","alive":true,"location":"town","household_id":"family","born_day":-7300,"weights":{"work":100,"construction":100,"wait":0},"skills":{"building":1,"woodcutting":1}},
+            "b":{"id":"b","name":"Bram","alive":true,"location":"town","household_id":"family","born_day":-7300,"weights":{"work":100,"construction":100,"wait":0},"skills":{"building":1,"woodcutting":1}},
+            "child":{"name":"Child","alive":true,"location":"town","household_id":"family","born_day":0},
+            "visitor":{"name":"Vera","alive":true,"location":"town","household_id":"other","born_day":-7300,"weights":{"work":100,"construction":100,"wait":0}},
+            "dead":{"name":"Dara","alive":false,"location":"town","born_day":-7300}},
+          "frontier":{"parties":{"family":{"id":"family","status":"established","settlement_id":"town","household_members":["a","b","child"]}}},
+          "sites":{"town":{"name":"Town","timber":4,"standing_timber":100,"tools":{"axe":1},"tool_uses":20,"household_assets":{"family":{"axe":1,"tool_uses":20,"timber":4}}}},"decisions":{},"decision_order":[],"pending":{}}})
+    }
+
+    #[test]
+    fn construction_pass_rosters_preserve_complete_decisions_resources_and_reload() {
+        for authority in [false, true] {
+            let mut indexed = world();
+            if authority {
+                indexed["society"]["frontier"]["parties"]["town"] =
+                    json!({"household_members":["a","a","b","visitor","child"]});
+            }
+            let mut reference = indexed.clone();
+            for day in 1..=4 {
+                for w in [&mut indexed, &mut reference] {
+                    w["regional_graph"]["simulation_day"] = json!(day - 1);
+                }
+                advance(&mut indexed, day).unwrap();
+                let mut ids: Vec<_> = reference["society"]["frontier"]["parties"]
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .cloned()
+                    .collect();
+                ids.sort();
+                for id in ids {
+                    if let Some(p) = propose(
+                        &reference["society"],
+                        &reference["regional_graph"],
+                        &id,
+                        day,
+                    ) {
+                        commit(&mut reference, &p, None).unwrap();
+                    }
+                }
+                assert_eq!(indexed, reference, "{authority} {day}");
+                indexed = serde_json::from_slice(&serde_json::to_vec(&indexed).unwrap()).unwrap();
+                reference =
+                    serde_json::from_slice(&serde_json::to_vec(&reference).unwrap()).unwrap();
+            }
+            assert!(
+                integer(
+                    &indexed["regional_graph"]["sites"][0]["housing_capacity"],
+                    0
+                ) >= 4,
+                "authority {authority}: {}",
+                indexed["society"]["decisions"]
+            );
+        }
+    }
+
+    #[test]
+    fn indexed_work_claims_keep_capacity_refusal_duplicate_and_cached_ordering() {
+        for scenario in [
+            "normal",
+            "capacity",
+            "refuse",
+            "future-labor",
+            "claimed-worker",
+        ] {
+            let mut reference = world();
+            reference["regional_graph"]["simulation_day"] = json!(3);
+            let proposal = propose(
+                &reference["society"],
+                &reference["regional_graph"],
+                "family",
+                4,
+            )
+            .unwrap();
+            match scenario {
+                "capacity" => {
+                    reference["regional_graph"]["action_day"] = json!(4);
+                    reference["regional_graph"]["committed_actions"] = Value::Object(
+                        (0..crate::actions::MAX_ACTION_RECEIPTS)
+                            .map(|n| (format!("earlier/{n}"), json!(0)))
+                            .collect(),
+                    );
+                }
+                "refuse" => {
+                    for id in ["a", "b"] {
+                        reference["society"]["people"][id]["weights"] =
+                            json!({"work":0,"construction":0,"wait":100});
+                    }
+                }
+                "future-labor" => {
+                    reference["society"]["labor"] = json!({"day":5,"claims":{},"actions":{}})
+                }
+                "claimed-worker" => {
+                    reference["society"]["labor"] =
+                        json!({"day":4,"claims":{"a":"earlier-job"},"actions":{}})
+                }
+                _ => {}
+            }
+            let mut indexed = reference.clone();
+            let physical = physical_rosters(&indexed["society"]);
+            for _ in 0..2 {
+                let actual = crate::actions::claim_with_physical_roster(
+                    &mut indexed,
+                    &proposal,
+                    &physical["town"],
+                );
+                let expected = crate::actions::claim(&mut reference, &proposal);
+                assert_eq!(actual, expected, "{scenario}");
+                assert_eq!(indexed, reference, "{scenario}");
+            }
+            if scenario == "capacity" {
+                assert_eq!(indexed["society"]["decisions"], json!({}));
+            }
+            if scenario == "normal" {
+                // Releasing only the lease exercises the original cached-decision path.
+                for w in [&mut indexed, &mut reference] {
+                    w["regional_graph"]["committed_actions"] = json!({});
+                    w["society"]["people"]["a"]["alive"] = json!(false);
+                }
+                assert_eq!(
+                    crate::actions::claim_with_physical_roster(
+                        &mut indexed,
+                        &proposal,
+                        &physical["town"]
+                    ),
+                    crate::actions::claim(&mut reference, &proposal)
+                );
+                assert_eq!(indexed, reference);
+            }
+        }
+    }
 }

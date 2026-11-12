@@ -176,3 +176,15 @@ pub(crate) fn complete_with_food_roster(
     complete_action(&mut world["regional_graph"], action_id, receipt);
     crate::residents::complete_with_food_roster(world, action_id, receipt, physical)
 }
+
+/// Claim the durable action lease before consulting an operation-local complete
+/// physical roster. The caller must keep resident addresses/identities current.
+pub(crate) fn claim_with_physical_roster(
+    world: &mut Value,
+    proposal: &Value,
+    physical: &[String],
+) -> Result<()> {
+    let (id, day) = proposal_identity(proposal)?;
+    claim_action(&mut world["regional_graph"], id, day)?;
+    crate::residents::begin_with_physical_roster(world, proposal, Some(physical))
+}
