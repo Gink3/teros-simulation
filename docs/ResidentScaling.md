@@ -1285,3 +1285,34 @@ publish success before starting this source's actual 1,000-person annual and
 full worlds and stage jobs against those immediate predecessor results. The
 queued current-source runs and broader 435/375 acceptance remain pending. Inspect
 those process/report identities rather than restarting on observation timeouts.
+
+### Completed meal-completion 10,000-resident quarter
+
+The separately assigned `00a2de5` / source `e0169057` day-30-to-90 run is now
+terminal success. Input is unchanged; all six native-validated checkpoints and
+the complete 280,658,366-byte world match the established baseline, as do all
+stage job counts. Independently rehashing all seven publications confirms the
+controller's comparisons. Final SHA256 remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+This preserves the baseline census (9,999 living including founding parties);
+it does not add evidence of new births or conflict scenarios in this quarter.
+
+Child runtime is 1,665.006s versus 1,791.921s for the preceding food-roster build.
+Setup is 6.675s (read 2.437s, initial validation 4.238s), simulation 1,527.918s,
+checkpoint validation 83.017s/write 9.023s, final validation 33.852s, publication
+1.952s and teardown 2.301s. Peak RSS is 2,379,856 KiB versus 2,380,808 KiB,
+effectively unchanged. Enclosing subsistence is 339.406s/55,907 jobs versus
+533.147s previously, including the unchanged 55,907 complete physical reads
+(133.272s). All 163,765 food observations remain. Membership queries fall by
+exactly 55,263, from 686,487 to 631,224; logical roster derivations grow by the
+same count, 39,754 to 95,017. Political/reproductive observer counts remain
+153,226/152,582. Their inclusive times are 14.943s/12.309s and overlap subsistence.
+
+Tests, compilation and later paired simulations ran concurrently. The observed
+quarter totals are not an isolated performance guarantee; other stages and IO
+changed under load. Full provenance is in
+`build/meal-completion/quarter-continuation/result.json`.
+The successful result released the separately guarded `bdf4915` neighborhood
+annual (`build/neighborhood-roster/year-result.json`, native PID 2916001), which
+will in turn release its own quarter comparison. Those current-source results
+and broader 435/375 acceptance remain pending.
