@@ -46,7 +46,14 @@ Verification of this increment: `cargo test --all-targets` passed 241 cases
 across 43 targets in 454.22 seconds; the release build passed in 389.44 seconds.
 The CLI test also compares upgraded and legacy one-day results in full after
 removing the two capacity metadata fields. The original 10,000-resident,
-30-day case is being repeated with explicit capacity activation; a successful
-large-world result has not yet been established. Its pinned release source
+30-day case now succeeds with explicit capacity activation. The saved world
+independently validates and retains all10,000 residents,693 settlements and693
+food ledgers. The input is unchanged. It took962.109 seconds end to end with
+peak RSS1,425,908 KiB under concurrent load. This proves this case's capacity
+repair, not an unlimited or long-horizon performance claim. Its pinned release source
 fingerprint is `7692b866bbf647fee24f340607d1559848a25149a88b055993870aa009772fae`.
 Run artifacts live under ignored `build/scaling-current/capacity-*` paths.
+The saved normal-scale day30 world also reloads and advances to a validated
+day31 output in56.24s, with peak RSS1,457,592 KiB. The separate >256-settlement
+fixture verifies equality between uninterrupted and serialized partial-day
+continuation; the day31 scale run alone does not establish that equality.

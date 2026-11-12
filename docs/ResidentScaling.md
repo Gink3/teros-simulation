@@ -79,9 +79,10 @@ profile was published. Peak native RSS was1,421,700 KiB. This is a failed scale
 check, not a completed throughput result. Card436 tracks an explicit atlas-scaled
 capacity repair; reducing the population or disabling systems is not acceptance.
 
-The original pinned baseline remains live. Preserve its handle and artifacts; do
-not restart it because a polling window expires. Card435 stays In Progress pending
-capacity repair and successful matched scale evidence. Parent375 additionally
+The original pinned baseline also reached day30 and failed the same final
+validation after4,526.558 seconds, with peak RSS1,802,684 KiB. Its failure log and
+result manifest are preserved; neither failed run supplies a saved-world match.
+Card435 stays In Progress for successful matched scale evidence. Parent375 additionally
 retains longer100/1,000/10,000-resident horizons, detailed candidate/backlog
 instrumentation, political scenario coverage and broader scale validation.
 
@@ -97,8 +98,33 @@ changing resident choices or resources. Its integrated gate passed 241 cases
 across 43 targets in 454.22 seconds; the release build took 389.44 seconds.
 The pinned release source fingerprint is
 `7692b866bbf647fee24f340607d1559848a25149a88b055993870aa009772fae`.
-The original 10,000-resident 30-day input is being rerun with
-`--enable-atlas-capacity`; no successful large-world output is established yet.
+The original 10,000-resident 30-day input successfully completes with
+`--enable-atlas-capacity`, and the saved output independently passes native
+`validate`. All10,000 residents remain alive. There are693 settlements
+(692 occupied) and693 real food ledgers. Only2,772 residents are located in
+settlements; the living total also includes residents still camping or traveling.
+The result is161,572,755 bytes, SHA256
+`7f211566b32d2f71cbef42e05ab4efeab6bd766e760f57f40857ed24f5cbda98`.
+The original input checksum is unchanged. End-to-end child time was962.109s,
+with peak RSS1,425,908 KiB. Setup took1.795s, simulation952.519s, final
+validation4.488s, publication1.385s and teardown1.769s. The run retains
+cooperative founding, neighborhood friction, catchment food support and actual
+named choices; no residents were sampled or systems disabled.
+
+Largest stages were subsistence274.786s, frontier159.285s,
+reproduction115.873s, shelter79.544s, day finish79.143s and
+institutions72.858s. Selected component counts include62,443 frontier choices
+and executions,124,886 option evaluations and169,650 history recordings.
+These are overlapping component/stage measurements. This successful capacity
+run is not a byte-matched comparison against the old executors, whose validation
+failures prevented publishing a complete output. The single local timing also
+includes concurrent compilation, tests and the original baseline.
+Artifacts: `build/scaling-current/capacity-results.json`,
+`capacity-10000-summary.json`, `capacity-10000-validate.log`, the saved world,
+profile and process log. A30-day success is not long-horizon scale acceptance.
+Reloading that saved world and advancing one further day also succeeds, publishing
+a validated day31 output in56.24s with peak RSS1,457,592 KiB. See
+`capacity-10000-day31*` artifacts; this continuation is not a before/after match.
 
 The same existing 100-resident opening completed 365 days with explicit capacity
 activation, all ordinary saved models retained, and stage/component profiling
