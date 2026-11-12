@@ -55,7 +55,9 @@ pub fn required(group: &Value) -> i64 {
 }
 
 /// Retire only groups already recorded as empty and dissolved in the latest
-/// persisted census, retaining the source's 64-group headroom.
+/// persisted census, retaining the source's 64-group headroom. Border-party
+/// rows belong to retained expedition records: only their owning subsystem can
+/// retire both together, after closing their finite cargo and resident duties.
 pub fn retirable_group_ids(graph: &Value, history: &Value) -> Vec<String> {
     let groups = crate::util::array(&graph["groups"]);
     if groups.len() < 512 {
@@ -71,7 +73,8 @@ pub fn retirable_group_ids(graph: &Value, history: &Value) -> Vec<String> {
         .filter_map(|group| {
             let id = crate::util::s(&group["id"]);
             let historical = &census[id];
-            (group["status"] == "dissolved"
+            (group["kind"] != "border_party"
+                && group["status"] == "dissolved"
                 && crate::util::i(&group["population"]) == 0
                 && crate::util::i(&group["provisions"]) <= 0
                 && historical["status"] == "dissolved"
