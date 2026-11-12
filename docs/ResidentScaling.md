@@ -1553,3 +1553,30 @@ unchanged. Full producer/build identities, child durations and responses are in
 validator acceptance across these long histories; it does not relabel them as
 newly executed model histories. The separate construction quarter remains active,
 and broader 435/375 acceptance remains open.
+
+### Completed construction-roster 10,000-resident quarter
+
+The pinned `8f09dd2` / source `07be1d40` day-30-to-90 run is now terminal
+success. Unchanged input, all six native-validated checkpoints, the complete
+280,658,366-byte final world and every stage job count match the neighborhood
+predecessor. All seven publications independently rehash to the controller's
+recorded values. Final SHA256 remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`,
+preserving the baseline's 9,999 living residents including founding parties.
+This quiet quarter does not establish new births or conflict scenarios.
+
+Child total is 1,260.694s versus 1,299.117s previously. Setup is 5.554s
+(read 2.029s, initial validation 3.525s), simulation 1,133.672s, checkpoint
+validation 82.876s/write 8.843s, final validation 25.115s, publication 1.896s
+and teardown 2.486s. Peak RSS is 2,380,216 KiB, effectively unchanged.
+Shelter is 14.870s/60 jobs versus 33.897s previously, including sixty lazy
+index constructions (0.547s). Exactly 5,332 membership queries are removed,
+523,692 to 518,360, matching additional logical derivations (202,549 to 207,881).
+Construction proposals/revalidations remain 155,332. These inclusive rows overlap
+stage costs; concurrent checks, compilation and other runs prevent isolated or
+statistical performance claims.
+
+Provenance is in `build/development-roster/quarter-continuation/result.json`.
+No assigned model quarter remains running at this point. The separate replay
+validator change has already been checked against completed long-world checkpoints;
+new optional activity counters and broader 435/375 acceptance remain open.
