@@ -40,6 +40,10 @@ old exports retain their saved baseline unless explicitly upgraded.
 New clustered settler worlds use [cooperative family founding](docs/CooperativeFounding.md);
 existing worlds can explicitly enable it at a completed-day boundary.
 
+New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
+Existing worlds keep their saved bounds unless explicitly upgraded with
+`advance --enable-atlas-capacity` at a completed-day boundary.
+
 ## Utilities
 
 | Command | Purpose |

@@ -732,7 +732,7 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
     }
     if !value.is_object()
         || value.as_object().map_or(0, |m| m.len()) < 11
-        || !crate::util::whole(&value["version"], 1, 18)
+        || !crate::util::whole(&value["version"], 1, 19)
         || !crate::util::whole(
             &value["seed"],
             crate::util::i(&plan["seed"]),
@@ -774,9 +774,10 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
             }
         }
     }
-    if value["sites"].as_array().map_or(usize::MAX, |a| a.len()) > 256
+    let capacity=match crate::capacity::limits(value) {Ok(limits)=>limits,Err(error)=>return vec![error]};
+    if value["sites"].as_array().map_or(usize::MAX, |a| a.len()) > capacity.sites
         || value["factions"].as_array().map_or(usize::MAX, |a| a.len()) > 16
-        || value["roads"].as_array().map_or(usize::MAX, |a| a.len()) > 512
+        || value["roads"].as_array().map_or(usize::MAX, |a| a.len()) > capacity.roads
         || value["groups"].as_array().map_or(usize::MAX, |a| a.len()) > 512
     {
         return vec!["Regional graph exceeds bounds".into()];

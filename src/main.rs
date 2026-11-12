@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "capabilities" => {
@@ -205,6 +205,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "established-catchments",
             "founding-communities",
             "social-friction",
+            "world-capacity",
             "action-budget",
             "values-model",
             "enable-social-learning",
@@ -218,7 +219,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" || k == "magic" || k == "magic-rules" {
+        if k == "world-capacity" || k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" || k == "magic" || k == "magic-rules" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
@@ -234,6 +235,8 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         settings.insert("founding-communities".into(),json!("cooperative_v1"));
     }
     if !opts.contains_key("social-friction") {settings.insert("social-friction".into(),json!("neighbors_v1"));}
+    let world_capacity=opts.get("world-capacity").map_or("atlas_v1",String::as_str);
+    if !["legacy","atlas_v1"].contains(&world_capacity) {return Err("Choose --world-capacity=legacy|atlas_v1".into());}
     let budget = opts.get("action-budget").map_or("resident", String::as_str);
     if !["resident", "legacy"].contains(&budget) {
         return Err("Choose action-budget=resident|legacy".into());
@@ -296,6 +299,8 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         teros_simulation::actions::enable_resident_budget(&mut world);
         world["generation_settings"]["action_budget"] = json!("resident");
     }
+    if world_capacity=="atlas_v1" {teros_simulation::capacity::enable(&mut world)?;}
+    world["generation_settings"]["world_capacity"]=json!(world_capacity);
     if values_model == "learned_v2" {
         teros_simulation::residents::learned_values::enable(&mut world)?;
         world["generation_settings"]["values_model"] = json!(values_model);
@@ -339,6 +344,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "enable-food-support",
             "enable-cooperative-founding",
             "enable-social-friction",
+            "enable-atlas-capacity",
             "enable-scalable-actions",
             "enable-learned-values",
             "enable-social-learning",
@@ -441,6 +447,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     if let Some(value)=opts.get("enable-social-friction") {
         if value!="true" {return Err("Use --enable-social-friction without a value, or =true".into());}
         teros_simulation::residents::neighborhoods::enable(&mut world)?;
+    }
+    if let Some(value)=opts.get("enable-atlas-capacity") {
+        if value!="true" {return Err("Use --enable-atlas-capacity without a value, or =true".into());}
+        teros_simulation::capacity::enable(&mut world)?;
     }
     if let Some(directory) = &checkpoint_directory {
         fs::create_dir_all(directory.parent().ok_or("Checkpoint directory has no parent")?).map_err(|e|e.to_string())?;

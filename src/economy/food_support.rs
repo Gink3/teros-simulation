@@ -1093,6 +1093,10 @@ pub fn validate_with_plan(state: &Value, graph: &Value, plan: &Value) -> Vec<Str
     if !enabled(state) {
         return vec![];
     }
+    let settlement_ids = if crate::capacity::enabled(graph) || i(&graph["version"])>=19 {
+        if let Err(error)=crate::capacity::limits(graph) {return vec![error];}
+        Some(crate::util::array(&graph["sites"]).iter().filter(|site|site["kind"]=="settlement").map(|site|s(&site["id"])).collect::<std::collections::BTreeSet<_>>())
+    } else {None};
     let model = &state["food_support"];
     let day = i(&graph["simulation_day"]);
     let mut errors = Vec::new();
@@ -1103,13 +1107,14 @@ pub fn validate_with_plan(state: &Value, graph: &Value, plan: &Value) -> Vec<Str
         || i(&model["started_day"]) > day
         || model["rules"] != serde_json::from_str::<Value>(RULES).unwrap()
         || !model["sites"].is_object()
-        || model["sites"].as_object().map_or(0, |m| m.len()) > 256
+        || model["sites"].as_object().map_or(0, |m| m.len()) > settlement_ids.as_ref().map_or(256,|ids|ids.len())
     {
         return vec!["Invalid sustainable food policy".into()];
     }
     if let Some(nodes) = model["sites"].as_object() {
         for (id, node) in nodes {
             if state["sites"].get(id).is_none()
+                || settlement_ids.as_ref().is_some_and(|ids|!ids.contains(id.as_str()))
                 || !node.is_object()
                 || [
                     "imports",
