@@ -38,33 +38,67 @@ pub fn initialize(world: &mut Value) -> Result<()> {
 }
 fn validate_state(world: &Value, day: i64) -> Vec<String> {
     let mut errors = Vec::new();
-    errors.extend(residents::validate(world));
-    errors.extend(crate::embodiment::errors(world));
-    errors.extend(crate::households::validate(world));
-    errors.extend(crate::government::validate(world));
-    errors.extend(crate::households::handover::errors(world));
-    errors.extend(crate::households::seizure::errors(world));
-    errors.extend(economy::validate(world));
-    errors.extend(conflict::validate(world));
+    {
+        let _scope = crate::validation_profile::scope("residents.validate");
+        errors.extend(residents::validate(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("embodiment.errors");
+        errors.extend(crate::embodiment::errors(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("households.validate");
+        errors.extend(crate::households::validate(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("government.validate");
+        errors.extend(crate::government::validate(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("households.handover.errors");
+        errors.extend(crate::households::handover::errors(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("households.seizure.errors");
+        errors.extend(crate::households::seizure::errors(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("economy.validate");
+        errors.extend(economy::validate(world));
+    }
+    {
+        let _scope = crate::validation_profile::scope("conflict.validate");
+        errors.extend(conflict::validate(world));
+    }
     if world["setting_history"].is_object() {
-        errors.extend(history::validate(
-            &world["setting_history"],
-            day * crate::DAY,
-        ));
-        errors.extend(crate::replay::binding_errors(
-            &world["setting_history"],
-            crate::util::s(&world["regional_graph"]["world"]),
-            &world["regional_plan"],
-        ));
+        {
+            let _scope = crate::validation_profile::scope("history.validate");
+            errors.extend(history::validate(
+                &world["setting_history"],
+                day * crate::DAY,
+            ));
+        }
+        {
+            let _scope = crate::validation_profile::scope("replay.binding_errors");
+            errors.extend(crate::replay::binding_errors(
+                &world["setting_history"],
+                crate::util::s(&world["regional_graph"]["world"]),
+                &world["regional_plan"],
+            ));
+        }
     }
     errors
 }
 pub fn validate(world: &Value) -> Vec<String> {
+    let _scope = crate::validation_profile::scope("scheduler.validate");
     let mut errors = Vec::new();
     if world["kind"] != "teros_setting_export" {
         errors.push("Input must be a Teros setting export".into());
     }
-    errors.extend(geography::validate(world));
+    {
+        let _scope = crate::validation_profile::scope("geography.validate");
+        errors.extend(geography::validate(world));
+    }
     errors.extend(validate_state(
         world,
         i(&world["regional_graph"]["simulation_day"]),
@@ -75,17 +109,24 @@ pub fn validate(world: &Value) -> Vec<String> {
 /// State receipts may be dated on the in-progress day; wildlife remains at the
 /// last completed day until the final job. The original calendar is restored.
 pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
+    let _scope = crate::validation_profile::scope("scheduler.validate_checkpoint");
     if world["regional_graph"].get("day_work").is_none() {
         return validate(world);
     }
-    let mut errors = cursor_errors(world);
+    let mut errors = {
+        let _scope = crate::validation_profile::scope("scheduler.cursor_errors");
+        cursor_errors(world)
+    };
     if !errors.is_empty() {
         return errors;
     }
     if world["kind"] != "teros_setting_export" {
         errors.push("Input must be a Teros setting export".into());
     }
-    errors.extend(geography::regional_world::validate(&world["regional_plan"]));
+    {
+        let _scope = crate::validation_profile::scope("geography.regional_world.validate");
+        errors.extend(geography::regional_world::validate(&world["regional_plan"]));
+    }
     let previous = world["regional_graph"]["simulation_day"].clone();
     let completed = i(&previous);
     let observed = i(&world["regional_graph"]["day_work"]["day"]);
@@ -96,14 +137,18 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
             .and_then(Value::as_str)
             .or_else(|| world.get("initialization").and_then(Value::as_str))
             != Some("settlers");
-    errors.extend(geography::regional_graph::validate(
-        &world["regional_graph"],
-        &world["regional_plan"],
-        established,
-    ));
+    {
+        let _scope = crate::validation_profile::scope("geography.regional_graph.validate");
+        errors.extend(geography::regional_graph::validate(
+            &world["regional_graph"],
+            &world["regional_plan"],
+            established,
+        ));
+    }
     errors.extend(validate_state(world, observed));
     world["regional_graph"]["simulation_day"] = previous;
     if world.get("regional_wildlife").is_some() {
+        let _scope = crate::validation_profile::scope("geography.wildlife.errors");
         errors.extend(geography::wildlife::errors(
             &world["regional_wildlife"],
             &world["regional_plan"],

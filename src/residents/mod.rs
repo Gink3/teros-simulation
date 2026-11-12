@@ -2027,6 +2027,7 @@ pub fn validate(world: &Value) -> Vec<String> {
             ));
         }
     }
+    crate::validation_profile::counts(|| [("residents.records_examined", people.len() as u64)]);
     if let Some(parties) = state["frontier"]["parties"].as_object() {
         for (id, party) in parties {
             let roster = party["household_members"].as_array();

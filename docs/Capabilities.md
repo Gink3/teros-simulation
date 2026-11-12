@@ -84,3 +84,9 @@ receipts are unchanged.
 `tests/capabilities.rs` covers actual build/source agreement, copied-binary use,
 stable read-only output, rejection without file effects, input sensitivity,
 location/directory-order independence and exclusion of documentation/artifacts.
+
+`protocols.validation_profiling: 1` advertises the optional `advance`
+`--profile-validation` flag and per-phase validation diagnostics. See
+[cycle profiling](SimulationRuns.md#detailed-validation-profiling). It is an
+independent diagnostic protocol and does not enable a world model or alter
+saved-state format versions.

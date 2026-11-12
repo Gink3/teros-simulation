@@ -16,7 +16,7 @@ pub fn report() -> Value {
         },
         "commands": ["generate", "advance", "step", "validate", "inspect", "inspect-session", "benchmark", "probe", "capabilities"],
         "world_export": {"kind": "teros_setting_export", "format_version": 1},
-        "protocols": {"periodic_checkpoints":1,"cycle_profiling":1,"workload_inspection":1,"decision_inspection":1,"event_inspection":1,"inspection_session":1,"benchmark_workload":1,"stage_profiling":1,"function_profiling":1,"atlas_capacity":1,"cooperative_founding":1,"social_friction":1},
+        "protocols": {"periodic_checkpoints":1,"cycle_profiling":1,"workload_inspection":1,"decision_inspection":1,"event_inspection":1,"inspection_session":1,"benchmark_workload":1,"stage_profiling":1,"function_profiling":1,"validation_profiling":1,"atlas_capacity":1,"cooperative_founding":1,"social_friction":1},
         "inspection_session": {"format_version":1,"transport":"json_lines_stdio","max_request_bytes":crate::inspection_session::MAX_REQUEST_BYTES,"operations":["summary","workload","decision","event","reload","close"],"snapshot_semantics":"immutable_until_successful_reload"},
         "execution": {"standalone_rust": true, "persisted_partial_day_resume": true},
         "optional_features": ["learned_values_v2", "social_learning_v1", "value_salience_v1",

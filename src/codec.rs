@@ -28,6 +28,8 @@ pub fn pack(rows: &[Value]) -> Result<Value> {
     )
 }
 pub fn decode(block: &Value, max_rows: i64) -> Result<Vec<Value>> {
+    let _validation_scope = crate::validation_profile::scope("codec.decode");
+    crate::validation_profile::counts(|| [("archive.decode_attempts", 1)]);
     if !whole(&block["bytes"], 2, MAX_BLOCK_BYTES as i64)
         || !whole(&block["count"], 1, max_rows)
         || !block["payload"].is_string()
@@ -56,5 +58,13 @@ pub fn decode(block: &Value, max_rows: i64) -> Result<Vec<Value>> {
     if rows.len() != i(&block["count"]) as usize {
         return Err("Archive block count mismatch".into());
     }
+    crate::validation_profile::counts(|| {
+        [
+            ("archive.decoded_blocks", 1),
+            ("archive.decoded_rows", rows.len() as u64),
+            ("archive.decoded_compressed_bytes", compressed.len() as u64),
+            ("archive.decoded_json_bytes", raw.len() as u64),
+        ]
+    });
     Ok(rows)
 }

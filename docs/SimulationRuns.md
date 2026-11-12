@@ -607,3 +607,102 @@ simulation-horizon acceptance is inferred from these observer measurements.
 Artifacts: ignored `build/inspection-session/{checks,acceptance,performance}.json`,
 capabilities, pinned engine, request/response transcripts, RSS files and verifier
 sources. Workbench integration remains separate from this native protocol.
+
+## Detailed validation profiling
+
+Rust `advance` supports independently opt-in `--profile-validation` (or `=true`)
+with `--profile-output=FILE`. It combines with `--profile-functions`, stage timings,
+live samples and periodic checkpoints. Missing profile output, `=false` and other
+values are rejected before world IO. This option applies to `advance`; the direct
+`validate` command keeps its existing interface. Clients can detect support through
+`capabilities.protocols.validation_profiling` version1.
+
+```sh
+target/release/teros-simulation advance --input=build/world.json --days=100 \
+  --output=build/next.json --profile-output=build/cycle.json \
+  --profile-validation --profile-functions --profile-stages \
+  --checkpoint-directory=build/checkpoints --checkpoint-interval=25
+```
+
+The pipeline report remains format version1, with additive `features.validation`
+and `validation` fields. Disabled diagnostics return `{"enabled":false,"phases":{}}`.
+Enabled `validation.phases` aggregates `initial`, `checkpoint` and `final` checks;
+a phase is absent when no invocation ran. Each phase has invocation `calls`, elapsed
+`seconds`, selected validator `components`, `counters` and `counters_saturated`.
+Checkpoint observations aggregate into one bounded row, not a growing daily list.
+A validator can return early; its call count is not a count of fully checked
+domains or simulation actions. The existing function report retains its historical simulation-window scope:
+it excludes initial/final validation, but selected functions called during
+checkpoint checks can contribute because those checks run inside the advance loop.
+Validation uses a separate thread-local session, including at those checkpoints; neither session writes into saved worlds.
+
+Components include scheduler/geography, residents, embodiment, households,
+government, handover/seizure, economy, conflict, history, replay binding and archive
+decoding. Component times are inclusive and nested: do not add their totals to each
+other or to the containing phase/pipeline time. Pipeline phase timers also include
+small diagnostic setup/aggregation overhead outside the measured checks.
+
+`archive.decode_attempts` counts actual decode calls. Successful checksum, gzip,
+length, JSON and row-count verification increments `archive.decoded_blocks`,
+`archive.decoded_rows`, `archive.decoded_compressed_bytes` and
+`archive.decoded_json_bytes`. These are operations/bytes processed, not unique
+blocks: repeated decoding remains visible. Failed attempts do not claim verified
+rows/bytes. `residents.records_examined` counts records examined in completed primary
+registry passes, including retained dead characters; it is not a living-population census. An
+absent counter means no observation was recorded, not a fabricated sample.
+Counters saturate with an explicit flag instead of wrapping.
+
+Disabled instrumentation reads no clocks or allocates diagnostic rows, and lazy
+counter closures are not evaluated. Checks keep their ordering, input, failure
+behavior and integrity requirements. Returned validation errors are measured
+internally; an unsuccessful `advance` retains its normal failure contract rather
+than publishing a success profile. Guards reset on failure/unwinding, reject nested
+validation sessions and cannot contaminate later invocations or other threads.
+
+### Validation profiling verification
+
+The integrated gate passed **313 tests across 53 targets** with no failures/ignored
+tests in 334.408s; the release build completed in 388.009s. Three
+lifecycle/integrity unit cases and the CLI coverage include actual full/partial
+worlds, two checkpoints, independent/combined flags and preserved existing files.
+
+Nine successful release executions compare the previous executable, new code with
+validation profiling disabled, and new code with it enabled. Every case retains
+identical full export bytes, stage jobs and simulation function calls/counters;
+inputs remain unchanged. The table records end-to-end child time.
+
+| Case | Before | Disabled | Enabled | Enabled RSS | Initial/final validation |
+|---|---:|---:|---:|---:|---:|
+| 1000 residents, day200 | 11.966s | 11.050s | 11.816s | 875488KiB | 3.903s / 4.461s |
+| 10000 residents, day30 | 22.571s | 23.141s | 22.810s | 1458472KiB | 3.803s / 4.063s |
+| 10000 residents, day30 partial | 21.664s | 20.356s | 17.717s | 1458172KiB | 3.054s / 3.386s |
+
+These are single observations under changing concurrent load; the annual run
+terminated during this set. No speed improvement or stable profiling overhead
+is inferred. One partial-save harness invocation correctly rejected a capacity
+upgrade at a partial boundary; the corrected harness resumed only that case,
+without changing the save or rerunning completed comparisons.
+
+For the mature 1000-resident input, history validation takes
+2.803s initially and
+3.349s finally, with nested archive decoding
+2.078s/2.412s.
+The opening phase actually processes 267 decoded blocks and
+87964265 JSON bytes; these operation counts are not unique-block counts.
+
+A separate exact payload-plus-metadata fingerprint audit finds the opening
+chronicle/replay sealed blocks unchanged at the closing boundary: 259/259 for mature1000, 102/102 for large10000, 102/102 for partial10000.
+Card 446 proposes compact verified-summary reuse within one advance, with full
+initial/changed-block checks and current index/context validation. It is a proposed
+optimization, not implemented or measured here.
+
+Execution source fingerprint `f7cd75e630031cbb6b1fbb82eb5231b6eb2c9963fb990c3313003f5d3ab85be8`;
+release executable SHA256 `3d10a4dbd3f5bb6ef414d4a77cd11cb7298ea2bc5d26c6fd6f85c469d465c3ad`. Commands, complete phase
+profiles, input/output/build hashes, failure logs and measured memory remain in
+ignored `build/validation-profile/`.
+
+The separate source-pinned 10000-resident annual attempt is terminal: exit1 after
+4591.537s, peak 5056780KiB RSS, reporting day180 then `Border party lost its live graph row`.
+The last published validated checkpoint is day150; day180/final365 were not
+published. Cards 445/435 track diagnosis and corrected annual acceptance. The
+profiling checks do not establish a completed year.
