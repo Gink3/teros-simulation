@@ -1179,3 +1179,58 @@ fn workload_flags_reject_values_before_any_input_or_output_io() {
     assert_eq!(fs::read_to_string(destination).unwrap(), "preserve me");
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn inspect_decision_uses_explicit_ids_and_rejects_conflicting_modes_before_io() {
+    let dir = directory();
+    let input = dir.join("world.json");
+    let mut world=teros_simulation::geography::generate(&serde_json::json!({"seed":42,"scope":"region","width":8,"height":8,"biome":"forest","initialization":"established"})).unwrap();
+    teros_simulation::scheduler::initialize(&mut world).unwrap();
+    teros_simulation::scheduler::process_day(&mut world).unwrap();
+    let (id, decision) = world["society"]["decisions"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .next()
+        .unwrap();
+    let bytes = serde_json::to_vec(&world).unwrap();
+    fs::write(&input, &bytes).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+        .args([
+            "inspect",
+            "--input",
+            input.to_str().unwrap(),
+            "--decision",
+            id,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["kind"], "teros_decision_report");
+    assert_eq!(report["status"], "found");
+    assert_eq!(
+        report["variants"][0]["record"],
+        teros_simulation::util::canonical(decision)
+    );
+    assert_eq!(fs::read(&input).unwrap(), bytes);
+    for flags in [vec!["--decision=a", "--workload"], vec!["--decision="]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(["inspect", "--input=missing-input.json"])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains("Choose --workload or --decision")
+                || error.contains("nonempty decision ID")
+        );
+        assert!(!error.contains("Read missing"));
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

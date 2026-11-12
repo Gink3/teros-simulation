@@ -26,3 +26,5 @@ pub mod profiling;
 pub mod capacity;
 
 pub mod workload;
+
+pub mod decision_inspection;

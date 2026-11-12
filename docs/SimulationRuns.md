@@ -356,3 +356,80 @@ with zero requested/approved records, 128 invitations with 10 open, and 57 munic
 proposals with 2 open. Its stored day 200 action journal holds 657 of 8,000 leases.
 This demonstrates why historical occupancy, matching records and unfinished
 scheduler work need separate units. It does not establish total unmet demand.
+
+### Captured decision inspection
+
+```sh
+target/release/teros-simulation inspect --input=world.json --decision='ACTION_ID'
+```
+
+This read-only mode prints `teros_decision_report`, format version 1;
+capabilities advertise `decision_inspection: 1`. Use an exact saved decision ID
+(from a resident record or historical decision reference). Basic `inspect` and
+`--workload` retain their existing output. Decision and workload modes are
+mutually exclusive; an empty decision ID or conflicting modes fail before input
+access. No new world, choice, random draw or simulation step is executed.
+
+The report searches the resident decision registry, recent event ring and durable
+chronicle. Every compressed archive block is decoded and checksum-checked, one
+block at a time, even if a matching recent decision has already been found.
+Unsupported society/chronicle versions, malformed covered records/events and
+corrupt blocks fail explicitly. This checks covered record shapes, block integrity
+and matching event consistency, not the archive cursor/index, complete causal
+graph or full simulation invariants; use `validate` for those. A partial-day
+checkpoint uses its observed day while preserving the completed-day value and
+cursor. The command never rewrites its input.
+
+`variants` contains each distinct canonical captured decision, its provenance and
+structured projections for actor/group names, saved choices/options, known facts,
+modifiers, authority contexts and labor. The full `record` remains available so
+additional saved fields are not lost by those convenience projections. Only
+present fields are projected; missing historical profiles, names, knowledge or
+alternatives stay unknown. Current resident names, politics and relationships
+are never used to fill historical gaps. Saved alternatives are the options
+actually recorded, not a regenerated list of every possible action.
+
+`status` is `found` for one captured record, `conflicting_captures` for differing
+records with the same decision ID, or `not_retained` when no complete record is
+found. Conflicting captures stay separate with their sources; neither the current
+registry nor the oldest archive is automatically preferred. `not_retained` does
+not mean no choice occurred. Related receipts may remain even after the decision
+itself is lost. The scope is the registry, ring and retained major/causal chronicle;
+pending domain records and full causal-graph navigation are outside this mode.
+
+`related_events` lists direct action/decision references, decision causes,
+parent-decision references and events containing a matching decision proof.
+Links distinguish direct attribution from embedded ancestor evidence. Repeated
+captures of the same event merge provenance when the event body agrees; archive
+retention metadata may enrich the recent copy. Conflicting matching event bodies
+fail explicitly. Recorded refusals, effects and outcome kinds remain visible.
+A choice's `accepted` flag is an intention, not proof of completion; an embedded
+ancestor proof alone does not prove that it caused or completed that event.
+
+The known-facts projection describes the character's recorded information,
+including any uncertainty, rumors or stale observations stored there. It does
+not establish objective world truth. Raw records and event payloads remain the
+source evidence for client interfaces.
+
+The first native decision-inspection increment passed `cargo test --all-targets`:
+294 actual cases across 48 targets, zero failures/ignored, in 271.640s. Release
+build passed in 365.457s. Source fingerprint is
+`21413faf7ca47060ef7535f1f60665236a3ad0545926f3e39c799332a2b207f8`
+(88 source files, Rust 1.75.0, release x86_64 Linux), executable SHA
+`b744359fccc7cec0f0284971667ee8d68e94c89ee5737821039cf58335e9ce30`.
+All 31 release inspection commands succeeded on saved 1,000/10,000-resident,
+large partial-day and authored-conflict inputs. Basic/workload reports match the
+previous executable; repeated decision reports are deterministic. Current records
+and evicted archived proofs match independently selected/decoded source records;
+absent IDs remain explicitly not retained. Inputs remain unchanged by SHA256.
+
+The mature 1,000-resident queries checked 98 compressed blocks and took
+1.70–1.73s including loading. The large and partial 10,000-resident queries checked
+72 blocks and took 2.78–2.97s. These are single cached-input observations under
+changing load, not general latency guarantees. Even an absent-ID query scans and
+checks every archive block; this is deliberate evidence coverage, not a fast
+registry-only query. Artifacts and provenance are in ignored
+`build/decision-inspection/{checks,acceptance}.json`, capabilities, pinned engine
+and per-command stdout/stderr. This acceptance covers the native observer;
+workbench integration, pending-domain searches and full causal navigation remain
+outside it.
