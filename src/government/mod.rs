@@ -15,11 +15,30 @@ pub fn initialize(state: &mut Value, day: i64) {
 }
 
 pub fn home<'a>(state: &'a Value, graph: &'a Value, person: &'a Value) -> &'a str {
+    resolve_home(
+        state,
+        person,
+        |location| {
+            crate::util::array(&graph["sites"])
+                .iter()
+                .find(|v| crate::util::s(&v["id"]) == location)
+        },
+        |location| {
+            crate::util::array(&graph["groups"])
+                .iter()
+                .find(|v| crate::util::s(&v["id"]) == location)
+        },
+    )
+}
+
+fn resolve_home<'a>(
+    state: &'a Value,
+    person: &'a Value,
+    site_at: impl FnOnce(&str) -> Option<&'a Value>,
+    group_at: impl FnOnce(&str) -> Option<&'a Value>,
+) -> &'a str {
     let location = crate::util::s(&person["location"]);
-    if let Some(site) = crate::util::array(&graph["sites"])
-        .iter()
-        .find(|v| crate::util::s(&v["id"]) == location)
-    {
+    if let Some(site) = site_at(location) {
         if site["kind"] == "settlement" {
             return location;
         }
@@ -28,23 +47,44 @@ pub fn home<'a>(state: &'a Value, graph: &'a Value, person: &'a Value) -> &'a st
     if party["status"] == "established" {
         return crate::util::s(&party["settlement_id"]);
     }
-    crate::util::array(&graph["groups"])
-        .iter()
-        .find(|v| crate::util::s(&v["id"]) == location)
+    group_at(location)
         .map(|v| crate::util::s(&v["source"]))
         .unwrap_or("")
 }
 
+fn first_rows_by_id(rows: &Value) -> std::collections::BTreeMap<&str, &Value> {
+    let mut indexed = std::collections::BTreeMap::new();
+    for row in crate::util::array(rows) {
+        // Preserve the public resolver's first-match semantics, even for a
+        // legacy caller that has not yet validated duplicate identities.
+        indexed.entry(crate::util::s(&row["id"])).or_insert(row);
+    }
+    indexed
+}
+
 pub fn citizens(state: &Value, graph: &Value, site: &str, day: i64) -> Vec<String> {
     let _profile_scope = crate::profiling::scope("government.citizens");
-    let mut result = state["people"]
+    let mut adults = state["people"]
         .as_object()
         .into_iter()
         .flat_map(|m| m.iter())
+        .filter(|(_, p)| p["alive"] == true && day - crate::util::i(&p["born_day"]) >= 16 * 365)
+        .peekable();
+    if adults.peek().is_none() {
+        return Vec::new();
+    }
+    // These borrowed indices last only for this immutable query. Every later
+    // query sees current sites, groups, household addresses and person facts.
+    let sites = first_rows_by_id(&graph["sites"]);
+    let groups = first_rows_by_id(&graph["groups"]);
+    let mut result = adults
         .filter(|(_, p)| {
-            p["alive"] == true
-                && day - crate::util::i(&p["born_day"]) >= 16 * 365
-                && home(state, graph, p) == site
+            resolve_home(
+                state,
+                p,
+                |id| sites.get(id).copied(),
+                |id| groups.get(id).copied(),
+            ) == site
         })
         .map(|(id, _)| id.clone())
         .collect::<Vec<_>>();

@@ -530,3 +530,55 @@ varied, so these remain single observations. The14,113 citizen queries taking
 a separate remaining cost. Larger90-day before/after10,000-resident runs are
 queued after this completed annual check; their success is not established by
 this annual match.
+
+## Index addresses within a citizen query
+
+Citizen enumeration previously searched every site/group address for each living
+adult. It now builds borrowed first-by-ID maps once per immutable query and
+uses a shared resolver for both indexed enumeration and the public linear home
+API. Current settlement takes precedence, then an established household's
+address, then the mobile group's source. No address, age, life-state or
+membership cache survives the query. Every living adult is still evaluated;
+citizenship remains independent of worker claims and militia availability.
+First-match legacy IDs and unknown addresses retain their behavior. Queries
+with no living adults avoid constructing the maps.
+
+Two added cases check address precedence, claims/service independence, later
+moves/household changes/sites, births/deaths/age boundaries and comparison with
+the public home API through legacy duplicates and absent data. Full
+`cargo test --all-targets` passes250 cases across45 targets in399.29s; release
+build passes in386.96s.
+
+Actual1,000-resident day200-to230 diagnostic and throughput worlds all match
+the pinned111,330,195-byte baseline exactly, with unchanged inputs and stage
+job counts. Output SHA256 remains
+`2d6fdec1b9a713bc56e7527ab9c8fa562928b2e00cc710bf3ac62819293d9bdf`.
+Input SHA256 remains
+`7648988fcc4f5cd69cf9dfbfdc503df54e8a36732d4de68acf922cc215d7ffc0`.
+
+| Stage/function timings disabled | Before | After |
+|---|---:|---:|
+| End-to-end child time |81.175s|64.696s|
+| Setup, including read and validation |5.428s|6.830s|
+| Simulation |66.665s|46.376s|
+| Final validation |7.501s|9.775s|
+| Serialization/publication |0.813s|0.957s|
+| Teardown |0.634s|0.657s|
+| Peak RSS |1,006,476 KiB|1,006,668 KiB|
+
+The larger10,000-resident baseline ran concurrently and machine load varied.
+These are single sequential observations, not statistical speed or memory
+claims. Throughput trials retain pipeline profiling only. The fresh diagnostic
+baseline records1,839 citizen calls/18.195s, versus1,839 calls/1.241s after
+(the earlier13.819s observation was from a different run/load). New institution
+time is4.230s across30 jobs. Inclusive counters aggregate all callers and overlap
+other components. The retained call count and complete-world equality establish
+that this optimization does not sample people or skip citizen queries.
+
+Before-source identity:
+`cca603f6ecbdb4bfc7c78f57c7366f4dca641897e1cf28441eebb5d39aa7069c`;
+after: `f2dc7229bfabb897392f3a2e667932c084453b102456adcb3c3caf5482040871`.
+Ignored artifacts are `build/scaling-current/citizens-results.json`, pinned
+binaries/capabilities, full worlds and phase/component/RSS logs. Annual citizen
+equality and the separate10,000-resident day40 comparison remain pending; these
+month-long results do not establish the remaining larger/longer scale matrix.
