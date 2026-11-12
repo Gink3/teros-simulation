@@ -259,3 +259,124 @@ fn decision_causes_keep_full_supported_ids_without_expanding_free_text_limits() 
     row["cause"] = json!("x".repeat(128));
     assert!(history::valid_event(&row, 0, 1));
 }
+
+fn food_world() -> Value {
+    let mut w = world();
+    w["regional_graph"]["sites"] = json!([
+        {"id":"settlement/1/2","kind":"settlement","population":3,"chunk":[0,0],"forage_rate":20,"food_ecology":{"area_km2":50}},
+        {"id":"other","kind":"settlement","population":1,"chunk":[1,0],"forage_rate":5},
+        {"id":"empty","kind":"settlement","population":0,"chunk":[0,1],"forage_rate":0},
+        {"id":"resource","kind":"resource","chunk":[1,1]}]);
+    w["regional_graph"]["groups"] =
+        json!([{"id":"travelers","location":"settlement/1/2","population":1}]);
+    w["society"]["food_support"] = json!({"version":2,"started_day":0,"sites":{
+        "settlement/1/2":{"imports":[[0,4],[100,8],[300,12]],"farm":[[0,8],[100,12],[300,16]],"exports":[[0,2]],"returns":[[0,1]],"losses":[[100,1]],"spoiled":7}}});
+    w["society"]["frontier"] =
+        json!({"parties":{"settlement/1/2":{"household_members":["adult"]}}});
+    w["society"]["people"] = json!({
+        "adult":{"alive":true,"location":"settlement/1/2","born_day":-5840,"weights":{"work":100,"wait":0}},
+        "visitor":{"alive":true,"location":"settlement/1/2","born_day":-7300,"weights":{"work":60,"wait":40}},
+        "child":{"alive":true,"location":"settlement/1/2","born_day":0,"weights":{"work":100,"wait":0}},
+        "dead":{"alive":false,"location":"settlement/1/2","born_day":-7300,"weights":{"work":100,"wait":0}},
+        "elsewhere":{"alive":true,"location":"other","born_day":-7300,"weights":{"work":100,"wait":0}},
+        "traveler":{"alive":true,"location":"travelers","born_day":-7300,"weights":{"work":100,"wait":0}},
+        "no-address":{"alive":true,"born_day":-7300,"weights":{"work":100,"wait":0}}});
+    w
+}
+
+fn check_food_sample(w: &mut Value, day: i64) -> Value {
+    let mut expected = serde_json::Map::new();
+    for site in w["regional_graph"]["sites"].as_array().unwrap() {
+        if site["kind"] == "settlement" {
+            expected.insert(
+                site["id"].as_str().unwrap().to_owned(),
+                teros_simulation::economy::food_support::snapshot(&w["society"], site, day),
+            );
+        }
+    }
+    w["regional_graph"]["simulation_day"] = json!(day);
+    let row = history::sample(w, day);
+    for (id, food) in expected {
+        assert_eq!(
+            row["regional_sites"][&id]["food_support"], food,
+            "{id} {day}"
+        );
+    }
+    assert!(w["rust_execution"].get("error").is_none());
+    row
+}
+
+#[test]
+fn food_samples_keep_complete_physical_rosters_and_exact_site_observations() {
+    for version in [1, 2] {
+        let mut w = food_world();
+        w["society"]["food_support"]["version"] = json!(version);
+        for day in [0, 90, 359, 360, 400] {
+            let profile = teros_simulation::profiling::Session::start().unwrap();
+            let row = check_food_sample(&mut w, day);
+            let profile = profile.finish();
+            assert_eq!(profile["components"]["history.sample"]["calls"], 1);
+            assert_eq!(
+                profile["components"]["history.index_food_people"]["calls"],
+                1
+            );
+            assert_eq!(profile["components"]["food_support.evidence"]["calls"], 6);
+            let food = &row["regional_sites"]["settlement/1/2"]["food_support"];
+            assert_eq!(food["adults"], 2); // The visitor counts; the traveler does not.
+            assert_eq!(food["labor_milli"], 1600);
+            assert_eq!(food["spoiled_total"], 7);
+            assert_eq!(food["area_km2"], 50);
+            assert_eq!(row["regional_sites"]["other"]["food_support"]["adults"], 1);
+            assert_eq!(row["regional_sites"]["empty"]["food_support"]["adults"], 0);
+            w = serde_json::from_str(&w.to_string()).unwrap();
+        }
+        // Each duplicate graph row still observes its own site properties;
+        // the final row for an ID retains the original last-write behavior.
+        let mut duplicate = w["regional_graph"]["sites"][0].clone();
+        duplicate["forage_rate"] = json!(99);
+        w["regional_graph"]["sites"]
+            .as_array_mut()
+            .unwrap()
+            .push(duplicate);
+        let row = check_food_sample(&mut w, 401);
+        assert_eq!(
+            row["regional_sites"]["settlement/1/2"]["food_support"]["renewal"],
+            99
+        );
+    }
+}
+
+#[test]
+fn food_sample_indices_rebuild_after_moves_births_deaths_and_model_changes() {
+    let mut w = food_world();
+    check_food_sample(&mut w, 0);
+    w["society"]["people"]["visitor"]["location"] = json!("other");
+    w["society"]["people"]["adult"]["alive"] = json!(false);
+    w["society"]["people"]["arriving-adult"] = json!({"alive":true,"location":"settlement/1/2","born_day":-7300,"weights":{"work":80,"wait":20}});
+    w["society"]["people"]["newborn"] = json!({"alive":true,"location":"settlement/1/2","born_day":1,"weights":{"work":100,"wait":0}});
+    let row = check_food_sample(&mut w, 1);
+    assert_eq!(
+        row["regional_sites"]["settlement/1/2"]["food_support"]["labor_milli"],
+        800
+    );
+    assert_eq!(row["regional_sites"]["other"]["food_support"]["adults"], 2);
+    w["society"]["people"] = json!({});
+    check_food_sample(&mut w, 2);
+    w["society"].as_object_mut().unwrap().remove("food_support");
+    let profile = teros_simulation::profiling::Session::start().unwrap();
+    let row = history::sample(&mut w, 3);
+    let profile = profile.finish();
+    assert!(profile["components"]
+        .get("history.index_food_people")
+        .is_none());
+    assert!(row["regional_sites"]["settlement/1/2"]
+        .get("food_support")
+        .is_none());
+    w["society"]["food_support"] = json!({"version":2,"started_day":3,"sites":{}});
+    w["regional_graph"]["sites"] = json!([]);
+    let profile = teros_simulation::profiling::Session::start().unwrap();
+    history::sample(&mut w, 4);
+    assert!(profile.finish()["components"]
+        .get("history.index_food_people")
+        .is_none());
+}

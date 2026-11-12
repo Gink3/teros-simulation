@@ -1111,10 +1111,29 @@ fn apply_settlement_ruin_control(
 }
 
 pub fn snapshot(state: &Value, site: &Value, day: i64) -> Value {
+    snapshot_for_people(
+        state,
+        site,
+        day,
+        state["people"]
+            .as_object()
+            .into_iter()
+            .flat_map(|people| people.values()),
+    )
+}
+
+/// Sample a complete physical-location group from the same immutable world.
+/// Include visitors rather than using a declared household membership roster.
+pub(crate) fn snapshot_for_people<'a>(
+    state: &Value,
+    site: &Value,
+    day: i64,
+    people: impl Iterator<Item = &'a Value>,
+) -> Value {
     if !enabled(state) {
         return json!({});
     }
-    let mut result = evidence(state, site, day, 0, -1);
+    let mut result = evidence_from_people(state, site, day, 0, -1, people);
     result["capacity"] = json!(from_evidence(&result));
     let id = s(&site["id"]);
     let node = state["food_support"]["sites"]

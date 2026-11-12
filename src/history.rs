@@ -136,10 +136,14 @@ pub fn record(
 }
 
 pub fn sample(world: &mut Value, day: i64) -> Value {
+    let _profile_scope = crate::profiling::scope("history.sample");
     let mut regional_sites = serde_json::Map::new();
     let mut settlements = serde_json::Map::new();
     let mut regional_groups = serde_json::Map::new();
     let mut factions = serde_json::Map::new();
+    // All site observations below share an immutable world. Group physical
+    // addresses once, lazily, without retaining any index across samples.
+    let mut food_people: Option<std::collections::BTreeMap<&str, Vec<&Value>>> = None;
     for site in array(&world["regional_graph"]["sites"]) {
         if s(&site["kind"]) != "settlement" {
             continue;
@@ -165,9 +169,30 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
             }
         }
         if crate::economy::food_support::enabled(&world["society"]) {
+            let people_by_location = food_people.get_or_insert_with(|| {
+                let _profile_scope = crate::profiling::scope("history.index_food_people");
+                let mut locations: std::collections::BTreeMap<&str, Vec<&Value>> =
+                    std::collections::BTreeMap::new();
+                for person in world["society"]["people"]
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|people| people.values())
+                {
+                    locations
+                        .entry(s(&person["location"]))
+                        .or_default()
+                        .push(person);
+                }
+                locations
+            });
             row.insert(
                 "food_support".into(),
-                crate::economy::food_support::snapshot(&world["society"], site, day),
+                crate::economy::food_support::snapshot_for_people(
+                    &world["society"],
+                    site,
+                    day,
+                    people_by_location.get(id).into_iter().flatten().copied(),
+                ),
             );
         }
         if world["society"].get("admissions").is_some() {

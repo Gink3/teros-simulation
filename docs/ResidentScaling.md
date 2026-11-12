@@ -742,3 +742,55 @@ Source fingerprint remains
 This annual proof covers the institution index, not the subsequent uncommitted
 history food-index experiment. The independent 10,000-resident day-90 matrix
 remains incomplete.
+
+## Share physical-location groups within a history sample
+
+Daily history sampling previously scanned every named person independently for
+each settlement's food-support observation. It now lazily groups borrowed person
+records by their recorded location once within the immutable sample. Each site
+still receives the existing evidence calculation and its own ledger/properties.
+The index includes visitors; it does not substitute household membership or map
+travelers to a group's physical stop. No resident facts are cached across samples,
+jobs or saves. Public single-site snapshots retain their full-population scan.
+Disabled food support and maps without settlements avoid building the index.
+Food production, capacity proposals, meals and reproduction are unchanged.
+
+Two additional integration cases compare indexed samples against full-scan
+snapshots across policy versions, quarter boundaries, slashed IDs, duplicate site
+rows, moves/deaths/new arrivals/newborns, JSON reloads and model activation. They
+check manual adult/labor/ledger values and lazy profiling behavior. Full
+`cargo test --all-targets` passes 254 cases across 45 targets in 382.95s; release
+build passes in 390.51s. Tested debug and pinned release source fingerprints match.
+
+Actual 1,000-resident day-200-to-230 diagnostic and throughput worlds match the
+111,330,195-byte preceding institution-index world exactly, with unchanged input
+and identical diagnostic stage jobs. SHA256 remains
+`2d6fdec1b9a713bc56e7527ab9c8fa562928b2e00cc710bf3ac62819293d9bdf`.
+All 15,750 food observations remain. Thirty physical-location index builds take
+0.017s. Inclusive food-evidence time is 1.961s versus 2.848s, and finish-stage
+time 4.104s versus 5.102s for the same 30 jobs. Whole diagnostic time is slower
+at 64.458s versus 61.442s under varying load; no overall diagnostic gain is claimed.
+The new `history.sample` row takes 4.019s across 30 calls and overlaps finish.
+
+| Fresh throughput pair, function/stage timing disabled | Before | After |
+|---|---:|---:|
+| End-to-end child |65.955s|61.931s|
+| Setup |4.816s|6.628s|
+| Simulation |50.224s|46.261s|
+| Final validation |9.302s|7.650s|
+| Publication |0.722s|0.641s|
+| Teardown |0.759s|0.610s|
+| Peak RSS |1,006,520 KiB|1,006,844 KiB|
+
+Setup includes read/parse 1.017s/1.563s and initial validation 3.799s/5.064s.
+These single runs retain pipeline timing and have no periodic checkpoints.
+Concurrent larger-world work and load varied: this is an observation, not a
+statistical speed or memory claim. Inclusive component rows must not be summed.
+See `build/scaling-current/history-food-results.json` and related logs/worlds.
+Before-source fingerprint is
+`c61c85d90cb9bdb0f8c96c43be4798ab2f76195a9387328d3ebaadf27ec62cec`;
+after is `b9bf2c9c6ad66d23a2c2e3fdc71b0c978d8aeb4398ae3a10909e9c0cd40c8d93`.
+The 10,000-resident day-40 comparison is active. A latest-build 10,000-resident
+same-input day-30-to-90 run is queued behind that comparison, with validated
+10-day checkpoints for comparison against the existing pinned baseline. Those
+larger/longer results and the overall scaling matrix remain pending.

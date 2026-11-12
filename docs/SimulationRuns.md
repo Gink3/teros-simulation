@@ -77,6 +77,11 @@ The additive `functions` object contains `enabled`, the timing `scope`, and name
 `components` with actual `calls` and elapsed `seconds`. Current coverage is the
 frontier advance, choice/options, execution, patch access, meals and effect
 recording, plus shared decision retention, event recording and archive append.
+`history.sample` measures complete snapshot/replay capture. Its nested
+`history.index_food_people` row measures the lazy physical-address index for
+food observations; the borrowed records are shared only within that immutable
+sample and are rebuilt for the next sample. Disabled food support and samples
+without settlements do not build this index.
 Food diagnostics additionally cover `food_support.advance_settlements`,
 `food_support.prepare_food`, `food_support.evidence`, `residents.food_work`,
 `residents.prepare_decision`, `residents.members`, `politics.meal` and
