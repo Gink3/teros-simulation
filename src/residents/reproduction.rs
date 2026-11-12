@@ -258,6 +258,7 @@ fn conception_needs(
     mother: &Value,
     father: &Value,
     day: i64,
+    roster: &[String],
 ) -> Option<Value> {
     if mother["location"] != father["location"] {
         return None;
@@ -277,13 +278,15 @@ fn conception_needs(
     let reserve = integer(&site["food_reserve"], 0);
     let forage = integer(&site["forage_rate"], 0);
     let enabled = crate::economy::food_support::enabled(state);
-    let foodcap = if enabled {
-        crate::economy::food_support::capacity(state, site, day, 0, 0)
-    } else {
-        forage.max(reserve / 120)
-    };
+    let support = enabled
+        .then(|| crate::economy::food_support::evidence_for_roster(state, site, day, 0, 0, roster));
+    let foodcap = support
+        .as_ref()
+        .map(crate::economy::food_support::from_evidence)
+        .unwrap_or_else(|| forage.max(reserve / 120));
     let mut reserved = 0;
-    for p in state["people"].as_object()?.values() {
+    for id in roster {
+        let p = &state["people"][id];
         if p["alive"] == true && p["location"] == loc {
             reserved += integer(&p["reproductive"]["pregnancy"]["count"], 0)
         }
@@ -306,11 +309,12 @@ fn conception_needs(
         }
     }
     let mut observation = json!({"site":loc,"food_reserve":reserve,"population":pop,"housing":housing,"reserved_births":reserved,"free_beds":free,"condition":site["condition"],"observed_day":day,"forage_rate":forage,"food_capacity":foodcap});
-    if enabled {
-        observation["support"] = crate::economy::food_support::evidence(state, site, day, 0, 0)
+    if let Some(support) = support {
+        observation["support"] = support;
     }
     Some(observation)
 }
+
 fn partner(
     state: &Value,
     mother: &Value,
@@ -412,7 +416,12 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             .unwrap_or(Value::Null);
         let needs = father_id
             .as_ref()
-            .and_then(|_| conception_needs(&world["society"], world, &mother, &father, day));
+            .and_then(|_| {
+                // This stage's only new people are newborns: they contribute
+                // neither adult labor nor pregnancy reservations. Existing
+                // people's live facts and all site balances are reread below.
+                conception_needs(&world["society"], world, &mother, &father, day, &roster)
+            });
         let r = &mut world["society"]["people"][id]["reproductive"];
         r["supported_days"] = json!(if needs.is_some() {
             integer(&r["supported_days"], 0) + 1
@@ -886,6 +895,64 @@ mod tests {
     fn family_world() -> Value {
         json!({"seed":42,"world":"w","regional_graph":{"world":"w","simulation_day":0,"sites":[{"id":"s","kind":"settlement","population":2,"status":"stable","condition":100,"food_reserve":500,"forage_rate":100,"housing_capacity":8}],"groups":[]},"society":{"version":1,"world":"w","seed":42,"started_day":0,"sequence":0,"used_names":{},"people":{"mother":{"id":"mother","name":"Ada Ashley","alive":true,"location":"s","origin":"s","born_day":-8000,"decision_counter":0,"weights":{"family":1000,"wait":0},"sex":"female","genes":{"vigor":[50,50],"stature":[50,50],"temperament":[50,50]},"reproductive":{"supported_days":0,"last_birth_day":-10000,"attempt_counter":0,"pregnancy":{}}},"father":{"id":"father","name":"Bram Birch","alive":true,"location":"s","origin":"s","born_day":-8000,"decision_counter":0,"weights":{"family":1000,"wait":0},"sex":"male","genes":{"vigor":[50,50],"stature":[50,50],"temperament":[50,50]},"reproductive":{"supported_days":0,"last_birth_day":-10000,"attempt_counter":0,"pregnancy":{}}}},"sites":{},"decisions":{},"decision_order":[],"reproduction":{"version":1,"started_day":0,"last_day":0,"rules":{"adult_years":18,"maternal_max_years":45,"paternal_max_years":65,"supported_days":1,"gestation_days":1,"birth_spacing_days":365,"attempt_interval_days":1,"twins_bps":0,"triplets_bps":0,"mutation_bps":100,"related_mutation_bps":500,"close_mutation_bps":1000}}}})
     }
+    #[test]
+    fn conception_roster_keeps_current_birth_reservations_and_newborn_balances() {
+        let mut world = family_world();
+        world["society"]["food_support"] = json!({"version":2,"started_day":0,"sites":{}});
+        for id in ["mother", "father"] {
+            world["society"]["people"][id]["weights"]["work"] = json!(100);
+        }
+        meal(&mut world["society"], "s", 1, 2, 2, "actual meal");
+        let mut pregnant = world["society"]["people"]["mother"].clone();
+        pregnant["id"] = json!("pregnant");
+        pregnant["name"] = json!("Other Mother");
+        pregnant["reproductive"]["pregnancy"] = json!({"count":2});
+        world["society"]["people"]["pregnant"] = pregnant;
+        world["regional_graph"]["sites"][0]["population"] = json!(3);
+        world["regional_graph"]["sites"][0]["housing_capacity"] = json!(7);
+        let roster = vec!["father".into(), "mother".into(), "pregnant".into()];
+        let observe = |w: &Value| {
+            conception_needs(
+                &w["society"],
+                w,
+                &w["society"]["people"]["mother"],
+                &w["society"]["people"]["father"],
+                1,
+                &roster,
+            )
+        };
+        let before = observe(&world).unwrap();
+        assert_eq!(before["reserved_births"], 2);
+        assert_eq!(before["free_beds"], 2);
+        assert_eq!(before["food_capacity"], 9);
+
+        // A birth earlier in this stage changes the actual population, but its
+        // newborn supplies no adult work or further pregnancy reservation.
+        world["society"]["people"]["newborn"] = json!({"id":"newborn","alive":true,"location":"s","born_day":1,"weights":{"work":100,"wait":0},"reproductive":{"pregnancy":{}}});
+        world["regional_graph"]["sites"][0]["population"] = json!(4);
+        let after = observe(&world).unwrap();
+        assert_eq!(after["free_beds"], 1);
+        assert_eq!(
+            after["support"],
+            crate::economy::food_support::evidence(
+                &world["society"],
+                &world["regional_graph"]["sites"][0],
+                1,
+                0,
+                0
+            )
+        );
+        world["society"]["people"]["pregnant"]["reproductive"]["pregnancy"]["count"] = json!(3);
+        assert!(observe(&world).is_none());
+        world["society"]["people"]["pregnant"]["alive"] = json!(false);
+        world["regional_graph"]["sites"][0]["population"] = json!(3);
+        let after = observe(&world).unwrap();
+        assert_eq!(after["reserved_births"], 0);
+        assert_eq!(after["support"]["adults"], 2);
+        world["society"]["people"]["father"]["weights"]["work"] = json!(0);
+        assert!(observe(&world).is_none());
+    }
+
     #[test]
     fn real_parent_consent_resumes_through_birth_and_keeps_provenance() {
         let mut world = family_world();

@@ -245,6 +245,48 @@ pub fn evidence(
     extra_adults: i64,
     extra_work_milli: i64,
 ) -> Value {
+    evidence_from_people(
+        state,
+        site,
+        day,
+        extra_adults,
+        extra_work_milli,
+        state["people"]
+            .as_object()
+            .into_iter()
+            .flat_map(|people| people.values()),
+    )
+}
+
+/// Use a complete location roster from the current reproduction stage. This is
+/// not a household membership list: visiting residents count toward support too.
+/// Read current person facts rather than caching labor, age or life state.
+pub(crate) fn evidence_for_roster(
+    state: &Value,
+    site: &Value,
+    day: i64,
+    extra_adults: i64,
+    extra_work_milli: i64,
+    roster: &[String],
+) -> Value {
+    evidence_from_people(
+        state,
+        site,
+        day,
+        extra_adults,
+        extra_work_milli,
+        roster.iter().filter_map(|id| state["people"].get(id)),
+    )
+}
+
+fn evidence_from_people<'a>(
+    state: &Value,
+    site: &Value,
+    day: i64,
+    extra_adults: i64,
+    extra_work_milli: i64,
+    people: impl Iterator<Item = &'a Value>,
+) -> Value {
     let _profile_scope = crate::profiling::scope("food_support.evidence");
     let id = s(&site["id"]);
     // Site IDs contain slashes (for example `settlement/3/7`), so JSON
@@ -260,16 +302,14 @@ pub fn evidence(
     } else {
         extra_work_milli.max(0)
     };
-    if let Some(people) = state["people"].as_object() {
-        for person in people.values() {
-            if person["alive"] == true
-                && s(&person["location"]) == id
-                && day - i(&person["born_day"]) >= 16 * 365
-                && i(&person["weights"]["work"]) > 0
-            {
-                adults += 1;
-                work_milli += willingness(person);
-            }
+    for person in people {
+        if person["alive"] == true
+            && s(&person["location"]) == id
+            && day - i(&person["born_day"]) >= 16 * 365
+            && i(&person["weights"]["work"]) > 0
+        {
+            adults += 1;
+            work_milli += willingness(person);
         }
     }
     let mut farm_floor = 0;
@@ -1319,6 +1359,41 @@ pub fn spoil_cargo(group: &mut Value, trip: &mut Value, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn location_roster_support_counts_visitors_and_reads_current_facts() {
+        let mut state = json!({"food_support":{"version":2,"started_day":0,"sites":{}},"frontier":{"parties":{"s":{"household_members":["adult"]}}},"people":{
+            "adult":{"alive":true,"location":"s","born_day":-5840,"weights":{"work":100,"wait":0}},
+            "visitor":{"alive":true,"location":"s","born_day":-7000,"weights":{"work":60,"wait":40}},
+            "child":{"alive":true,"location":"s","born_day":0,"weights":{"work":100,"wait":0}},
+            "dead":{"alive":false,"location":"s","born_day":-7000,"weights":{"work":100,"wait":0}},
+            "away":{"alive":true,"location":"away","born_day":-7000,"weights":{"work":100,"wait":0}}}});
+        let site = json!({"id":"s","forage_rate":10});
+        let roster = vec!["adult".into(), "child".into(), "visitor".into()];
+        for version in [1, 2] {
+            state["food_support"]["version"] = json!(version);
+            for day in [0, 90, 360, 400] {
+                for (extra, work) in [(0, -1), (2, -1), (2, 750)] {
+                    assert_eq!(
+                        evidence_for_roster(&state, &site, day, extra, work, &roster),
+                        evidence(&state, &site, day, extra, work)
+                    );
+                }
+            }
+        }
+        let proof = evidence_for_roster(&state, &site, 0, 0, 0, &roster);
+        assert_eq!(proof["adults"], 2);
+        assert_eq!(proof["labor_milli"], 1600);
+        state["people"]["visitor"]["location"] = json!("away");
+        state["people"]["adult"]["weights"]["work"] = json!(0);
+        let proof = evidence_for_roster(&state, &site, 0, 0, 0, &roster);
+        assert_eq!(proof["adults"], 0);
+        state["people"]["visitor"]["location"] = json!("s");
+        state["people"]["visitor"]["alive"] = json!(false);
+        assert_eq!(
+            evidence_for_roster(&state, &site, 0, 0, 0, &roster)["adults"],
+            0
+        );
+    }
 
     #[test]
     fn contact_need_raises_food_reserve_only_when_unreported_neighbors_exist() {

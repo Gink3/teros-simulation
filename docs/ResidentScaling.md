@@ -328,3 +328,55 @@ Ignored artifacts: `build/scaling-current/residents-1000-year-result.json`,
 `residents-1000-year-summary.json`, the native validation log, profile, RSS log,
 saved world and checkpoint directory. Further annual/longer matched comparisons
 and10,000-resident long horizons remain open under435/375.
+
+## Reuse current conception rosters and support evidence
+
+The reproduction stage already builds complete living-person location rosters.
+Conception checks now use that roster for adult support and pregnancy
+reservations instead of scanning all people. This is the full location roster,
+including visitors, rather than an authoritative household membership list.
+Life state, location, age, work preferences, pregnancies and site balances are
+read afresh for each proposal. Earlier births and conceptions therefore affect
+actual population, free beds and reserved births. New people created during this
+stage are newborns, which supply neither adult labor nor pregnancy reservations.
+The index lasts for this stage only and is reconstructed after reload.
+
+One support observation now supplies both capacity and the eventual conception
+receipt; the previous successful check computed that same immutable evidence
+twice. The public evidence/capacity APIs retain their full-population behavior.
+Only the private reproduction caller uses the complete stage roster. Two added
+cases cover visitors, model versions, current work/location/life facts, newborn
+population changes, updated reservations and refusal at the housing/food bounds.
+The full gate passes246 cases across44 targets in341.88s; release build passes
+in337.92s.
+
+Actual10,000-resident day30-to31 diagnostic and throughput runs retain identical
+saved-world bytes and all stage job counts. Inputs are unchanged. The output
+remains163,130,458 bytes, SHA256
+`92d18a78f41057b46569360028018e79939c2451a7f443aaa9eedee5a9e2bcb7`.
+
+| Stage/function timings disabled | Before | After |
+|---|---:|---:|
+| End-to-end child time |49.773s|44.907s|
+| Setup, including read and validation |5.297s|5.274s|
+| Simulation |38.439s|33.337s|
+| Final validation |4.216s|4.277s|
+| Serialization/publication |0.900s|1.088s|
+| Teardown |0.775s|0.785s|
+| Peak RSS |1,457,692 KiB|1,458,196 KiB|
+
+These are single sequential local observations, not statistical throughput or
+memory claims. Both throughput trials retain pipeline profiling only. Diagnostic
+observations record reproduction5.483s before and0.274s after, with one stage job
+in both. Food-support evidence calls drop2,407 to2,346; the remaining calls now
+include roster-backed observations as well as full scans. Inclusive timing rows
+overlap and came from different runs/load. Before-source fingerprint is
+`7f3f94ef3eb77e95e235b110f8f85d3d2634df5d0742b75085b504c0f1f62086`;
+after is `7e327e65b9848219ff2cc1ea9fdecf97cd8f116d5df6066e93e732cdf03774ea`.
+Artifacts are under `build/scaling-current/conception-*`.
+
+A matched1,000-resident365-day run is active with the same checkpoint schedule
+as the validated baseline. Its completed day100 checkpoint matches the baseline
+bytes (SHA256 `80d7d8af66bb8439fbc1bb79830134803a182dedf1485958227af7d726abb746`).
+The final annual comparison, including actual births, is pending; a matching
+day100 checkpoint does not prove the complete year.
