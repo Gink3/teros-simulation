@@ -462,7 +462,11 @@ fn validate_streams(history: &Value, now: i64) -> Result<()> {
                 previous_at = i(&row["at"]);
                 cursor = i(&row["cursor"]);
                 count += 1;
-                tail_bytes += codec::text(row).len() as i64;
+                // Archived bytes/count/checksums were verified by decode above.
+                // Only the active tail has a saved canonical-size field to check.
+                if block_number == blocks.len() {
+                    tail_bytes += codec::text(row).len() as i64;
+                }
             }
             if block_number == blocks.len() && !whole(&stream["tail_bytes"], tail_bytes, tail_bytes)
             {

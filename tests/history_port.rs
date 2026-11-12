@@ -208,6 +208,16 @@ fn imported_replay_rejects_corrupt_blocks_indices_and_saved_bases() {
             json!("corrupt"),
         ),
         (
+            "active tail size",
+            vec!["replay", "streams", "test/42", "tail_bytes"],
+            json!(
+                h["replay"]["streams"]["test/42"]["tail_bytes"]
+                    .as_i64()
+                    .unwrap()
+                    + 1
+            ),
+        ),
+        (
             "saved base",
             vec![
                 "replay",
@@ -379,4 +389,39 @@ fn food_sample_indices_rebuild_after_moves_births_deaths_and_model_changes() {
     assert!(profile.finish()["components"]
         .get("history.index_food_people")
         .is_none());
+}
+
+#[test]
+fn archived_replay_rows_are_checked_after_integrity_verified_repacking() {
+    let mut w = world();
+    for day in 0..35 {
+        history::sample(&mut w, day);
+    }
+    let history = &w["setting_history"];
+    let block = &history["replay"]["streams"]["test/42"]["blocks"][0];
+    let rows = codec::decode(block, 32).unwrap();
+    assert!(replay::validate(history, 34 * teros_simulation::DAY).is_empty());
+    for (case, expected) in [
+        ("chain", "Broken replay delta chain"),
+        ("census", "Invalid replay census or atlas"),
+    ] {
+        let mut changed = rows.clone();
+        if case == "chain" {
+            changed[1]["base_day"] = json!(-1);
+        } else {
+            changed[0]["keyframe"]["snapshot"]["day"] = json!(999);
+        }
+        let mut repacked = codec::pack(&changed).unwrap();
+        repacked["days"] = block["days"].clone();
+        // The payload is intact and decodes successfully: only its historical
+        // meaning is invalid, so row/chain validation must still reject it.
+        assert!(codec::decode(&repacked, 32).is_ok());
+        let mut broken = history.clone();
+        broken["replay"]["streams"]["test/42"]["blocks"][0] = repacked;
+        let errors = replay::validate(&broken, 34 * teros_simulation::DAY);
+        assert!(
+            errors.iter().any(|error| error == expected),
+            "{case}: {errors:?}"
+        );
+    }
 }

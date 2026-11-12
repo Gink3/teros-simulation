@@ -59,6 +59,13 @@ Whole-number JSON normalization may change bytes on reload without changing stat
 These checks do not establish throughput; benchmark release builds on matched inputs
 and record load/configuration when interpreting costs.
 
+Replay validation checks every archived row, its decoded census/delta chain and
+the block's compressed/raw integrity, sizes and counts. Canonical serialized-size
+accounting is required for the active mutable tail. Sealed blocks use the raw-byte
+size and checksums verified during decoding; they do not need a second canonical
+serialization solely for discarded tail-size bookkeeping. Initial, final and
+periodic validation retain the same acceptance rules and wire format.
+
 ## Internal execution components
 
 `advance --profile-functions --profile-output=FILE` additionally records selected

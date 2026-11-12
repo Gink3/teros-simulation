@@ -1461,3 +1461,95 @@ PID 2922838, under `build/development-roster/quarter-continuation/result.json`.
 It retains all six checkpoint, complete-world and job comparisons. This active
 model run remains separate from the validation-only replay optimization; neither
 its completion nor broader 435/375 acceptance is established by this report.
+
+### Replay validation avoids discarded archived-row size calculations
+
+A separate diagnostic Rust probe (`build/validation-probe/`) times the actual
+validation domains on the completed 1,000-resident annual world. History dominates;
+its replay validator reserialized every decoded archived row to calculate a byte
+count used only for the active tail. Sealed block byte counts and both payload/raw
+checksums are already verified by `codec::decode`, including gzip integrity and
+trailing-data checks. The validator now performs canonical tail-size accounting
+only for active-tail rows. Every archived row's metadata, census, index and delta
+chain is still checked, and producer/wire/simulation rules remain unchanged.
+
+The diagnostic builds use identical `lto=false`, `codegen-units=16` settings,
+separate from production's thin-LTO/single-unit binaries. On the same unchanged
+annual input, history validation is 11.998s/8.386s and replay alone is
+10.288s/7.259s; chronicle alone is 0.975s/0.960s. These inclusive rows overlap and
+were observed under concurrent load. Every domain returns zero errors. They
+locate the cost; they are not production throughput measurements. Build/input
+identity and component errors are in the probe's before/after depth reports.
+
+The integrated `cargo test --all-targets` gate passes 264 cases across 45 targets,
+none ignored, in 308.38s; production release passes in 349.79s. Tested/release
+source fingerprint matches
+`61b147465598814564f22704be8c63256e727a3d32ccdeb111b9cd61a5f1b2b0`.
+New coverage repacks semantically invalid archived rows with valid checksums and
+confirms that broken delta chains and decoded censuses still fail. The corruption
+suite also checks active-tail size mismatch alongside checksum/index/base failures.
+Artifacts and paired production runs live under `build/replay-validation/`.
+
+For this read-only validator change, long-world compatibility is checked directly
+against the four completed construction annual checkpoints and six completed
+neighborhood quarter checkpoints, using both pinned validators. This retains full
+archive decoding and semantic checks across those real saved states. The separate
+construction model quarter continues; the validator patch does not require another
+model annual/quarter merely to exercise unchanged simulation rules. Long-world
+validator acceptance and a completed current-source model run are distinct claims.
+Broader demographic/political/scaling acceptance on 435/375 remains open.
+
+All twelve production executions pass unchanged-input and complete-world equality
+checks against pinned construction (`07be1d40`) and replay-validation (`61b14746`)
+binaries. Diagnostic stage jobs and food observations match. This includes the
+existing five-expedition/four-battle scenario and a new one-day continuation from
+the completed 1,000-resident annual world. That continuation's complete day-366
+world SHA256 is `4f02810ee6730c584e3895347e815dc16b346c6f79449e32763b9c622a641c78`
+in both runs. The assigned construction quarter is live throughout the pairs;
+these remain single observations under concurrent/changing load.
+
+| Pipeline-only pair | Before total | After total | Before simulation | After simulation |
+|---|---:|---:|---:|---:|
+| 100-resident opening, 30 days |3.186s|2.478s|0.791s|0.680s|
+| 1,000-resident day 200, 30 days |57.780s|55.180s|41.551s|42.290s|
+| 1,000-resident day 365, one day |31.593s|26.060s|1.339s|1.522s|
+| 10,000-resident day 30, one day |27.370s|24.647s|14.457s|12.685s|
+
+The annual-world short cycle directly measures the target cost: initial validation
+11.723s/8.354s and final validation 13.844s/10.716s. Setup is 14.248s/11.502s
+(read 2.525s/3.147s), publication 1.075s/1.182s, teardown 0.905s/0.948s and peak
+RSS 1,747,664/1,747,680 KiB, effectively unchanged. Its simulation phase does not
+improve; this change targets validation, not model execution.
+
+The larger one-day setup is 6.057s/6.280s (read 2.347s/2.769s, initial validation
+3.710s/3.511s), final validation 4.881s/3.909s, publication 1.021s/0.877s,
+teardown 0.819s/0.756s and RSS 1,458,200/1,457,984 KiB, effectively unchanged.
+Differences outside validation are not attributable solely to this patch.
+
+The 10,000-resident ten-day diagnostic retains every stage job, all 7,132 food
+jobs and 21,852 observations. Its total regresses from 145.620s to 147.455s as
+simulation changes 129.123s/133.711s under load. Initial validation still falls
+4.516s/3.658s and final validation 7.612s/5.738s. Setup is 6.804s/5.999s
+(read 2.288s/2.341s), publication 0.905s/0.891s, teardown 1.022s/0.979s and
+RSS 1,437,544/1,437,384 KiB, effectively unchanged. No overall speed guarantee
+is established. The established day-40 and conflict-world hashes remain unchanged.
+
+A separate release acceptance matrix compares nine inputs with both binaries
+(18 native validations), preserving exact exit code, stdout and stderr. It accepts
+the unchanged world and a valid whitespace-reencoded archive. It rejects compressed
+and raw checksum corruption, gzip CRC damage, trailing compressed data,
+checksum-valid invalid delta chains/censuses and altered active-tail byte counts.
+Every input remains unchanged. Full responses and hashes are in
+`build/replay-validation/validation-matrix.json`; producer/wire portability and
+rejection rules remain intact.
+
+The saved-long-world validator matrix is now terminal success. Both production
+binaries accept all four actual construction annual checkpoints (days
+100/200/300/365) and six actual neighborhood quarter checkpoints (40 through 90),
+20 native validations in total. Exact exit code, stdout and stderr match, each
+input rehashes to its producer's verified checkpoint hash, and every input remains
+unchanged. Full producer/build identities, child durations and responses are in
+`build/replay-validation/long-world-validation.json`. This establishes compatible
+validator acceptance across these long histories; it does not relabel them as
+newly executed model histories. The separate construction quarter remains active,
+and broader 435/375 acceptance remains open.
