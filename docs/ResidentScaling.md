@@ -514,3 +514,19 @@ after is `cca603f6ecbdb4bfc7c78f57c7366f4dca641897e1cf28441eebb5d39aa7069c`.
 Ignored artifacts: `build/scaling-current/civic-results.json`, capabilities,
 pinned executables, full worlds and phase/component profiles and logs. This
 month-long comparison does not establish the remaining larger/longer matrix.
+
+The annual civic repeat also completes with identical final-world bytes, all
+stage job counts and all four checkpoints (days100/200/300/365), including the
+same1,012 living residents and12 offspring. Final output SHA256 remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+See `civic-year-checkpoint-comparison.json` and `civic-1000-year-result.json`.
+Observed annual total is687.210s versus697.542s, simulation602.060s versus
+611.377s and institutions93.124s versus97.824s. After setup is0.945s (read
+0.142s, initial validation0.802s), checkpoint validation47.335s/write5.147s,
+final validation27.918s, publication1.939s and teardown1.642s. Peak RSS1,714,240
+versus1,713,780 KiB is effectively unchanged. Concurrent development load
+varied, so these remain single observations. The14,113 citizen queries taking
+112.955s aggregate all callers, including checkpoint validation, and identify
+a separate remaining cost. Larger90-day before/after10,000-resident runs are
+queued after this completed annual check; their success is not established by
+this annual match.
