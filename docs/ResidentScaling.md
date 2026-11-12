@@ -964,3 +964,40 @@ Its own same-input quarter run has now started after the predecessor passed all
 checks, retaining validated 10-day checkpoints and comparison to the same
 completed baseline. The original civic-worker-only after case also remains
 active. Wider scenario and long-term demographic acceptance remain open.
+
+## Completed civic-only and household-roster quarter checks
+
+The original paired civic-worker queue has finished. Its civic-only after build
+(source `cca603f6ecbdb4bfc7c78f57c7366f4dca641897e1cf28441eebb5d39aa7069c`)
+retains all six validated checkpoint hashes, complete final world and stage jobs
+of the connections baseline. Input is unchanged. Observed profiled total is
+4,996.841s versus 4,495.575s, simulation 4,855.938s versus 4,351.469s: this
+case does not demonstrate an overall quarter speed improvement. Setup is 7.554s
+(read 2.764s, initial validation 4.790s), checkpoint validation 94.023s/write
+9.483s, final validation 24.930s, publication 2.189s, teardown 2.462s and peak
+RSS 2,380,616 KiB. Its institution time is 2,083.634s versus 1,866.562s.
+Timing coverage/load varied. See `civic-10000-continuation/queue.json` under
+`build/scaling-current/`; the queue now reports success for equality, not speed.
+
+The later household-roster build (`c08ed2e`, source
+`7f68e7256cdcdcec7df786e2ff24fc570869a3be515a303a80c8608fa4fafbf0`)
+also completed day 30 through 90. Its six checkpoints, 280,658,366-byte final
+world and all stage jobs match the same baseline exactly, with unchanged input.
+Final SHA256 remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+Observed total is 2,342.113s versus the preceding cumulative build's 2,518.392s,
+simulation 2,197.016s versus 2,376.725s. Setup is 7.774s (read 2.804s, initial
+validation 4.970s), checkpoint validation 93.212s/write 9.023s, final validation
+30.019s, publication 2.109s and teardown 2.717s. Peak RSS 2,380,288 KiB is
+effectively unchanged. These are single profiled runs with changing load/coverage,
+not statistical or quiet-throughput guarantees.
+
+Its 33,095 fresh candidate queries take 0.489s and avoid exactly 33,095
+membership enumerations (759,336 to 726,241). Shelter falls from 126.740s to
+38.919s across the same 60 jobs, and connections 77.052s to 34.252s. Subsistence
+still takes 789.493s, open 420.837s and frontier 290.431s. Results and all six
+comparisons are in `roster-workers-10000-continuation/result.json`. This verifies
+the household worker helper; it does not cover the newer per-food-job roster
+sharing. That newer source has passed its own 258-case gate, release build and
+eight smaller release comparisons, and its annual repeat is running separately.
+The wider scenario/long-term demographic acceptance remains open.
