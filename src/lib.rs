@@ -28,3 +28,5 @@ pub mod capacity;
 pub mod workload;
 
 pub mod decision_inspection;
+
+pub mod event_inspection;

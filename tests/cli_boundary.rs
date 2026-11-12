@@ -1234,3 +1234,55 @@ fn inspect_decision_uses_explicit_ids_and_rejects_conflicting_modes_before_io() 
     }
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn event_inspection_modes_reject_bad_ids_before_io_and_preserve_the_source() {
+    let dir = directory();
+    let input = dir.join("history.json");
+    let world = serde_json::json!({"kind":"teros_setting_export","regional_graph":{"simulation_day":0},"setting_history":{"sequence":2,"events":[
+        {"id":1,"at":0,"domain":"action","kind":"receipt","subject":"town","cause":"decision/choice","location":[],"data":{"actor_name":"Ada"}},
+        {"id":2,"at":0,"domain":"action","kind":"receipt","subject":"town","cause":"history/1","location":[],"data":{"effects":{"wood":-1}}}]}});
+    let bytes = serde_json::to_vec(&world).unwrap();
+    fs::write(&input, &bytes).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+        .args(["inspect", "--input", input.to_str().unwrap(), "--event=2"])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["kind"], "teros_event_report");
+    assert_eq!(
+        report["nodes"][1]["capture"]["event"]["data"]["actor_name"],
+        "Ada"
+    );
+    assert_eq!(report["nodes"][2]["decision_id"], "choice");
+    assert_eq!(fs::read(&input).unwrap(), bytes);
+    for id in ["0", "-1", "true", "", "1.5", "9223372036854775808"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args([
+                "inspect",
+                "--input=missing-input.json",
+                &format!("--event={id}"),
+            ])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        let error = String::from_utf8_lossy(&result.stderr);
+        assert!(error.contains("positive integer event ID"));
+        assert!(!error.contains("Read missing"));
+    }
+    for mode in ["--decision=a", "--workload"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(["inspect", "--input=missing-input.json", "--event=1", mode])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr)
+            .contains("Choose --workload or --decision or --event"));
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

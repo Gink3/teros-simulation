@@ -433,3 +433,71 @@ registry-only query. Artifacts and provenance are in ignored
 and per-command stdout/stderr. This acceptance covers the native observer;
 workbench integration, pending-domain searches and full causal navigation remain
 outside it.
+
+### Indexed retained-event ancestry
+
+```sh
+target/release/teros-simulation inspect --input=world.json --event=123
+```
+
+`teros_event_report` (format version 1, `event_inspection` capability protocol 1)
+traces an event's explicit `history/N` ancestor chain. Positive integer IDs are
+required; event, decision and workload modes are mutually exclusive. Invalid IDs
+or conflicting modes fail before input access. Basic/workload/decision inspection
+remain separate interfaces with their existing reports.
+
+`nodes` preserves retained event bodies, captured attribution, effects, archive
+evidence and provenance. `edges` point from an event to its recorded cause.
+Decision attribution and parent-decision references have separate link kinds;
+those references are not causal claims. Decision-reference nodes link to
+`--decision=ID` and explicitly say they are not resolved by this report. Ordinary
+cause text remains a declared-process node; an empty cause is unspecified.
+No character or causal explanation is invented from current state.
+
+The ancestor walk is iterative, with no arbitrary depth cutoff. A missing
+ancestor remains an explicit `not_retained` node, including any archive declaration
+that its proof was unresolved. Missing root records also report `not_retained`;
+absent history is `history_unavailable`. A positive ID beyond the recorded sequence
+is distinguished in the missing-node reason. None proves that an unrecorded action
+did not occur. Descendants, implicit relationships and counterfactual causation
+are outside this ancestor report.
+
+The reader uses the durable event index and recent ring rather than scanning the
+whole chronicle. It validates recent event shapes, archive header/index shape,
+and every row/index/checksum in each selected compressed block (or selected tail).
+At most one decoded block is cached, while selected ancestors are retained for
+output. `coverage` records unique decoded blocks, actual decode calls, unchecked
+archive block count and whether the tail was checked. An unrelated unvisited
+corrupt block is outside that coverage; use `validate` for complete archive/world
+integrity. Unindexed orphan records are not searched. A bad selected checksum,
+index target, conflicting event copies, malformed structured cause or causal
+cycle fails explicitly. Same-event ring/archive copies merge provenance when
+the bodies agree; archive retention evidence is preserved.
+
+Partial-day snapshots expose both completed and observed days and preserve the
+cursor. These read-only tools do not initialize, simulate, allocate a decision,
+consume random choices or rewrite the source. Recorded links are evidence of
+what the snapshot says, not independent proof of causation.
+
+Validation for the first event-inspection increment: `cargo test --all-targets`
+passed 300 actual cases across 49 targets, zero failures/ignored, in 230.546s.
+Release build passed in 269.456s. Source fingerprint is
+`064fdc203839346cae62ee70b99991d8fe8872bf12c837ae9f84c4dd94d0a6f6`
+(89 source files, Rust 1.75.0, release x86_64 Linux). All 40 release commands
+succeeded on saved 1,000/10,000-resident, large partial-day and authored-conflict
+worlds. Independently decoded source records verify complete selected ancestor
+paths, event bodies, edge kinds/targets, decision links and block coverage.
+Repeated queries match exactly; input SHA256 values remain unchanged. Basic,
+workload and decision reports match the preceding pinned executable.
+
+The real mature 1,000-resident archived case follows two retained events using one
+of 98 compressed blocks, with decision/process leaves represented separately.
+The large/partial cases also exercise tail-only lookups without decoding their
+72 other blocks. Synthetic cases additionally trace a valid 2,200-event history
+beyond ring retention, test whole-valued legacy IDs, and isolate checksum/index,
+conflicting-copy, missing-ancestor and cycle handling. A corrupt unrelated block
+is deliberately reported as unvisited rather than silently claimed valid.
+These checks establish the observer's stated coverage, not full archive/world or
+new simulation-horizon acceptance. Artifacts: ignored
+`build/event-inspection/{checks,acceptance}.json`, capabilities, pinned engine,
+per-command outputs and independent verification helper.
