@@ -92,7 +92,13 @@ These rows overlap the enclosing connection stage and are not additive totals.
 Organization rows cover `organizations.available_at`, `organizations.base` and
 `organizations.memberships`. Government rows cover `government.advance`,
 `government.reconcile`, `government.propose`, `government.base` and
-`government.citizens`. These aggregate all callers, including reform review and
+`government.citizens`. The institution pass additionally records
+`government.index_locations` for its transient address index and
+`government.available_at` for current eligibility queries against that index.
+Public organization queries outside that pass retain their original row. The
+index contains identities and addresses only, and is discarded before the next
+job/save boundary; workday facts are checked again for each query. These rows
+aggregate all callers, including reform review and
 fresh proposal checks before commits; they do not count only accepted actions.
 This is selected diagnostic coverage, not a claim to time every engine function.
 It measures selected calls while the advance loop is active. Initial/final

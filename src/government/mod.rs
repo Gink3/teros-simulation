@@ -2,6 +2,7 @@
 use serde_json::{json, Value};
 
 pub mod municipal_reform;
+mod locations;
 const LIMIT: usize = 128;
 const BILL_DAYS: i64 = 30;
 const TERM_DAYS: i64 = 90;
@@ -1532,8 +1533,11 @@ fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             .map(|s| crate::util::s(&s["id"]).to_owned())
             .collect::<Vec<_>>();
         site_ids.sort();
+        // Institution commits below do not change resident identities or
+        // addresses. Index those once, while keeping eligibility queries live.
+        let residents_by_location = locations::ResidentsByLocation::new(&world["society"]);
         for site_id in site_ids {
-            let actors = crate::residents::organizations::available_at(
+            let actors = residents_by_location.available_at(
                 &world["society"],
                 &world["regional_graph"],
                 &site_id,

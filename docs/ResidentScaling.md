@@ -640,3 +640,48 @@ nested callers and periodic checkpoint checks. Source provenance is the same
 `f2dc7229bfabb897392f3a2e667932c084453b102456adcb3c3caf5482040871`
 citizen build as the day-40 verification; no simulation source changed between
 those experiments. The separate 10,000-resident day-90 comparisons remain open.
+
+## Index candidate locations within an institution pass
+
+The institution stage queried available residents separately for each settlement,
+including physically present mobile groups. These repeated location scans were
+part of the measured 10,000-resident bottleneck. The stage now indexes all named
+resident addresses once, after existing bills are processed and before visiting
+settlements. This index is private to that single stage call: institution actions
+change claims, consent and public resources, but do not move, create or remove
+residents. It is neither persisted nor reused by a subsequent job or day.
+
+Each query still checks current life state, location, age, authoritative household
+membership, labor day/claims and militia eligibility with the existing keyed
+worker predicate. Group locations/status are read currently; candidates retain
+outer registry identities, sorted/deduplicated results and original group rules.
+Public organization queries and all non-institution membership APIs are unchanged.
+Two focused differential cases cover roster authority, visitors, duplicate groups,
+missing data, age boundaries, deaths, claims, held service and rebuilding after
+moves/new residents. Full `cargo test --all-targets` passes 252 cases across
+45 targets in 341.78s, and the release build passes in 340.74s.
+
+Actual 1,000-resident day-200-to-230 diagnostic and throughput worlds all match
+the preceding citizen-index baseline bytes, with unchanged input and identical
+diagnostic stage jobs. Final world SHA256 remains
+`2d6fdec1b9a713bc56e7527ab9c8fa562928b2e00cc710bf3ac62819293d9bdf`.
+The diagnostic retains all 7,898 available-at queries: 5,078 now use the private
+institution index, and 2,820 retain the public path. Thirty index builds take
+0.020s; indexed queries take 0.359s. Membership enumerations fall from 55,373
+to 48,487, avoiding 6,886 repeated enumerations. Institution time is 3.170s
+versus the preceding 4.230s, while the whole diagnostic run is slightly slower
+(61.442s versus 59.978s) under varying load. Inclusive rows overlap; this is not
+an overall diagnostic speedup.
+
+The fresh throughput pair disables function/stage timings while retaining
+pipeline timing. Total time is effectively unchanged: 63.792s before versus
+64.089s after. Peak RSS is 1,006,684 versus 1,006,912 KiB, effectively unchanged.
+Concurrent 10,000-resident work ran throughout. These single observations do not
+establish a total speed or memory improvement for this month. Complete phase
+costs, build identities and outputs are retained in
+`build/scaling-current/civic-locations-results.json` and related files.
+Before-source fingerprint is
+`f2dc7229bfabb897392f3a2e667932c084453b102456adcb3c3caf5482040871`;
+after is `c61c85d90cb9bdb0f8c96c43be4798ab2f76195a9387328d3ebaadf27ec62cec`.
+The larger 10,000-resident day-30-to-40 comparison is active; its acceptance and
+longer-horizon results remain pending.
