@@ -927,3 +927,40 @@ the already-running history food-index quarter. It uses the same immutable
 10,000-resident input, validated 10-day checkpoints and complete final/job/checkpoint
 comparison to the completed earlier baseline. Both longer results and the wider
 political/demographic scaling acceptance remain pending.
+
+## Completed cumulative optimization quarter comparison
+
+The history food-index build (`b550232`, source
+`b9bf2c9c6ad66d23a2c2e3fdc71b0c978d8aeb4398ae3a10909e9c0cd40c8d93`)
+completed the unchanged 10,000-resident day-30 input through day 90. All six
+native-validated checkpoints, the complete 280,658,366-byte final world and
+all stage job counts match the completed connections-build baseline. Input
+remained unchanged. Final SHA256 remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+The matched state therefore retains the same 9,999 living residents, settled/
+founding/mobile census, polities, movements and historical decisions.
+
+Observed profiled total is 2,518.392s versus 4,495.575s, about 42.0 versus
+74.9 minutes; simulation is 2,376.725s versus 4,351.469s. Setup takes 7.389s
+(read 2.587s, initial validation 4.802s), checkpoint validation 93.900s/write
+9.793s, final validation 25.311s, publication 1.796s and teardown 3.144s.
+Peak RSS is 2,380,184 KiB versus 2,380,556 KiB, effectively unchanged. Both
+cases use stage/function profiling and 10-day validated checkpoints, but timing
+coverage expanded with the changes and concurrent load varied. This is one
+profiled comparison, not a statistical or quiet-throughput guarantee.
+
+The comparison covers cumulative civic-worker, citizen-address, institution-pass
+and history-food changes since the pinned connections source; it must not be
+attributed to the food index alone. Institution time falls from 1,866.562s to
+44.569s for the same 60 jobs; finish falls from 332.098s to 86.833s. Other
+stages are slower in this observation: subsistence 747.897s to 803.229s, open
+400.718s to 431.504s and frontier 245.993s to 296.977s. These remaining costs
+still merit investigation. Inclusive rows and checkpoint-validation calls overlap.
+
+Complete command/build/input identities, profiles, six hash comparisons and
+results are in `build/scaling-current/history-food-10000-continuation/result.json`.
+This success does not cover the later candidate-roster worker change `c08ed2e`.
+Its own same-input quarter run has now started after the predecessor passed all
+checks, retaining validated 10-day checkpoints and comparison to the same
+completed baseline. The original civic-worker-only after case also remains
+active. Wider scenario and long-term demographic acceptance remain open.
