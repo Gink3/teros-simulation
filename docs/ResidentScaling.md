@@ -2418,3 +2418,68 @@ acceptance remain open. Full commands, source/build identities, input/output
 checksums, separate cycle phases, counters and RSS are in
 `build/settlement-selection/release-acceptance.json`; gate evidence is in
 `build/settlement-selection/gate-result.json`.
+
+### Ordinary decision rosters inside a farming operation
+
+Caller tracing identified36 ordinary decision-preparation membership queries in
+an actual10,000-person day31 advance. The saved records identify35
+`farm_prepare` decisions and one connection decision; the partial checkpoint
+entered after farming retains only the connection query. A mature1,000-person
+day201 input includes `farm_prepare` and `farm_tend`. These observations support
+targeting farming, rather than treating all ordinary queries as one stable phase.
+
+`farming::run_work_stage` now owns a lazy complete physical-address index for its
+exclusive mutable-world invocation. Admissions/toolwork finish before this call;
+farm work changes plots, kits, food, claims, decisions and history, but does not
+create or move people. The index includes all registry keys, even for dead people,
+children, visitors and unknown addresses. Shared preparation still reads current
+life, household roster authority/multiplicity, age, labor, held-service and other
+eligibility. Only addresses are reused. Stale proposals and already cached
+decisions avoid unused construction. The operation drops its index on return or
+error, before later stages can move residents or create births.
+
+Public individual `farming::commit` continues to query the current world normally,
+providing an independent reference and preserving external-edit boundaries. The
+optimized complete operation matches that public propose/commit loop through all
+four field actions with finite kits/seeds and reloads. This farming-domain
+calendar harness is not a complete-world year. Separate current-fact tests cover
+warmed candidates with changed life, labor, service and authoritative rosters;
+a real saved admissions/toolwork job continues into farming with fresh candidates,
+validates complete worlds/history and matches public scheduler jobs into the next
+day. New arrivals/registry keys are discovered by new operations. No index is
+saved and no cross-day, public-call or reload trust is introduced.
+
+
+The integrated gate passes331 tests across56 targets,0 failures/ignored, in
+671.67s (`cargo test --all-targets -- --test-threads=1`); serial cases share RAM
+with the separate resumed annual verification. Release build passes505.94s.
+Tested source is `4cf36f505494c9f4a9e45086089590e85dd8e60f602b6437d20772ec266b3167`
+(93 inputs), executable `afcd31cf37ff12d7e971ed0deb7c659567d1ff2d0a1ed84951968667051da8f4`.
+Interrupted earlier check attempts are preserved and not counted as passes.
+
+Matched release controls reuse rehashed accepted c4d7ddf executions, source
+0c0d1381/executable0419b4f9. All three candidate inputs remain unchanged; complete
+world and checkpoint bytes, stage jobs, activity and decision counters match.
+All old function call counts match except the expected3/35/0 ordinary membership
+queries replaced by current-fact roster preparation. Index construction occurs
+once for each nonempty farming operation and never for the post-farming partial
+resume. Ordinary native reload validation independently passes each complete
+candidate, including archive integrity; exact byte equality ties the historical
+content to the previously independently decoded controls. A true default advance
+with no profiling flags also matches the mature1000 control bytes.
+
+| Actual input | Control process seconds | Candidate pipeline-only seconds | Candidate combined diagnostics seconds | Candidate combined peak RSS KiB | Replaced ordinary queries |
+| --- | --- | --- | --- | --- | --- |
+| mature1000 day200→201 | 9.778 | 12.161 | 12.245 | 879,692 | 3 |
+| large10000 day30→31 | 20.442 | 27.050 | 27.902 | 1,473,416 | 35 |
+| partial10000 day30→31 | 20.341 | 26.765 | 25.581 | 1,473,108 | 0 |
+
+These single observations run alongside the separate annual verification; process
+totals are slower and establish no overall speedup. The actual full10k operation
+replaces35 whole-registry queries with one0.009194s address construction
+(35 indexed lookups total0.009261s). RSS is effectively unchanged. The change
+removes repeated work without reducing simulated residents or model activity;
+remaining scans, history memory and annual acceptance are separate open work.
+Full commands, input/build identities, cycle phases, counters and RSS are recorded
+in `build/decision-rosters/release-acceptance.json`; the complete gate is recorded
+in `build/decision-rosters/gate-result.json`.

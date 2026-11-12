@@ -167,6 +167,14 @@ pub fn propose(state: &Value, graph: &Value, plan: &Value, person_id: &str, day:
 /// Revalidate and commit one named resident's field action. The proposal is
 /// expected to have a durable resident decision before this function is used.
 pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
+    commit_with_index(world, p, None)
+}
+
+fn commit_with_index(
+    world: &mut Value,
+    p: &Value,
+    index: Option<&super::farming_rosters::FarmingResidents>,
+) -> Result<Value, String> {
     let day = i(&p["day"]);
     let id = s(&p["action_id"]).to_owned();
     let site_id = s(&p["site"]).to_owned();
@@ -200,7 +208,20 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
     {
         return Err("stale_plot".into());
     }
-    if let Err(reason) = crate::actions::claim(world, p) {
+    let claimed =
+        if let Some(index) = index.filter(|_| world["society"]["decisions"].get(&id).is_none()) {
+            // Match shared preparation's address precedence. Fresh generated farm
+            // proposals use site; public commits retain their ordinary query path.
+            let location = ["group", "labor_owner", "source", "site"]
+                .iter()
+                .find_map(|key| p.get(*key).and_then(Value::as_str))
+                .unwrap_or("");
+            let physical = index.at(&world["society"], location);
+            crate::actions::claim_with_physical_roster(world, p, physical)
+        } else {
+            crate::actions::claim(world, p)
+        };
+    if let Err(reason) = claimed {
         if reason == "decision_declined" || reason == "workers_unavailable" {
             return Ok(json!({"committed":false,"reason":reason,"action_id":id}));
         }
@@ -341,6 +362,10 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
 }
 
 pub fn run_work_stage(world: &mut Value, day: i64) -> Result<(), String> {
+    // This exclusive operation has no callbacks or resident creation/movement.
+    // Drop candidates before later stages, and rebuild for every invocation,
+    // including one entered after a saved admissions/toolwork job boundary.
+    let index = super::farming_rosters::FarmingResidents::default();
     let mut ids = crate::util::keys(&world["society"]["people"]);
     ids.sort();
     for id in ids {
@@ -353,7 +378,7 @@ pub fn run_work_stage(world: &mut Value, day: i64) -> Result<(), String> {
         if proposal.is_null() || proposal == json!({}) {
             continue;
         }
-        match commit(world, &proposal) {
+        match commit_with_index(world, &proposal, Some(&index)) {
             Ok(_) => (),
             Err(e) if e == "decision_declined" || e == "workers_unavailable" => (),
             Err(e) => return Err(e),
@@ -670,5 +695,190 @@ mod tests {
             1
         );
         assert!(snapshot_errors(&json!(snapshot(&world["society"], "s")), 1).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod roster_tests {
+    use super::*;
+    use crate::{households, profiling, scheduler, util};
+    use std::io::Read;
+    fn preparation() -> (Value, Value) {
+        let mut raw = Vec::new();
+        flate2::read::GzDecoder::new(
+            include_bytes!("../../tests/fixtures/world-forest-16-30.json.gz").as_slice(),
+        )
+        .read_to_end(&mut raw)
+        .unwrap();
+        let fixture: Value = serde_json::from_slice(&raw).unwrap();
+        let mut world = fixture["before"].clone();
+        scheduler::initialize(&mut world).unwrap();
+        let mut checked = -1;
+        for _ in 0..20_000 {
+            let day = i(&world["regional_graph"]["simulation_day"]) + 1;
+            if world["regional_graph"]["day_work"]["stage"] == 4 && checked != day {
+                checked = day;
+                let mut trial = world.clone();
+                households::run_stage(&mut trial, "crop_work", day).unwrap();
+                for id in util::keys(&trial["society"]["people"]) {
+                    let p = propose(
+                        &trial["society"],
+                        &trial["regional_graph"],
+                        &trial["regional_plan"],
+                        &id,
+                        day,
+                    );
+                    if p["kind"] == "farm_prepare"
+                        && commit(&mut trial.clone(), &p).unwrap()["committed"] == true
+                    {
+                        return (trial, p);
+                    }
+                }
+            }
+            scheduler::process_job(&mut world).unwrap();
+        }
+        panic!("source forest must produce an actual accepted farm preparation");
+    }
+    fn ordinary(world: &mut Value, day: i64) -> Result<(), String> {
+        let mut ids = util::keys(&world["society"]["people"]);
+        ids.sort();
+        for id in ids {
+            let p = propose(
+                &world["society"],
+                &world["regional_graph"],
+                &world["regional_plan"],
+                &id,
+                day,
+            );
+            if p.is_null() || p == json!({}) {
+                continue;
+            }
+            match commit(world, &p) {
+                Ok(_) => (),
+                Err(e) if e == "decision_declined" || e == "workers_unavailable" => (),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+    #[test]
+    fn farming_pass_matches_ordinary_commits_across_all_field_phases_and_reload() {
+        let (mut fast, p) = preparation();
+        let start = i(&p["day"]);
+        let mut slow = fast.clone();
+        let mut kinds = std::collections::BTreeSet::new();
+        // This is a farming-domain calendar harness, not a complete-world year:
+        // other domains stay fixed while real public crop/commit rules execute.
+        for day in start..=start + 220 {
+            for w in [&mut fast, &mut slow] {
+                w["regional_graph"]["simulation_day"] = json!(day - 1);
+                grow(w, day);
+            }
+            assert_eq!(run_work_stage(&mut fast, day), ordinary(&mut slow, day));
+            assert_eq!(fast, slow, "day{day}");
+            for d in fast["society"]["decisions"].as_object().unwrap().values() {
+                if i(&d["day"]) == day && s(&d["action"]).starts_with("farm_") {
+                    kinds.insert(s(&d["action"]).to_owned());
+                }
+            }
+            for person in fast["society"]["people"]
+                .as_object()
+                .unwrap()
+                .values()
+                .filter(|p| p["farming"].is_object())
+            {
+                let kit = &person["farming"];
+                assert!(i(&kit["uses"]) >= 0 && i(&kit["seeds"]) >= 0);
+                assert_eq!(
+                    i(&kit["uses"]) + i(&kit["spent_uses"]),
+                    i(&kit["opening_uses"])
+                );
+                assert_eq!(
+                    i(&kit["seeds"]) + i(&kit["sown_seeds"]),
+                    i(&kit["opening_seeds"]) + i(&kit["harvested_seeds"])
+                );
+            }
+            if (day - start) % 37 == 0 {
+                fast = serde_json::from_slice(&serde_json::to_vec(&fast).unwrap()).unwrap();
+                slow = serde_json::from_slice(&serde_json::to_vec(&slow).unwrap()).unwrap();
+            }
+        }
+        assert_eq!(
+            kinds,
+            ["farm_prepare", "farm_sow", "farm_tend", "farm_harvest"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect()
+        );
+    }
+    #[test]
+    fn warmed_candidates_recheck_current_life_labor_service_and_roster_authority() {
+        let (base, p) = preparation();
+        let owner = s(&p["owner"]);
+        let site = s(&p["site"]);
+        let day = i(&p["day"]);
+        for mode in ["death", "labor", "service", "excluded", "duplicates"] {
+            let index = super::super::farming_rosters::FarmingResidents::default();
+            index.at(&base["society"], site);
+            let mut fast = base.clone();
+            match mode {
+                "death" => fast["society"]["people"][owner]["alive"] = json!(false),
+                "labor" => {
+                    fast["society"]["labor"] = json!({"day":day,"claims":{owner:"earlier work"}})
+                }
+                "service" => {
+                    fast["society"]["militia"] = json!({"assignments":{owner:"held/unit"},"records":{"held/unit":{"person_id":owner,"status":"enlisted"}}})
+                }
+                "excluded" => {
+                    fast["society"]["frontier"]["parties"][site] = json!({"household_members":[]})
+                }
+                "duplicates" => {
+                    fast["society"]["frontier"]["parties"][site] =
+                        json!({"household_members":[owner,owner,"missing"]})
+                }
+                _ => unreachable!(),
+            }
+            let mut slow = fast.clone();
+            let a = commit_with_index(&mut fast, &p, Some(&index));
+            let b = commit(&mut slow, &p);
+            assert_eq!(a, b, "{mode}");
+            assert_eq!(fast, slow, "{mode}");
+            if mode != "duplicates" {
+                assert_ne!(a.unwrap()["committed"], true);
+                assert_eq!(
+                    fast["society"]["people"][owner]["farming"],
+                    base["society"]["people"][owner]["farming"]
+                );
+            }
+        }
+    }
+    #[test]
+    fn cached_decisions_and_stale_proposals_do_not_build_an_unused_address_index() {
+        let (base, p) = preparation();
+        for cached in [false, true] {
+            let mut fast = base.clone();
+            if cached {
+                crate::residents::prepare_decision(&mut fast, &p).unwrap();
+            } else {
+                fast["society"]["people"][s(&p["owner"])]["farming"]["uses"] = json!(0);
+            }
+            let mut slow = fast.clone();
+            let index = super::super::farming_rosters::FarmingResidents::default();
+            let session = profiling::Session::start().unwrap();
+            let a = commit_with_index(&mut fast, &p, Some(&index));
+            let report = session.finish();
+            let b = commit(&mut slow, &p);
+            assert_eq!(a, b);
+            assert_eq!(fast, slow);
+            assert!(report["components"]
+                .get("farming.index_resident_addresses")
+                .is_none());
+            assert!(report["components"]
+                .get("farming.indexed_physical_members")
+                .is_none());
+            if !cached {
+                assert_eq!(a.unwrap_err(), "stale_inputs");
+            }
+        }
     }
 }

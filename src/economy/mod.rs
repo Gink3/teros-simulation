@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 pub mod commerce;
 pub mod connections;
 pub mod farming;
+mod farming_rosters;
 pub mod food_support;
 pub(crate) mod food_rosters;
 pub mod established_catchments;
