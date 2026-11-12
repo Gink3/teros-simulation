@@ -582,3 +582,36 @@ Ignored artifacts are `build/scaling-current/citizens-results.json`, pinned
 binaries/capabilities, full worlds and phase/component/RSS logs. Annual citizen
 equality and the separate10,000-resident day40 comparison remain pending; these
 month-long results do not establish the remaining larger/longer scale matrix.
+
+### Ten-thousand-resident day-40 continuation verification
+
+The indexed citizen build completed the unchanged 10,000-resident day-30 input
+through day 40, including native initial/final validation. Its 135,168,706-byte
+saved world exactly matches the pinned connections build's validated day-40
+checkpoint: SHA256
+`6d770fc415c6fba8d3e066eadf786ef5c677afd6773c0cececb8d77b9482dfa9`.
+Both files were rehashed after completion; the input is unchanged. This verifies
+the combined civic-worker and citizen-address changes against that earlier
+baseline. The baseline is a checkpoint within a 60-day run with periodic
+validation, whereas this trial runs ten days with final validation only. Their
+wall times are not a matched throughput comparison and stage-job equality for
+the ten-day interval has not been established separately.
+
+This profiled trial took 353.394s end to end, with setup 7.509s (read/parse
+2.719s, initial validation 4.790s), simulation 334.090s, final validation 8.776s,
+publication 1.525s and teardown 1.305s. Peak native RSS was 1,437,636 KiB.
+Other benchmark processes ran concurrently. The largest stage was subsistence
+at 88.143s across 7,132 jobs. Inclusive function diagnostics report 130,343
+resident membership queries taking 154.933s, 21,852 food-support observations
+taking 54.740s and 9,177 available-at queries taking 34.540s. These nested
+measurements identify further population-scan costs; they must not be summed
+or treated as independent time savings.
+
+Provenance: citizen source fingerprint remains
+`f2dc7229bfabb897392f3a2e667932c084453b102456adcb3c3caf5482040871`;
+comparison checkpoint was produced by source
+`55e4b171b0d05da06559dca2444e2d6d03a037c23421ee902360825a16aa6df4`.
+Artifacts are `build/scaling-current/citizens-10000-day40-result.json`, the
+corresponding world/profile/log/RSS files and
+`civic-10000-continuation/before/checkpoints/day-0000000040.json`.
+The 365-day citizen repeat and the separate paired day-90 runs remain pending.
