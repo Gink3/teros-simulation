@@ -288,3 +288,43 @@ after is `7f3f94ef3eb77e95e235b110f8f85d3d2634df5d0742b75085b504c0f1f62086`.
 Ignored artifacts: `build/scaling-current/meal-results.json`, capabilities,
 pinned executables, full worlds, profiles and RSS/run logs. Longer1000/10000
 resident horizons and further membership/evidence scans remain open.
+
+## Validated 1,000-resident annual baseline
+
+The pinned meal-roster build (source
+`7f3f94ef3eb77e95e235b110f8f85d3d2634df5d0742b75085b504c0f1f62086`)
+completes365 days from the same existing1,000-resident opening, with saved
+cooperative founding, neighborhood friction and catchment food support retained.
+Capacity activation is explicit. This is a real named-resident run with no
+sampling or disabled simulation domains. Validated checkpoints are published at
+days100,200,300 and365; final output independently reloads and passes native
+`validate` too.
+
+All1,000 opening residents survive, and12 recorded offspring bring the living
+total and person-record count to1,012. There are286 settlement sites,189
+occupied. This one annual outcome does not establish long-term population
+stability or political scenario acceptance. The unchanged input SHA256 is
+`68f5f1ecfbf1b363b6511d8ad77176fa1f8dd5645e603be4c4f413889b2417f1`.
+Output is207,502,695 bytes, SHA256
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+
+End-to-end child time was785.688s and peak RSS1,714,796 KiB. Native phases:
+setup0.958s (read/parse0.142s, initial validation0.816s), simulation704.789s,
+checkpoint validation45.217s, checkpoint writes3.449s, final validation28.116s,
+final publication1.390s and teardown1.585s. Stage/function profiling was enabled;
+concurrent development compilation/tests and load varied. Compiler costs are
+excluded. This is acceptance evidence and a profiling baseline, not a matched
+before/after throughput result.
+
+The dominant stages differ from the opening-month scale run: connections134.362s,
+subsistence102.745s, institutions91.463s, day finish80.470s and
+associations51.116s. There are309,110 association jobs,67,917 subsistence jobs,
+704,273 membership calls and215,990 history recordings. Selected inclusive
+component time includes70.890s in membership,50.190s in history recording and
+31.636s in food-support evidence. These overlap other stages and components.
+Future optimization priorities must account for this changing workload.
+
+Ignored artifacts: `build/scaling-current/residents-1000-year-result.json`,
+`residents-1000-year-summary.json`, the native validation log, profile, RSS log,
+saved world and checkpoint directory. Further annual/longer matched comparisons
+and10,000-resident long horizons remain open under435/375.
