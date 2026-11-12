@@ -404,6 +404,16 @@ pub fn capacity(
 }
 
 pub fn prepare_food(state: &mut Value, site: &Value, day: i64, harvest: &mut Value) {
+    prepare_food_with_roster(state, site, day, harvest, None)
+}
+
+fn prepare_food_with_roster(
+    state: &mut Value,
+    site: &Value,
+    day: i64,
+    harvest: &mut Value,
+    physical: Option<&[String]>,
+) {
     let _profile_scope = crate::profiling::scope("food_support.prepare_food");
     if !enabled(state) {
         return;
@@ -411,7 +421,11 @@ pub fn prepare_food(state: &mut Value, site: &Value, day: i64, harvest: &mut Val
     let id = s(&site["id"]).to_owned();
     let pop = i(&site["population"]);
     let reserve = i(&site["food_reserve"]);
-    let proof = evidence(state, site, day, 0, -1);
+    let proof = if let Some(physical) = physical {
+        evidence_for_roster(state, site, day, 0, -1, physical)
+    } else {
+        evidence(state, site, day, 0, -1)
+    };
     let node = node_mut(state, &id);
     if reserve < pop * 7 {
         node["refilling"] = json!(true);
@@ -490,8 +504,25 @@ fn advance_settlements_selected(
         if needs_contacts(&world["society"], &world["regional_graph"], &id, day) {
             harvest["reserve_days"] = json!(i(&harvest["reserve_days"]).max(8));
         }
-        self::prepare_food(&mut world["society"], &site, day, &mut harvest);
-        crate::residents::food_work(world, &id, day, &mut harvest)?;
+        // Food evidence and work choices share this job's complete physical
+        // roster. Neither operation moves or creates people. Rebuild it for
+        // every site/job rather than persisting it across scheduler cursors.
+        let physical = enabled(&world["society"])
+            .then(|| crate::residents::physical_members(&world["society"], &id));
+        prepare_food_with_roster(
+            &mut world["society"],
+            &site,
+            day,
+            &mut harvest,
+            physical.as_deref(),
+        );
+        crate::residents::food_work_with_roster(
+            world,
+            &id,
+            day,
+            &mut harvest,
+            physical.as_deref(),
+        )?;
         let proposal = propose_settlement_food_day(
             &site,
             day - 1,
@@ -1378,6 +1409,140 @@ pub fn spoil_cargo(group: &mut Value, trip: &mut Value, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn food_roster_world() -> Value {
+        json!({"regional_graph":{"world":"w","simulation_day":3,"sites":[{"id":"town","kind":"settlement","chunk":[0,0],"population":4,"food_reserve":0,"forage_rate":20}],"groups":[]},
+            "society":{"seed":42,"world":"w","started_day":0,"sites":{"town":{"name":"Town"}},"people":{
+                "a":{"id":"different-inner-id","name":"Ada","alive":true,"location":"town","born_day":-7300,"decision_counter":0,"weights":{"work":100,"wait":0}},
+                "child":{"id":"child","name":"Child","alive":true,"location":"town","born_day":0,"weights":{"work":100,"wait":0}},
+                "dead":{"id":"dead","name":"Dara","alive":false,"location":"town","born_day":-7300,"weights":{"work":100,"wait":0}},
+                "visitor":{"id":"visitor","name":"Vera","alive":true,"location":"town","born_day":-7300,"weights":{"work":60,"wait":40}},
+                "away":{"id":"away","name":"Wren","alive":true,"location":"away","born_day":-7300,"weights":{"work":100,"wait":0}}},
+                "frontier":{"parties":{"town":{"household_members":["a","child"]}}},"food_support":{"version":2,"started_day":0,"sites":{}},"decisions":{},"decision_order":[]}})
+    }
+
+    #[test]
+    fn food_job_roster_keeps_visitors_in_evidence_and_household_authority_in_choices() {
+        let mut w = food_roster_world();
+        let state = &mut w["society"];
+        let site = json!({"id":"town","population":4,"food_reserve":0,"forage_rate":20});
+        let physical = crate::residents::physical_members(state, "town");
+        assert_eq!(physical, ["a", "child", "dead", "visitor"]);
+        assert_eq!(
+            crate::residents::members_from_physical_roster(state, "town", &physical),
+            ["a", "child"]
+        );
+        assert_eq!(
+            evidence_for_roster(state, &site, 4, 0, -1, &physical)["adults"],
+            2
+        );
+        for version in [1, 2] {
+            state["food_support"]["version"] = json!(version);
+            for day in [4, 359, 360, 400] {
+                let mut indexed = state.clone();
+                let mut reference = state.clone();
+                let mut fast_harvest = json!({"quantity":3});
+                let mut slow_harvest = fast_harvest.clone();
+                prepare_food_with_roster(
+                    &mut indexed,
+                    &site,
+                    day,
+                    &mut fast_harvest,
+                    Some(&physical),
+                );
+                prepare_food(&mut reference, &site, day, &mut slow_harvest);
+                assert_eq!(indexed, reference);
+                assert_eq!(fast_harvest, slow_harvest);
+            }
+        }
+        state["frontier"]["parties"]["town"]["household_members"] =
+            json!(["visitor", "visitor", "child"]);
+        assert_eq!(
+            crate::residents::members_from_physical_roster(state, "town", &physical),
+            ["child", "visitor", "visitor"]
+        );
+        state["frontier"]["parties"] = json!({});
+        state["people"]["a"]["alive"] = json!(false);
+        state["people"]["visitor"]["location"] = json!("away");
+        assert_eq!(
+            crate::residents::members_from_physical_roster(state, "town", &physical),
+            crate::residents::members_in_state(state, "town")
+        );
+        state["people"]["new-adult"] = json!({"alive":true,"location":"town","born_day":-7300,"weights":{"work":100,"wait":0}});
+        state["people"]["newborn"] =
+            json!({"alive":true,"location":"town","born_day":5,"weights":{"work":100,"wait":0}});
+        let next = crate::residents::physical_members(state, "town");
+        assert_eq!(
+            crate::residents::members_from_physical_roster(state, "town", &next),
+            crate::residents::members_in_state(state, "town")
+        );
+        assert_eq!(
+            evidence_for_roster(state, &site, 5, 0, -1, &next),
+            evidence(state, &site, 5, 0, -1)
+        );
+        state.as_object_mut().unwrap().remove("food_support");
+        let mut reference = state.clone();
+        let mut a = json!({"quantity":7});
+        let mut b = a.clone();
+        prepare_food_with_roster(state, &site, 5, &mut a, Some(&next));
+        prepare_food(&mut reference, &site, 5, &mut b);
+        assert_eq!(state, &reference);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn food_work_roster_reuse_preserves_named_decisions_claims_refusals_and_reloads() {
+        for authority in [false, true] {
+            for labor_day in [3, 4, 5] {
+                let mut reference = food_roster_world();
+                if !authority {
+                    reference["society"]["frontier"]["parties"] = json!({});
+                }
+                reference["society"]["labor"] =
+                    json!({"day":labor_day,"claims":{"a":"earlier-job"},"actions":{}});
+                let mut indexed = reference.clone();
+                for (day, quantity) in [(4, 5), (4, 5), (5, 0)] {
+                    for world in [&mut indexed, &mut reference] {
+                        world["regional_graph"]["simulation_day"] = json!(day - 1);
+                    }
+                    let physical = crate::residents::physical_members(&indexed["society"], "town");
+                    let mut a = json!({"quantity":quantity,"reserve_days":4});
+                    let mut b = a.clone();
+                    crate::residents::food_work_with_roster(
+                        &mut indexed,
+                        "town",
+                        day,
+                        &mut a,
+                        Some(&physical),
+                    )
+                    .unwrap();
+                    crate::residents::food_work(&mut reference, "town", day, &mut b).unwrap();
+                    assert_eq!(indexed, reference, "{authority} {labor_day} {day}");
+                    assert_eq!(a, b);
+                    indexed = serde_json::from_str(&indexed.to_string()).unwrap();
+                    reference = serde_json::from_str(&reference.to_string()).unwrap();
+                }
+                for world in [&mut indexed, &mut reference] {
+                    world["regional_graph"]["simulation_day"] = json!(5);
+                    world["society"]["people"]["visitor"]["location"] = json!("away");
+                    world["society"]["people"]["arrival"] = json!({"id":"arrival","name":"Nara","alive":true,"location":"town","born_day":-7300,"weights":{"work":100,"wait":0}});
+                }
+                let physical = crate::residents::physical_members(&indexed["society"], "town");
+                let mut a = json!({"quantity":4});
+                let mut b = a.clone();
+                crate::residents::food_work_with_roster(
+                    &mut indexed,
+                    "town",
+                    6,
+                    &mut a,
+                    Some(&physical),
+                )
+                .unwrap();
+                crate::residents::food_work(&mut reference, "town", 6, &mut b).unwrap();
+                assert_eq!(indexed, reference);
+                assert_eq!(a, b);
+            }
+        }
+    }
     #[test]
     fn location_roster_support_counts_visitors_and_reads_current_facts() {
         let mut state = json!({"food_support":{"version":2,"started_day":0,"sites":{}},"frontier":{"parties":{"s":{"household_members":["adult"]}}},"people":{

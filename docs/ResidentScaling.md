@@ -1001,3 +1001,74 @@ the household worker helper; it does not cover the newer per-food-job roster
 sharing. That newer source has passed its own 258-case gate, release build and
 eight smaller release comparisons, and its annual repeat is running separately.
 The wider scenario/long-term demographic acceptance remains open.
+
+## Share physical rosters within each settlement food job
+
+A supported settlement food job now gathers complete physical registry identities
+once for food evidence and its fresh named work decision. The physical list
+includes visitors and dead records; existing evidence predicates read current
+life/age/work facts. Logical decision membership still honors an authoritative
+household roster, including its duplicate multiplicity, rather than equating
+physical presence with household membership. Cached decisions retain their
+original early return before another membership query.
+
+The list is a Rust local rebuilt for each site/job, with no persisted cache or
+scheduler-cursor changes. Food-ledger and decision writes between these two reads
+do not move/create residents. Public preparation/work/decision APIs retain their
+full-scan path, and disabled food support avoids constructing the list. Labor,
+choice, stock, receipt and meal rules are unchanged. Two added differential cases
+compare complete evidence/ledger changes and named decision/claim/history outcomes,
+including visitors, authority, deaths/moves/new arrivals/newborns, claims, refusals,
+cached retries and JSON reloads. Full `cargo test --all-targets` passes 258 cases
+across 45 targets in 382.97s; release build passes in 430.77s. Tested/release
+source fingerprint matches:
+`0c1b2947166077252bd4d9f5f56eecb8612cfdabe8d3178db11b551cb73b1464`.
+Before source is `7f68e7256cdcdcec7df786e2ff24fc570869a3be515a303a80c8608fa4fafbf0`.
+
+All eight release comparisons at 100/1,000/10,000 residents pass complete-world
+byte equality, unchanged-input checks and diagnostic stage/food-observation counts.
+The established month/day-31/day-40 hashes remain unchanged; full provenance and
+phase measurements are in `build/scaling-current/food-roster-results.json`.
+Both 100-person cases pass `--enable-atlas-capacity`, with other models retained.
+
+| Fresh throughput, function/stage timing disabled | Before total | After total | Before simulation | After simulation |
+|---|---:|---:|---:|---:|
+| 100-resident opening, 30 days |2.321s|2.324s|0.575s|0.592s|
+| 1,000-resident day 200, 30 days |46.653s|46.069s|34.022s|33.407s|
+| 10,000-resident day 30, one day |30.931s|28.580s|19.809s|17.590s|
+
+The small case is effectively unchanged. The larger one-day setup is 5.245s/5.205s
+(read 1.722s/1.729s, initial validation 3.523s/3.475s), final validation
+4.150s/4.170s, publication 0.822s/0.769s and teardown 0.786s/0.728s. Peak RSS
+1,458,000/1,458,236 KiB is effectively unchanged. These are single observations,
+not statistical guarantees; pipeline timing remains enabled and no periodic
+checkpoints are requested. Earlier assigned simulations had finished before this
+set of comparisons, unlike the historical diagnostic references below.
+
+The 1,000-person diagnostic retains all 15,750 food observations. Its 6,673
+physical reads take 0.681s; 1,441 derived logical queries take 0.006s and avoid
+exactly 1,441 membership enumerations (46,804 to 45,363). Its total is 46.231s.
+The 10,000-person ten-day diagnostic retains all 21,852 observations and 7,132
+subsistence jobs; 7,132 physical reads take 16.214s, while 4,256 derived logical
+queries take 0.039s and avoid 4,256 enumerations (115,367 to 111,111). Physical
+construction occurs outside the preparation sub-timer and must not be treated as
+free. Enclosing subsistence time includes it: 56.591s versus the older 98.248s.
+The old diagnostics ran under different concurrent load; their total reduction
+from 286.318s to 177.832s is not attributable solely to this change. Inclusive
+rows overlap. After setup is 5.151s (read 1.728s, initial validation 3.423s),
+simulation 165.050s, final validation 5.893s, publication 0.693s, teardown 0.929s
+and peak RSS 1,437,572 KiB.
+
+An actual 1,000-resident opening also completes 365 days with all four native-
+validated checkpoints, final 207,502,695-byte world and stage jobs matching the
+previous validated annual baseline. Input is unchanged; SHA256 remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`,
+retaining 1,012 living residents and 12 new offspring. Annual total is 502.756s,
+setup 0.914s (read 0.160s, initial validation 0.755s), simulation 429.003s,
+checkpoint validation 41.666s/write 3.173s, final validation 25.169s, publication
+1.265s and teardown 1.416s, with peak RSS 1,713,828 KiB. This is annual equality,
+not an isolated annual performance pair against the immediate predecessor.
+See `food-roster-1000-year-result.json` for all four hash comparisons. Its successful
+completion released the queued same-input 10,000-resident quarter run, now active
+under `food-roster-10000-continuation/result.json`. That result and broader
+scenario/demographic acceptance remain pending.

@@ -2,6 +2,45 @@
 use super::{available_workers_in_state, strv, worker_available_in_state};
 use serde_json::Value;
 
+/// Complete registry identities at a physical address, including dead records.
+/// The caller may share this only while no person arrives or is created there.
+pub(crate) fn physical_members(state: &Value, location: &str) -> Vec<String> {
+    let _profile_scope = crate::profiling::scope("residents.physical_members");
+    let mut ids: Vec<_> = state["people"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, person)| strv(&person["location"]) == location)
+        .map(|(id, _)| id.clone())
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// Derive the ordinary member query from a complete physical-address roster.
+/// Household authority and duplicate multiplicity still take precedence.
+pub(crate) fn members_from_physical_roster(
+    state: &Value,
+    location: &str,
+    physical: &[String],
+) -> Vec<String> {
+    let _profile_scope = crate::profiling::scope("residents.members_from_physical_roster");
+    if state["frontier"]["parties"][location]["household_members"].is_array() {
+        return super::members_in_state(state, location);
+    }
+    let mut ids: Vec<_> = physical
+        .iter()
+        .filter(|id| {
+            let person = &state["people"][*id];
+            person["alive"] == true && strv(&person["location"]) == location
+        })
+        .cloned()
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
 /// Match the full location query followed by a candidate-roster filter, without
 /// scanning the entire population when the candidate identities are known.
 /// Eligibility remains current; this function neither reserves nor caches labor.

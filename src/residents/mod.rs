@@ -4,6 +4,7 @@
 use serde_json::{json, Map, Value};
 mod workers;
 pub(crate) use workers::available_workers_from_roster;
+pub(crate) use workers::{members_from_physical_roster, physical_members};
 pub mod assets;
 pub mod communities;
 pub mod neighborhoods;
@@ -728,6 +729,14 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
 /// Choose and persist an actor decision for a work proposal.
 /// Shared named-choice, context, knowledge, and labor preparation for resident and economy proposals.
 pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, String> {
+    prepare_decision_with_physical_roster(world, proposal, None)
+}
+
+fn prepare_decision_with_physical_roster(
+    world: &mut Value,
+    proposal: &Value,
+    physical: Option<&[String]>,
+) -> Result<Value, String> {
     let _profile_scope = crate::profiling::scope("residents.prepare_decision");
     let decision_limit = crate::actions::receipt_limit(&world["regional_graph"]);
     let state = society(world).ok_or("society is not initialized")?;
@@ -748,7 +757,9 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
             .find_map(|field| proposal.get(*field).and_then(Value::as_str))
             .unwrap_or("")
     };
-    let roster = members(world, location);
+    let roster = physical
+        .map(|ids| members_from_physical_roster(state, location, ids))
+        .unwrap_or_else(|| members(world, location));
     let adults: Vec<String> = roster
         .iter()
         .filter(|p| {
@@ -1416,6 +1427,18 @@ pub fn food_work(
     day: i64,
     harvest: &mut Value,
 ) -> Result<(), String> {
+    food_work_with_roster(world, site_id, day, harvest, None)
+}
+
+/// Reuse a complete physical roster within one atomic food job. Ledger and
+/// decision writes do not move/create residents; workday facts remain current.
+pub(crate) fn food_work_with_roster(
+    world: &mut Value,
+    site_id: &str,
+    day: i64,
+    harvest: &mut Value,
+    physical: Option<&[String]>,
+) -> Result<(), String> {
     let _profile_scope = crate::profiling::scope("residents.food_work");
     if world["society"].is_null() || !world["society"].is_object() {
         return Ok(());
@@ -1451,7 +1474,7 @@ pub fn food_work(
         strv(&world["regional_graph"]["world"])
     );
     let proposal = json!({"kind":"settlement_food_day","action_id":action_id,"day":day,"site":site_id,"workers":workers});
-    let decision = prepare_decision(world, &proposal)?;
+    let decision = prepare_decision_with_physical_roster(world, &proposal, physical)?;
     harvest["work_allowed"] = json!(decision["accepted"] == true);
     if decision["accepted"] != true {
         harvest["quantity"] = json!(0);
