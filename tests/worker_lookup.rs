@@ -1,9 +1,91 @@
 use serde_json::{json, Value};
+use teros_simulation::residents::organizations;
 use teros_simulation::residents::{available_workers_in_state, worker_available_in_state};
+
+#[test]
+fn civic_offers_follow_current_household_claims_group_location_and_service() {
+    let mut state = json!({"organizations":{"movements":{"m":{"status":"active","members":["a"]}}},"politics":{},"people":{
+        "a":{"id":"a","alive":true,"location":"town","born_day":-7300,"weights":{"work":100},"politics":{}}},
+        "frontier":{"parties":{}}});
+    let mut graph = json!({"simulation_day":3,"sites":[{"id":"town","kind":"settlement","status":"stable"}],"groups":[]});
+    for purpose in [
+        "association_meet",
+        "institution_vote",
+        "authority_challenge",
+    ] {
+        let offer = organizations::base(&state, &graph, "a", 4, purpose);
+        assert_eq!(offer["person_id"], "a");
+        assert_eq!(offer["place"], "town");
+        assert_eq!(offer["expected_person"]["memberships"], json!(["m"]));
+    }
+    state["frontier"]["parties"]["town"] = json!({"household_members":[]});
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote"),
+        json!({})
+    );
+    state["frontier"]["parties"]["town"]["household_members"] = json!(["a"]);
+    state["labor"] = json!({"day":4,"claims":{"a":"farm"}});
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote"),
+        json!({})
+    );
+    state["labor"]["day"] = json!(5);
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote"),
+        json!({})
+    );
+    state["labor"]["day"] = json!(3);
+    state["people"]["a"]["location"] = json!("travelers");
+    graph["groups"] = json!([{"id":"travelers","location":"town"}]);
+    let offer = organizations::base(&state, &graph, "a", 4, "institution_vote");
+    assert_eq!(offer["site"], "travelers");
+    assert_eq!(offer["place"], "town");
+    graph["groups"][0]["location"] = json!("unsettled");
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote"),
+        json!({})
+    );
+    graph["groups"][0]["location"] = json!("town");
+    state["militia"] = json!({"assignments":{"a":"unit/a"},"records":{"unit/a":{"person_id":"a","status":"enlisted"}}});
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote")["person_id"],
+        "a"
+    );
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "association_meet"),
+        json!({})
+    );
+    graph["sites"][0]["status"] = json!("ruined");
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "militia_return")["person_id"],
+        "a"
+    );
+    graph["sites"][0]["status"] = json!("stable");
+    state["militia"]["assignments"] = json!({});
+    state["people"]["a"]["born_day"] = json!(-5000);
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote"),
+        json!({})
+    );
+    state["people"]["a"]["born_day"] = json!(-7300);
+    state["people"]["a"]["alive"] = json!(false);
+    assert_eq!(
+        organizations::base(&state, &graph, "a", 4, "institution_vote"),
+        json!({})
+    );
+}
 fn check(state: &Value) {
     for day in [0, 1, 2, 365] {
         for location in ["town", "family", "away", ""] {
-            for kind in ["", "farm_prepare", "militia_duty"] {
+            for kind in [
+                "",
+                "farm_prepare",
+                "militia_duty",
+                "association_meet",
+                "institution_vote",
+                "authority_challenge",
+                "militia_return",
+            ] {
                 let eligible = available_workers_in_state(state, location, day, kind);
                 for id in ["a", "b", "child", "dead", "unknown"] {
                     assert_eq!(

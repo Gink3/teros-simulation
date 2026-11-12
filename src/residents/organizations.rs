@@ -21,6 +21,7 @@ pub fn physical_place(graph: &Value, address: &str) -> String {
         .unwrap_or_else(|| address.to_owned())
 }
 pub fn available_at(state: &Value, graph: &Value, place: &str, day: i64) -> Vec<String> {
+    let _profile_scope = crate::profiling::scope("organizations.available_at");
     let mut out = super::available_workers_in_state(state, place, day, "");
     for group in graph["groups"].as_array().into_iter().flatten() {
         if group["status"] != "dissolved" && strv(&group["location"]) == place {
@@ -37,6 +38,7 @@ pub fn available_at(state: &Value, graph: &Value, place: &str, day: i64) -> Vec<
     out
 }
 pub fn base(state: &Value, graph: &Value, person_id: &str, day: i64, purpose: &str) -> Value {
+    let _profile_scope = crate::profiling::scope("organizations.base");
     if !state["organizations"].is_object()
         || !state["politics"].is_object()
         || integer(&graph["simulation_day"], -1) != day - 1
@@ -53,9 +55,9 @@ pub fn base(state: &Value, graph: &Value, person_id: &str, day: i64, purpose: &s
         .find(|s| strv(&s["id"]) == place);
     if person["alive"] != true
         || day - integer(&person["born_day"], day) < 16 * 365
-        || !super::available_workers_in_state(state, strv(&person["location"]), day, purpose)
-            .iter()
-            .any(|id| id == person_id)
+        || !super::worker_available_in_state(
+            state, person_id, strv(&person["location"]), day, purpose,
+        )
         || site.map_or(true, |s| {
             strv(&s["kind"]) != "settlement"
                 || ["abandoned", "ruined"].contains(&strv(&s["status"]))
@@ -154,6 +156,7 @@ pub fn opening_contacts(state: &mut Value, ids: &[String], day: i64, location: &
     }
 }
 pub fn memberships(state: &Value, person: &str) -> Vec<String> {
+    let _profile_scope = crate::profiling::scope("organizations.memberships");
     let mut out = vec![];
     for m in state["organizations"]["movements"]
         .as_object()

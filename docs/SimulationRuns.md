@@ -89,9 +89,17 @@ Connection diagnostics cover `connections.advance`, `connections.project_work`,
 `connections.survey_observation`. Project work includes candidate planning and
 named claims; survey observation measures the selected tile's report lookup.
 These rows overlap the enclosing connection stage and are not additive totals.
+Organization rows cover `organizations.available_at`, `organizations.base` and
+`organizations.memberships`. Government rows cover `government.advance`,
+`government.reconcile`, `government.propose`, `government.base` and
+`government.citizens`. These aggregate all callers, including reform review and
+fresh proposal checks before commits; they do not count only accepted actions.
 This is selected diagnostic coverage, not a claim to time every engine function.
-It measures simulation calls; initial/final validation and process IO remain in
-the pipeline fields.
+It measures selected calls while the advance loop is active. Initial/final
+validation and process IO remain in the pipeline fields. Periodic checkpoint
+validation runs inside that loop and can also invoke these components; such
+rows overlap the separately reported checkpoint-validation phase. They are not
+exclusive simulation-cost or accepted-decision totals.
 
 Times are **inclusive**: frontier choices contain option generation, history
 recording contains archive append, and these can nest inside other components.

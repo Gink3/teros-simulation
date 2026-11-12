@@ -462,3 +462,55 @@ not statistical speed or memory promises. The preserved whole year establishes
 this scenario's survey equality, not the remaining long-horizon scale matrix.
 See `connections-1000-year-result.json`, its profiles/world/checkpoints and run
 logs under the ignored artifact directory.
+
+## Check one organizational worker directly
+
+The shared organization offer builder used the complete worker-list API solely
+to ask whether one named person was eligible. It now uses the existing keyed
+worker predicate. Age/life/location checks, authoritative household rosters,
+same-day and future labor claims, militia purpose permissions and fresh proposal
+revalidation are preserved. The voter/citizen algorithms and actor ordering are
+unchanged. The added civic-offer case covers roster exclusions, travel-group
+movement, claims, death/age and the distinction between permitted civic/command
+work and ordinary association work during militia service.
+
+Full `cargo test --all-targets` passes248 cases across44 targets in350.28s;
+release build passes in348.42s. The existing worker-list/keyed-lookup equivalence
+case now also checks association, voting, authority and return purposes. The
+profiling contract covers the new government stage row. Selected government and
+organization rows aggregate all callers, including fresh checks and, when
+checkpoints are enabled, validation within the advance loop.
+
+The actual1,000-resident day200 checkpoint advances to230. Diagnostic and fresh
+throughput results all match the pinned111,330,195-byte baseline world exactly,
+with unchanged inputs and stage job counts. Output SHA256:
+`2d6fdec1b9a713bc56e7527ab9c8fa562928b2e00cc710bf3ac62819293d9bdf`.
+Input SHA256:
+`7648988fcc4f5cd69cf9dfbfdc503df54e8a36732d4de68acf922cc215d7ffc0`.
+
+| Stage/function timings disabled | Before | After |
+|---|---:|---:|
+| End-to-end child time |63.130s|61.870s|
+| Setup, including read and validation |4.812s|4.615s|
+| Simulation |50.118s|48.822s|
+| Final validation |6.802s|6.998s|
+| Serialization/publication |0.663s|0.694s|
+| Teardown |0.618s|0.634s|
+| Peak RSS |1,006,620 KiB|1,006,820 KiB|
+
+These are single sequential local observations, not statistical speed or memory
+claims. Both throughput runs retain pipeline profiling only. The diagnostic
+comparison eliminates19,797 membership calls (75,170 to55,373). The after run
+records19,797 organization-base calls/0.980s,9,642 government proposals/10.112s,
+and1,839 citizen queries/13.819s across all callers. Citizen-query time exceeds
+the11.540s institution stage because it also occurs in other phases. The earlier
+institution-stage baseline17.814s ran under different concurrent development
+load and is not the throughput comparator. Citizen enumeration remains a major
+target; the measured total improvement here is modest.
+
+Before-source identity is
+`55e4b171b0d05da06559dca2444e2d6d03a037c23421ee902360825a16aa6df4`;
+after is `cca603f6ecbdb4bfc7c78f57c7366f4dca641897e1cf28441eebb5d39aa7069c`.
+Ignored artifacts: `build/scaling-current/civic-results.json`, capabilities,
+pinned executables, full worlds and phase/component profiles and logs. This
+month-long comparison does not establish the remaining larger/longer matrix.

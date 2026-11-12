@@ -36,6 +36,7 @@ pub fn home<'a>(state: &'a Value, graph: &'a Value, person: &'a Value) -> &'a st
 }
 
 pub fn citizens(state: &Value, graph: &Value, site: &str, day: i64) -> Vec<String> {
+    let _profile_scope = crate::profiling::scope("government.citizens");
     let mut result = state["people"]
         .as_object()
         .into_iter()
@@ -62,6 +63,7 @@ pub fn polity_at(state: &Value, site: &str) -> Value {
 }
 
 pub fn base(state: &Value, graph: &Value, person: &str, day: i64, purpose: &str) -> Value {
+    let _profile_scope = crate::profiling::scope("government.base");
     if !state["institutions"].is_object() {
         return json!({});
     }
@@ -177,6 +179,7 @@ pub fn propose(
     target: &str,
     day: i64,
 ) -> Value {
+    let _profile_scope = crate::profiling::scope("government.propose");
     let mut p = base(state, graph, person, day, kind);
     if p.as_object().map_or(true, |m| m.is_empty()) {
         return json!({});
@@ -1144,6 +1147,7 @@ pub fn snapshot_errors(value: &Value) -> Vec<String> {
 }
 
 pub fn reconcile(world: &mut Value, day: i64) -> Result<(), String> {
+    let _profile_scope = crate::profiling::scope("government.reconcile");
     if !world["society"]["institutions"].is_object() {
         return Ok(());
     }
@@ -1414,6 +1418,7 @@ fn prepare_reforms(world: &mut Value, day: i64) -> Result<(), String> {
     Ok(())
 }
 fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    let _profile_scope = crate::profiling::scope("government.advance");
     if crate::util::i(&world["society"]["institutions"]["last_day"]) >= day {
         return Ok(());
     }
