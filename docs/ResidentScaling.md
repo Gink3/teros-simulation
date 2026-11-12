@@ -685,3 +685,32 @@ Before-source fingerprint is
 after is `c61c85d90cb9bdb0f8c96c43be4798ab2f76195a9387328d3ebaadf27ec62cec`.
 The larger 10,000-resident day-30-to-40 comparison is active; its acceptance and
 longer-horizon results remain pending.
+
+### Ten-thousand-resident institution-index verification
+
+The institution-index build completed the same 10,000-resident day-30-to-40
+continuation with native validation, unchanged input and exact saved-world
+identity. SHA256 remains
+`6d770fc415c6fba8d3e066eadf786ef5c677afd6773c0cececb8d77b9482dfa9`
+for the 135,168,706-byte output. All stage jobs match the preceding citizen
+build. The same 9,177 availability queries are retained: 7,143 use the private
+index and 2,034 retain the public organization path. Ten index builds take
+0.080s; indexed queries take 0.080s. Membership enumerations fall from 130,343
+to 123,200, exactly 7,143 avoided enumerations. Institution stage time is
+3.636s versus 31.435s for the same ten jobs.
+
+Observed end-to-end time is 290.328s versus 353.394s, simulation 273.708s versus
+334.090s. This is one profiled comparison under changing concurrent load, not
+a statistical or quiet-throughput claim. Setup takes 6.507s (read 2.542s,
+initial validation 3.965s), final validation 7.939s, publication 0.936s and
+teardown 1.069s. No periodic checkpoints were requested in either ten-day case.
+Peak RSS of 1,437,880 versus 1,437,636 KiB is effectively unchanged. Inclusive
+member/availability times overlap their callers.
+
+Source remains
+`c61c85d90cb9bdb0f8c96c43be4798ab2f76195a9387328d3ebaadf27ec62cec`;
+see `build/scaling-current/civic-locations-results.json`, the day-40 artifacts
+and pinned binary/capabilities. The queued annual institution-index comparison
+has now started, using that immutable binary. The independent paired day-90
+10,000-resident queue remains active. These do not yet establish longer-term
+acceptance or the full scaling matrix.
