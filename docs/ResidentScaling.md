@@ -822,3 +822,40 @@ status and results are retained in `history-food-10000-continuation/result.json`
 It will compare all six checkpoints, complete final output and stage jobs against
 the earlier pinned baseline if that baseline succeeds. Neither that new quarter
 run nor the older paired queue is complete yet; the broader matrix stays open.
+
+## Completed ten-thousand-resident day-90 baseline
+
+The pinned connections build (source
+`55e4b171b0d05da06559dca2444e2d6d03a037c23421ee902360825a16aa6df4`)
+completed the unchanged 10,000-resident day-30 input through day 90. Initial,
+six periodic checkpoint and final native validations passed; all six checkpoint
+files and the final world were rehashed after publication. Final output is
+280,658,366 bytes, SHA256
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+This establishes a longer baseline, not completion of either optimized comparison.
+
+There are 10,000 retained person records and 9,999 living residents: 4,863 in
+settlements, 5,003 at founding-party addresses and 133 in ordinary mobile groups.
+The saved day-90 history sample also reports 9,999; all living addresses are
+accounted for. Founding parties must be included when computing census totals.
+There are 1,274 settlements, 1,246 occupied/active, three polities and 22 movements.
+No new person was born after day zero. The 5,000 records with parent links include
+opening children and must not be reported as new births. Current retained
+registries contain no militia, campaign, clash, handover or seizure records;
+this run does not establish those scenario acceptances or long-term demography.
+
+Observed total is 4,495.575s, native simulation 4,351.469s, setup 7.517s
+(read 2.626s, initial validation 4.891s), checkpoint validation 89.267s/write
+10.659s, final validation 31.229s, publication 2.471s and teardown 2.613s.
+Peak native RSS is 2,380,556 KiB. Institution time is 1,866.562s across 60 jobs;
+subsistence is 747.897s across 55,907 jobs, open 400.718s and finish 332.098s.
+Profiling is enabled and concurrent development load varied; no matched speedup
+or memory claim is made from this baseline alone.
+
+Command/build/input hashes, native profiles, RSS, six checkpoints and final state
+are retained in `build/scaling-current/civic-10000-continuation/queue.json` and
+its `before/` directory, including `publication-rehash.json` and
+`state-summary.json`. The queue has started its pinned civic-worker after case.
+The separate history food-index quarter run remains active against this baseline.
+The newer candidate-roster worker optimization is being checked separately and
+is not part of either running pinned binary.
