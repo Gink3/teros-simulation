@@ -2357,3 +2357,64 @@ Artifacts are `build/association-roster/quarter-continuation/result.json`,
 profile, logs, six checkpoints and independent hashes. This completes the
 assigned long verification for this optimization. Broader political scenarios,
 inspection/UI coverage and remaining scale matrix on375/435 remain open.
+
+### Filter selected settlement jobs before allocating unrelated IDs
+
+The corrected10,000-resident day161→180 continuation records38,294 food jobs
+(235.733s inside food support) and38,294 settlement-loss jobs (114.524s), within
+890.066s of simulation. Both single-settlement execution paths built and sorted
+all settlement ID strings before retaining the requested ID. The address index
+already avoids repeated full resident scans, but does not remove this graph work.
+
+Each path now applies its selected-ID predicate before allocating strings and
+sorting. Complete passes still return every settlement in the same sorted order;
+single-site calls keep the same duplicate, missing/sparse-ID and kind filtering
+semantics. The original site lookup, all proposal/revalidation/labor/resource
+checks and each durable scheduler boundary remain unchanged. No new cache or
+saved state is introduced. Existing full/partial/reference tests exercise the
+actual operations rather than adding tests that duplicate the selection predicate.
+
+An isolated release probe on the actual day180 graph has2,072 settlements. It
+compares every selected output before timing two passes (4,144 calls). Original
+selection takes5.135s versus2.264s with early filtering. This is a graph-selection
+probe, **not** a simulation-throughput or complete-cycle performance result. The
+probe parses the original full export and retains the complete graph; it does not
+execute a reduced resident simulation. Artifacts are under
+`build/settlement-selection/`.
+
+The frozen candidate passes `cargo test --all-targets`:321 tests across54
+actual targets,0 failures/ignored,385.76s. Release build takes416.81s.
+Tested/release source is `a79072660ce31fc533773354ad36233589d0251730d0ce6269ed9cd99f30e239`
+(92 inputs), executable `6905d9f4a7c023f04ae0eec97577bf8e700ec71893cafc7a6e23da9731f4433c`. The baseline is
+committed `eb8e6d2`/source65da588e; its already completed executions and
+outputs were rehashed and reused rather than rerunning accepted controls. Each
+candidate uses exactly the same input, model switches and profiling/checkpoint
+flags as its corresponding control. These are single observations with the
+separate pinned annual run live, not isolated/statistical speed guarantees.
+
+| Actual input | Process seconds before → after | Simulation seconds | Food seconds | Loss seconds | Peak RSS KiB before → after |
+| --- | --- | --- | --- | --- | --- |
+| mature1000 | 9.812 → 10.403 | 0.907 → 0.885 | 0.174 → 0.160 | 0.068 → 0.053 | 879,444 → 879,136 |
+| large10000 | 21.392 → 22.352 | 9.696 → 10.023 | 1.139 → 1.227 | 0.278 → 0.128 | 1,473,116 → 1,473,296 |
+| partial10000 | 20.738 → 22.344 | 8.927 → 9.578 | 1.130 → 1.095 | 0.277 → 0.155 | 1,473,052 → 1,473,092 |
+| mature10000-day180 | 91.954 → 87.272 | 46.043 → 40.835 | 10.967 → 9.426 | 4.608 → 1.851 | 5,484,344 → 5,484,328 |
+
+All four final worlds match complete saved bytes, all stage jobs/function
+calls/activity counters, and all applicable same-day checkpoint bytes. Inputs
+remain unchanged. The first three controls independently decode and compare all
+historical blocks (260/104/104 pairs). For the600MB mature world, exact output
+byte equality is followed by a fresh ordinary native reload validation, avoiding
+holding two full decoded exports simultaneously. The mature continuation remains
+a day180→181 check, not a completed fresh year. Its same2,072 food/loss jobs
+produce byte-identical complete history and model state.
+
+The smaller three process totals are slower in these observations; no overall
+improvement is claimed there. Mature simulation is46.043s→40.835s, including
+food10.967s→9.426s and loss4.608s→1.851s. Other phase fluctuations are not
+attributed to ID filtering; process RSS is effectively unchanged. This removes
+unnecessary allocation/sorting while preserving every job, not every remaining
+full-graph or resident scan. Cards435/375 and the independent fresh-year445
+acceptance remain open. Full commands, source/build identities, input/output
+checksums, separate cycle phases, counters and RSS are in
+`build/settlement-selection/release-acceptance.json`; gate evidence is in
+`build/settlement-selection/gate-result.json`.

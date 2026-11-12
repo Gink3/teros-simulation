@@ -483,13 +483,13 @@ fn advance_settlements_selected(
     }
     let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["sites"])
         .iter()
-        .filter(|v| s(&v["kind"]) == "settlement")
+        // Single-site scheduler jobs must not allocate/sort all other IDs.
+        // Filtering first preserves full-pass order and duplicate-ID behavior.
+        .filter(|v| s(&v["kind"]) == "settlement"
+            && selected.map_or(true, |id| s(&v["id"]) == id))
         .map(|v| s(&v["id"]).to_owned())
         .collect();
     ids.sort();
-    if let Some(selected) = selected {
-        ids.retain(|id| id == selected);
-    }
     for id in ids {
         let ix = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
@@ -880,13 +880,13 @@ fn advance_settlement_loss_selected(
     }
     let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["sites"])
         .iter()
-        .filter(|v| s(&v["kind"]) == "settlement")
+        // Single-site scheduler jobs must not allocate/sort all other IDs.
+        // Filtering first preserves full-pass order and duplicate-ID behavior.
+        .filter(|v| s(&v["kind"]) == "settlement"
+            && selected.map_or(true, |id| s(&v["id"]) == id))
         .map(|v| s(&v["id"]).to_owned())
         .collect();
     ids.sort();
-    if let Some(selected) = selected {
-        ids.retain(|id| id == selected);
-    }
     for id in ids {
         let ix = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
