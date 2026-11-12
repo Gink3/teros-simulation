@@ -4,6 +4,7 @@
 use serde_json::{json, Map, Value};
 pub mod assets;
 pub mod communities;
+pub mod neighborhoods;
 pub mod contested;
 pub mod development;
 pub mod frontier;
@@ -677,6 +678,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
     initialize_institutions(world.get_mut("society").unwrap(), started);
     frontier::initialize(world)?;
     if world["generation_settings"]["founding_communities"] == "cooperative_v1" { communities::enable(world)?; }
+    if world["generation_settings"]["social_friction"] == "neighbors_v1" { neighborhoods::enable(world)?; }
     world["generation_settings"]["initial_residents"] = json!(world["society"]["people"]
         .as_object()
         .map_or(0, |p| p.len()));
@@ -1787,6 +1789,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
             world["society"]["seizures"] = json!({"version":1,"started_day":day-1,"last_day":day-1,"sequence":0,"active_day":-1,"records":{},"origin":"actual local coercive succession attempts; no earlier coups inferred"});
         }
         migration::prepare(world, day)?;
+        neighborhoods::prepare(world, day)?;
         return Ok(());
     }
     if stage == "reproduction" {
@@ -1881,6 +1884,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         }
     }
     errors.extend(communities::errors(world));
+    errors.extend(neighborhoods::errors(world));
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));
     errors.extend(contested::work_errors(world));

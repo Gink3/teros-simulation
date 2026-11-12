@@ -660,7 +660,7 @@ fn dispatch_displaced_group(
     if crate::util::array(&world["regional_graph"]["groups"])
         .iter()
         .any(|g| {
-            !["scout", "migrant", "caravan"].contains(&s(&g["kind"]))
+            !["scout", "migrant", "caravan", "border_party"].contains(&s(&g["kind"]))
                 && s(&g["source"]) == source_id
                 && s(&g["status"]) != "dissolved"
         })
@@ -683,7 +683,7 @@ fn dispatch_displaced_group(
         if crate::util::array(&world["regional_graph"]["groups"])
             .iter()
             .any(|g| {
-                !["scout", "migrant", "caravan"].contains(&s(&g["kind"]))
+                !["scout", "migrant", "caravan", "border_party"].contains(&s(&g["kind"]))
                     && s(&g["destination"]) == s(&target["id"])
                     && s(&g["status"]) != "dissolved"
             })

@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT");
             Ok(())
         }
         "capabilities" => {
@@ -204,6 +204,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "food-support",
             "established-catchments",
             "founding-communities",
+            "social-friction",
             "action-budget",
             "values-model",
             "enable-social-learning",
@@ -232,6 +233,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         && !opts.contains_key("founding-communities") {
         settings.insert("founding-communities".into(),json!("cooperative_v1"));
     }
+    if !opts.contains_key("social-friction") {settings.insert("social-friction".into(),json!("neighbors_v1"));}
     let budget = opts.get("action-budget").map_or("resident", String::as_str);
     if !["resident", "legacy"].contains(&budget) {
         return Err("Choose action-budget=resident|legacy".into());
@@ -335,6 +337,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "checkpoint-interval",
             "enable-food-support",
             "enable-cooperative-founding",
+            "enable-social-friction",
             "enable-scalable-actions",
             "enable-learned-values",
             "enable-social-learning",
@@ -429,6 +432,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         if value != "true" { return Err("Use --enable-cooperative-founding without a value, or =true".into()); }
         teros_simulation::residents::communities::enable(&mut world)?;
     }
+    if let Some(value)=opts.get("enable-social-friction") {
+        if value!="true" {return Err("Use --enable-social-friction without a value, or =true".into());}
+        teros_simulation::residents::neighborhoods::enable(&mut world)?;
+    }
     if let Some(directory) = &checkpoint_directory {
         fs::create_dir_all(directory.parent().ok_or("Checkpoint directory has no parent")?).map_err(|e|e.to_string())?;
         fs::create_dir(directory).map_err(|e|e.to_string())?;
@@ -499,12 +506,13 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     save(&world, output)?;
     let save_seconds = writing.elapsed().as_secs_f64();
     let event_count = array(&world["setting_history"]["events"]).len();
+    let profile_models = if opts.contains_key("profile-output") {json!({"cooperative_founding":world["society"]["frontier"].get("cooperation").is_some(),"neighborhood_friction":world["society"].get("neighborhoods").is_some(),"food_support":world["society"]["food_support"]["version"]})} else {Value::Null};
     let teardown = Instant::now();
     drop(world);
     let teardown_seconds = teardown.elapsed().as_secs_f64();
     if let Some(profile) = opts.get("profile-output") {
         save(
-            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings},"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
+            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings},"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
             profile,
         )?;
     }

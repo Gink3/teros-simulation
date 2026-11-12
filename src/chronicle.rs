@@ -68,6 +68,7 @@ pub fn major(row: &Value) -> bool {
         ]
         .contains(&kind),
         "group" => [
+            "border_departure", "border_encounter", "border_day", "border_return", "border_death",
             "formed",
             "departed",
             "arrived",

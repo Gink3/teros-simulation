@@ -162,7 +162,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
             while !commerce::process_mobile_survival_job(world, day)? {}
             Ok(())
         }
-        "resident_travel" => journeys::advance(world, day),
+        "resident_travel" => {journeys::advance(world, day)?; crate::residents::neighborhoods::travel(world,day)},
         "connections" => connections::advance(world, day),
         "scout_dispatch" => scouting::dispatch(world, day),
         "scout_travel" => scouting::advance(world, day),

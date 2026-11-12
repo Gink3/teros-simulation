@@ -2,6 +2,10 @@
 use super::{assets, integer, members, strv};
 use serde_json::{json, Value};
 
+fn relocation_opportunity(state:&Value,graph:&Value,party:&Value,home:&Value,day:i64)->Option<Value> {
+    super::communities::consolidation(state,graph,party,home,day)
+        .or_else(||super::neighborhoods::relocation(state,graph,party,home,day))
+}
 fn pressure(site: &Value) -> String {
     let population = integer(&site["population"], 0);
     if population <= 0 {
@@ -142,7 +146,7 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             .and_then(|a| a.iter().find(|s| strv(&s["id"]) == home))
             .cloned()
             .unwrap_or(Value::Null);
-        let opportunity=super::communities::consolidation(&state,&graph,&party,&site,day);
+        let opportunity=relocation_opportunity(&state,&graph,&party,&site,day);
         let why = opportunity.as_ref().map(|p|strv(&p["reason"]).to_owned()).unwrap_or_else(||pressure(&site));
         if site.is_null() || why.is_empty() {
             continue;
@@ -336,7 +340,7 @@ pub fn pending_errors(state: &Value, graph: &Value) -> Vec<String> {
         if d.get("consolidation").is_some() {
             let party=&state["frontier"]["parties"][id];
             let home=crate::util::array(&graph["sites"]).iter().find(|site|site["id"]==p["home"]);
-            if home.and_then(|home|super::communities::consolidation(state,graph,party,home,day)).as_ref()!=d.get("consolidation") {
+            if home.and_then(|home|relocation_opportunity(state,graph,party,home,day)).as_ref()!=d.get("consolidation") {
                 return vec!["Pending household consolidation lost its known host evidence".into()];
             }
         }
@@ -420,7 +424,7 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
     let site = world["regional_graph"]["sites"][si].clone();
     let decision = &world["society"]["decisions"][strv(&p["action_id"])];
     if decision.get("consolidation").is_some()
-        && super::communities::consolidation(&world["society"],&world["regional_graph"],&party,&site,day).as_ref()!=decision.get("consolidation") {
+        && relocation_opportunity(&world["society"],&world["regional_graph"],&party,&site,day).as_ref()!=decision.get("consolidation") {
         return json!({"outcome":"stale_consolidation_evidence"});
     }
 

@@ -43,7 +43,7 @@ result. The Python workbench exposes these as main-window toggles, not run-dialo
 settings.
 
 Reports retain pipeline format version1 with additive fields: source/build identity,
-flags in `features`, checkpoint count, optional `stages`, and seconds for read/parse,
+flags in `features`, active policy flags/versions in `models`, checkpoint count, optional `stages`, and seconds for read/parse,
 initial validation, initialization/upgrades, simulation, checkpoint validation,
 checkpoint writes, final validation, final serialization/write and teardown. `setup`
 is the parent of read/parse + initial validation + initialization/upgrades; do not

@@ -694,7 +694,7 @@ fn return_home_unavailable(
         .iter()
         .any(|other| {
             crate::util::s(&other["id"]) != crate::util::s(&scout["id"])
-                && !["scout", "migrant", "caravan"].contains(&crate::util::s(&other["kind"]))
+                && !["scout", "migrant", "caravan", "border_party"].contains(&crate::util::s(&other["kind"]))
                 && crate::util::s(&other["status"]) != "dissolved"
                 && crate::util::s(&other["destination"]) == camp
         });

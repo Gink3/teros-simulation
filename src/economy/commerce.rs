@@ -31,7 +31,7 @@ pub fn prepare_mobile_survival_roster(world: &mut Value, day: i64) {
     let mut roster = Vec::new();
     let mut observations = json!({});
     for group in crate::util::array(&world["regional_graph"]["groups"]) {
-        if s(&group["status"]) == "dissolved"
+        if s(&group["kind"]) == "border_party" || s(&group["status"]) == "dissolved"
             || i(&group["created_day"]) >= day
             || i(&group["provisions"]) >= i(&group["population"])
         {
@@ -1512,7 +1512,7 @@ pub(crate) fn plan_mobile_group_route(world: &Value, group: &Value) -> Value {
             continue;
         }
         let reserved = crate::util::array(&graph["groups"]).iter().any(|other| {
-            !["scout", "migrant", "caravan"].contains(&s(&other["kind"]))
+            !["scout", "migrant", "caravan", "border_party"].contains(&s(&other["kind"]))
                 && s(&other["id"]) != s(&group["id"])
                 && s(&other["destination"]) == s(&site["id"])
                 && s(&other["status"]) != "dissolved"
@@ -1599,7 +1599,7 @@ fn group_has_reachable_ruin(graph: &Value, group: &Value) -> bool {
             return false;
         }
         let reserved = crate::util::array(&graph["groups"]).iter().any(|other| {
-            !["scout", "migrant", "caravan"].contains(&s(&other["kind"]))
+            !["scout", "migrant", "caravan", "border_party"].contains(&s(&other["kind"]))
                 && s(&other["id"]) != s(&group["id"])
                 && s(&other["destination"]) == s(&site["id"])
                 && s(&other["status"]) != "dissolved"
@@ -1921,7 +1921,7 @@ pub fn advance_mobile_groups(world: &mut Value, day: i64) -> Result<(), String> 
     let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["groups"])
         .iter()
         .filter(|g| {
-            !["scout", "migrant", "caravan"].contains(&s(&g["kind"]))
+            !["scout", "migrant", "caravan", "border_party"].contains(&s(&g["kind"]))
                 && s(&g["status"]) != "dissolved"
                 && i(&g["created_day"]) < day
         })

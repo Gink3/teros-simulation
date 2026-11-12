@@ -470,7 +470,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                                         .iter()
                                         .any(|other| {
                                             s(&other["id"]) != gid
-                                                && !["scout", "migrant", "caravan"]
+                                                && !["scout", "migrant", "caravan", "border_party"]
                                                     .contains(&s(&other["kind"]))
                                                 && s(&other["status"]) != "dissolved"
                                                 && s(&other["destination"]) == home

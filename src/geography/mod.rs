@@ -29,6 +29,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "food-support",
         "established-catchments",
         "founding-communities",
+        "social-friction",
     ];
     if let Some(obj) = options.as_object() {
         for k in obj.keys() {
@@ -98,6 +99,8 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         || (options.get("founding-communities").is_some() && initialization!="settlers") {
         return Err("Founding communities require settlers and legacy|cooperative_v1".into());
     }
+    let friction=option_s(options,"social-friction","legacy");
+    if !["legacy","neighbors_v1"].contains(&friction.as_str()) {return Err("Choose social-friction=legacy|neighbors_v1".into());}
     let plan = regional_world::build(seed, &config, &profile);
     if plan.is_null() {
         return Err("Regional atlas generation failed".into());
@@ -116,6 +119,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         settings["family_composition"] = json!("two adult parents and two children")
     }
     settings["initial_residents"] = json!(0);
+    if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}
     if options.get("founding-communities").is_some() { settings["founding_communities"] = json!(communities); }
     if options.get("established-catchments").is_some(){settings["established_catchments"]=json!(catchments);}
     let world_id = graph["world"].as_str().unwrap_or("");

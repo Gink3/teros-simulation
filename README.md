@@ -115,3 +115,5 @@ Work is tracked on production Teros board 8, cards 377 and 412–414. Three GPT-
 workers ported geography/ecology, residents/society and economy/mobility in parallel;
 shared scheduler, history, CLI and workbench integration are in this repository and
 the sibling Python launcher.
+
+Resident-driven neighboring settlement decisions: [Neighborhoods](docs/Neighborhoods.md).
