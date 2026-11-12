@@ -245,6 +245,7 @@ pub fn evidence(
     extra_adults: i64,
     extra_work_milli: i64,
 ) -> Value {
+    let _profile_scope = crate::profiling::scope("food_support.evidence");
     let id = s(&site["id"]);
     // Site IDs contain slashes (for example `settlement/3/7`), so JSON
     // pointers interpret an ID as several nested keys.  Index the map by the
@@ -363,6 +364,7 @@ pub fn capacity(
 }
 
 pub fn prepare_food(state: &mut Value, site: &Value, day: i64, harvest: &mut Value) {
+    let _profile_scope = crate::profiling::scope("food_support.prepare_food");
     if !enabled(state) {
         return;
     }
@@ -410,6 +412,7 @@ fn advance_settlements_selected(
     day: i64,
     selected: Option<&str>,
 ) -> Result<(), String> {
+    let _profile_scope = crate::profiling::scope("food_support.advance_settlements");
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }

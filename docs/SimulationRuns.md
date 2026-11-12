@@ -77,6 +77,13 @@ The additive `functions` object contains `enabled`, the timing `scope`, and name
 `components` with actual `calls` and elapsed `seconds`. Current coverage is the
 frontier advance, choice/options, execution, patch access, meals and effect
 recording, plus shared decision retention, event recording and archive append.
+Food diagnostics additionally cover `food_support.advance_settlements`,
+`food_support.prepare_food`, `food_support.evidence`, `residents.food_work`,
+`residents.prepare_decision`, `residents.members`, `politics.meal` and
+`reproduction.meal`. The settlement-advance row aggregates both single-site
+scheduler jobs and direct all-settlement calls. Membership and decision rows
+aggregate all domains, not just subsistence. Political meal time includes
+reproductive meal observations when that model is enabled.
 This is selected diagnostic coverage, not a claim to time every engine function.
 It measures simulation calls; initial/final validation and process IO remain in
 the pipeline fields.

@@ -120,6 +120,7 @@ pub fn meal(
     population: i64,
     cause: &str,
 ) {
+    let _profile_scope = crate::profiling::scope("reproduction.meal");
     if state.get("reproduction").is_none() || population <= 0 {
         return;
     }

@@ -184,3 +184,56 @@ Pinned after-source fingerprint:
 Ignored artifacts are `build/scaling-current/archive-pair.json`, pinned
 executables/capabilities, annual saved worlds, profiles and run logs.
 No10,000-resident archive-optimization comparison is established by this pair.
+
+## Reuse the roster already read for a work decision
+
+Work decisions read an ordered living-resident roster, then previously called
+the ordinary worker-list API, which read the same roster again. They now filter
+the first roster through the existing keyed worker-eligibility predicate. The
+same immutable state supplies both reads; this introduces no persistent cache.
+Current age, location, authoritative household membership, shared labor-day
+claims, future labor-day refusal and militia restrictions still apply. Adult
+speaker selection and special frontier food-work rules are unchanged.
+
+The full gate passes242 cases across43 targets in348.95s; the release build
+passes in325.10s. Existing worker-lookup tests cover roster changes, missing or
+empty rosters, children, death, labor claims, future workdays and militia.
+The CLI profiling case additionally verifies the new food/member/meal timing
+rows and exact full-output equality with diagnostics disabled or enabled.
+
+Release acceptance uses the same actual10,000-resident day30 checkpoint and
+advances to day31. A diagnostic after-run, followed by a throughput pair with
+stage/function timings disabled, all publish exactly the pinned baseline bytes.
+The163,130,458-byte results have SHA256
+`92d18a78f41057b46569360028018e79939c2451a7f443aaa9eedee5a9e2bcb7`.
+Input SHA256 remains
+`7f211566b32d2f71cbef42e05ab4efeab6bd766e760f57f40857ed24f5cbda98`.
+Final native validation runs before publication in each child process.
+
+| Stage/function timings disabled | Before | After |
+|---|---:|---:|
+| End-to-end child time |55.124s|53.046s|
+| Setup, including read and validation |5.301s|5.376s|
+| Simulation |43.592s|41.567s|
+| Final validation |4.370s|4.224s|
+| Serialization/publication |0.958s|0.983s|
+| Teardown |0.770s|0.779s|
+| Peak RSS |1,457,692 KiB|1,457,836 KiB|
+
+These are single sequential observations, not statistical speed or memory
+claims. Both retain pipeline profiling; compiler costs are excluded. The earlier
+diagnostic baseline ran during compilation and took66.99s, so it is unsuitable
+as the throughput comparator. That earlier output also exactly matches the
+capacity build's day31 output, extending archive-output equivalence to this case.
+
+The after diagnostic run took52.388s and records15,907 membership calls at
+16.190s,2,407 food-support evidence calls at7.746s,693 settlement-food jobs at
+9.779s,2,500 political meal calls at4.629s and2,499 reproductive meal calls at
+2.318s. Membership/evidence rows aggregate all callers; meal/component/stage
+totals overlap. These identify remaining repeated scans, not a call-tree sum.
+Source identity before is
+`718dd3cf6bdd8632886566cf9dbcb0898124cde1971f509051adbb935dfcf865`;
+after is `1617482cf9f9f77fa98251d34f7a2d53016c417336d828c927094ef0a5976f21`.
+Artifacts: `build/scaling-current/roster-results.json`, pinned binaries,
+capabilities, profiles, RSS records and full before/after worlds. This one-day
+continuation does not replace the remaining longer-horizon scale matrix.

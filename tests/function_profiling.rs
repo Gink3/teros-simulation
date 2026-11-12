@@ -71,6 +71,14 @@ fn optional_internal_timings_preserve_full_state_and_reject_invalid_flags() {
         "history.record",
         "history.archive",
         "residents.remember_decision",
+        "residents.members",
+        "residents.prepare_decision",
+        "residents.food_work",
+        "food_support.evidence",
+        "food_support.prepare_food",
+        "food_support.advance_settlements",
+        "politics.meal",
+        "reproduction.meal",
     ] {
         assert!(
             p["functions"]["components"][name]["calls"]

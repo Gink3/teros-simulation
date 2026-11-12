@@ -404,6 +404,7 @@ pub fn members(world: &Value, location: &str) -> Vec<String> {
 /// Return living named residents from a society state, using an authoritative
 /// household roster when available and a location scan for other locations.
 pub fn members_in_state(state: &Value, location: &str) -> Vec<String> {
+    let _profile_scope = crate::profiling::scope("residents.members");
     let mut ids: Vec<String> = if let Some(roster) =
         state["frontier"]["parties"][location]["household_members"].as_array()
     {
@@ -725,6 +726,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
 /// Choose and persist an actor decision for a work proposal.
 /// Shared named-choice, context, knowledge, and labor preparation for resident and economy proposals.
 pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, String> {
+    let _profile_scope = crate::profiling::scope("residents.prepare_decision");
     let decision_limit = crate::actions::receipt_limit(&world["regional_graph"]);
     let state = society(world).ok_or("society is not initialized")?;
     let id = strv(&proposal["action_id"]);
@@ -760,7 +762,14 @@ pub fn prepare_decision(world: &mut Value, proposal: &Value) -> Result<Value, St
     let adult_count = adults.len();
     let work = WORK_KINDS.contains(&kind);
     let mut eligible = if work {
-        available_workers_for_kind(world, location, day, kind)
+        // The living, ordered location roster was just read from this same
+        // immutable state. Recheck individual eligibility without rescanning
+        // the whole population to materialize it a second time.
+        roster
+            .iter()
+            .filter(|id| worker_available_in_state(state, id, location, day, kind))
+            .cloned()
+            .collect()
     } else {
         adults.clone()
     };
@@ -1405,6 +1414,7 @@ pub fn food_work(
     day: i64,
     harvest: &mut Value,
 ) -> Result<(), String> {
+    let _profile_scope = crate::profiling::scope("residents.food_work");
     if world["society"].is_null() || !world["society"].is_object() {
         return Ok(());
     }

@@ -118,6 +118,7 @@ pub fn meal(
     population: i64,
     cause: &str,
 ) {
+    let _profile_scope = crate::profiling::scope("politics.meal");
     if population <= 0 {
         return;
     }
