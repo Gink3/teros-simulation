@@ -2143,3 +2143,37 @@ followed by the10,000-person quarter will use this immutable build; their long
 results must be inspected before claiming that horizon for this new source.
 Cards435/375 remain In Progress for residual costs, decision-hook/backlog coverage
 and broader political/scenario/UI acceptance.
+
+### Completed food-address-index 10,000-resident quarter
+
+The assigned83ff7d7/source6bb58b2e day30-to90 continuation is terminal success.
+All six validated day40/50/60/70/80/90 checkpoints, complete280,658,366-byte final
+world, full activity counters and every stage job count match the completed
+civic-index baseline. Input is unchanged. All seven publications are independently
+rehashed against recorded digests. Final SHA remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`;
+byte identity retains the baseline's9,999 living/10,000 retained identities and
+1,274 settlements/1,246 occupied. This is a quiet quarter, not a broader conflict
+or long-term demographic stability proof.
+
+The55,907 physical queries remain55,907 indexed queries, with60 constructions.
+Indexed query time including construction is0.646s;0.532s is the nested
+construction row. The preceding same-model quarter made55,907 full scans/
+131.945s. Food processing is165.244s versus321.665s, preserving all food evidence,
+named work, stock, decisions, meals and receipts. New towns/moves/death across
+the horizon do not reuse an earlier food pass's address index.
+
+Actual total is1,015.691s with peak RSS2,384,104KiB. Setup is4.729s
+(read1.876s, initial validation2.853s), simulation915.119s, checkpoint
+validation62.271s/write8.696s, final validation20.227s, publication1.943s and
+teardown2.452s. The predecessor total is1,171.215s; this run overlaps frontier
+lookup investigation/tests/compilation and publication checks, so full-cycle
+attribution is not isolated/statistical and no memory improvement is claimed.
+
+Artifacts: `build/day-food-index/quarter-continuation/result.json`,
+`independent-final.json`, native profile, logs and six checkpoints. Session53248
+has completed successfully; no food-index year/quarter run remains live. The new
+frontier-query build is separately verified on its18 matched short executions;
+its own assigned longer results must not be inferred from this older source.
+Cards435/375 remain open for residual cost, decision/backlog coverage and broader
+political/scenario/UI acceptance.
