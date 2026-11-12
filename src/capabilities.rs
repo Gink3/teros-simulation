@@ -16,7 +16,7 @@ pub fn report() -> Value {
         },
         "commands": ["generate", "advance", "step", "validate", "inspect", "benchmark", "probe", "capabilities"],
         "world_export": {"kind": "teros_setting_export", "format_version": 1},
-        "protocols": {"periodic_checkpoints":1,"cycle_profiling":1,"stage_profiling":1,"cooperative_founding":1,"social_friction":1},
+        "protocols": {"periodic_checkpoints":1,"cycle_profiling":1,"stage_profiling":1,"function_profiling":1,"cooperative_founding":1,"social_friction":1},
         "execution": {"standalone_rust": true, "persisted_partial_day_resume": true},
         "optional_features": ["learned_values_v2", "social_learning_v1", "value_salience_v1",
             "upbringing_v1", "cultural_backgrounds_v1", "latent_magic_v1", "established_catchments_v1", "cooperative_founding_v1", "neighbors_v1"],

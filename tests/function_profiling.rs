@@ -1,0 +1,117 @@
+use serde_json::{json, Value};
+use std::{fs, process::Command};
+#[test]
+fn optional_internal_timings_preserve_full_state_and_reject_invalid_flags() {
+    let dir = std::env::temp_dir().join(format!("teros-function-profile-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let binary = env!("CARGO_BIN_EXE_teros-simulation");
+    let input = dir.join("opening.json");
+    let result = Command::new(binary)
+        .args([
+            "generate",
+            "--seed=42",
+            "--scope=region",
+            "--width=8",
+            "--height=8",
+            "--biome=forest",
+            "--settler-parties=4",
+            &format!("--output={}", input.display()),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let original = fs::read(&input).unwrap();
+    let run = |name: &str, flags: &[&str]| {
+        let output = dir.join(format!("{name}.json"));
+        let profile = dir.join(format!("{name}-profile.json"));
+        let result = Command::new(binary)
+            .current_dir(&dir)
+            .args([
+                "advance",
+                &format!("--input={}", input.display()),
+                &format!("--output={}", output.display()),
+                &format!("--profile-output={}", profile.display()),
+                "--days=30",
+            ])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        (
+            fs::read(output).unwrap(),
+            serde_json::from_slice::<Value>(&fs::read(profile).unwrap()).unwrap(),
+        )
+    };
+    let (plain, p) = run("plain", &[]);
+    assert_eq!(p["functions"], json!({"enabled":false,"components":{}}));
+    let (measured, p) = run("measured", &["--profile-functions", "--profile-stages"]);
+    assert_eq!(
+        measured, plain,
+        "Instrumentation changed persisted state/history"
+    );
+    assert_eq!(p["features"]["functions"], true);
+    assert_eq!(
+        p["functions"]["components"]["frontier.advance"]["calls"],
+        30
+    );
+    for name in [
+        "frontier.choose",
+        "frontier.options",
+        "frontier.execute",
+        "frontier.meal",
+        "frontier.patch",
+        "history.record",
+        "history.archive",
+        "residents.remember_decision",
+    ] {
+        assert!(
+            p["functions"]["components"][name]["calls"]
+                .as_u64()
+                .unwrap()
+                > 0,
+            "missing {name}"
+        );
+        assert!(
+            p["functions"]["components"][name]["seconds"]
+                .as_f64()
+                .unwrap()
+                >= 0.0
+        );
+    }
+    let (independent, p) = run("functions-only", &["--profile-functions=true"]);
+    assert_eq!(independent, plain);
+    assert_eq!(p["features"]["stages"], false);
+    assert_eq!(
+        p["functions"]["components"]["frontier.advance"]["calls"],
+        30
+    );
+    for flags in [
+        vec!["--profile-functions"],
+        vec!["--profile-functions=false", "--profile-output=unused.json"],
+    ] {
+        let output = dir.join("rejected.json");
+        let result = Command::new(binary)
+            .current_dir(&dir)
+            .args([
+                "advance",
+                &format!("--input={}", input.display()),
+                &format!("--output={}", output.display()),
+                "--days=1",
+            ])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(!output.exists());
+    }
+    assert_eq!(original, fs::read(&input).unwrap());
+    fs::remove_dir_all(dir).unwrap();
+}

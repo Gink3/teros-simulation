@@ -58,3 +58,59 @@ validates each checkpoint and compares parsed saved state after continuation.
 Whole-number JSON normalization may change bytes on reload without changing state.
 These checks do not establish throughput; benchmark release builds on matched inputs
 and record load/configuration when interpreting costs.
+
+## Internal execution components
+
+`advance --profile-functions --profile-output=FILE` additionally records selected
+internal components. It works independently of `--profile-stages`; both can be
+combined for context. Bare flags or `=true` enable it. False values and a missing
+profile destination are errors before execution. The capability protocol is
+`function_profiling: 1`.
+
+```sh
+target/release/teros-simulation advance --input=build/opening.json --days=30 \
+  --output=build/continued.json --profile-output=build/components.json \
+  --profile-stages --profile-functions
+```
+
+The additive `functions` object contains `enabled`, the timing `scope`, and named
+`components` with actual `calls` and elapsed `seconds`. Current coverage is the
+frontier advance, choice/options, execution, patch access, meals and effect
+recording, plus shared decision retention, event recording and archive append.
+This is selected diagnostic coverage, not a claim to time every engine function.
+It measures simulation calls; initial/final validation and process IO remain in
+the pipeline fields.
+
+Times are **inclusive**: frontier choices contain option generation, history
+recording contains archive append, and these can nest inside other components.
+Rows aggregate all callers: options can run during choice and again during
+commit validation, so their aggregate can exceed the choice row. Do not sum
+components or add them to stage/pipeline totals. Instrumentation costs
+are part of measured execution. Use an uninstrumented pinned binary for final
+throughput comparisons and retain build identity, inputs and load information.
+
+Diagnostics live in a thread-local session, separate from the world. Disabled
+calls neither read the clock nor allocate diagnostic rows. Active sessions and
+scope guards cannot move between threads; nested sessions are rejected. Finishing
+or dropping a session resets its rows, and a late guard cannot write into a later
+session. Measurement never consumes resident labor, random draws or action IDs.
+Full saved outputs are compared with profiling off, function profiling alone and
+combined stage/function profiling. These contracts do not replace longer-horizon
+or larger-population validation.
+
+Internal-profile validation: `cargo test --all-targets` passed236 cases across41
+targets in206.02 seconds; the optimized build passed in349.92 seconds. CLI tests
+compare complete30-day output with internal timings disabled, enabled alone and
+combined with stage profiling, and reject false/missing-destination flags without
+changing the input. Lifecycle tests cover nested-session refusal, dropped sessions,
+thread isolation and guards outliving a finished session.
+
+A release seed42,1,000-resident30-day comparison took15.831 seconds without
+internal timings and16.153 seconds with them under concurrent load. Both complete
+world files match the earlier uninstrumented baseline byte for byte. The observed
+frontier counts were6,262 choices/executions and12,524 option evaluations; retaining
+that second evaluation preserves fresh pre-commit checks. Selected inclusive costs
+were5.916 seconds for the frontier stage component,2.321 for options, and3.578 for
+shared event recording across the simulation (including2.500 for archive append).
+These single observations are diagnostic evidence, not stable overhead estimates.
+Artifacts and build identity are in `build/scaling-current/internal-*`.

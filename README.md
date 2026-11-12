@@ -64,7 +64,7 @@ target/release/teros-simulation benchmark --input=build/world.json \
 
 Measured acceptance, compatibility limits and repeatable comparison commands are in
 [the adoption report](docs/Acceptance.md).
-[Periodic checkpoints and opt-in cycle/stage profiling](docs/SimulationRuns.md) support
+[Periodic checkpoints and opt-in cycle/stage/component profiling](docs/SimulationRuns.md) support
 integrated background sessions without restarting the executor every100 days.
 Measured [resident scaling](docs/ResidentScaling.md) records default-model comparisons
 and the current limits of larger-population evidence.

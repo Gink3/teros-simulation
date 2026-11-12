@@ -257,6 +257,7 @@ fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
     Ok(())
 }
 pub fn append(history: &mut Value, row: &Value, society: &Value) -> Result<()> {
+    let _profile_scope = crate::profiling::scope("history.archive");
     if major(row) {
         retain(history, row, society)?;
     }

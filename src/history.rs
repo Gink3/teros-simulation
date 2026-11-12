@@ -100,6 +100,7 @@ pub fn record(
     cause: &str,
     chunk: Value,
 ) -> i64 {
+    let _profile_scope = crate::profiling::scope("history.record");
     if domain.is_empty() || kind.is_empty() {
         return 0;
     }

@@ -141,6 +141,7 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
     out
 }
 pub fn patch(state: &mut Value, plan: &Value, chunk: &Value, day: i64, graph: &Value) -> Value {
+    let _profile_scope = crate::profiling::scope("frontier.patch");
     let id = key(chunk);
     if state["frontier"]["patches"].get(&id).is_none() {
         let x = integer(&chunk[0], 0) as usize;
@@ -251,6 +252,7 @@ fn options_indexed(
     day: i64,
     occupation: Option<&OccupationIndex>,
 ) -> Result<Value, String> {
+    let _profile_scope = crate::profiling::scope("frontier.options");
     let mut o = json!({"rest":1});
     let chunk = &party["chunk"];
     let at = key(chunk);
@@ -447,6 +449,7 @@ fn choose_indexed(
     day: i64,
     occupation: Option<&OccupationIndex>,
 ) -> Result<Value, String> {
+    let _profile_scope = crate::profiling::scope("frontier.choose");
     if adults.is_empty() {
         return Err("frontier choice requires an adult".into());
     }
@@ -537,6 +540,7 @@ fn advance_owned(
     graph: &mut Value,
     day: i64,
 ) -> Result<(), String> {
+    let _profile_scope = crate::profiling::scope("frontier.advance");
     let mut ids: Vec<String> = state["frontier"]["parties"]
         .as_object()
         .map(|p| p.keys().cloned().collect())
@@ -760,6 +764,7 @@ fn record_effect(
     cause: &str,
     chunk: &Value,
 ) {
+    let _profile_scope = crate::profiling::scope("frontier.record_effect");
     std::mem::swap(&mut world["society"], state);
     std::mem::swap(&mut world["regional_graph"], graph);
     let receipt = crate::history::record(
@@ -786,6 +791,7 @@ fn consume_meal(
     action_id: Option<&str>,
     chunk: &Value,
 ) {
+    let _profile_scope = crate::profiling::scope("frontier.meal");
     let living = members(state, id);
     if living.is_empty() {
         return;
@@ -887,6 +893,7 @@ fn execute(
     action_id: &str,
     occupation: Option<&OccupationIndex>,
 ) -> Result<Value, String> {
+    let _profile_scope = crate::profiling::scope("frontier.execute");
     let workers: Vec<String> = crew
         .as_array()
         .into_iter()

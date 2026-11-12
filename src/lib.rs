@@ -20,3 +20,5 @@ pub mod households;
 pub mod government;
 
 pub mod embodiment;
+
+pub mod profiling;

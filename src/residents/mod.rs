@@ -1356,6 +1356,7 @@ pub fn remember_decision(state: &mut Value, decision: &Value, graph: &Value) {
 }
 
 pub(crate) fn remember_decision_with_limit(state: &mut Value, decision: &Value, decision_limit: usize) {
+    let _profile_scope = crate::profiling::scope("residents.remember_decision");
     let id = strv(&decision["id"]).to_owned();
     if id.is_empty() {
         return;

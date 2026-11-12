@@ -72,11 +72,20 @@ service. Existing source-backed annual farming/economy, bandit, household and
 partial-day fixtures also pass. An additional100-person debug execution produces
 the same full30-day output as the pinned pre-change release.
 
-The10,000-person30-day runs are still being measured. No completed result, matched
-output or throughput claim exists for that comparison at this checkpoint. They
-retain their pinned executables and live process handles; do not restart them
-because a polling window expires. Read the current process and result artifacts.
-Card435 remains In Progress pending those results. Parent375 additionally retains
-longer100/1,000/10,000-resident horizons, detailed candidate/backlog instrumentation,
-political scenario coverage and broader scale validation. This optimization is not
-proof that planetary or century-scale histories are ready.
+The changed-engine10,000-person30-day run reached day30 but **failed final
+validation** after902.718 seconds: the regional graph and sustainable-food policy
+still impose prototype-wide256-record limits. No successful saved output or full
+profile was published. Peak native RSS was1,421,700 KiB. This is a failed scale
+check, not a completed throughput result. Card436 tracks an explicit atlas-scaled
+capacity repair; reducing the population or disabling systems is not acceptance.
+
+The original pinned baseline remains live. Preserve its handle and artifacts; do
+not restart it because a polling window expires. Card435 stays In Progress pending
+capacity repair and successful matched scale evidence. Parent375 additionally
+retains longer100/1,000/10,000-resident horizons, detailed candidate/backlog
+instrumentation, political scenario coverage and broader scale validation.
+
+Selected [internal component timings](SimulationRuns.md#internal-execution-components)
+now distinguish frontier choices/options, execution, meals and history costs to
+support further evidence-led optimization. This instrumentation does not fix the
+capacity failure or prove that planetary/century-scale histories are ready.
