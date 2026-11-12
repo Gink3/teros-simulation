@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -167,6 +167,14 @@ fn run() -> Result<()> {
             } else {
                 Err(errors.join("; "))
             }
+        }
+        "inspect-session" => {
+            reject_unknown(&opts, &["input"])?;
+            teros_simulation::inspection_session::serve(
+                required(&opts, "input")?,
+                &mut std::io::stdin().lock(),
+                &mut std::io::stdout().lock(),
+            )
         }
         "inspect" => {
             reject_unknown(&opts, &["input", "workload", "decision", "event"])?;
@@ -196,14 +204,7 @@ fn run() -> Result<()> {
                 println!("{}", teros_simulation::workload::report(&w)?);
                 return Ok(());
             }
-            let population = w["society"]["people"]
-                .as_object()
-                .map(|m| m.values().filter(|p| p["alive"] == true).count())
-                .unwrap_or(0);
-            println!(
-                "{}",
-                json!({"day":w["regional_graph"]["simulation_day"],"living_residents":population,"sites":array(&w["regional_graph"]["sites"]).len(),"seed":w["seed"],"world":w["regional_graph"]["world"]})
-            );
+            println!("{}", teros_simulation::inspection_session::summary(&w));
             Ok(())
         }
         _ => Err(format!("Unknown command {command}")),

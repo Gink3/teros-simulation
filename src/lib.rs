@@ -30,3 +30,5 @@ pub mod workload;
 pub mod decision_inspection;
 
 pub mod event_inspection;
+
+pub mod inspection_session;

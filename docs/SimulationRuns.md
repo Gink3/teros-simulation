@@ -501,3 +501,109 @@ These checks establish the observer's stated coverage, not full archive/world or
 new simulation-horizon acceptance. Artifacts: ignored
 `build/event-inspection/{checks,acceptance}.json`, capabilities, pinned engine,
 per-command outputs and independent verification helper.
+
+### Persistent native inspection sessions
+
+```sh
+target/release/teros-simulation inspect-session --input=world.json
+```
+
+This local stdin/stdout JSON-lines interface loads a world once and reuses that
+immutable snapshot for summary, workload, decision and event requests. It serves
+inspection only. Each response body is the corresponding existing inspection
+report; the session adds correlation and snapshot metadata. Python workbench
+integration is separate from this native interface.
+
+The first stdout line is `teros_inspection_ready` (format version 1), including
+capabilities and `snapshot`. Capabilities advertise `inspection_session: 1`, its
+operations and the request-byte budget. Subsequent stdout lines are
+`teros_inspection_response` objects with `id`, `request_number`, `ok`, `snapshot`
+and either `data` or `error`. Every response is flushed immediately. Stdout
+contains JSON only; fatal initial-load/transport failures use the existing stderr
+error/exit protocol. EOF closes cleanly; a final nonempty frame without newline
+is accepted. `close` acknowledges and exits without consuming later requests.
+
+Example request lines after readiness (replace IDs with actual snapshot IDs):
+
+```json
+{"op":"summary","id":"overview","if_revision":1}
+{"op":"workload","id":"queues","if_revision":1}
+{"op":"decision","id":"choice","decision_id":"ACTION_ID","if_revision":1}
+{"op":"event","id":"ancestry","event_id":123,"if_revision":1}
+{"op":"reload","id":"refresh","if_revision":1}
+{"op":"summary","id":"new-overview","if_revision":2}
+{"op":"close","id":"finished"}
+```
+
+`id` is an optional opaque JSON value echoed on well-formed requests; missing
+IDs become null. The one-based request number counts every frame, including bad
+frames. `if_revision` is an optional unsigned integer guard on every operation.
+A mismatch produces `stale_snapshot` before query or reload work. Use it when
+following a selection made against an earlier map/graph revision.
+
+Snapshots include revision, requested input path, exact source-byte SHA256/length,
+world/seed and completed/observed days. The revision starts at 1 and advances on
+every successful reload, including an unchanged file. Filesystem changes do not
+implicitly change the loaded view. `reload` optionally accepts `input`; omitted
+or null input uses the last successfully loaded path. Parsing/normalization,
+export-header checks and durable-cursor checks finish before replacement. Failed
+reloads return `reload_failed` with the previous snapshot still available, without
+advancing its revision. This is header/cursor validation, not full model/archive
+validation; domain inspections retain their own documented coverage. Use
+`validate` when full integrity checks are required.
+
+Malformed JSON, unknown/duplicate fields, wrong request types and unknown
+operations produce recoverable `invalid_request` responses with null ID. Domain
+inspection errors are `query_failed`, retaining the request ID. Each input frame
+is limited to 1,048,576 bytes including any newline. An oversized frame is drained
+through newline, returns `request_too_large`, and leaves the next frame usable.
+This is an input-protocol budget, not a world, report-output or simulation limit.
+Large reports can still occupy a full output line.
+
+Loading/hash/normalization is paid at startup and successful reload, rather than
+for every query. Replacement loading temporarily retains both snapshots so a
+failure can preserve the old view; peak memory can increase during reload. Source
+files are never rewritten. No request advances simulation, allocates decisions,
+consumes random choices or launches another interface.
+
+The first inspection-session increment passed `cargo test --all-targets`: 304
+actual cases across 50 targets, zero failures/ignored, in 229.457s. Release build
+passed in 272.144s. Source fingerprint is
+`dd922d022a4415692e1c4f1cc601b686496906d272513017cf87ce67fded56de`
+(90 source files, Rust 1.75.0, release x86_64 Linux), pinned executable SHA
+`f9c12cafb0edfe79e14fe64afeb16d90717c146829eaac4ec7e2bad57fcefe15`.
+
+Release acceptance used four real 1,000/10,000-resident, large partial-day and
+authored-conflict snapshots. The first matrix contains 53 successful one-shot
+processes and four successful live sessions, each handling 21 request frames.
+All common summary/workload/decision/event bodies match the pinned preceding
+executable. Repeated requests, JSON-only framing/live flushing, malformed and
+oversized recovery, query failures, failed reload retention, alternate-source
+reload, revision guards and clean close all pass. Original source hashes remain
+unchanged. Controlled disposable copies were deliberately replaced with bad data
+by the verifier to prove disk changes do not implicitly alter the loaded view and
+that the application never rewrites those replacements.
+
+Four additional matched sessions each close immediately after the same 12
+inspection queries (three of each mode), for 61 native processes across both
+matrices. These separate startup, roundtrips, close acknowledgment and actual
+post-close process teardown. All query bodies and immutable source hashes still
+match. Observed complete-cycle times versus twelve separate CLI calls:
+
+| Snapshot | Twelve separate calls | One complete session | Startup | Query roundtrips | Post-close exit | Session peak RSS (KiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 residents, day200 | 18.118s | 2.903s | 1.571s | 0.867s | 0.465s | 802,400 |
+| 10,000 residents, day30 | 31.902s | 4.165s | 2.713s | 0.636s | 0.816s | 1,437,980 |
+| Large partial day31 | 32.135s | 4.408s | 2.724s | 0.868s | 0.816s | 1,433,448 |
+| Authored conflict | 0.702s | 0.098s | 0.059s | 0.022s | 0.016s | 32,936 |
+
+Close acknowledgment is under 0.0002s in these observations and included in the
+complete cycle. Client parsing/transport and small orchestration costs are also
+included. These are single warm-input batches under changing load, not statistical
+or universal latency/memory guarantees. The initial parse/load cost remains;
+reuse amortizes it across queries. Retained snapshots keep memory resident, and
+atomic reload can temporarily hold two snapshots. No execution-model or
+simulation-horizon acceptance is inferred from these observer measurements.
+Artifacts: ignored `build/inspection-session/{checks,acceptance,performance}.json`,
+capabilities, pinned engine, request/response transcripts, RSS files and verifier
+sources. Workbench integration remains separate from this native protocol.
