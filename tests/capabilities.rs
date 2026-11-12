@@ -44,6 +44,7 @@ fn report_identifies_current_build_inputs_and_explicit_feature_limits() {
     let (hash, count) = build_support::source_identity(root).unwrap();
     assert_eq!(result["kind"], "teros_simulation_capabilities");
     assert_eq!(result["format_version"], 1);
+    assert_eq!(result["protocols"]["function_callers"], 1);
     assert_eq!(result["build"]["source_sha256"], hash);
     assert_eq!(result["build"]["source_file_count"], count);
     assert_eq!(hash.len(), 64);

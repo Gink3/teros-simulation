@@ -786,3 +786,102 @@ identities, phase counters/times and RSS are in
 `build/validation-reuse/release-acceptance.json`; gate evidence is in
 `build/validation-reuse/gate-result.json`. This establishes matched short-run
 correctness and avoided redundant validation work, not a completed10,000-person year.
+
+## Optional caller relationships
+
+Add `--profile-callers` to an existing `--profile-functions` invocation to record
+bounded relationships between the nearest active **instrumented** scopes. Advance
+also requires `--profile-output=FILE`; benchmark writes them in each trial's normal
+report. The capability protocol is `function_callers:1`. Invalid dependencies or
+values fail before reading the input or overwriting report/world destinations.
+
+```sh
+target/release/teros-simulation advance --input=world.json --days=100 \
+  --output=continued.json --profile-output=cycle.json \
+  --profile-functions --profile-callers --profile-stages --profile-validation
+
+target/release/teros-simulation benchmark --input=world.json --days=10 \
+  --trials=1 --output=benchmark.json --profile-functions --profile-callers
+```
+
+`functions.callers.edges` contains `caller`, `caller_kind`, `callee`, `calls` and
+inclusive `seconds`. `root` means no instrumented parent was active, not that the
+component has no program caller. `scope` names that observed parent; `untracked`
+explicitly marks ancestry that cannot be represented after the depth/ID limit.
+This is an aggregated view of selected tags, not a full program call graph or a
+per-call event log. Inclusive/nested times overlap and must not be summed as
+exclusive work or a replacement for native process/pipeline phase measurements.
+
+Each function session permits at most1,024 distinct edges and64 tracked active
+frames. Additional observations retain ordinary component/counter accounting,
+with `dropped_edge_observations`, `untracked_frames`, `frame_ids_exhausted` and
+saturation markers explaining incomplete edge accounting. `unfinished_scopes`
+marks guards still alive when a session is finished. Without omissions, finished
+edge calls/times sum to each corresponding component row. Guards record their
+own frame IDs so out-of-order/late drops cannot remove another scope or write
+into a later session. State remains thread/session local and is cleared on abort.
+
+`edge_payload_bytes` and `stack_capacity_bytes` describe retained payload only;
+they exclude BTreeMap/allocator overhead and report serialization, and are not
+process RSS. Trace-disabled sessions allocate no trace map/stack, retain the
+original function-report shape, and disabled profiling reads no diagnostic clock.
+No trace data enters a world export or changes resident decisions/counters.
+
+The observation windows are unchanged: advance measures its execution loop,
+including checkpoint work performed inside that loop, and excludes initial/final
+validation and setup/teardown. Benchmark measures its trial simulation loop,
+excluding validation/metadata/serialization. Separate pipeline/validation profiles
+remain necessary to assess the full cycle. The legacy function report's
+`simulation only` label does not redefine those documented windows.
+
+### Caller trace acceptance and next measured target
+
+`cargo test --all-targets` passes326 tests across55 targets,0 failures/ignored,
+in383.28s. The release build passes in406.90s. Tested/release source is
+`0c0d13815c702fe21453122281669968c8fb0443f3a83d99d0c0e7b8215da778` (92 execution inputs),
+executable `0419b4f96fa039c90b11f18a8465fda7b92ac5b73a3394f5648bd5e72014293e`. The unchanged-model baseline is
+`c100e77`/sourcea7907266; completed controls were rehashed and reused.
+
+Six actual release advances cover the mature1,000-person day200 input and
+10,000-person day30 full/actual partial food checkpoint, tracing off/on with
+initial/checkpoint/final validation. All complete world/checkpoint bytes, stage
+jobs, existing function-call counts and activity counters match each other and
+baseline. Uncached comparisons independently decode260/104/104 block pairs and
+compare all rows/core state. Two separate real1,000-person benchmark executions
+preserve final state digest, workload, population and existing calls/counters.
+All input files remain unchanged.
+
+| Actual input | Process seconds off / on | Peak RSS KiB off / on | Trace edges | Edge payload bytes | Stack capacity bytes |
+| --- | --- | --- | --- | --- | --- |
+| mature1000 | 10.412 / 9.778 | 879,576 / 879,252 | 83 | 4,648 | 192 |
+| large10000 | 21.201 / 20.442 | 1,473,244 / 1,473,256 | 76 | 4,256 | 192 |
+| partial10000 | 20.032 / 20.341 | 1,473,248 / 1,473,152 | 68 | 3,808 | 192 |
+| benchmark1000 | 13.641 / 13.658 | 1,662,240 / 1,662,692 | 83 | 4,648 | 192 |
+
+All traced runs reach at most five active scopes, with no dropped edges,
+untracked frames, unfinished scopes or saturated counters. Per-callee edge
+counts/times account for the existing component rows. The table is diagnostic
+overhead observation, not a speedup claim: these single runs overlap the pinned
+annual verification and a separate low-memory audit. Payload estimates exclude
+allocator/map/report overhead.
+
+For the full10,000-person day31 sample,36 membership queries under
+`residents.prepare_decision` cost0.120492s. By contrast,3,614 under
+`frontier.advance` cost0.012180s;1,807 meal and1,812 execute queries cost
+0.008910s/0.005045s. The actual mid-food resume retains only one ordinary
+decision-preparation membership query (0.002765s), so most such queries belong
+to earlier jobs, not the later frontier household loop. This supports targeting
+ordinary decision-roster queries by action/stage, preserving complete named
+candidates and proving address stability before any operation-local index reuse.
+The many cheap household queries are not a sound target based on count alone.
+
+The untagged root also matters:16 queries/0.041446s in the full10,000 sample
+and194/0.036865s in mature1,000 have no instrumented parent. They are not
+attributed to a guessed domain. The benchmark similarly retains194 root queries
+outside validation. More caller/action detail is required before sharing data
+across those operations; this trace does not establish a complete call graph or
+prove every current registry scan safe to cache.
+
+Artifacts: `build/caller-profile/{gate-result.json,release-acceptance.json}`,
+focused unit/CLI logs, complete commands, phase reports, hashes and RSS.
+Broader435/375 and the actual fresh-year445 acceptance remain open.
