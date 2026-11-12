@@ -1408,3 +1408,33 @@ source's annual and then its six-checkpoint 10,000-resident quarter. Both use
 immediate predecessor complete worlds/jobs and all four/six validated checkpoint
 hashes. Current-source long validation and broader 435/375 acceptance remain
 pending; preserve assigned processes rather than restarting on timeout.
+
+### Completed neighborhood-index 10,000-resident quarter
+
+The pinned `bdf4915` / source `9ab4c47c` day-30-to-90 run is now terminal
+success. Unchanged input, all six native-validated checkpoints, the complete
+280,658,366-byte final world and every stage job count match its immediate
+meal-completion predecessor. Independently rehashing all seven publications
+confirms the controller's results. Final SHA256 remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`,
+preserving the baseline's 9,999 living residents including founding parties.
+This quiet quarter does not establish new births or conflict scenarios.
+
+Child total is 1,299.117s versus the preceding 1,665.006s observation. Setup is
+5.566s (read 1.965s, initial validation 3.600s), simulation 1,164.916s,
+checkpoint validation 88.657s/write 10.253s, final validation 25.253s,
+publication 1.759s and teardown 2.488s. Peak RSS is 2,380,372 KiB, effectively
+unchanged. Open stage is 29.441s/60 jobs versus 390.168s previously. Exactly
+107,532 membership queries are removed, 631,224 to 523,692, matching indexed
+review queries (107,532/1.160s). Logical derivations grow 95,017 to 202,549.
+All 55,907 food jobs / 163,765 observations remain. Sixty index constructions
+cost 0.890s and enclosing neighborhood preparation 11.996s; these inclusive
+rows overlap the open stage and are not additive totals.
+
+Concurrent checks, compilation and paired runs varied throughout this run, so
+these single measurements are not isolated speed or memory guarantees. Complete
+provenance is in `build/neighborhood-roster/quarter-continuation/result.json`.
+Successful completion released the construction build's annual, now running under
+`build/development-roster/year-result.json` (native PID 2919388). Its annual and
+quarter comparisons, the separate replay-validation optimization and broader
+435/375 acceptance remain pending.
