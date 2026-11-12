@@ -1950,3 +1950,89 @@ asfdf86c9 with source551c580c; it changes validation, not this verified model.
 Cards435/375 remain open for residual population scans, broader political/scenario
 acceptance, decision-hook/backlog coverage and presentation work outside the
 current Rust-only scope.
+
+### Physical resident addresses within an uninterrupted food pass
+
+The completed civic-index quarter still records55,907 calls/131.945s in
+`residents.physical_members`, nested in55,907 food jobs/321.665s. A complete
+registry scan per settlement remains expensive despite sharing each job's roster
+between evidence, work and meal observers.
+
+The uninterrupted day executor now owns a lazy complete physical-address index
+only during its food stage. It includes all registry identities, including dead
+records, children and visitors, with the same sorted registry keys as ordinary
+physical queries. Food evidence/eligibility still rereads life, household authority,
+current labor, skills, reservations, stocks and meals. Food jobs and the remaining
+cross-domain food-stage operations do not move/create people; death synchronization
+only updates body life state. Before later stages can move residents or create
+identities, the executor drops the index. A direct complete-food-pass call owns
+an equivalent local context.
+
+This scope does not cross public job boundaries. Public `process_job`, economic
+job and single-settlement food APIs use the ordinary fresh roster path. Full-day
+calls have exclusive mutable world access and no external callbacks between their
+internal jobs. Starting a new call from a partially saved food phase rebuilds
+from its current world; errors and returns discard the local context. No index is
+serialized or reused across days, reloads or external calls. The old individual
+job path remains an independent execution reference, not a changed fixture rule.
+
+New tests compare complete states, samples and activity counters with that public
+reference over multiple days in catchment and legacy food modes. They compare a
+reloaded mid-food checkpoint and next day, plus direct complete-food versus
+separate settlement calls. Detailed observations assert one construction per
+uninterrupted pass, the same number of physical queries, no full physical scans
+on the indexed path, and no construction when food support is disabled. Raw index
+tests retain children/dead/visitor keys, unknown/sparse addresses and current facts;
+new identities/addresses are discovered by a rebuilt context.
+
+The final integrated gate passes277 actual cases across46 targets, none
+failed/ignored, in219.30s; release passes in263.36s. Tested/release source matches
+`6bb58b2e8caeb3c1bf1e06677c9200fddcfbb4852f76d2ab63f151505ccc7688`
+(85 source files, Rust1.75.0, production thin LTO/one codegen unit). The pinned
+predecessor is the atlas-cursor engine/source551c580c, with unchanged model rules.
+Updated executable SHA256 is
+`f9888562f6566d616c75b6785684cf70ff43ce0cceb0aa0a61a8b13f781922e0`.
+
+All18 release executions pass with unchanged inputs and complete saved-world byte
+matches: pipeline/detailed100/1,000-resident months, annual-world one-day
+continuation,10,000-resident one/ten-day runs, actual mid-food checkpoint resume,
+and the authored five-expedition/four-battle scenario. Detailed stage jobs,
+complete activity counters and food evidence call counts match. Every old physical
+query is accounted for by an indexed query plus any ordinary fallback; index
+constructions are bounded by the actual uninterrupted passes, not settlement count.
+The real mid-food continuation retains its established raw SHA
+`b820d1262388b741a7d0249e0a134fc52e1913318a36946134b268b2d80ca31b`.
+This is before/after equality from the same partial input; the earlier comparison
+with uninterrupted input still has its documented whole-number encoding difference.
+
+| Actual diagnostic run | Before physical queries/time | Indexed queries/time including construction | Constructions/time nested within query | Food jobs time before/after |
+|---|---:|---:|---:|---:|
+|1,000 day200-to230|6,673 /0.747s|6,673 /0.024s|30 /0.020s|5.986s /5.148s|
+|10,000 day30-to40|7,132 /16.466s|7,132 /0.093s|10 /0.082s|31.556s /10.700s|
+|10,000 resumed first-meal checkpoint to31|692 /1.548s|692 /0.007s|1 /0.006s|2.853s /0.944s|
+
+Indexed query timing includes the lazy first construction: do not add the nested
+construction row again. No per-settlement full physical scans remain in these
+indexed paths; all ordinary public individual jobs still have their fresh-query
+behavior. These counts are repeated address queries, not unique residents or
+world-wide decision/backlog metrics.
+
+Pipeline-only totals before/after are2.410s/2.362s at100 residents,
+40.590s/40.422s for the1,000-person month,21.162s/21.156s for annual-world one-day
+continuation and20.591s/18.888s at10,000 residents for one day. The100-person
+instrumented pair is slower overall (2.246s/2.431s); its outcome is retained.
+The10,000-person ten-day diagnostic totals113.063s/91.829s, simulation101.497s/
+80.234s and peak RSS1,437,388/1,437,768KiB. Setup4.563s/4.683s comprises
+read1.768s/1.775s and initial validation2.795s/2.908s. Final validation is5.019s/
+4.928s, publication0.900s/0.859s and teardown0.945s/1.006s. The actual mid-food
+resume takes19.963s/17.912s. These are single observations under ordinary desktop
+load; no other assigned model job or compilation overlaps the pairs. They support
+the avoided-scan mechanism, not a statistical or universal throughput/memory claim.
+
+Provenance: `build/day-food-index/checks.json`, tested/release capabilities,
+`builds.json`, `comparisons.json`, raw command logs/profiles and RSS files.
+A new matched1,000-resident year followed by the10,000-resident quarter will be
+assigned with this immutable engine. Short comparisons do not prove that horizon;
+check their actual completion/checkpoint results before claiming long acceptance.
+Cards435/375 remain In Progress for residual costs, decision-hook/backlog coverage
+and broader political/scenario/UI acceptance.

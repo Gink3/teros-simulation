@@ -402,12 +402,19 @@ fn incremental(domain: Domain, step: &str) -> bool {
         _ => false,
     }
 }
-fn job(world: &mut Value, domain: Domain, step: &str, day: i64, version: i64) -> Result<bool> {
+fn job(
+    world: &mut Value,
+    domain: Domain,
+    step: &str,
+    day: i64,
+    version: i64,
+    food_index: Option<&economy::food_rosters::FoodResidentIndex>,
+) -> Result<bool> {
     if incremental(domain, step) {
         return match domain {
             Domain::Residents => residents::process_job(world, step, day),
             Domain::Conflict => conflict::process_job(world, step, day),
-            Domain::Economy => economy::process_job(world, step, day),
+            Domain::Economy => economy::process_job_with_food_index(world, step, day, food_index),
             Domain::Households => {
                 if step == "crop_work" {
                     if version >= 7
@@ -467,6 +474,13 @@ fn finish_resident_traffic(world: &mut Value) {
 /// Execute one source-compatible regional job. A sample is returned only when a
 /// complete day commits; intermediate cursors remain durable in day_work.
 pub fn process_job(world: &mut Value) -> Result<Option<Value>> {
+    process_job_with_food_index(world, None)
+}
+
+fn process_job_with_food_index(
+    world: &mut Value,
+    food_index: Option<&economy::food_rosters::FoodResidentIndex>,
+) -> Result<Option<Value>> {
     let day = i(&world["regional_graph"]["simulation_day"]) + 1;
     if world["regional_graph"].get("day_work").is_none() {
         crate::actions::refresh_resident_budget(world);
@@ -495,7 +509,14 @@ pub fn process_job(world: &mut Value) -> Result<Option<Value>> {
         runtime.insert("version".into(), json!(1));
         runtime.insert("day".into(), json!(day));
         runtime.insert("stage".into(), json!(phase));
-        let done = job(world, domain, step, day, version)
+        let done = job(
+            world,
+            domain,
+            step,
+            day,
+            version,
+            if stage == "subsistence" { food_index } else { None },
+        )
             .map_err(|error| format!("Day {day}, stage {stage} ({domain:?}/{step}): {error}"))?;
         if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
             return Err(format!("Day {day}, stage {stage}: {error}"));
@@ -571,6 +592,7 @@ fn process_day_measured(
     world: &mut Value,
     mut profile: Option<&mut StageProfile>,
 ) -> Result<Value> {
+    let mut food_index = None;
     loop {
         let before = progress_stamp(world);
         let stage = STAGES
@@ -578,7 +600,16 @@ fn process_day_measured(
             .copied()
             .unwrap_or("open");
         let started = profile.as_ref().map(|_| std::time::Instant::now());
-        let result = process_job(world)?;
+        // This &mut world invocation has no external callbacks between jobs.
+        // Only the address-stable food phase shares IDs; drop them before any
+        // later stage can move residents or create identities. A resumed call
+        // starts with a new context, including when starting midway through food.
+        if stage == "subsistence" {
+            food_index.get_or_insert_with(economy::food_rosters::FoodResidentIndex::default);
+        } else {
+            food_index = None;
+        }
+        let result = process_job_with_food_index(world, food_index.as_ref())?;
         if let Some(profile) = profile.as_mut() {
             let row = profile.entry(stage).or_default();
             row.0 += 1;

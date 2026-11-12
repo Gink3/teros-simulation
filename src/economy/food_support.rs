@@ -454,17 +454,28 @@ pub fn completed_food(state: &mut Value, site: &Value, day: i64, result: &Value)
 /// Execute the source settlement food calendar: seasonal production, resident
 /// work choice, finite forage/food stocks, spoilage, meals and dated receipts.
 pub fn advance_settlements(world: &mut Value, day: i64) -> Result<(), String> {
-    advance_settlements_selected(world, day, None)
+    let index = super::food_rosters::FoodResidentIndex::default();
+    advance_settlements_selected(world, day, None, Some(&index))
 }
 
 pub fn advance_settlement(world: &mut Value, site_id: &str, day: i64) -> Result<(), String> {
-    advance_settlements_selected(world, day, Some(site_id))
+    advance_settlements_selected(world, day, Some(site_id), None)
+}
+
+pub(crate) fn advance_settlement_with_index(
+    world: &mut Value,
+    site_id: &str,
+    day: i64,
+    index: &super::food_rosters::FoodResidentIndex,
+) -> Result<(), String> {
+    advance_settlements_selected(world, day, Some(site_id), Some(index))
 }
 
 fn advance_settlements_selected(
     world: &mut Value,
     day: i64,
     selected: Option<&str>,
+    index: Option<&super::food_rosters::FoodResidentIndex>,
 ) -> Result<(), String> {
     let _profile_scope = crate::profiling::scope("food_support.advance_settlements");
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
@@ -504,26 +515,33 @@ fn advance_settlements_selected(
         if needs_contacts(&world["society"], &world["regional_graph"], &id, day) {
             harvest["reserve_days"] = json!(i(&harvest["reserve_days"]).max(8));
         }
-        // Food evidence, work choices and receipt-backed meal observations share
-        // this job's complete physical roster. These operations, the food claim,
-        // graph ledger updates and history writes do not move or create people.
-        // Rebuild it for
-        // every site/job rather than persisting it across scheduler cursors.
-        let physical = enabled(&world["society"])
+        // An uninterrupted scheduler food pass may share complete addresses:
+        // food jobs do not move/create people. Public job calls rebuild here,
+        // so edits or reloads between invocations cannot inherit stale IDs.
+        let food_enabled = enabled(&world["society"]);
+        let owned_physical = (food_enabled && index.is_none())
             .then(|| crate::residents::physical_members(&world["society"], &id));
+        let physical = if food_enabled {
+            match index {
+                Some(index) => Some(index.at(&world["society"], &id)),
+                None => owned_physical.as_deref(),
+            }
+        } else {
+            None
+        };
         prepare_food_with_roster(
             &mut world["society"],
             &site,
             day,
             &mut harvest,
-            physical.as_deref(),
+            physical,
         );
         crate::residents::food_work_with_roster(
             world,
             &id,
             day,
             &mut harvest,
-            physical.as_deref(),
+            physical,
         )?;
         let proposal = propose_settlement_food_day(
             &site,
@@ -600,7 +618,7 @@ fn advance_settlements_selected(
                 site["chunk"].clone(),
             );
         }
-        crate::actions::complete_with_food_roster(world, &action_id, 0, physical.as_deref())?;
+        crate::actions::complete_with_food_roster(world, &action_id, 0, physical)?;
         let result = json!({"harvest":effects["harvest"],"spoiled":effects["storage_spoilage"],"ruin_spoiled":effects["ruin_spoilage"]});
         completed_food(&mut world["society"], &site, day, &result);
         if !world["regional_graph"]["day_work"]["causes"].is_object() {

@@ -9,6 +9,7 @@ pub mod commerce;
 pub mod connections;
 pub mod farming;
 pub mod food_support;
+pub(crate) mod food_rosters;
 pub mod established_catchments;
 pub mod journeys;
 pub mod knowledge;
@@ -185,6 +186,15 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
 /// Advance one source work item for resumable stages. The root scheduler owns
 /// the shared cursor and repeats a stage until this function reports done.
 pub fn process_job(world: &mut Value, step: &str, day: i64) -> Result<bool, String> {
+    process_job_with_food_index(world, step, day, None)
+}
+
+pub(crate) fn process_job_with_food_index(
+    world: &mut Value,
+    step: &str,
+    day: i64,
+    food_index: Option<&food_rosters::FoodResidentIndex>,
+) -> Result<bool, String> {
     match step {
         "resident_departures" => commerce::process_mobile_survival_job(world, day),
         "caravan_travel" => commerce::process_caravan_job(world, day),
@@ -200,7 +210,12 @@ pub fn process_job(world: &mut Value, step: &str, day: i64) -> Result<bool, Stri
             };
             let id = id.to_owned();
             match step {
-                "subsistence" => food_support::advance_settlement(world, &id, day)?,
+                "subsistence" => match food_index {
+                    Some(index) => {
+                        food_support::advance_settlement_with_index(world, &id, day, index)?
+                    }
+                    None => food_support::advance_settlement(world, &id, day)?,
+                },
                 "settlement_loss" => food_support::advance_settlement_loss_for(world, &id, day)?,
                 "monthly_ledgers" => record_food_ledgers_for(world, day, Some(&id))?,
                 _ => unreachable!(),
