@@ -2331,3 +2331,29 @@ Artifacts: `build/association-roster/year-result.json`, `year-profile.json`,
 `year-checkpoints/`, logs and independent hashes. The same session25229 controller
 has started its assigned 10,000-resident day30-to90 continuation; that result is
 pending and must not be inferred from annual parity. Keep375/435 In Progress.
+
+### Completed association-index 10,000-resident quarter
+
+The assigned source8204a383 day30-to90 continuation is terminal success;
+session25229 exited0. Its complete 280,658,366-byte world, all six validated
+checkpoints, every stage job count and full activity counters match the completed
+frontier-query baseline. Input is unchanged. The input, final world and six
+checkpoints were independently rehashed, completing all 14 annual/quarter file
+checks in `build/association-roster/long-independent.json`. Final SHA remains
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`, retaining
+the baseline's 9,999 living/10,000 retained identities and 1,274 settlements/
+1,246 occupied. No assigned association-index year/quarter process remains live.
+
+All 18,107 availability queries remain: 10,203 association queries and 7,904
+civic reform queries. Combined inclusive time is 67.275s -> 1.891s, including
+construction. Total904.171s versus959.521s previously; peak RSS2,383,836KiB.
+Setup4.646s (read1.751s/initial validation2.896s), simulation796.607s,
+checkpoint validation69.046s/write8.549s, final validation20.432s,
+publication2.166s and teardown2.460s are reported separately. This run overlapped
+inspection development, tests, compilation and final publication checks; these
+are observations, not isolated/statistical throughput or memory guarantees.
+
+Artifacts are `build/association-roster/quarter-continuation/result.json`,
+profile, logs, six checkpoints and independent hashes. This completes the
+assigned long verification for this optimization. Broader political scenarios,
+inspection/UI coverage and remaining scale matrix on375/435 remain open.
