@@ -424,17 +424,6 @@ fn reconcile_selected(world: &mut Value, day: i64, only: Option<&str>) -> Result
         world["society"]["contested_authority"]["cases"][&id]["closed_day"] = json!(day);
         world["society"]["contested_authority"]["cases"][&id]["serial"] =
             json!(i(&c["serial"]) + 1);
-        let incumbent_changed =
-            s(&world["society"]["institutions"]["polities"][s(&c["polity"])]["leader_id"])
-                != s(&c["basis"]["incumbent"]);
-        world["society"]["contested_authority"]["cases"][&id]["reason"] =
-            json!(if status == "expired" {
-                "unresolved political deadline"
-            } else if incumbent_changed {
-                "incumbent office changed"
-            } else {
-                "constitutional or office mandate changed"
-            });
         let site = s(&c["site"]).to_owned();
         let polity = world["society"]["institutions"]["polities"][s(&c["polity"])].clone();
         let movement = world["society"]["organizations"]["movements"][s(&c["movement"])].clone();
@@ -447,6 +436,30 @@ fn reconcile_selected(world: &mut Value, day: i64, only: Option<&str>) -> Result
             .find(|row| s(&row["id"]) == site)
             .map(|row| s(&row["controller"]).to_owned())
             .unwrap_or_default();
+        let sponsor = crate::government::municipal_reform::sponsor(
+            &world["society"],
+            &world["regional_graph"],
+            s(&c["challenger"]),
+            s(&c["movement"]),
+            &site,
+            day,
+        );
+        let reason = if status == "expired" {
+            "unresolved political deadline"
+        } else if sponsor.as_object().map_or(true, |m| m.is_empty()) {
+            "association sponsorship ended"
+        } else if !same(&json!(&roster), &c["electorate"]) {
+            "citizen roster changed"
+        } else if controller != s(&c["polity"]) {
+            "municipal control changed"
+        } else if s(&polity["leader_id"]) != s(&c["basis"]["incumbent"])
+            || day > i(&polity["term_end"])
+        {
+            "incumbent office changed"
+        } else {
+            "constitutional or office mandate changed"
+        };
+        world["society"]["contested_authority"]["cases"][&id]["reason"] = json!(reason);
         let mut unavailable = Vec::new();
         for member in crate::util::array(&c["basis"]["sponsor"]["members"]) {
             let pid = s(member);

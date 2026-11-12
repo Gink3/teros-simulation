@@ -95,3 +95,52 @@ release comparisons are retained under ignored `build/contest-transactions/`.
 The separate 10000-resident annual run uses the earlier pinned engine; its success
 would not establish acceptance of this correction. Broad political/scaling work
 remains open on cards 375/435.
+
+## Contest closure observations
+
+Reconciliation preserves the reference's reason precedence: an expired deadline,
+ended association sponsorship, a changed citizen roster, changed municipal control,
+a replaced or expired incumbent, then another constitutional/office-mandate change.
+The closure still records the current leader/coordinator names, constitutional
+revision, citizen roster and individually unavailable sponsors. It retains the
+original opening decision as its cause and does not invent another actor decision
+or a new election/war. Repeating reconciliation does not duplicate the outcome.
+
+Regenerate the separate closure reference with:
+
+```sh
+python3 tools/regenerate_contest_reference.py --suite closures
+cargo test --test contested_closures_reference
+```
+
+Ten source cases exercise live/exact-deadline/expired contests, an actual recorded
+`association_leave`, controlled changes to citizenship/control/office/term/policy,
+and simultaneous sponsor loss/deadline expiry. The controlled observations isolate
+invalidation guards; they are not end-to-end valid-world death, conquest or election
+scenarios. Direct/reloaded reconciliation and a persisted phase-zero job compare
+all captured state and independently checked historical blocks. These bounded
+checks do not replace longer political scenarios on cards 374/375.
+
+Closure repair validation: the integrated gate passed 308 tests across
+52 targets in 319.759s, with no failures/ignored tests;
+release compilation completed in 381.660s. The optimized diagnostic
+runner matched all ten eight-person controlled cases, directly, on repeated
+reconciliation and at the phase-zero boundary, checking the complete captured
+state/history (2.955s end-to-end,
+411740KiB RSS). The earlier transaction fixture also regenerates
+byte for byte with the extended exporter.
+
+Matched day200-to201 exports of the world founded by 1000 residents remain byte-identical,
+with identical stage jobs and profiled function call counts; inputs are unchanged.
+One before/after observation took 11.853s/
+11.858s, peak RSS 875700/
+875552KiB. These are compatibility observations under concurrent load,
+not a claimed speed improvement. Corrected run phases: setup 5.466s,
+simulation 0.941s, final validation 4.409s,
+publication 0.544s, teardown 0.401s. Setup includes
+1.490s read/parse and 3.976s initial validation.
+Source fingerprint `0194a0efbd83bde988cc7f2a219db81e785e7f2c82c8465e94f596022c8836f5`;
+executable SHA256 `665becbea709524d7798bad2a433d1b3a53fcce2e5e7355b04a83eb048d0e1e1`.
+Commands, profiles and source/build identity are in ignored
+`build/contest-closures/`. The separate pinned annual run predates these fixes and
+remains distinct from their acceptance.
