@@ -257,3 +257,10 @@ they are phase observations, not a process wall-clock total. For process elapsed
 time or peak memory, measure the command externally and record machine/load and
 executable identity. This command retains an immutable source alongside each
 trial clone, so its memory footprint differs from a single-world `advance` run.
+
+Municipal profiles distinguish `government.index_citizen_homes` (at most one
+lazy construction per active municipal pass) and
+`government.citizens_from_home_roster` (current life/age/home checks on indexed
+candidates). Remaining `government.citizens` rows are ordinary full queries used
+outside that pass. All three timings are inclusive diagnostic components; no
+candidate index is saved or shared across scheduler jobs.

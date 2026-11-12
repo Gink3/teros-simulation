@@ -1721,3 +1721,96 @@ raw logs and external process time/RSS files. Pinned predecessor executable SHA
 Cards435/375 remain In Progress for residual scaling, additional decision-hook
 coverage, actual backlog and broader political/UI acceptance. No new long model
 run is needed to validate this report-only change.
+
+### Municipal-pass citizen candidates by civic home
+
+The completed10,000-resident construction-roster quarter records4,226 ordinary
+citizenship queries/31.535s. Repeated electorate checks are a remaining full
+population cost even after worker-address indexing: proposals, reform sponsors,
+and commit revalidation independently reconstruct current citizens.
+
+A lazy, owned candidate index now groups complete registry identities by resolved
+civic home for one municipal pass. It includes children and dead records, then
+each query checks current life, age and resolved home for those candidates.
+Home resolution preserves physical-settlement precedence, established-household
+fallback, mobile-group source and first-match legacy graph rows. The same index
+retains graph row positions and reads current row values, avoiding both per-query
+graph-index rebuilding and per-candidate linear graph scans in larger towns.
+Civic commits
+change ballots, resources, controllers and constitutions, but do not create or
+move residents, change household addresses or replace/reorder graph site/group
+identities.
+The index is scoped to that invariant: initialize after reconciliation on the
+first actual query, discard before the municipal job returns, never serialize it.
+
+Both proposals and commit revalidation use the same candidate index while
+rereading current authority, labor, preferences, wallets, votes and sponsor facts.
+Public proposal/commit/citizenship/reform APIs keep their ordinary current-state
+queries; other scheduler stages and later jobs do not inherit a cache. An
+inactive/completed pass or one without an electorate query does not build it.
+Optional components `government.index_citizen_homes` and
+`government.citizens_from_home_roster` distinguish construction/query costs from
+remaining ordinary citizenship calls. No world counters, random ordering, named
+labor, finite assets, refusal reasons or receipts are changed.
+
+The final integrated gate passes272 actual cases across45 targets, none
+failed/ignored, in229.98s; release passes in266.02s. Tested/release source matches
+`f307500527d76df0d6304800597817581afd706fa33bbed4a7455cd278837b5c`
+(84 source files, Rust1.75.0, production thin-LTO/one-codegen-unit release).
+The initial candidate implementation also passed its gate, but review found a
+per-candidate linear graph lookup cost for large towns; the final row-position
+version above received this fresh full gate/build before measurement.
+
+New cases compare scoped and ordinary proposals/commits against all four frozen
+source fixtures: charter enactment, contribution and accepted/refused incumbent
+reform. They retain full state, source results and duplicate/stale refusals after
+current life, age, purse and future labor-day changes. Complete active municipal
+passes and next-pass JSON reloads match the ordinary path. Candidate tests cover
+physical-settlement/household/group-source precedence, dead/child eligibility,
+unknown addresses, duplicate legacy graph rows, changed/reordered addresses and
+new arrivals on a rebuilt pass, sparse input and unused lazy contexts. Existing
+source-backed compressed-history and scheduler continuation gates remain intact.
+
+All16 release executions in `build/citizen-roster/comparisons.json` pass: pipeline
+and detailed modes at100/1,000 residents over30 days, annual-world day365-to366,
+10,000-resident day30-to31 and detailed day30-to40, plus the authored conflict
+scenario. Every complete saved-world SHA matches the pinned predecessor and,
+where specified, the established expected hash. Inputs remain unchanged. Detailed
+stage jobs, complete activity counters and food evidence call counts match. Each
+removed ordinary citizenship call is accounted for by one indexed query; index
+constructions never exceed municipal passes. The authored scenario retains its
+five expeditions/four battles; it is not a spontaneous-conflict acceptance claim.
+
+| Diagnostic horizon | Before ordinary citizenship calls/time | After ordinary calls/time | Indexed queries/time | Constructions/time | Municipal pass time before/after |
+|---|---:|---:|---:|---:|---:|
+|1,000 day200-to230|1,839 /0.939s|713 /0.363s|1,126 /0.006s|30 /0.029s|2.262s /1.707s|
+|10,000 day30-to40|417 /2.740s|0 /0s|417 /0.002s|10 /0.114s|3.196s /0.533s|
+
+The100-person opening month makes no citizenship query and constructs no home
+index. Unchanged default models, named workers and every action remain active;
+no cohort sampling, skipped systems or altered proposal/random ordering is used.
+Other public/full query paths remain measurable instead of being mislabeled as
+removed. Inclusive components overlap their parent stages.
+
+Pipeline-only process totals before/after are2.417s/2.567s at100 residents,
+41.978s/40.890s for the1,000-person month,20.399s/20.845s for annual-world one-day
+continuation and21.051s/20.671s for10,000-person one-day continuation. The detailed
+10,000-person ten-day run is114.258s/111.474s, simulation102.749s/100.242s and peak
+RSS1,437,328/1,437,908KiB. Its setup is4.683s/4.531s (read1.861s/1.777s,
+initial validation2.823s/2.754s), final validation4.882s/4.736s,
+publication0.834s/0.833s and teardown0.975s/0.985s. No assigned model run or
+compilation overlaps these pairs; ordinary desktop load remains uncontrolled.
+These single observations support the scoped lookup reduction, not a statistical
+whole-cycle speed/memory guarantee. Both faster and slower totals are retained.
+
+Provenance: `builds.json`, tested/release capabilities, `checks.json`, native logs,
+raw profiles and RSS files under `build/citizen-roster/`. The pinned predecessor
+is the benchmark-report engine/source
+`e6e7b059ead736ffe44255ce1c4ddbf5ec8341ccd7e37be1e140a74acabc17db`;
+updated executable SHA256 is
+`3c6c923b73c0cb21d1b0a68cab0a854ae148703797637044a334599b01cccb5f`.
+Actual phase costs are measured, not extrapolated to years. A new matched
+1,000-resident year followed by the10,000-resident quarter is assigned separately;
+its completion must be checked before claiming long-run acceptance of this index.
+Cards435/375 remain In Progress, including residual population scans, decision
+coverage/backlog and broader political/UI acceptance.

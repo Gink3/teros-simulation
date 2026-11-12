@@ -93,6 +93,25 @@ pub fn citizens(state: &Value, graph: &Value, site: &str, day: i64) -> Vec<Strin
     result
 }
 
+// Lazy and local to one municipal pass. No index is serialized or retained
+// across the scheduler boundary; civic actions do not change resident addresses.
+type CitizenIndex = std::cell::OnceCell<locations::CitizensByHome>;
+
+fn citizens_for_query(
+    state: &Value,
+    graph: &Value,
+    site: &str,
+    day: i64,
+    index: Option<&CitizenIndex>,
+) -> Vec<String> {
+    match index {
+        Some(index) => index
+            .get_or_init(|| locations::CitizensByHome::new(state, graph))
+            .citizens(state, graph, site, day),
+        None => citizens(state, graph, site, day),
+    }
+}
+
 pub fn polity_at(state: &Value, site: &str) -> Value {
     state["institutions"]["polities"]
         .as_object()
@@ -133,8 +152,20 @@ fn yes(bill: &Value) -> usize {
         .count()
 }
 fn electorate_current(state: &Value, graph: &Value, bill: &Value, day: i64) -> bool {
-    let mut eligible = citizens(state, graph, crate::util::s(&bill["site"]), day);
-    if bill["bill_kind"] == "reform" && !municipal_reform::current(state, graph, bill, day) {
+    electorate_current_with_index(state, graph, bill, day, None)
+}
+
+fn electorate_current_with_index(
+    state: &Value,
+    graph: &Value,
+    bill: &Value,
+    day: i64,
+    index: Option<&CitizenIndex>,
+) -> bool {
+    let mut eligible = citizens_for_query(state, graph, crate::util::s(&bill["site"]), day, index);
+    if bill["bill_kind"] == "reform"
+        && !municipal_reform::current_with_index(state, graph, bill, day, index)
+    {
         return false;
     }
     if bill["bill_kind"] == "road_repair" {
@@ -220,6 +251,18 @@ pub fn propose(
     target: &str,
     day: i64,
 ) -> Value {
+    propose_with_index(state, graph, kind, person, target, day, None)
+}
+
+fn propose_with_index(
+    state: &Value,
+    graph: &Value,
+    kind: &str,
+    person: &str,
+    target: &str,
+    day: i64,
+    index: Option<&CitizenIndex>,
+) -> Value {
     let _profile_scope = crate::profiling::scope("government.propose");
     let mut p = base(state, graph, person, day, kind);
     if p.as_object().map_or(true, |m| m.is_empty()) {
@@ -257,7 +300,7 @@ pub fn propose(
             {
                 return json!({});
             }
-            p = municipal_reform::proposal(state, graph, &mut p, &polity);
+            p = municipal_reform::proposal_with_index(state, graph, &mut p, &polity, index);
             if p.as_object().map_or(true, |m| m.is_empty()) {
                 return json!({});
             }
@@ -269,7 +312,7 @@ pub fn propose(
                 || bill["status"] != "open"
                 || day > crate::util::i(&bill["expires"])
                 || crate::util::s(&bill["site"]) != place
-                || !electorate_current(state, graph, bill, day)
+                || !electorate_current_with_index(state, graph, bill, day, index)
                 || yes(bill) < crate::util::i(&bill["required"]) as usize
                 || crate::util::s(&polity["leader_id"]) != person
             {
@@ -295,7 +338,7 @@ pub fn propose(
             {
                 return json!({});
             }
-            let electorate = citizens(state, graph, &place, day);
+            let electorate = citizens_for_query(state, graph, &place, day, index);
             p["sequence"] = root["sequence"].clone();
             p["electorate"] = json!(electorate);
             p["platform"] = crate::residents::politics::preferences(state, person);
@@ -362,7 +405,7 @@ pub fn propose(
                 p["required"] = json!(if polity["template"] == "personal_rule" {
                     1
                 } else {
-                    citizens(state, graph, &place, day).len() / 2 + 1
+                    citizens_for_query(state, graph, &place, day, index).len() / 2 + 1
                 });
                 let road = crate::util::array(&graph["roads"])
                     .iter()
@@ -382,7 +425,7 @@ pub fn propose(
                     .any(|x| crate::util::s(x) == person)
                 || bill["votes"].get(person).is_some()
                 || crate::util::s(&bill["site"]) != place
-                || !electorate_current(state, graph, bill, day)
+                || !electorate_current_with_index(state, graph, bill, day, index)
             {
                 return json!({});
             }
@@ -399,7 +442,7 @@ pub fn propose(
                 || bill["status"] != "open"
                 || day > crate::util::i(&bill["expires"])
                 || crate::util::s(&bill["site"]) != place
-                || !electorate_current(state, graph, bill, day)
+                || !electorate_current_with_index(state, graph, bill, day, index)
                 || yes(bill) < crate::util::i(&bill["required"]) as usize
             {
                 return json!({});
@@ -468,17 +511,26 @@ pub fn propose(
 
 /// Execute a civic proposal through the common resident decision and history ledgers.
 pub fn commit(world: &mut Value, proposal: &Value) -> Result<Value, String> {
+    commit_with_index(world, proposal, None)
+}
+
+fn commit_with_index(
+    world: &mut Value,
+    proposal: &Value,
+    index: Option<&CitizenIndex>,
+) -> Result<Value, String> {
     let kind = crate::util::s(&proposal["kind"]).to_owned();
     let person = crate::util::s(&proposal["person_id"]).to_owned();
     let target = crate::util::s(&proposal["target"]).to_owned();
     let day = crate::util::i(&proposal["day"]);
-    let current = propose(
+    let current = propose_with_index(
         &world["society"],
         &world["regional_graph"],
         &kind,
         &person,
         &target,
         day,
+        index,
     );
     if current.is_null()
         || !current.is_object()
@@ -1459,6 +1511,15 @@ fn prepare_reforms(world: &mut Value, day: i64) -> Result<(), String> {
     Ok(())
 }
 fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    let index = CitizenIndex::new();
+    advance_with_index(world, day, Some(&index))
+}
+
+fn advance_with_index(
+    world: &mut Value,
+    day: i64,
+    index: Option<&CitizenIndex>,
+) -> Result<(), String> {
     let _profile_scope = crate::profiling::scope("government.advance");
     if crate::util::i(&world["society"]["institutions"]["last_day"]) >= day {
         return Ok(());
@@ -1477,16 +1538,17 @@ fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             }
             for voter in crate::util::array(&bill["electorate"]) {
                 let person = crate::util::s(voter).to_owned();
-                let p = propose(
+                let p = propose_with_index(
                     &world["society"],
                     &world["regional_graph"],
                     "institution_vote",
                     &person,
                     &bid,
                     day,
+                    index,
                 );
                 if p.as_object().map_or(false, |m| !m.is_empty()) {
-                    commit(world, &p)?;
+                    commit_with_index(world, &p, index)?;
                 }
             }
             let bill = world["society"]["institutions"]["proposals"][&bid].clone();
@@ -1499,28 +1561,30 @@ fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 )
                 .to_owned()
             };
-            let p = propose(
+            let p = propose_with_index(
                 &world["society"],
                 &world["regional_graph"],
                 "institution_enact",
                 &actor,
                 &bid,
                 day,
+                index,
             );
             if p.as_object().map_or(false, |m| !m.is_empty()) {
-                commit(world, &p)?;
+                commit_with_index(world, &p, index)?;
             }
             if bill["bill_kind"] == "reform" {
-                let p = propose(
+                let p = propose_with_index(
                     &world["society"],
                     &world["regional_graph"],
                     "institution_respond",
                     &actor,
                     &bid,
                     day,
+                    index,
                 );
                 if p.as_object().map_or(false, |m| !m.is_empty()) {
-                    commit(world, &p)?;
+                    commit_with_index(world, &p, index)?;
                 }
             }
         }
@@ -1544,16 +1608,17 @@ fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 day,
             );
             for actor in &actors {
-                let p = propose(
+                let p = propose_with_index(
                     &world["society"],
                     &world["regional_graph"],
                     "institution_contribute",
                     actor,
                     "",
                     day,
+                    index,
                 );
                 if p.as_object().map_or(false, |m| !m.is_empty()) {
-                    commit(world, &p)?;
+                    commit_with_index(world, &p, index)?;
                 }
             }
             let offset = crate::geography::roll(
@@ -1570,16 +1635,17 @@ fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 let movements =
                     crate::residents::organizations::memberships(&world["society"], &actor);
                 for movement in movements {
-                    let p = propose(
+                    let p = propose_with_index(
                         &world["society"],
                         &world["regional_graph"],
                         "institution_reform",
                         &actor,
                         &movement,
                         day,
+                        index,
                     );
                     if p.as_object().map_or(false, |m| !m.is_empty())
-                        && commit(world, &p)?["committed"] == true
+                        && commit_with_index(world, &p, index)?["committed"] == true
                     {
                         opened = true;
                         break;
@@ -1588,16 +1654,17 @@ fn advance(world: &mut Value, day: i64) -> Result<(), String> {
                 if opened {
                     break;
                 }
-                let p = propose(
+                let p = propose_with_index(
                     &world["society"],
                     &world["regional_graph"],
                     "institution_propose",
                     &actor,
                     "",
                     day,
+                    index,
                 );
                 if p.as_object().map_or(false, |m| !m.is_empty())
-                    && commit(world, &p)?["committed"] == true
+                    && commit_with_index(world, &p, index)?["committed"] == true
                 {
                     break;
                 }
@@ -1862,3 +1929,6 @@ fn record_id(id: &str, prefix: &str, sequence: i64) -> bool {
         .map(|n| n > 0 && n <= sequence)
         .unwrap_or(false)
 }
+
+#[cfg(test)]
+mod citizen_queries_tests;

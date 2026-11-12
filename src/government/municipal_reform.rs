@@ -23,11 +23,23 @@ pub fn sponsor(
     site: &str,
     day: i64,
 ) -> Value {
+    sponsor_with_index(state, graph, person, movement_id, site, day, None)
+}
+
+pub(super) fn sponsor_with_index(
+    state: &Value,
+    graph: &Value,
+    person: &str,
+    movement_id: &str,
+    site: &str,
+    day: i64,
+    index: Option<&super::CitizenIndex>,
+) -> Value {
     let movement = &state["organizations"]["movements"][movement_id];
     if movement["status"] != "active" || crate::util::s(&movement["coordinator_id"]) != person {
         return json!({});
     }
-    let eligible = crate::government::citizens(state, graph, site, day);
+    let eligible = super::citizens_for_query(state, graph, site, day, index);
     let mut members = crate::util::array(&movement["members"])
         .iter()
         .filter(|id| {
@@ -55,6 +67,16 @@ pub fn sponsor(
 }
 
 pub fn proposal(state: &Value, graph: &Value, p: &mut Value, polity: &Value) -> Value {
+    proposal_with_index(state, graph, p, polity, None)
+}
+
+pub(super) fn proposal_with_index(
+    state: &Value,
+    graph: &Value,
+    p: &mut Value,
+    polity: &Value,
+    index: Option<&super::CitizenIndex>,
+) -> Value {
     let person = crate::util::s(&p["person_id"]);
     let site = crate::util::s(&p["place"]).to_owned();
     let day = crate::util::i(&p["day"]);
@@ -79,13 +101,14 @@ pub fn proposal(state: &Value, graph: &Value, p: &mut Value, polity: &Value) -> 
     {
         return json!({});
     }
-    let organized = sponsor(
+    let organized = sponsor_with_index(
         state,
         graph,
         person,
         crate::util::s(&p["target"]),
         &site,
         day,
+        index,
     );
     if organized.as_object().map_or(0, |m| m.len()) == 0 {
         return json!({});
@@ -109,7 +132,7 @@ pub fn proposal(state: &Value, graph: &Value, p: &mut Value, polity: &Value) -> 
     p["candidate"] = json!("");
     p["template"] = json!(template);
     p["economy"] = economy;
-    p["electorate"] = json!(crate::government::citizens(state, graph, &site, day));
+    p["electorate"] = json!(super::citizens_for_query(state, graph, &site, day, index));
     let size = crate::util::array(&p["electorate"]).len() as i64;
     p["required"] = json!((size * 2 + 2) / 3);
     p["sponsor"] = organized;
@@ -124,6 +147,16 @@ pub fn proposal(state: &Value, graph: &Value, p: &mut Value, polity: &Value) -> 
 }
 
 pub fn current(state: &Value, graph: &Value, bill: &Value, day: i64) -> bool {
+    current_with_index(state, graph, bill, day, None)
+}
+
+pub(super) fn current_with_index(
+    state: &Value,
+    graph: &Value,
+    bill: &Value,
+    day: i64,
+    index: Option<&super::CitizenIndex>,
+) -> bool {
     let polity = crate::government::polity_at(state, crate::util::s(&bill["site"]));
     let controller = crate::util::array(&graph["sites"])
         .iter()
@@ -141,13 +174,14 @@ pub fn current(state: &Value, graph: &Value, bill: &Value, day: i64) -> bool {
     {
         return false;
     }
-    let sponsor = sponsor(
+    let sponsor = sponsor_with_index(
         state,
         graph,
         crate::util::s(&bill["initiator_id"]),
         crate::util::s(&bill["sponsor"]["id"]),
         crate::util::s(&bill["site"]),
         day,
+        index,
     );
     sponsor.as_object().map_or(false, |m| !m.is_empty())
         && crate::util::same(&sponsor["program"], &bill["platform"])
