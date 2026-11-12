@@ -2177,3 +2177,42 @@ frontier-query build is separately verified on its18 matched short executions;
 its own assigned longer results must not be inferred from this older source.
 Cards435/375 remain open for residual cost, decision/backlog coverage and broader
 political/scenario/UI acceptance.
+
+### Completed frontier-query year and quarter
+
+Both long assignments for `e97565f` (source
+`74bf9e6e8fb72de39baf57f69119358cfccb3a5202c8ced2ec87246de306956d`,
+release executable
+`cab26b2007fc7df31babd7c1fb9d6588b374a552298d06c8ec59b45d23bb7c66`)
+are terminal success. Session71424 exited successfully; no frontier-query year or
+quarter process remains live. The1000-resident365-day run and actual10000-resident
+day30-to90 continuation match their food-address-index predecessors: complete
+saved worlds, all four annual/six quarter checkpoints, every stage job count and
+full activity counters. Both inputs remain unchanged. The two inputs, two final
+worlds and ten checkpoint files were independently rehashed (14 checks), recorded
+in `build/frontier-site-query/long-independent.json`.
+
+Annual output remains207,502,695bytes/SHA
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+The62,950 frontier-option queries are preserved, with measured inclusive option
+time12.490s ->10.691s. Total451.151s is essentially unchanged from450.992s; peak
+RSS1,714,216KiB. Setup0.974s (read0.163s, initial validation0.810s), simulation
+389.614s, checkpoint validation33.798s/write3.317s, final validation20.229s,
+publication1.490s and teardown1.566s are reported separately.
+
+Quarter output remains280,658,366bytes/SHA
+`3e427b139ae3e1a312f599ec859b7c807a2548cd24b9182c3a9b6e09f07a856f`.
+The189,120 frontier-option queries are preserved, with inclusive option time
+104.623s ->60.444s. Total959.521s versus1015.691s previously, peak RSS2,384,444KiB.
+Setup4.627s (read1.761s, initial validation2.866s), simulation859.402s,
+checkpoint validation62.352s/write8.598s, final validation19.926s, publication
+2.083s and teardown2.295s are separated. These runs overlap development,
+testing and compilation; observations do not establish isolated/statistical
+speedups or a memory improvement. Exact state parity retains the previously
+verified populations and all decisions, food observations, finite stocks,
+labor claims, history, newly founded towns and named identities.
+
+Artifacts are `build/frontier-site-query/year-result.json`,
+`quarter-continuation/result.json`, profiles, logs, checkpoints and the independent
+hash report. This completes the assigned long verification for this optimization,
+not broad political/scenario acceptance or all remaining scaling work on375/435.
