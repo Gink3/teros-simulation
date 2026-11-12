@@ -1473,6 +1473,9 @@ fn prepare_reforms(world: &mut Value, day: i64) -> Result<(), String> {
         .map(|s| crate::util::s(&s["id"]).to_owned())
         .collect::<Vec<_>>();
     site_ids.sort();
+    // This complete reform pass changes authority, ballots and claims, not
+    // resident addresses or registry identities. Never retain candidates beyond it.
+    let reform_addresses = std::cell::OnceCell::new();
     for site_id in site_ids {
         let offset = crate::geography::roll(
             crate::util::i(&world["society"]["seed"]),
@@ -1483,12 +1486,12 @@ fn prepare_reforms(world: &mut Value, day: i64) -> Result<(), String> {
         if day.rem_euclid(7) != offset {
             continue;
         }
-        let actors = crate::residents::organizations::available_at(
-            &world["society"],
-            &world["regional_graph"],
-            &site_id,
-            day,
-        );
+        let actors = {
+            let _scope = crate::profiling::scope("government.reform_available_from_address_index");
+            reform_addresses
+                .get_or_init(|| locations::ResidentsByLocation::new(&world["society"]))
+                .available_at(&world["society"], &world["regional_graph"], &site_id, day)
+        };
         for actor in actors {
             let movements = crate::residents::organizations::memberships(&world["society"], &actor);
             for movement in movements {

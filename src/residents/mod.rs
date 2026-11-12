@@ -2086,3 +2086,5 @@ pub fn snapshot_fields(world: &Value) -> Map<String, Value> {
     }
     fields
 }
+
+pub(crate) mod association_rosters;

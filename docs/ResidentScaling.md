@@ -2216,3 +2216,94 @@ Artifacts are `build/frontier-site-query/year-result.json`,
 `quarter-continuation/result.json`, profiles, logs, checkpoints and the independent
 hash report. This completes the assigned long verification for this optimization,
 not broad political/scenario acceptance or all remaining scaling work on375/435.
+
+### Address candidates during association and civic reform review
+
+The completed frontier-query 10,000-resident quarter measured 18,107 shared
+`organizations.available_at` calls / 67.275s. That row includes both association
+review and early civic reform, so it must not be attributed entirely to
+association work. Both repeatedly materialized location membership through a
+whole-population scan.
+
+Association review now lazily builds complete raw-address candidates within one
+uninterrupted association pass. It includes every registry key, including dead
+identities and children. Each query still checks current life, age, location,
+authoritative household membership, labor claims and militia permissions through
+the existing worker predicate. Current group locations/status determine which
+address candidates are queried; results retain their original sorted/deduplicated
+order. No eligibility, preference, selected-person or political-authority result
+is cached. Association jobs change membership, consent and labor, not resident
+addresses or registry keys. The complete-day scheduler and direct complete-domain
+API own separate contexts; public individual jobs remain fresh. No index survives
+a stage, public call, saved job or day boundary, including a mid-review resume.
+
+Early civic reform lazily reuses the existing municipal address index only in
+its own uninterrupted per-site loop, after initial bill processing. Later civic
+institution work owns a separate context. The current shared worker predicate
+continues to revalidate claims and household authority at every query.
+
+New inclusive profiling rows are
+`organizations.available_from_address_index` (including its nested
+`organizations.index_resident_addresses` construction) and
+`government.reform_available_from_address_index` (including existing municipal
+`government.available_at` and first-query `government.index_locations`). Nested
+rows must not be added. Ordinary public queries retain
+`organizations.available_at`. Matched diagnostics compare the previous shared
+availability query count with the sum of the new indexed and remaining ordinary
+queries, as well as complete state, activity counters and stage jobs.
+
+Both ordinary and live `advance` use complete-day execution and receive the
+association-pass reuse. `step` retains the source-compatible fresh public-job
+behavior. Focused tests compare all public jobs with complete days, including
+actual acquaintance activity, current claims and complete compressed history;
+separate cases exercise a captured review reload and direct complete-domain API.
+
+Validation for this increment: `cargo test --all-targets` passed 288 actual cases
+across 47 targets, zero failures/ignored, in 222.220s. Release build passed in
+267.434s. Tested/release source fingerprint is
+`8204a3830e79f6a910be0b9d1dfbe3b3292db793bb757c898b463eace6b7bfd2`
+(87 source files; Rust 1.75.0; release x86_64 Linux), pinned executable SHA
+`ce3586473772431770f56e331f26b4b5a344338383cdd66870404b10ad18176b`.
+The matched predecessor is the workload-report executable/source
+`fef52f0634791ab201490184038d21464806125248bc27b0d331398a88d17cee`.
+
+All 18 matched native executions are terminal success. All paired inputs and
+complete saved outputs match byte for byte; inputs remain unchanged. Diagnostics
+retain complete activity counters, every stage job count, food evidence/index
+observations, frontier query counts and the total availability query count across
+the split labels. All source/output files were independently rehashed and paired
+input digests checked. The matrix covers 100/1,000-resident months with diagnostics
+off/on, a 1,000-resident annual-world day366 boundary, 10,000-resident day30-to31
+and day30-to40, the actual large mid-food checkpoint, and the authored eight-day
+conflict (still five expeditions/four battles; not a spontaneous-default proof).
+The partial checkpoint's earlier reform stage is absent, not a zero-cost stage.
+Its complete output retains the previously documented load-normalization digest
+`b820d1262388b741a7d0249e0a134fc52e1913318a36946134b268b2d80ca31b`.
+
+In the 10,000-resident ten-day diagnostic pair, all 2,034 availability queries are
+preserved: 1,002 association queries plus 1,032 civic reform queries. Combined
+inclusive availability time is 6.163s -> 0.181s, including construction; ten
+association constructions account for a nested 0.059s. Membership calls decrease
+92,732 -> 90,698 (exactly 2,034 removed scans), while all selected work and saved
+state remain identical. Reform jobs remain 290 (3.539s -> 0.263s); association
+jobs remain 10,557 (6.576s -> 2.936s). Total is 87.557s -> 81.021s, simulation
+76.003s -> 69.120s, peak RSS 1,437,228 -> 1,437,640KiB. New setup is 4.569s
+(read 1.773s/initial validation 2.796s), final validation 5.191s, publication
+0.934s and teardown 1.065s; checkpoint costs are zero for this short pair.
+
+The 1,000-resident diagnostic month retains 2,820 queries (2,105 association plus
+715 civic): availability 0.737s -> 0.189s, total 40.399s -> 40.363s. Without
+component clocks total is 40.423s -> 39.827s. Quiet 100-resident throughput is
+2.560s -> 2.452s, diagnostic total 2.283s -> 2.508s, with 42 queries costing
+0.000600s -> 0.001181s including index overhead. The annual-world one-day total
+is 19.904s -> 21.171s; no improvement is claimed there. Large ordinary day31 is
+18.410s -> 17.819s. The actual large partial continuation retains 90 availability
+queries (0.268s -> 0.00645s), total 17.447s -> 17.140s. These are single pairs,
+not statistical or universal throughput/memory guarantees. No other assigned
+native model run or compilation overlapped these short pairs; unmeasured external
+load and cache effects remain possible.
+
+Artifacts: `build/association-roster/checks.json`, `builds.json`,
+`comparisons.json`, `independent-audit.json`, pinned engine, profiles, logs and
+complete outputs. These short comparisons do not establish the new build's full
+annual/quarter acceptance; cards435/375 retain longer horizons and broader work.

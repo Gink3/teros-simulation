@@ -668,12 +668,22 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
 }
 
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
-    while !process_job(world, "associations", day)? {}
+    let index = super::association_rosters::AssociationResidentIndex::default();
+    while !process_job_with_index(world, "associations", day, Some(&index))? {}
     Ok(())
 }
 
 /// Advance one durable unit of the source association-review cursor.
-pub fn process_job(world: &mut Value, _step: &str, day: i64) -> Result<bool, String> {
+pub fn process_job(world: &mut Value, step: &str, day: i64) -> Result<bool, String> {
+    process_job_with_index(world, step, day, None)
+}
+
+pub(crate) fn process_job_with_index(
+    world: &mut Value,
+    _step: &str,
+    day: i64,
+    address_index: Option<&super::association_rosters::AssociationResidentIndex>,
+) -> Result<bool, String> {
     if !world["society"]["organizations"].is_object()
         || integer(&world["regional_graph"]["simulation_day"], -1) != day - 1
         || integer(&world["society"]["organizations"]["last_day"], -1) >= day
@@ -945,8 +955,12 @@ pub fn process_job(world: &mut Value, _step: &str, day: i64) -> Result<bool, Str
                     {
                         advance_index(&mut work)
                     } else {
-                        let people =
-                            available_at(&world["society"], &world["regional_graph"], &site, day);
+                        let people = match address_index {
+                            Some(index) => index.available_at(
+                                &world["society"], &world["regional_graph"], &site, day,
+                            ),
+                            None => available_at(&world["society"], &world["regional_graph"], &site, day),
+                        };
                         work["scope"] =
                             json!({"people":people,"person":0,"owned":[],"step":0,"candidate":0});
                     }
