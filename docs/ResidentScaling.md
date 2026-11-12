@@ -2036,3 +2036,38 @@ assigned with this immutable engine. Short comparisons do not prove that horizon
 check their actual completion/checkpoint results before claiming long acceptance.
 Cards435/375 remain In Progress for residual costs, decision-hook/backlog coverage
 and broader political/scenario/UI acceptance.
+
+### Completed food-address-index annual verification
+
+The pinned83ff7d7 engine/source
+`6bb58b2e8caeb3c1bf1e06677c9200fddcfbb4852f76d2ab63f151505ccc7688`
+completes the actual1,000-resident365-day run. All four validated checkpoints
+(day100/200/300/365), complete207,502,695-byte final world, full activity counters
+and every stage job count match the completed civic-index baseline. Input remains
+unchanged. Independent rehashing of input, final output and four checkpoints
+passes all six checks. Final SHA remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`;
+byte identity retains the baseline's1,012 living records/12 new identities and
+286 settlements/189 occupied, including the complete named history.
+
+The67,908 physical-address queries remain67,908 indexed queries, with356 lazy
+constructions during365 days (the initial days have no settlement food jobs).
+Query time including construction is0.288s, of which0.234s is the nested
+construction row. The preceding same-model run made67,908 ordinary scans/8.958s.
+Food jobs are73.707s versus86.705s previously. No complete physical query was
+skipped or replaced by a population aggregate.
+
+Actual total is450.992s, peak RSS1,713,932KiB. Setup is1.000s
+(read0.157s, initial validation0.843s), simulation390.336s, checkpoint
+validation33.615s/write3.330s, final validation19.773s, publication1.262s and
+teardown1.522s. The run overlaps the next frontier-query investigation, compilation
+and tests. These measured phases are not isolated/statistical throughput claims.
+
+Artifacts: `build/day-food-index/year-result.json`, `year-independent.json`,
+`year-profile.json`, native logs and four checkpoints. On successful annual
+verification the same controller starts the assigned10,000-resident day30-to90
+quarter. Session53248 remains live for that quarter; six checkpoint comparisons
+and final state are pending. Preserve and verify its actual handle/process before
+resuming; do not restart solely from a report/status file. This result proves the
+food-index annual horizon, not the newer local frontier-query change or broader
+political/scenario/backlog acceptance on435/375.
