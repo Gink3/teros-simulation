@@ -1,4 +1,5 @@
 //! Invitations neither invent residents nor bypass actual adult consent and housing.
+pub(crate) const RECORD_LIMIT: usize = 256;
 use crate::{
     residents,
     util::{i, s, same},
@@ -104,7 +105,7 @@ pub fn quote(state: &Value, graph: &Value, party: &Value, day: i64) -> Value {
         || i(&party["project"]["reserved_timber"]) > 0
         || i(&party["project"]["labor"]) > 0
         || nonempty(&pending(state, s(&party["id"])))
-        || ids(&state["admissions"]["records"]).len() >= 256
+        || ids(&state["admissions"]["records"]).len() >= RECORD_LIMIT
         || day - party.get("admission_review_day").map(i).unwrap_or(-1000) < 7
     {
         return json!({});

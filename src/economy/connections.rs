@@ -1,7 +1,7 @@
 //! Bounded resident surveys and first settlement-link projects.
 use serde_json::{json, Value};
 const RADIUS: i64 = 8;
-const PROJECT_LIMIT: usize = 8;
+pub(crate) const PROJECT_LIMIT: usize = 8;
 fn i(v: &Value) -> i64 {
     crate::util::i(v)
 }

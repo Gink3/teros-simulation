@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 pub mod municipal_reform;
 mod locations;
-const LIMIT: usize = 128;
+pub(crate) const LIMIT: usize = 128;
 const BILL_DAYS: i64 = 30;
 const TERM_DAYS: i64 = 90;
 const REPAIR_PRICE: i64 = 2;

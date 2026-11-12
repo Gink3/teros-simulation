@@ -284,3 +284,75 @@ timber and project checks. Eligibility, ownership and stock checks still run;
 public ruin APIs and subsequent actions perform fresh lookups. Project-ID and
 other queries with different selection rules remain separate. This component's
 calls are lookup evaluations, not discovered sites or resident decisions.
+
+### Persisted workload observations
+
+`inspect --input=world.json --workload` prints a read-only
+`teros_workload_report` (format version 1). Basic `inspect` remains unchanged.
+The optional benchmark flag `--profile-workload` adds opening and closing reports
+per trial. Both flags accept a bare flag or `=true`; other values fail before
+input/output access. Capabilities advertise `workload_inspection` and
+`benchmark_workload` protocol version 1. These are native interfaces; the Python
+workbench is not changed by this increment.
+
+The report covers stored resident proposals (`society.pending`), household
+admission records, association invitations, municipal proposals and each
+persisted settlement connection-project book. Status histograms retain every
+status, including unfamiliar strings. `matching_records` counts only the
+explicit `matching_statuses` (requested/approved admissions, open invitations
+and municipal proposals, active connection projects). It does not revalidate
+eligibility or claim other statuses are completed. Registry occupancy includes
+historical records; admission/invitation/municipal/project capacity uses the same
+constants as execution. A full retained registry can have zero matching records.
+Action lease occupancy refers to the stated `action_day`, may include unfinished
+receipts and resets on a claim in a new day. It is not a count of completed
+resident actions or remaining needs.
+
+Scheduler observations distinguish `completed_day` from the partial day's
+`observed_day`. Only frozen settlement jobs remaining in the **current**
+subsistence, settlement-loss or monthly-ledger stage (on ledger days) have a
+numeric remaining count. Other stages and the total future job count are null:
+nested jobs and future work depend on decisions and changing state. The report
+never adds overlapping proposals, projects and receipts into a backlog total.
+Shelter, trade, travel, conflict and other domain queues remain outside its
+coverage; zero covered records cannot establish zero unmet demand.
+
+Missing optional roots are explicitly unavailable. Unsupported optional model
+versions are unavailable with their observed version. A null connection book is
+uninitialized, not an empty project registry. Malformed covered tables/rows/statuses
+fail explicitly. This performs structural checks on kind, day, durable cursor,
+action budget and covered registry shapes, **not** full state/history validation;
+use `validate` for that. No initialization, random draw, decision allocation or
+world mutation occurs during observation.
+
+Benchmark snapshot work is opt-in and outside the simulation/function-profiling
+window. Per-trial `seconds.workload_opening` and `seconds.workload_closing` measure
+report construction separately. Disabled mode does no workload traversal and
+reports `workload: {"enabled":false}` with both phase costs zero. Report publication,
+stdout and small report-value destruction costs retain the existing benchmark's
+exclusions. Snapshot reports can consume memory proportional to persisted project
+books; they are diagnostic observations, not a free performance feature.
+
+
+The first native workload increment passed `cargo test --all-targets`: 284 actual
+cases across 46 targets, zero failures/ignored, 258.637s. Release build passed in
+265.678s. Release source fingerprint is
+`fef52f0634791ab201490184038d21464806125248bc27b0d331398a88d17cee`
+(86 source files, Rust 1.75.0, x86_64 Linux). Artifacts are under ignored
+`build/workload-report/`: checks, capabilities, pinned executable, acceptance
+report and per-command outputs. The 27 successful release command executions
+include 15 inspections and 12 benchmark commands (21 isolated simulation trials).
+Basic inspection matches the previous pinned executable on all five saved inputs.
+The 100/1,000/10,000-resident and authored-scenario one-day benchmark state digests
+and stage job counts match across previous/off/on configurations. Inputs are
+unchanged; diagnostic report construction is outside simulation/function counters.
+These are observer acceptance checks, not a new long-horizon model or political
+scenario acceptance claim.
+
+The actual 10,000-resident partial food checkpoint reports 693 captured settlements,
+index 1 and 692 remaining settlement jobs in the current stage, while total future
+jobs stays unknown. The 1,000-resident day 200 world reports 256 retained admissions
+with zero requested/approved records, 128 invitations with 10 open, and 57 municipal
+proposals with 2 open. Its stored day 200 action journal holds 657 of 8,000 leases.
+This demonstrates why historical occupancy, matching records and unfinished
+scheduler work need separate units. It does not establish total unmet demand.

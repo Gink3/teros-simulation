@@ -2,7 +2,7 @@
 use super::{integer, strv};
 use serde_json::{json, Value};
 const CONTACT_LIMIT: usize = 16;
-const RECORD_LIMIT: usize = 128;
+pub(crate) const RECORD_LIMIT: usize = 128;
 const AXES: [&str; 6] = [
     "authority",
     "participation",
@@ -313,7 +313,7 @@ pub fn propose(
             p["expected_contact"] = json!({"name":other["name"],"weights":other["weights"]});
         }
         "association_invite" => {
-            if root["invitations"].as_object().map_or(0, |m| m.len()) >= 128
+            if root["invitations"].as_object().map_or(0, |m| m.len()) >= RECORD_LIMIT
                 || root["invitations"].as_object().is_some_and(|m| {
                     m.values()
                         .any(|x| x["status"] == "open" && x["initiator_id"] == person)

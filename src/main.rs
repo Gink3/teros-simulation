@@ -144,7 +144,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload]\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -169,8 +169,13 @@ fn run() -> Result<()> {
             }
         }
         "inspect" => {
-            reject_unknown(&opts, &["input"])?;
+            reject_unknown(&opts, &["input", "workload"])?;
+            let workload = enabled_flag(&opts, "workload")?;
             let w = load(required(&opts, "input")?)?;
+            if workload {
+                println!("{}", teros_simulation::workload::report(&w)?);
+                return Ok(());
+            }
             let population = w["society"]["people"]
                 .as_object()
                 .map(|m| m.values().filter(|p| p["alive"] == true).count())
@@ -582,11 +587,26 @@ fn step(opts: &BTreeMap<String, String>) -> Result<()> {
     );
     Ok(())
 }
+fn enabled_flag(opts: &BTreeMap<String, String>, name: &str) -> Result<bool> {
+    match opts.get(name).map(String::as_str) {
+        None => Ok(false),
+        Some("true") => Ok(true),
+        _ => Err(format!("Use --{name} without a value, or =true")),
+    }
+}
 fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
     reject_unknown(
         opts,
-        &["input", "output", "days", "trials", "profile-functions"],
+        &[
+            "input",
+            "output",
+            "days",
+            "trials",
+            "profile-functions",
+            "profile-workload",
+        ],
     )?;
+    let workload_observations = enabled_flag(opts, "profile-workload")?;
     let function_timings = match opts.get("profile-functions").map(String::as_str) {
         None => false,
         Some("true") => true,
@@ -651,6 +671,13 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
         }
         scheduler::initialize(&mut world)?;
         let setup = setup.elapsed().as_secs_f64();
+        let (opening_workload, opening_workload_seconds) = if workload_observations {
+            let started = Instant::now();
+            let snapshot = teros_simulation::workload::report(&world)?;
+            (snapshot, started.elapsed().as_secs_f64())
+        } else {
+            (Value::Null, 0.0)
+        };
         let function_profile = if function_timings {
             Some(teros_simulation::profiling::Session::start()?)
         } else {
@@ -683,6 +710,16 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
             return Err(errors.join("; "));
         }
         let validate_seconds = validation.elapsed().as_secs_f64();
+        let (workload, closing_workload_seconds) = if workload_observations {
+            let started = Instant::now();
+            let closing = teros_simulation::workload::report(&world)?;
+            (
+                json!({"enabled":true,"opening":opening_workload,"closing":closing}),
+                started.elapsed().as_secs_f64(),
+            )
+        } else {
+            (json!({"enabled":false}), 0.0)
+        };
         let serial = Instant::now();
         let bytes = serde_json::to_vec(&world).map_err(|e| e.to_string())?;
         let serialize_seconds = serial.elapsed().as_secs_f64();
@@ -704,7 +741,7 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
                 (name.to_owned(), json!({"jobs":jobs,"seconds":seconds}))
             })
             .collect();
-        let row = json!({"functions":functions,"start_day":start,"end_day":end_day,"population":{"opening_living":residents,"closing_living":closing_residents,"opening_records":retained_records,"closing_records":closing_records},"stages":stage_profile,"trial":trial,"days":days,"seconds":{"setup":setup,"simulate":simulate,"validate":validate_seconds,"serialize":serialize_seconds,"digest":digest_seconds,"metadata":metadata_seconds,"population":population_seconds,"teardown":teardown_seconds},"output_bytes":byte_count,"state_sha256":hash});
+        let row = json!({"workload":workload,"functions":functions,"start_day":start,"end_day":end_day,"population":{"opening_living":residents,"closing_living":closing_residents,"opening_records":retained_records,"closing_records":closing_records},"stages":stage_profile,"trial":trial,"days":days,"seconds":{"workload_opening":opening_workload_seconds,"workload_closing":closing_workload_seconds,"setup":setup,"simulate":simulate,"validate":validate_seconds,"serialize":serialize_seconds,"digest":digest_seconds,"metadata":metadata_seconds,"population":population_seconds,"teardown":teardown_seconds},"output_bytes":byte_count,"state_sha256":hash});
         println!("SETTING_BENCHMARK_TRIAL {row}");
         rows.push(row);
     }

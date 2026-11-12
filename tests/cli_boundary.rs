@@ -194,6 +194,9 @@ fn benchmark_trials_are_isolated_and_report_boundary_costs() {
             trial["functions"],
             serde_json::json!({"enabled":false,"components":{}})
         );
+        assert_eq!(trial["workload"], serde_json::json!({"enabled":false}));
+        assert_eq!(trial["seconds"]["workload_opening"], 0.0);
+        assert_eq!(trial["seconds"]["workload_closing"], 0.0);
         assert_eq!(trial["start_day"], 0);
         assert_eq!(trial["end_day"], 2);
         assert_eq!(trial["population"]["opening_records"], 4);
@@ -239,6 +242,61 @@ fn benchmark_trials_are_isolated_and_report_boundary_costs() {
             }
             observed_counters = Some(counters.clone());
         }
+    }
+    let mut snapshots = None;
+    for flag in ["--profile-workload", "--profile-workload=true"] {
+        let measured = dir.join("workload.json");
+        let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args([
+                "benchmark",
+                "--input",
+                input.to_str().unwrap(),
+                "--output",
+                measured.to_str().unwrap(),
+                "--days=2",
+                "--trials=2",
+                "--profile-functions",
+                flag,
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let measured: serde_json::Value =
+            serde_json::from_slice(&fs::read(measured).unwrap()).unwrap();
+        for trial in measured["trials"].as_array().unwrap() {
+            assert_eq!(trial["state_sha256"], report["trials"][0]["state_sha256"]);
+            assert_eq!(
+                &trial["functions"]["counters"],
+                observed_counters.as_ref().unwrap()
+            );
+            assert_eq!(trial["workload"]["enabled"], true);
+            assert_eq!(trial["workload"]["opening"]["completed_day"], 0);
+            assert_eq!(trial["workload"]["closing"]["completed_day"], 2);
+            for phase in ["workload_opening", "workload_closing"] {
+                assert!(trial["seconds"][phase].as_f64().unwrap() > 0.0);
+            }
+            if let Some(previous) = &snapshots {
+                assert_eq!(&trial["workload"], previous);
+            }
+            snapshots = Some(trial["workload"].clone());
+        }
+    }
+    for flag in ["--workload", "--workload=true"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args(["inspect", "--input", input.to_str().unwrap(), flag])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let observation: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(observation, snapshots.as_ref().unwrap()["opening"]);
     }
     assert_eq!(fs::read(input).unwrap(), original);
     fs::remove_dir_all(dir).unwrap();
@@ -1007,9 +1065,12 @@ fn periodic_checkpoints_and_opt_in_profiles_preserve_the_same_world() {
         format!("--output={}", resumed.display()),
         "--days=1".into(),
     ]);
-    let expected:serde_json::Value=serde_json::from_slice(&fs::read(&plain).unwrap()).unwrap();
-    let actual:serde_json::Value=serde_json::from_slice(&fs::read(resumed).unwrap()).unwrap();
-    assert!(teros_simulation::util::same(&expected,&actual), "Checkpoint resume changed the saved world");
+    let expected: serde_json::Value = serde_json::from_slice(&fs::read(&plain).unwrap()).unwrap();
+    let actual: serde_json::Value = serde_json::from_slice(&fs::read(resumed).unwrap()).unwrap();
+    assert!(
+        teros_simulation::util::same(&expected, &actual),
+        "Checkpoint resume changed the saved world"
+    );
     let report: serde_json::Value = serde_json::from_slice(&fs::read(profile).unwrap()).unwrap();
     assert_eq!(report["features"]["stages"], true);
     assert_eq!(report["checkpoints"], 2);
@@ -1090,5 +1151,31 @@ fn invalid_benchmark_profile_flags_fail_before_reading_or_writing() {
         assert!(String::from_utf8_lossy(&result.stderr).contains("Use --profile-functions"));
         assert_eq!(fs::read_to_string(&output).unwrap(), "keep existing report");
     }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn workload_flags_reject_values_before_any_input_or_output_io() {
+    let dir = directory();
+    let destination = dir.join("sentinel.json");
+    fs::write(&destination, "preserve me").unwrap();
+    for (command, name) in [("inspect", "workload"), ("benchmark", "profile-workload")] {
+        for value in ["false", "yes", ""] {
+            let mut process = Command::new(env!("CARGO_BIN_EXE_teros-simulation"));
+            process.args([
+                command,
+                "--input=missing-input.json",
+                &format!("--{name}={value}"),
+            ]);
+            if command == "benchmark" {
+                process.args(["--output", destination.to_str().unwrap()]);
+            }
+            let result = process.output().unwrap();
+            assert!(!result.status.success());
+            assert!(String::from_utf8_lossy(&result.stderr).contains(&format!("Use --{name}")));
+            assert!(!String::from_utf8_lossy(&result.stderr).contains("Read missing"));
+        }
+    }
+    assert_eq!(fs::read_to_string(destination).unwrap(), "preserve me");
     fs::remove_dir_all(dir).unwrap();
 }
