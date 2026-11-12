@@ -1438,3 +1438,26 @@ Successful completion released the construction build's annual, now running unde
 `build/development-roster/year-result.json` (native PID 2919388). Its annual and
 quarter comparisons, the separate replay-validation optimization and broader
 435/375 acceptance remain pending.
+
+### Completed construction-roster annual validation
+
+The pinned `8f09dd2` / source `07be1d40` build completes the actual
+1,000-resident opening through day 365 with unchanged input, all four native-
+validated checkpoints and every stage job matching the neighborhood predecessor.
+The complete 207,502,695-byte final world independently rehashes to
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`,
+preserving the established 1,012 living residents / 12 new offspring and their
+full histories.
+
+Total is 564.713s. Setup is 1.041s (read 0.141s, initial validation 0.900s),
+simulation 486.375s, checkpoint validation 45.136s/write 3.268s, final validation
+25.728s, publication 1.482s and teardown 1.513s. Peak RSS is 1,713,172 KiB.
+Concurrent checks, compilation and diagnostic validation probes make this equality
+evidence rather than an isolated performance comparison with the preceding
+513.199s annual observation.
+
+Success released the assigned same-source 10,000-resident quarter, native
+PID 2922838, under `build/development-roster/quarter-continuation/result.json`.
+It retains all six checkpoint, complete-world and job comparisons. This active
+model run remains separate from the validation-only replay optimization; neither
+its completion nor broader 435/375 acceptance is established by this report.
