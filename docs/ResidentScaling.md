@@ -443,5 +443,22 @@ Before-source identity is
 after is `55e4b171b0d05da06559dca2444e2d6d03a037c23421ee902360825a16aa6df4`.
 Ignored artifacts are `build/scaling-current/connections-results.json`, pinned
 executables/capabilities, growth-period worlds, profiles and RSS/run logs.
-The whole-year survey comparison remains pending; the earlier annual match
-established conception behavior, not this later connection optimization.
+The whole-year survey comparison also completes with identical final-world
+bytes, all stage job counts and all four checkpoint hashes (100/200/300/365).
+It retains1,012 living residents and the same12 offspring, parentage and causal
+history. Final output SHA256 remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+Checkpoint hashes are in `connections-year-checkpoint-comparison.json`.
+
+Observed annual connection time falls132.515s to21.065s, with365 stage jobs
+in both. After rows include59,623 project-work calls/9.351s,841 route plans/
+0.335s,8,340 survey rings/0.594s and3,187 observation lookups/0.329s. Child
+time is697.542s versus755.972s; simulation611.377s versus678.355s. After setup
+is1.072s (read0.209s, initial validation0.863s), checkpoint validation48.066s/
+writes3.595s, final validation29.811s, final publication1.678s and teardown
+1.754s. Peak RSS1,713,780 versus1,714,536 KiB is effectively unchanged.
+Compilation/tests and machine load varied; these remain single observations,
+not statistical speed or memory promises. The preserved whole year establishes
+this scenario's survey equality, not the remaining long-horizon scale matrix.
+See `connections-1000-year-result.json`, its profiles/world/checkpoints and run
+logs under the ignored artifact directory.
