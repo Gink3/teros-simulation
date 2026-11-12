@@ -859,3 +859,71 @@ its `before/` directory, including `publication-rehash.json` and
 The separate history food-index quarter run remains active against this baseline.
 The newer candidate-roster worker optimization is being checked separately and
 is not part of either running pinned binary.
+
+## Restrict household work queries to their declared candidates
+
+Development, tool work and both connection-work paths previously enumerated all
+available workers at a location and then filtered by a household's declared roster.
+They now use a shared fresh query over those candidate identities. Existing
+ownership, skill, meal/tool and worker-limit filters remain in each caller.
+Public full-location APIs are unchanged. No roster or eligibility cache survives
+a call. Current life/location/age, labor day/claims and militia-purpose rules
+still use the same keyed worker predicate.
+
+At ordinary locations the helper sorts/deduplicates candidate keys to match a
+full registry scan's unique identity order. Where an authoritative location
+roster exists, it retains the original full-roster path before filtering, including
+legacy duplicate multiplicity. Two focused differential cases compare against the
+original full-location query across life/move/age/new-person changes, claims,
+service, sparse inputs and legacy duplicates/coercions. Full
+`cargo test --all-targets` passes 256 cases across 45 targets in 381.84s; release
+build passes in 437.06s. Tested and pinned release source fingerprints match.
+
+Eight release executions cover the actual 1,000-resident day-200-to-230 input,
+the 100-resident opening through day 30, and the 10,000-resident day-30 input
+through days 31 and 40. Every after world matches its corresponding baseline
+bytes and all inputs remain unchanged. Diagnostic stage jobs and food-observation
+counts match. The 100-person cases both explicitly pass `--enable-atlas-capacity`;
+no population or model is disabled. Its matching 14,518,362-byte world SHA256 is
+`d1f8a867cbbd118482054f02b7fd4d01d949078bde6bd3316950fa6b1d07b80d`.
+The existing larger-world hashes remain `2d6fdec1...d9bdf` (1,000-person month),
+`92d18a78...e2bcb7` (10,000-person day 31) and `6d770fc4...82dfa9` (day 40);
+complete hashes/inputs are retained in the result artifact below.
+
+| Fresh throughput, function/stage timing disabled | Before total | After total | Before simulation | After simulation |
+|---|---:|---:|---:|---:|
+| 100-resident opening, 30 days |3.393s|3.821s|0.844s|0.860s|
+| 1,000-resident day 200, 30 days |76.940s|78.932s|59.553s|61.960s|
+| 10,000-resident day 30, one day |52.118s|43.256s|34.776s|26.908s|
+
+The smaller cases do not show a total improvement. The larger one-day pair shows
+an observed improvement, not a statistical guarantee. Its setup is 9.747s/7.514s
+(read 3.310s/2.723s, initial validation 6.436s/4.790s), final validation
+5.653s/6.367s, publication 0.989s/1.127s and teardown 0.802s/1.117s. Peak RSS
+1,457,964/1,458,076 KiB is effectively unchanged. All other phase/RSS measurements
+are retained in `build/scaling-current/roster-workers-results.json` with complete
+commands, source/binary/input identities and output hashes. No periodic checkpoints
+were requested in these comparisons; pipeline timing remains enabled.
+
+In the 1,000-person diagnostic, 1,683 roster queries take 0.022s and remove exactly
+1,683 membership enumerations (48,487 to 46,804). The whole diagnostic is slower,
+73.560s versus 64.458s. In the 10,000-person ten-day diagnostic, 7,833 queries take
+0.127s and remove exactly 7,833 enumerations (123,200 to 115,367). Shelter falls
+from 40.227s to 16.629s for the same ten jobs, and connections 4.765s to 2.139s.
+New enclosing proposal rows measure development 2.274s/27,384 calls and tool work
+0.405s/25,000 calls, including refusals/revalidation. The whole ten-day diagnostic
+is slower, 286.318s versus 270.375s, with simulation 266.740s versus 255.229s.
+Its setup is 8.223s (read 3.020s, initial validation 5.203s), final validation
+8.574s, publication 1.210s, teardown 1.363s and RSS 1,437,804 KiB. Other concurrent
+worlds grew during testing and load varied. Inclusive rows overlap; these results
+do not establish a general total speedup or memory improvement.
+
+Before-source fingerprint:
+`b9bf2c9c6ad66d23a2c2e3fdc71b0c978d8aeb4398ae3a10909e9c0cd40c8d93`;
+after: `7f68e7256cdcdcec7df786e2ff24fc570869a3be515a303a80c8608fa4fafbf0`.
+The candidate-roster quarter comparison is queued in
+`roster-workers-10000-continuation/result.json`, behind successful completion of
+the already-running history food-index quarter. It uses the same immutable
+10,000-resident input, validated 10-day checkpoints and complete final/job/checkpoint
+comparison to the completed earlier baseline. Both longer results and the wider
+political/demographic scaling acceptance remain pending.

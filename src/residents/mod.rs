@@ -2,6 +2,8 @@
 //!
 //! The persisted world remains JSON at the domain boundary to retain legacy fields.
 use serde_json::{json, Map, Value};
+mod workers;
+pub(crate) use workers::available_workers_from_roster;
 pub mod assets;
 pub mod communities;
 pub mod neighborhoods;

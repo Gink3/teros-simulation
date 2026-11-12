@@ -124,6 +124,7 @@ fn demand(state: &Value, site: &Value, graph: &Value, day: i64) -> bool {
 }
 
 pub fn propose(state: &Value, graph: &Value, household: &str, day: i64) -> Option<Value> {
+    let _profile_scope = crate::profiling::scope("development.propose");
     if integer(&graph["simulation_day"], -2) != day - 1 {
         return None;
     }
@@ -181,7 +182,13 @@ pub fn propose(state: &Value, graph: &Value, household: &str, day: i64) -> Optio
         "woodcutting"
     };
     let mut eligible = vec![];
-    for id in super::available_workers_in_state(state, sid, day, kind) {
+    for id in super::available_workers_from_roster(
+        state,
+        sid,
+        day,
+        kind,
+        &party["household_members"],
+    ) {
         let person = &state["people"][&id];
         if party["household_members"]
             .as_array()

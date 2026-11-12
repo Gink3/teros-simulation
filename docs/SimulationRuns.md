@@ -87,7 +87,10 @@ Food diagnostics additionally cover `food_support.advance_settlements`,
 `residents.prepare_decision`, `residents.members`, `politics.meal` and
 `reproduction.meal`. The settlement-advance row aggregates both single-site
 scheduler jobs and direct all-settlement calls. Membership and decision rows
-aggregate all domains, not just subsistence. Political meal time includes
+aggregate all domains, not just subsistence. `residents.workers_from_roster`
+measures fresh eligibility queries restricted to declared candidate identities;
+`development.propose` and `toolwork.propose` measure their enclosing proposals.
+These rows include proposal revalidation and overlap the caller stages. Political meal time includes
 reproductive meal observations when that model is enabled.
 Connection diagnostics cover `connections.advance`, `connections.project_work`,
 `connections.plan_road`, `connections.survey_ring` and

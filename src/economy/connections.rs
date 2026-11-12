@@ -178,8 +178,13 @@ fn project_work(
         "{}/connections/{household}/{kind}/day/{day}",
         s(&world["regional_graph"]["world"])
     );
-    let mut workers =
-        crate::residents::available_workers_in_state(&world["society"], &hid, day, kind);
+    let mut workers = crate::residents::available_workers_from_roster(
+        &world["society"],
+        &hid,
+        day,
+        kind,
+        &party["household_members"],
+    );
     workers.retain(|id| {
         crate::util::array(&party["household_members"])
             .iter()
@@ -447,11 +452,12 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             "{}/connections/{hh}/connection_survey/day/{day}",
             s(&world["regional_graph"]["world"])
         );
-        let mut eligible = crate::residents::available_workers_in_state(
+        let mut eligible = crate::residents::available_workers_from_roster(
             &world["society"],
             &home,
             day,
             "connection_survey",
+            &party["household_members"],
         );
         eligible.retain(|id| {
             crate::util::array(&party["household_members"])

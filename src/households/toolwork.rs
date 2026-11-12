@@ -11,6 +11,7 @@ fn stamp(v: &Value) -> Value {
     json!({"last_day":v.get("last_day").map(i).unwrap_or(-1),"receipt":i(&v["last"]["receipt"])})
 }
 pub fn propose(state: &Value, graph: &Value, owner: &str, day: i64) -> Value {
+    let _profile_scope = crate::profiling::scope("toolwork.propose");
     if !state["toolwork"].is_object() || i(&graph["simulation_day"]) != day - 1 {
         return json!({});
     }
@@ -57,7 +58,13 @@ pub fn propose(state: &Value, graph: &Value, owner: &str, day: i64) -> Value {
     let skill = if gather { "woodcutting" } else { "building" };
     let mut workers = vec![];
     let mut observations = json!({});
-    for id in residents::available_workers_in_state(state, site_id, day, kind) {
+    for id in residents::available_workers_from_roster(
+        state,
+        site_id,
+        day,
+        kind,
+        &party["household_members"],
+    ) {
         let person = &state["people"][&id];
         let food = &person["reproductive"]["food"];
         if !party["household_members"]
