@@ -1171,3 +1171,28 @@ under `quarter-continuation/result.json`, checking all six checkpoints. These
 current-source long runs remain pending; do not mistake the prior source's
 completed annual/quarter proofs for their completion or restart them on a timeout.
 Broader scaling and demographic/political acceptance on 435/375 remains open.
+
+### Completed meal-completion annual validation
+
+The separately pinned `00a2de5` build (source
+`e0169057604e233cbac468dad7c7292ed9402339f613e02f1bc7e5095a573b62`) now
+completes the actual 1,000-resident opening through day 365. All four native-
+validated checkpoints (100/200/300/365), complete final world and stage jobs
+match the preceding annual baseline; input is unchanged. The final 207,502,695-
+byte world independently rehashes to
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+Direct registry comparison against the opening confirms 1,012 living residents
+and 12 new identities/offspring, rather than counting opening children as births.
+
+Child runtime is 539.283s. Setup is 0.950s (read 0.148s, initial validation
+0.801s), simulation 458.214s, checkpoint validation 46.651s/write 3.674s, final
+validation 26.654s, publication 1.443s and teardown 1.504s; peak RSS is
+1,713,080 KiB. Tests and fixture-export compilation ran concurrently: this is
+annual equality evidence, not an isolated performance improvement over the
+preceding 502.756s annual observation.
+
+The successful result (`build/meal-completion/year-result.json`) released the
+assigned current-source 10,000-resident quarter, native PID 2910735 under
+`build/meal-completion/quarter-continuation/result.json`. That quarter and the
+broader demographic/political/scaling acceptance remain pending. Preserve the
+assigned process and inspect terminal evidence before claiming completion.
