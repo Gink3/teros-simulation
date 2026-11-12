@@ -34,3 +34,5 @@ pub mod event_inspection;
 pub mod inspection_session;
 
 pub mod validation_profile;
+
+pub mod validation_reuse;

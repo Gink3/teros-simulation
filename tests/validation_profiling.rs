@@ -123,16 +123,24 @@ fn independent_and_combined_validation_profiles_preserve_full_partial_and_checkp
                         .unwrap()
                         > 0
                 );
-                assert!(
-                    phases[phase]["counters"]["archive.decoded_blocks"]
-                        .as_u64()
-                        .unwrap()
-                        > 0
-                );
+                let counters = &phases[phase]["counters"];
+                let decoded = counters["archive.decoded_blocks"].as_u64().unwrap_or(0);
+                let reused = counters["archive.reused_blocks"].as_u64().unwrap_or(0);
+                assert!(decoded + reused > 0, "{phase}: no sealed blocks checked");
                 assert_eq!(
-                    phases[phase]["counters"]["archive.decode_attempts"],
-                    phases[phase]["counters"]["archive.decoded_blocks"]
+                    counters["archive.decode_attempts"].as_u64().unwrap_or(0),
+                    decoded
                 );
+                if phase == "initial" {
+                    assert!(decoded > 0);
+                    assert_eq!(reused, 0);
+                } else {
+                    assert!(
+                        reused > 0,
+                        "{phase}: previously verified blocks were not reused"
+                    );
+                    assert!(counters["archive.reused_header_rows"].as_u64().unwrap() >= reused);
+                }
                 assert!(phases[phase]["seconds"].as_f64().unwrap() >= 0.0);
             }
             if name == "partial" {

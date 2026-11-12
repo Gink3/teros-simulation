@@ -328,6 +328,30 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut tail_bytes = 0;
     for block_index in 0..=array(&a["blocks"]).len() {
+        let candidate = if block_index < array(&a["blocks"]).len() {
+            crate::validation_reuse::candidate(&a["blocks"][block_index], None)
+        } else {
+            None
+        };
+        if let Some(headers) = candidate.as_ref().and_then(crate::validation_reuse::events) {
+            crate::validation_reuse::reused_block();
+            for row in headers.iter() {
+                crate::validation_reuse::reused_row();
+                if !whole(&json!(row.id), 1, i(&history["sequence"]))
+                    || !whole(&json!(row.at), 0, now)
+                    || !seen.insert(row.id)
+                    || !whole(
+                        &a["index"][row.id.to_string()],
+                        block_index as i64,
+                        block_index as i64,
+                    )
+                {
+                    return vec!["Invalid, duplicate or misindexed durable event".into()];
+                }
+            }
+            continue;
+        }
+        let mut headers = candidate.map(|_| Vec::new());
         let entries = if block_index == array(&a["blocks"]).len() {
             array(&a["tail"]).to_vec()
         } else {
@@ -368,9 +392,23 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
             {
                 return vec!["Invalid unresolved historical reference".into()];
             }
+            if let Some(rows) = headers.as_mut() {
+                match (
+                    crate::validation_reuse::integer(&row["id"]),
+                    crate::validation_reuse::integer(&row["at"]),
+                ) {
+                    (Some(id), Some(at)) => {
+                        rows.push(crate::validation_reuse::EventHeader { id, at })
+                    }
+                    _ => headers = None,
+                }
+            }
             if block_index == array(&a["blocks"]).len() {
                 tail_bytes += codec::text(&row).len() as i64;
             }
+        }
+        if let (Some(key), Some(rows)) = (candidate, headers) {
+            crate::validation_reuse::admit_events(key, rows);
         }
     }
     if tail_bytes != i(&a["tail_bytes"]) || seen.len() != i(&a["count"]) as usize {

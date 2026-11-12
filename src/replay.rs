@@ -393,6 +393,52 @@ fn validate_streams(history: &Value, now: i64) -> Result<()> {
         let mut last = Value::Null;
         let blocks = array(&stream["blocks"]);
         for block_number in 0..=blocks.len() {
+            let candidate = if block_number < blocks.len() {
+                crate::validation_reuse::candidate(&blocks[block_number], Some(world))
+            } else {
+                None
+            };
+            if let Some(headers) = candidate.as_ref().and_then(crate::validation_reuse::replay) {
+                crate::validation_reuse::reused_block();
+                for (position, row) in headers.iter().enumerate() {
+                    crate::validation_reuse::reused_row();
+                    let day = row.day;
+                    if !whole(&json!(day), previous + 1, now / crate::DAY)
+                        || !whole(&json!(row.at), 0.max(previous_at), now)
+                        || row.at / crate::DAY != day
+                        || !whole(&json!(row.cursor), cursor, i(&history["sequence"]))
+                        || !whole(&json!(row.base), -1, day - 1)
+                        || !whole(
+                            &stream["index"][day.to_string()],
+                            block_number as i64,
+                            block_number as i64,
+                        )
+                        || (position == 0 && !row.keyframe)
+                        || i(&blocks[block_number]["days"][position]) != day
+                    {
+                        return Err("Invalid replay row frontier/index".into());
+                    }
+                    if row.keyframe {
+                        if row.base != -1 {
+                            return Err("Invalid replay keyframe base".into());
+                        }
+                    } else if row.base != previous || day != previous + 1 {
+                        return Err("Broken replay delta chain".into());
+                    }
+                    if first < 0 {
+                        first = day;
+                    }
+                    previous = day;
+                    previous_at = row.at;
+                    cursor = row.cursor;
+                    count += 1;
+                }
+                // Every block, including the mandatory nonempty tail, begins
+                // with a keyframe. No subsequent block uses this block's frame.
+                // The tail is always reconstructed and compared to last_frame.
+                continue;
+            }
+            let mut headers = candidate.map(|_| Vec::new());
             let decoded;
             let rows = if block_number == blocks.len() {
                 array(&stream["tail"])
@@ -455,6 +501,25 @@ fn validate_streams(history: &Value, now: i64) -> Result<()> {
                 {
                     return Err("Invalid replay census or atlas".into());
                 }
+                if let Some(rows) = headers.as_mut() {
+                    match (
+                        crate::validation_reuse::integer(&row["day"]),
+                        crate::validation_reuse::integer(&row["at"]),
+                        crate::validation_reuse::integer(&row["cursor"]),
+                        crate::validation_reuse::integer(&row["base_day"]),
+                    ) {
+                        (Some(day), Some(at), Some(cursor), Some(base)) => {
+                            rows.push(crate::validation_reuse::ReplayHeader {
+                                day,
+                                at,
+                                cursor,
+                                base,
+                                keyframe: row.get("keyframe").is_some(),
+                            })
+                        }
+                        _ => headers = None,
+                    }
+                }
                 if first < 0 {
                     first = day;
                 }
@@ -473,6 +538,9 @@ fn validate_streams(history: &Value, now: i64) -> Result<()> {
                 return Err("Replay active tail size mismatch".into());
             }
             last = frame;
+            if let (Some(key), Some(rows)) = (candidate, headers) {
+                crate::validation_reuse::admit_replay(key, rows);
+            }
         }
         if count != i(&stream["count"])
             || first != i(&stream["first_day"])

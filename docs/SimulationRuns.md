@@ -706,3 +706,83 @@ The separate source-pinned 10000-resident annual attempt is terminal: exit1 afte
 The last published validated checkpoint is day150; day180/final365 were not
 published. Cards 445/435 track diagnosis and corrected annual acceptance. The
 profiling checks do not establish a completed year.
+
+## Reusing sealed validation proofs within one advance
+
+`advance` now owns an execution-local `validation_reuse::Validator`. Initial
+validation fully checks each sealed chronicle/replay block and retains only its
+small integer row headers. On later checkpoint/final validation, a streaming
+SHA-256 fingerprint of the **actual encoded payload and all block metadata** can
+identify an unchanged block. Input-declared hashes alone never establish reuse.
+New or changed blocks follow the original codec, integrity and semantic checks.
+The cache is independent of `--profile-validation`; direct `validate` and ordinary
+library scheduler validators always perform the full checks.
+
+A chronicle proof retains event ID/time after all event, evidence and archived
+personal-decision checks succeed. Reuse still checks current time/sequence limits,
+uniqueness and each current index entry. Count, tail bytes and recent major-receipt
+coverage remain fresh. A replay proof retains day, time, cursor, base day and
+keyframe status, after reconstructing and checking every frame. Reuse checks the
+current chronology, sequence, block days and index. Every block starts with its
+own keyframe, and the mandatory nonempty tail is always reconstructed afresh;
+therefore no sealed frame needs to be cached to verify the final `last_frame`.
+World-name fingerprints and fresh frozen-plan binding checks prevent applying a
+replay proof to a renamed stream or changed plan.
+
+Only ordinary integer headers within the exact JSON-safe range are eligible.
+Legacy float headers, unusual metadata extensions, and cache-capacity exhaustion
+fall back to full validation without strengthening the accepted save format.
+The two maps each hold at most 4,096 blocks (64 event or 32 replay headers per
+block). No decoded frames, resident registries or saved Boolean success flags are
+retained. The cache is inactive during simulation execution, discarded on reload,
+world-object/identity changes, aggregate validation errors and unwinding, and is
+never written into a world export.
+
+With validation profiling enabled, each phase reports `archive.reused_blocks`
+and `archive.reused_header_rows` alongside actual codec attempts/decoded bytes.
+A pipeline report also contains `validation_reuse` block counts and header-payload
+bytes, including their peak and fixed block limit. This payload-byte measurement
+excludes map/Arc/allocator overhead and is **not** process RSS. Cache destruction
+is included in pipeline teardown. Release workload measurements and independent
+saved-history comparisons are required before claiming a performance improvement.
+
+### Sealed-proof release acceptance
+
+The candidate source `65da588e46247740a4e9524f90b7d79f12752ccc9c1cba2615d98cca56c525d6` (92 tracked execution inputs)
+built executable `7d5625ec50a17d50a38143c2978a4093f0281e58c50ce5dc1ba34be3345c29c6`. Its matched baseline is commit
+`b365da6`, source `48f6c8e6ca12582d45109ef87d5a968ef24210b64a4b1c2626d16ee83693a973`.
+All six release executions used full models, one requested day, initial/checkpoint/final
+validation, and identical profiling flags. Full cases start at day200/30; the actual
+10,000-resident partial food-job input resumes day31. No input was changed.
+
+| Input | Native process seconds before → after | Initial validation seconds | Checkpoint validation seconds | Final validation seconds | Peak RSS KiB before → after | Header payload bytes |
+| --- | --- | --- | --- | --- | --- | --- |
+| mature1000 | 16.667 → 9.812 | 3.542 → 3.868 | 4.373 → 1.043 | 4.662 → 1.048 | 879,220 → 879,444 | 81,192 |
+| large10000 | 30.065 → 21.392 | 3.824 → 3.142 | 5.005 → 1.572 | 4.670 → 1.477 | 1,473,304 → 1,473,116 | 62,152 |
+| partial10000 | 27.146 → 20.738 | 3.417 → 3.165 | 4.520 → 1.659 | 4.143 → 1.386 | 1,472,788 → 1,473,052 | 62,152 |
+
+Each pair has byte-identical final worlds and same-day checkpoints, identical
+stage-job counts, function calls and simulation counters. A separate uncached
+comparator independently verified every compressed history block on both sides
+and compared every decoded row and all core fields (260, 104 and 104 block pairs).
+The existing full/partial two-day CLI test also exercises profiling off, functions
+only, validation only and combined, validating every checkpoint independently.
+
+The mature1,000 case decodes 267 blocks initially in both binaries. Its checkpoint
+decode count falls 268→9 (259 proven unchanged blocks reused), then final268→8
+(260 reused). Both10,000 cases initially decode102 blocks; checkpoint104→2
+(102 reused) and final104→0 (104 reused). The nonempty tail, current resident
+registry, indexes, sequence/date limits, bindings and other domain validators still
+run. These are decode operations, not unique-block or independent-test totals.
+
+These timings are single observations while the separate pinned10,000-resident
+annual verification was running; do not extrapolate a stable speed ratio or assign
+initial-validation fluctuations to caching. RSS is effectively unchanged at this
+scale. The full Rust gate passed321 tests across54 targets,0 failures/ignored,
+in396.12s. The first gate attempt correctly caught a build-identity mismatch after
+a source edit during its run; the successful gate and release build share the
+frozen source identity above. Full commands, flags, input/output hashes, build
+identities, phase counters/times and RSS are in
+`build/validation-reuse/release-acceptance.json`; gate evidence is in
+`build/validation-reuse/gate-result.json`. This establishes matched short-run
+correctness and avoided redundant validation work, not a completed10,000-person year.

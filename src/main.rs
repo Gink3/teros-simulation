@@ -406,6 +406,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         _ => return Err("Use --profile-validation with --profile-output=FILE".into()),
     };
     let mut validation_profile = teros_simulation::validation_profile::Report::new(validation_timings);
+    let mut validator = teros_simulation::validation_reuse::Validator::default();
     let checkpoint_interval = number(opts, "checkpoint-interval", 100)?;
     if checkpoint_interval < 1 || (opts.contains_key("checkpoint-interval") && !opts.contains_key("checkpoint-directory")) {
         return Err("Checkpoint interval requires a directory and a positive number of days".into());
@@ -427,7 +428,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         return Err("Requested dates must fit day0..1000000".into());
     }
     let initial_validation = Instant::now();
-    let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Initial, || scheduler::validate_checkpoint(&mut world))?;
+    let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Initial, || validator.initial(&mut world))??;
     if !errors.is_empty() {
         return Err(errors.join("; "));
     }
@@ -530,7 +531,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             if completed % checkpoint_interval == 0 || completed == days {
                 refresh_export_metadata(&mut world);
                 let checking = Instant::now();
-                let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Checkpoint, || scheduler::validate(&world))?;
+                let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Checkpoint, || validator.validate(&world))??;
                 if !errors.is_empty() { return Err(errors.join("; ")); }
                 checkpoint_validation_seconds += checking.elapsed().as_secs_f64();
                 let writing = Instant::now();
@@ -548,7 +549,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let simulation = (loop_seconds - checkpoint_seconds - checkpoint_validation_seconds).max(0.0);
     refresh_export_metadata(&mut world);
     let final_checks = Instant::now();
-    let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Final, || scheduler::validate(&world))?;
+    let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Final, || validator.validate(&world))??;
     if !errors.is_empty() {
         return Err(errors.join("; "));
     }
@@ -558,12 +559,14 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let save_seconds = writing.elapsed().as_secs_f64();
     let event_count = array(&world["setting_history"]["events"]).len();
     let profile_models = if opts.contains_key("profile-output") {json!({"cooperative_founding":world["society"]["frontier"].get("cooperation").is_some(),"neighborhood_friction":world["society"].get("neighborhoods").is_some(),"food_support":world["society"]["food_support"]["version"]})} else {Value::Null};
+    let reuse_report = if opts.contains_key("profile-output") { validator.report() } else { Value::Null };
     let teardown = Instant::now();
     drop(world);
+    drop(validator);
     let teardown_seconds = teardown.elapsed().as_secs_f64();
     if let Some(profile) = opts.get("profile-output") {
         save(
-            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
+            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
             profile,
         )?;
     }
