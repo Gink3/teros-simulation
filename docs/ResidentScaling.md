@@ -714,3 +714,31 @@ and pinned binary/capabilities. The queued annual institution-index comparison
 has now started, using that immutable binary. The independent paired day-90
 10,000-resident queue remains active. These do not yet establish longer-term
 acceptance or the full scaling matrix.
+
+### Annual institution-index parity
+
+The pinned institution-index build completed the 1,000-resident opening through
+day 365. All four native-validated checkpoints, the final 207,502,695-byte world
+and all stage job counts match the preceding citizen-index build. The files were
+rehashed after completion; final SHA256 remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+The identical world retains 1,012 living residents and 12 offspring, and the
+input is unchanged. See `civic-locations-year-checkpoint-comparison.json` and
+`civic-locations-1000-year-result.json` under `build/scaling-current/`.
+
+All 75,817 availability queries remain: 52,725 indexed institution queries and
+23,092 public organization queries. The 365 index builds take 0.290s and indexed
+queries 5.054s. Membership enumeration calls fall from 591,135 to 527,996,
+avoiding 63,139 enumerations. Institution time is 32.390s versus 48.127s.
+Observed annual total is 735.552s versus 774.055s, simulation 646.777s versus
+676.783s. Setup takes 1.293s (read 0.208s, initial validation 1.086s), checkpoint
+validation 50.396s/write 3.600s, final validation 29.747s, publication 1.705s and
+teardown 1.829s. Peak RSS is 1,714,304 KiB versus 1,714,680 KiB, effectively
+unchanged. These are single profiled runs under changing concurrent load;
+inclusive rows overlap and no statistical speed/memory claim is made.
+
+Source fingerprint remains
+`c61c85d90cb9bdb0f8c96c43be4798ab2f76195a9387328d3ebaadf27ec62cec`.
+This annual proof covers the institution index, not the subsequent uncommitted
+history food-index experiment. The independent 10,000-resident day-90 matrix
+remains incomplete.
