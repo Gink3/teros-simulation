@@ -127,13 +127,22 @@ pub fn cursor_errors(world: &Value) -> Vec<String> {
         || i(&graph["action_day"]) != day
         || !crate::util::whole(&w["stage"], 1, 26)
         || !w["settlements"].is_array()
-        || sites.len() > 256
         || !w["causes"].is_object()
         || !w["traffic"].is_object()
         || w["traffic"].as_object().map_or(0, |m| m.len()) != 3
         || index < 0
         || index > 0.max(sites.len() as i64 - 1)
     {
+        return vec!["Invalid durable regional cursor".into()];
+    }
+    // Atlas worlds can freeze more than the legacy256 settlements. Derive the
+    // bound from the same verified structural policy used by graph validation;
+    // malformed/missing/inflated policies must not grant a larger cursor budget.
+    let limit = match crate::capacity::limits(graph) {
+        Ok(limits) => limits.sites,
+        Err(error) => return vec![format!("Invalid durable regional capacity: {error}")],
+    };
+    if sites.len() > limit {
         return vec!["Invalid durable regional cursor".into()];
     }
     let repeated = [7, 15].contains(&phase) || (phase == 25 && day % 30 == 0);

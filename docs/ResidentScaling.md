@@ -1852,3 +1852,64 @@ and verify its live handle/process and final six checkpoint comparisons before
 claiming completion. The separate atlas durable-cursor bound bug is tracked on437;
 this successful annual run publishes completed-day checkpoints and does not prove
 its unsupported pre-fix large frozen-roster checkpoints.
+
+### Atlas-sized durable food-roster repair (437)
+
+An independent source review found the remaining256-entry frozen-roster bound in
+`scheduler::cursor_errors`. The old atlas partial-day test stopped after57 jobs,
+often during crop work before `day_work.settlements` was populated. Changing the
+pause to the actual food-stage boundary reproduces `Invalid durable regional
+cursor` in the resident-built >256-settlement fixture (89.95s before-fix run).
+The pinned88f0538 release also rejects the existing10,000-resident day30 world
+when `step --jobs=3049` reaches the693-settlement food opening (7.671s, no output).
+Neither reproduction injects sites, residents, food or completed work.
+
+The repaired validator derives the frozen-roster bound from the verified atlas
+policy, preserving legacy256 and all sorted identity, completeness, stage/index
+and food-cause checks. Invalid/missing/inflated policies cannot grant a larger
+bound. This changes checkpoint acceptance only, without advancing state, changing
+world formats or weakening model/history rules. Details are in
+[AtlasCapacity.md](AtlasCapacity.md). New tests validate opening/first-food-job
+checkpoints, serialized continuation and rejection without state/calendar mutation,
+including resource identities under an otherwise structurally valid capacity.
+
+`cargo test --all-targets` passes273 actual cases across45 targets, none
+failed/ignored, in278.07s. Release passes in365.08s. Tested/release source matches
+`551c580c694d449f238ab7a5efd2a712afd88e3b868bb98b247411f2c47211ba`
+(84 source files, Rust1.75.0, thin LTO/one codegen unit). Pinned executable SHA is
+`72473932eb187b7fed436af213bd509504dc6c2123a68fa7e7202dc240177850`.
+The active civic quarter and debug checks overlap compilation/measurements, so
+these durations are not isolated throughput comparisons.
+
+All28 native acceptance executions pass with unchanged inputs:11 expected accepts
+and17 explicit validation-error exits (not arbitrary nonzero exits). The repaired
+release publishes/reloads the actual693-settlement opening and first-meal cursor,
+resumes to validated day31, and retains byte-identical legacy one-job output.
+Both old/new executables reject eight mutation cases: missing/inflated/wrong-grid
+policy, legacy bound, duplicate/omitted roster entry, invalid index and missing
+food cause. New source-backed corruption tests also cover invented/resource IDs,
+premature stage, malformed roster and malformed cause values.
+
+The initial native harness's raw-SHA assertion correctly exposed a16-byte resumed
+file difference. Investigation proves exactly eight1.0-to1 normalizations in the
+first family's political/reproductive food observations, matching the existing
+load-boundary numeric contract. A diagnostic Rust comparator checks every other
+value with strict types, canonical numeric equality, and independent full integrity
+decoding for104 compressed block pairs; encodings are identical. No decision,
+stock, labor, resident, graph, wildlife or historical-row difference is present.
+This is not resumed-file byte equality. Resumed SHA is
+`b820d1262388b741a7d0249e0a134fc52e1913318a36946134b268b2d80ca31b`;
+new uninterrupted day31 still matches the established SHA
+`92d18a78f41057b46569360028018e79939c2451a7f443aaa9eedee5a9e2bcb7`.
+The original failed byte assertion is retained, rather than silently relabeled.
+
+Actual opening/first-meal `step` totals are12.467s/11.617s and revalidation is
+7.852s/7.955s. Resumed/direct one-day totals are24.926s/25.990s, including setup,
+validation, publication and teardown; their complete phase profiles are retained.
+Old checkpoint rejection is intentionally faster because it never performs full
+validation/publication, so it is not a comparable successful throughput baseline.
+Artifacts: `build/atlas-cursor/reproduction.log`, `native-reproduction.json`,
+`checks.json`, tested/release capabilities, `acceptance.json`, native command logs,
+profiles, retained corrupted inputs and `resumed-state-comparison.json`.
+This validator-only change does not assign a redundant long model run. The
+separate civic-index quarter continues using its immutable88f0538 engine.

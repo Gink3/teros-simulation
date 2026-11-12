@@ -57,3 +57,40 @@ The saved normal-scale day30 world also reloads and advances to a validated
 day31 output in56.24s, with peak RSS1,457,592 KiB. The separate >256-settlement
 fixture verifies equality between uninterrupted and serialized partial-day
 continuation; the day31 scale run alone does not establish that equality.
+
+Follow-up437 found that the original partial-day fixture's fixed57-job pause
+could occur during crop work, before the frozen settlement roster existed. It
+therefore did not establish food-stage checkpoint support beyond256 settlements.
+The durable cursor still imposed that old ceiling: the actual10,000-resident
+world rejected `step --jobs=3049` at the day31 food opening, before publishing a
+checkpoint. A regression paused at the actual stage reproduces the same failure.
+
+Durable cursor validation now derives its roster bound from the verified atlas
+capacity policy. Legacy worlds retain256. Missing, malformed or inflated policy
+cannot grant additional capacity. Sorted unique actual settlement identities,
+complete frozen rosters, stage/index bounds and food-cause requirements still
+apply; resource sites cannot stand in for frozen settlements. Capacity upgrades
+remain restricted to completed-day worlds and are not applied during resume.
+
+The updated fixture reaches the real food-stage opening with more than256
+resident-built settlements, validates after the first food job, serializes/reloads
+and compares continuation with uninterrupted execution. Corruption checks cover
+policy, legacy bounds, duplicate/invented/resource/omitted roster entries,
+premature stages, invalid indices, malformed shapes and missing/malformed causes.
+Both accepted and rejected checkpoint validation preserve the original state and
+calendar. Native release evidence and exact-case commands are recorded in
+[ResidentScaling.md](ResidentScaling.md); this repair changes checkpoint
+acceptance, without changing decisions, stock, labor, receipts or world formats.
+
+Release acceptance for437: the actual10,000-resident world publishes/reloads its
+693-settlement food opening and first-food-job checkpoint. The resumed day31
+world has the exact uninterrupted state after the existing whole-number JSON
+normalization: eight food observations are encoded as`1` rather than`1.0`, making
+the file16 bytes smaller. All other values match, and104 compressed block pairs
+independently pass integrity checks with identical encodings. This is semantic
+state equality, not a claim of resumed-file SHA equality. The new uninterrupted
+day31 file still matches the established SHA byte for byte. Legacy one-job files
+also remain byte-identical. Native acceptance includes28 executions (11 expected
+accepts/17 rejects), with unchanged inputs and explicit policy/roster/cause
+corruption checks. The full Rust gate passes273 cases/45 targets in278.07s;
+release build passes in365.08s under the running civic quarter.

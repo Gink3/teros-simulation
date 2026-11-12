@@ -43,6 +43,23 @@ fn big_world() -> Value {
         })
         .clone()
 }
+fn food_checkpoint() -> Value {
+    static CACHE: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let mut resumed = big_world();
+            // Stop at the real food-stage boundary, after the caravan stage has
+            // frozen the resident-built settlement roster. A fixed job count can stop
+            // in crop work and never exercise an atlas-sized durable roster.
+            while i(&resumed["regional_graph"]["day_work"]["stage"]) != 7 {
+                assert!(scheduler::process_job(&mut resumed).unwrap().is_none());
+            }
+            assert!(array(&resumed["regional_graph"]["day_work"]["settlements"]).len() > 256);
+            resumed
+        })
+        .clone()
+}
+
 #[test]
 fn actual_resident_founding_crosses_legacy_limits_and_keeps_real_food_census() {
     let w = big_world();
@@ -159,13 +176,18 @@ fn scaled_ledgers_reject_orphans_and_capacity_cannot_be_inflated_or_detached() {
 #[test]
 fn large_world_roundtrip_and_partial_day_continuation_keep_the_same_meaning() {
     let mut full = big_world();
-    let mut resumed: Value = serde_json::from_slice(&serde_json::to_vec(&full).unwrap()).unwrap();
     for _ in 0..3 {
         scheduler::process_day(&mut full).unwrap();
     }
-    for _ in 0..57 {
-        scheduler::process_job(&mut resumed).unwrap();
-    }
+    let mut resumed = food_checkpoint();
+    let errors = scheduler::validate_checkpoint(&mut resumed);
+    assert!(
+        errors.is_empty(),
+        "food-stage opening checkpoint: {errors:?}"
+    );
+    scheduler::process_job(&mut resumed).unwrap();
+    assert_eq!(i(&resumed["regional_graph"]["day_work"]["stage"]), 7);
+    assert_eq!(i(&resumed["regional_graph"]["day_work"]["index"]), 1);
     let errors = scheduler::validate_checkpoint(&mut resumed);
     assert!(errors.is_empty(), "{errors:?}");
     resumed = serde_json::from_slice(&serde_json::to_vec(&resumed).unwrap()).unwrap();
@@ -181,4 +203,112 @@ fn large_world_roundtrip_and_partial_day_continuation_keep_the_same_meaning() {
     assert!(array(&resumed["regional_graph"]["sites"])
         .iter()
         .all(|r| !s(&r["id"]).is_empty()));
+}
+
+#[test]
+fn atlas_food_checkpoint_rejects_policy_roster_and_causal_cursor_corruption() {
+    let original = food_checkpoint();
+    let mut valid = original.clone();
+    assert!(scheduler::validate_checkpoint(&mut valid).is_empty());
+    assert_eq!(
+        valid, original,
+        "validation changed checkpoint state/calendar"
+    );
+    let roster = array(&original["regional_graph"]["day_work"]["settlements"]);
+    assert!(roster.len() > 256);
+    for kind in [
+        "missing_policy",
+        "wrong_grid",
+        "inflated_policy",
+        "legacy",
+        "duplicate",
+        "unknown",
+        "resource",
+        "omission",
+        "index",
+        "premature",
+        "shape",
+    ] {
+        let mut bad = original.clone();
+        match kind {
+            "missing_policy" => {
+                bad["regional_graph"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("entity_capacity");
+            }
+            "wrong_grid" => {
+                bad["regional_graph"]["entity_capacity"]["chunk_grid"] = json!([64, 64])
+            }
+            "inflated_policy" => {
+                bad["regional_graph"]["entity_capacity"]["max_sites"] = json!(999999)
+            }
+            "legacy" => {
+                bad["regional_graph"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("entity_capacity");
+                bad["regional_graph"]["version"] = json!(18);
+            }
+            "duplicate" => bad["regional_graph"]["day_work"]["settlements"][1] = roster[0].clone(),
+            "unknown" => bad["regional_graph"]["day_work"]["settlements"][0] = json!("invented"),
+            "resource" => {
+                let id = s(&roster[0]).to_owned();
+                let site = bad["regional_graph"]["sites"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|site| site["id"] == id)
+                    .unwrap();
+                site["kind"] = json!("resource");
+                site["resource"] = json!("ore");
+                let anchor = json!({"id":id,"resource":"ore","chunk":site["chunk"]});
+                let anchors = bad["regional_graph"]["entity_capacity"]["resource_anchors"]
+                    .as_array_mut()
+                    .unwrap();
+                anchors.push(anchor);
+                anchors.sort_by(|a, b| s(&a["id"]).cmp(s(&b["id"])));
+                assert!(capacity::limits(&bad["regional_graph"]).is_ok());
+                assert!(scheduler::cursor_errors(&bad)
+                    .iter()
+                    .any(|error| error == "Invalid frozen settlement roster"));
+            }
+            "omission" => {
+                bad["regional_graph"]["day_work"]["settlements"]
+                    .as_array_mut()
+                    .unwrap()
+                    .pop();
+            }
+            "index" => bad["regional_graph"]["day_work"]["index"] = json!(roster.len()),
+            "premature" => bad["regional_graph"]["day_work"]["stage"] = json!(6),
+            _ => bad["regional_graph"]["day_work"]["settlements"] = json!({}),
+        }
+        assert!(
+            !scheduler::cursor_errors(&bad).is_empty(),
+            "accepted {kind}"
+        );
+        let untouched = bad.clone();
+        assert!(
+            !scheduler::validate_checkpoint(&mut bad).is_empty(),
+            "accepted {kind}"
+        );
+        assert_eq!(bad, untouched, "mutated rejected {kind}");
+    }
+    let mut after_meal = original;
+    scheduler::process_job(&mut after_meal).unwrap();
+    assert!(scheduler::validate_checkpoint(&mut after_meal).is_empty());
+    let food_causes = after_meal["regional_graph"]["day_work"]["causes"]
+        .as_object()
+        .unwrap();
+    assert_eq!(food_causes.len(), 1);
+    let first = food_causes.keys().next().unwrap().clone();
+    for value in [
+        json!({}),
+        json!({first.clone():""}),
+        json!({first.clone():17}),
+    ] {
+        let mut bad = after_meal.clone();
+        bad["regional_graph"]["day_work"]["causes"] = value;
+        assert!(!scheduler::cursor_errors(&bad).is_empty());
+    }
 }
