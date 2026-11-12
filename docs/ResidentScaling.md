@@ -2307,3 +2307,27 @@ Artifacts: `build/association-roster/checks.json`, `builds.json`,
 `comparisons.json`, `independent-audit.json`, pinned engine, profiles, logs and
 complete outputs. These short comparisons do not establish the new build's full
 annual/quarter acceptance; cards435/375 retain longer horizons and broader work.
+
+### Completed association-index resident year
+
+The assigned `d02fdb8`/source8204a383 1,000-resident 365-day run is terminal
+success. Its complete 207,502,695-byte world, all four day100/200/300/365
+checkpoints, every stage job count and full activity counters match the completed
+frontier-query baseline. Input is unchanged. The input, final world and four
+checkpoints have been independently rehashed in
+`build/association-roster/long-independent.json`. Final SHA remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`, retaining
+the baseline's named offspring and population changes across the year.
+
+All 23,092 availability queries are preserved: 15,591 association queries and
+7,501 civic reform queries. Combined inclusive time is 6.797s -> 2.344s, including
+construction. Actual total446.506s versus451.151s previously; peak RSS1,713,716KiB.
+Setup0.985s (read0.167s/initial validation0.818s), simulation385.994s,
+checkpoint validation33.626s/write3.719s, final validation18.891s,
+publication1.646s and teardown1.481s are separated. Overlapping development,
+tests and compilation prevent isolated/statistical or memory improvement claims.
+
+Artifacts: `build/association-roster/year-result.json`, `year-profile.json`,
+`year-checkpoints/`, logs and independent hashes. The same session25229 controller
+has started its assigned 10,000-resident day30-to90 continuation; that result is
+pending and must not be inferred from annual parity. Keep375/435 In Progress.
