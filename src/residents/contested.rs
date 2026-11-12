@@ -53,8 +53,11 @@ fn current(state: &Value, graph: &Value, c: &Value, day: i64) -> bool {
 fn weights(state: &Value, c: &Value, person: &str) -> Value {
     let p = &state["people"][person];
     let fit = crate::residents::organizations::fit(state, person, &c["basis"]["platform"]);
+    let constitution = crate::government::municipal_reform::constitution(
+        &state["institutions"]["polities"][s(&c["polity"])],
+    );
     let incumbent_fit =
-        crate::residents::organizations::fit(state, person, &c["incumbent_platform"]);
+        crate::residents::organizations::fit(state, person, &constitution["platform"]);
     let satisfaction = &p["politics"]["satisfaction"];
     let grievance = if satisfaction.is_null() {
         0
@@ -75,8 +78,10 @@ fn weights(state: &Value, c: &Value, person: &str) -> Value {
     for (j, k) in SIDES.iter().enumerate() {
         out.insert(
             (*k).into(),
-            json!(i(&p["weights"][format!("authority_{k}")])
-                .max(vals[j])
+            json!(p["weights"]
+                .get(format!("authority_{k}"))
+                .map(i)
+                .unwrap_or(vals[j])
                 .max(0)),
         );
     }
@@ -156,7 +161,7 @@ pub fn propose(
         day
     ));
     let root = &state["contested_authority"];
-    let mut c;
+    let c;
     if kind == "authority_challenge" {
         let bill = &state["institutions"]["proposals"][target];
         if bill["bill_kind"] != "reform"
@@ -222,7 +227,13 @@ pub fn propose(
                 }
                 let pref = crate::residents::politics::preferences(state, person);
                 let pressure = declarations(state, graph, &c);
-                p["weights"] = json!({"concede":i(&state["people"][person]["weights"]["authority_concede"]).max(i(&pref["participation"])/2+20*i(&pressure["challenger"])),"resist":i(&state["people"][person]["weights"]["authority_resist"]).max(i(&pref["authority"])+20*i(&pressure["loyalist"]))});
+                let overrides = &state["people"][person]["weights"];
+                p["weights"] = json!({
+                    "concede":overrides.get("authority_concede").map(i)
+                        .unwrap_or(i(&pref["participation"])/2+20*i(&pressure["challenger"])).max(0),
+                    "resist":overrides.get("authority_resist").map(i)
+                        .unwrap_or(i(&pref["authority"])+20*i(&pressure["loyalist"])).max(0)
+                });
             }
             _ if c["challenger"] != person => return json!({}),
             _ => {}
@@ -271,6 +282,8 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
     }
     let choice = if kind == "authority_challenge" {
         "challenger".to_owned()
+    } else if kind == "authority_withdraw" {
+        "withdraw".to_owned()
     } else {
         let total: i64 = p["weights"]
             .as_object()
@@ -304,7 +317,17 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
     } else {
         let person_name = world["society"]["people"][person]["name"].clone();
         let decision = world["society"]["decisions"][s(&p["action_id"])].clone();
-        let sig = json!({"person_id":person,"person_name":person_name,"day":day,"choice":choice,"decision_id":p["action_id"],"decision":decision,"weights":p["weights"]});
+        let mut sig = json!({"person_id":person,"person_name":person_name,"day":day,"choice":choice,"decision_id":p["action_id"],"decision":decision});
+        if let Some(weights) = p.get("weights") {
+            let total: i64 = weights.as_object().unwrap().values().map(i).sum();
+            sig["weights"] = weights.clone();
+            sig["draw"] = json!(crate::geography::roll(
+                i(&world["society"]["seed"]),
+                s(&p["action_id"]),
+                "authority_choice",
+                total as usize,
+            ));
+        }
         let polity_id =
             s(&world["society"]["contested_authority"]["cases"][target]["polity"]).to_owned();
         let c = &mut world["society"]["contested_authority"]["cases"][target];
@@ -321,6 +344,8 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
                 if choice == "concede" {
                     c["status"] = json!("conceded");
                     c["closed_day"] = json!(day);
+                } else {
+                    c["status"] = json!("resisting");
                 }
             }
             _ => {
@@ -330,8 +355,14 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
             }
         }
         if kind == "authority_response" && choice == "concede" {
-            world["society"]["institutions"]["polities"][&polity_id]["leader_id"] = json!("");
-            world["society"]["institutions"]["polities"][&polity_id]["term_end"] = json!(-1);
+            let case = world["society"]["contested_authority"]["cases"][target].clone();
+            let polity = &mut world["society"]["institutions"]["polities"][&polity_id];
+            polity["leader_id"] = json!("");
+            polity["term_end"] = json!(-1);
+            if polity.get("resignations").is_none() {
+                polity["resignations"] = json!([]);
+            }
+            polity["resignations"].as_array_mut().unwrap().push(case);
         }
     }
     let cname = world["society"]["people"][s(&p["challenger"])]["name"].clone();
@@ -339,11 +370,11 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
     let data = if kind == "authority_declare" {
         json!({"challenger_name":cname,"incumbent_name":iname,"process":"personal political choices; declarations are not armed units","contest_id":c_id,"declaration":world["society"]["contested_authority"]["cases"][target]["declarations"][person].as_array().and_then(|a|a.last()).cloned().unwrap_or(Value::Null)})
     } else {
-        json!({"challenger_name":cname,"incumbent_name":iname,"contest":world["society"]["contested_authority"][&c_id]})
+        json!({"challenger_name":cname,"incumbent_name":iname,"process":"personal political choices; declarations are not armed units","contest":world["society"]["contested_authority"]["cases"][&c_id]})
     };
-    let receipt = crate::history::record(
+    let receipt = crate::government::record(
         world,
-        "government",
+        p,
         match kind {
             "authority_challenge" => "authority_challenged",
             "authority_declare" => "authority_side_declared",
@@ -358,9 +389,6 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
         },
         s(&p["polity"]),
         data,
-        day,
-        &format!("decision/{}", s(&p["action_id"])),
-        json!([]),
     );
     crate::actions::complete(world, s(&p["action_id"]), receipt)?;
     Ok(json!({"committed":true,"receipt":receipt}))

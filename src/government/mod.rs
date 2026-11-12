@@ -789,7 +789,7 @@ fn commit_with_index(
 fn signature(state: &Value, p: &Value, d: &Value, choice: &str) -> Value {
     json!({"person_id":p["person_id"],"person_name":state["people"][crate::util::s(&p["person_id"])]["name"],"day":p["day"],"choice":choice,"decision_id":p["action_id"],"decision":d})
 }
-fn record(world: &mut Value, p: &Value, kind: &str, subject: &str, mut data: Value) -> i64 {
+pub(crate) fn record(world: &mut Value, p: &Value, kind: &str, subject: &str, mut data: Value) -> i64 {
     data["action_id"] = p["action_id"].clone();
     let chunk = site(&world["regional_graph"], crate::util::s(&p["place"]))
         .map(|s| s["chunk"].clone())
