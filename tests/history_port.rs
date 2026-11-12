@@ -59,6 +59,67 @@ fn causal_archive_survives_diagnostic_eviction() {
     assert_eq!(w["setting_history"]["chronicle"]["through_sequence"], 2102);
 }
 #[test]
+fn causal_siblings_and_missing_ancestors_keep_ordered_named_evidence() {
+    let scenario = || {
+        let mut w = world();
+        for (domain, kind, data, cause) in [
+            (
+                "decision",
+                "work",
+                json!({"action_id":"a","decision":{"id":"a","actor_id":"p","actor_name":"Ada Ålder","day":0,"action":"build","accepted":true}}),
+                "weighted_choice",
+            ),
+            (
+                "diagnostic",
+                "preparation",
+                json!({"action_id":"a","decision_id":"a"}),
+                "work",
+            ),
+            ("diagnostic", "prerequisite", json!({}), "history/999"),
+            (
+                "government",
+                "charter",
+                json!({"action_id":"a","decision_id":"a"}),
+                "history/3",
+            ),
+            (
+                "control",
+                "confirmed",
+                json!({"action_id":"a","decision_id":"a"}),
+                "history/4",
+            ),
+        ] {
+            history::record(&mut w, domain, kind, "town", data, 0, cause, json!([]));
+        }
+        w
+    };
+    let w = scenario();
+    // Independent retention calls use independent temporary lookup seeds.
+    assert_eq!(w, scenario());
+    let reloaded: Value = serde_json::from_slice(&serde_json::to_vec(&w).unwrap()).unwrap();
+    let rows = reloaded["setting_history"]["chronicle"]["tail"]
+        .as_array()
+        .unwrap();
+    assert_eq!(
+        rows.iter()
+            .map(|r| r["id"].as_i64().unwrap())
+            .collect::<Vec<_>>(),
+        vec![2, 3, 4, 5]
+    );
+    for id in [2, 4, 5] {
+        let row = rows.iter().find(|r| r["id"] == id).unwrap();
+        assert_eq!(
+            row["data"]["archive_evidence"]["decisions"]["a"]["actor_name"],
+            "Ada Ålder"
+        );
+    }
+    assert_eq!(
+        rows[1]["data"]["archive_evidence"]["unresolved"],
+        json!(["history/999"])
+    );
+    assert!(history::validate(&reloaded["setting_history"], 0).is_empty());
+}
+#[test]
 fn sealed_major_archive_has_valid_count_and_indices() {
     let mut w = world();
     for day in 0..130 {

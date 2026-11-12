@@ -146,3 +146,41 @@ candidate; it does not justify dropping causal history or resident decisions.
 Artifacts are `build/scaling-current/capacity-100-day365.json`,
 `capacity-100-year-profile.json`, `capacity-100-year-rss.txt` and the corresponding
 run log. Cards 435/375 remain open for larger and longer matched evidence.
+
+## Borrowed causal-history lookup keys
+
+The annual profile identified causal-history archiving as a measurable cost.
+Each major receipt rebuilt ordered lookup maps over the diagnostic event ring,
+copying action and decision ID strings. Retention now builds lookup-only hash
+maps with borrowed string keys in one pass. It prepares retained rows before
+mutating the archive, so no diagnostic-ring copy or persistent cache is needed.
+The hash maps are never iterated to select or order output. Causal worklists,
+last-recorded decision selection, ordered proof/row maps, missing-reference
+evidence, block sealing and seeded simulation counters retain their behavior.
+
+Matched fresh-child annual trials use the same existing100-resident opening,
+365days, explicit atlas activation and stage/component profiling. Complete saved
+worlds are byte-identical, including compressed history; all stage job counts
+match. Both outputs have SHA256
+`5ece0d890a398d1c650b8c8ea984bca50aa6aecb7cf66035628e35bf2f029354`.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| End-to-end child time |29.420s|27.771s|
+| Native simulation phase |26.971s|25.277s|
+| History archive,19,335 calls |4.626s|3.814s|
+| History record, including archive |5.704s|4.855s|
+| Peak RSS |421,012 KiB|421,492 KiB|
+
+This is one sequential pair under changing load, not a statistical speed or
+memory claim. It must not be compared directly with the earlier46.18s annual
+observation: the long-running original baseline finished between experiments.
+The full integration gate passes242 cases across43 targets in463.58s; the
+release build passes in452.82s. The added history case checks ordered sibling
+retention, named proofs, unresolved ancestors, independent hash seeds and JSON
+reload. Source-backed month/year and partial-day cases remain in the full gate.
+Pinned after-source fingerprint:
+`718dd3cf6bdd8632886566cf9dbcb0898124cde1971f509051adbb935dfcf865`.
+Ignored artifacts are `build/scaling-current/archive-pair.json`, pinned
+executables/capabilities, annual saved worlds, profiles and run logs.
+No10,000-resident archive-optimization comparison is established by this pair.

@@ -5,7 +5,7 @@ use crate::{
     Result,
 };
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub fn empty(first: i64, at: i64) -> Value {
     json!({"version":1,"first_sequence":first,"started_at":at,"through_sequence":first-1,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0})
 }
@@ -68,7 +68,11 @@ pub fn major(row: &Value) -> bool {
         ]
         .contains(&kind),
         "group" => [
-            "border_departure", "border_encounter", "border_day", "border_return", "border_death",
+            "border_departure",
+            "border_encounter",
+            "border_day",
+            "border_return",
+            "border_death",
             "formed",
             "departed",
             "arrived",
@@ -146,19 +150,21 @@ pub fn upgrade(history: &mut Value, at: i64, society: &Value) -> Result<()> {
     history["chronicle"]["through_sequence"] = history["sequence"].clone();
     Ok(())
 }
-fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
-    let pool: BTreeMap<i64, &Value> = array(&history["events"])
-        .iter()
-        .map(|r| (i(&r["id"]), r))
-        .collect();
-    let mut actions: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
-    let mut recorded = BTreeMap::new();
+fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> {
+    // These indices are lookup-only and live for one retention operation. Borrow
+    // IDs from the event ring instead of allocating owned keys on every receipt.
+    // Persisted rows/proofs still use ordered maps below; hash iteration never
+    // determines causal expansion, archive order or random consumption.
+    let mut pool: HashMap<i64, &Value> = HashMap::new();
+    let mut actions: HashMap<&str, Vec<&Value>> = HashMap::new();
+    let mut recorded: HashMap<&str, usize> = HashMap::new();
     for (position, row) in array(&history["events"]).iter().enumerate() {
+        pool.insert(i(&row["id"]), row);
         let action = s(&row["data"]["action_id"]);
         if row["domain"] == "decision" && decision_proof(&row["data"]["decision"], i(&row["at"])) {
-            recorded.insert(s(&row["data"]["decision"]["id"]).to_owned(), position);
+            recorded.insert(s(&row["data"]["decision"]["id"]), position);
         } else if !action.is_empty() {
-            actions.entry(action.into()).or_default().push(row);
+            actions.entry(action).or_default().push(row);
         }
     }
     let mut pending = vec![event];
@@ -195,6 +201,7 @@ fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
     }
     drop(pool);
     drop(actions);
+    let mut retained = Vec::with_capacity(rows.len());
     for (id, row) in rows {
         let mut row = canonical(&row);
         let mut refs = BTreeSet::new();
@@ -215,7 +222,7 @@ fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
                 continue;
             }
             let proof = recorded
-                .get(&reference)
+                .get(reference.as_str())
                 .and_then(|position| array(&history["events"]).get(*position))
                 .map(|row| &row["data"]["decision"])
                 .filter(|p| decision_proof(p, at))
@@ -236,6 +243,15 @@ fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
         let role = if major(&row) { "major" } else { "cause" };
         row["data"]["archive_evidence"] =
             json!({"role":role,"decisions":proofs,"unresolved":unresolved});
+        retained.push(row);
+    }
+    retained
+}
+fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
+    // Finish reading borrowed event IDs before mutating the archive. This keeps
+    // indices operation-scoped without cloning the diagnostic ring.
+    for row in retained_rows(history, event, society) {
+        let id = i(&row["id"]);
         let archive = &mut history["chronicle"];
         archive["index"][id.to_string()] = json!(array(&archive["blocks"]).len());
         archive["count"] = json!(i(&archive["count"]) + 1);
