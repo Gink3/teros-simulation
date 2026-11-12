@@ -615,3 +615,28 @@ Artifacts are `build/scaling-current/citizens-10000-day40-result.json`, the
 corresponding world/profile/log/RSS files and
 `civic-10000-continuation/before/checkpoints/day-0000000040.json`.
 The 365-day citizen repeat and the separate paired day-90 runs remain pending.
+
+### Annual citizen-index parity
+
+The citizen-index build also completed the unchanged 1,000-resident opening
+through day 365. All four native-validated checkpoints (100, 200, 300 and 365),
+the complete 207,502,695-byte world and all stage job counts match the preceding
+civic build. The files were rehashed after completion. Final SHA256 remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`;
+the matching world retains 1,012 living residents, including 12 offspring.
+See `citizens-year-checkpoint-comparison.json` and
+`citizens-1000-year-result.json` under `build/scaling-current/`.
+
+Observed total time was 774.055s versus the preceding 687.210s, with simulation
+676.783s versus 602.060s. Concurrent benchmark and development load varied;
+this annual pair establishes equality, not an overall speed improvement.
+Citizen queries retained 14,113 calls, taking 13.463s versus 112.955s inclusive;
+institution stage time was 48.127s versus 93.124s. Other work became slower,
+including subsistence at 160.990s in this run. Setup was 1.094s (read 0.174s,
+initial validation 0.919s), checkpoint validation 58.669s/write 5.129s, final
+validation 28.543s, publication 2.147s and teardown 1.514s. Peak RSS was
+1,714,680 KiB versus 1,714,240 KiB, effectively unchanged. Profiling rows include
+nested callers and periodic checkpoint checks. Source provenance is the same
+`f2dc7229bfabb897392f3a2e667932c084453b102456adcb3c3caf5482040871`
+citizen build as the day-40 verification; no simulation source changed between
+those experiments. The separate 10,000-resident day-90 comparisons remain open.
