@@ -375,8 +375,21 @@ overlap and came from different runs/load. Before-source fingerprint is
 after is `7e327e65b9848219ff2cc1ea9fdecf97cd8f116d5df6066e93e732cdf03774ea`.
 Artifacts are under `build/scaling-current/conception-*`.
 
-A matched1,000-resident365-day run is active with the same checkpoint schedule
-as the validated baseline. Its completed day100 checkpoint matches the baseline
-bytes (SHA256 `80d7d8af66bb8439fbc1bb79830134803a182dedf1485958227af7d726abb746`).
-The final annual comparison, including actual births, is pending; a matching
-day100 checkpoint does not prove the complete year.
+The matched1,000-resident365-day run now completes with the same checkpoint
+schedule. All four checkpoint worlds (days100,200,300,365) and the complete
+207,502,695-byte final world match the validated baseline exactly, including all
+12 offspring and their parentage, inheritance and recorded decisions. All stage
+job counts match, input is unchanged, and final output SHA256 remains
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`.
+Checkpoint checksums are retained in
+`build/scaling-current/conception-year-checkpoint-comparison.json`.
+
+Observed annual child time is755.972s after versus785.688s before; simulation
+678.355s versus704.789s and reproduction11.176s versus22.585s. The after run
+uses setup0.930s (read0.144s, initial validation0.786s), checkpoint validation
+44.368s/write3.499s, final validation25.541s, publication1.636s and teardown
+1.473s. Peak RSS1,714,536 versus1,714,796 KiB is effectively unchanged. These
+are single local runs with varying concurrent development load, not statistical
+speed or memory claims. This establishes annual output/continuation equality
+for this case; larger and longer horizons and the full political matrix remain
+open. See `conception-1000-year-result.json` and its profile/run artifacts.
