@@ -113,7 +113,7 @@ pub fn propose(state: &Value, graph: &Value, group_id: &str, kind: &str, day: i6
         return json!({});
     }
     let active = active(state, group_id);
-    let members = crate::residents::members(&json!({"society":state}), group_id);
+    let members = crate::residents::members_in_state(state, group_id);
     let camp_id = crate::util::s(&group["location"]);
     let Some(camp) = crate::util::array(&graph["sites"])
         .iter()

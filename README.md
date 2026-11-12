@@ -1,7 +1,7 @@
 # Teros simulation
 
 Rust execution core for Teros setting generation and resident-driven macro history.
-The Python atlas, detail pages, charts and background dashboard remain in the
+The Python atlas, detail pages, charts and background execution controls remain in the
 sibling `teros` repository. The core runs without Godot or a scripting interpreter.
 
 ## Build and run
@@ -66,6 +66,8 @@ Measured acceptance, compatibility limits and repeatable comparison commands are
 [the adoption report](docs/Acceptance.md).
 [Periodic checkpoints and opt-in cycle/stage profiling](docs/SimulationRuns.md) support
 integrated background sessions without restarting the executor every100 days.
+Measured [resident scaling](docs/ResidentScaling.md) records default-model comparisons
+and the current limits of larger-population evidence.
 Use the [capabilities handshake](docs/Capabilities.md) to identify the selected
 executable before experiments; package version alone does not identify a development build.
 

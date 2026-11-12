@@ -429,6 +429,48 @@ pub fn members_in_state(state: &Value, location: &str) -> Vec<String> {
     ids
 }
 
+fn worker_has_workday(
+    state: &Value,
+    id: &str,
+    day: i64,
+    kind: &str,
+    claims: Option<&Map<String, Value>>,
+) -> bool {
+    day - integer(&state["people"][id]["born_day"], day) >= 16 * 365
+        && claims.map_or(true, |c| !c.contains_key(id))
+        && crate::conflict::militia::permits(state, id, kind)
+}
+
+/// Test one named worker without materializing every resident at their location.
+/// Keep household roster authority, current location, age, shared labor and
+/// held-service restrictions identical to `available_workers_in_state`.
+pub fn worker_available_in_state(
+    state: &Value,
+    person_id: &str,
+    location: &str,
+    day: i64,
+    kind: &str,
+) -> bool {
+    let person = &state["people"][person_id];
+    if person["alive"] != true
+        || strv(&person["location"]) != location
+        || state["frontier"]["parties"][location]["household_members"]
+            .as_array()
+            .is_some_and(|roster| !roster.iter().any(|id| strv(id) == person_id))
+        || state
+            .get("labor")
+            .is_some_and(|l| integer(&l["day"], -1) > day)
+    {
+        return false;
+    }
+    let claims = state
+        .get("labor")
+        .filter(|l| integer(&l["day"], -1) == day)
+        .and_then(|l| l.get("claims"))
+        .and_then(Value::as_object);
+    worker_has_workday(state, person_id, day, kind, claims)
+}
+
 /// Living adult residents not already committed to a different job that day.
 pub fn available_workers(world: &Value, location: &str, day: i64) -> Vec<String> {
     available_workers_for_kind(world, location, day, "")
@@ -465,12 +507,7 @@ pub fn available_workers_in_state(
     }
     members_in_state(state, location)
         .into_iter()
-        .filter(|id| {
-            let p = &state["people"][id];
-            day - integer(&p["born_day"], day) >= 16 * 365
-                && claims.map_or(true, |c| !c.contains_key(id))
-                && crate::conflict::militia::permits(state, id, kind)
-        })
+        .filter(|id| worker_has_workday(state, id, day, kind, claims))
         .collect()
 }
 

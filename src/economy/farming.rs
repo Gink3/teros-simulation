@@ -158,9 +158,7 @@ pub fn propose(state: &Value, graph: &Value, plan: &Value, person_id: &str, day:
         "{}/farming/{person_id}/{kind}/day/{day}",
         s(&graph["world"])
     );
-    let available =
-        crate::residents::available_workers(&json!({"society":state}), s(&site["id"]), day);
-    if !available.iter().any(|p| p == person_id) {
+    if !crate::residents::worker_available_in_state(state, person_id, s(&site["id"]), day, "") {
         return json!({});
     }
     json!({"kind":kind,"action_id":action,"day":day,"site":site["id"],"owner":person_id,"workers":1,"eligible_workers":[person_id],"plot":plot,"expected":{"population":site["population"],"status":site["status"],"food":site["food_reserve"],"kit":person["farming"],"climate":climate}})
