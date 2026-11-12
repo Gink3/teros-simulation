@@ -89,3 +89,34 @@ Selected [internal component timings](SimulationRuns.md#internal-execution-compo
 now distinguish frontier choices/options, execution, meals and history costs to
 support further evidence-led optimization. This instrumentation does not fix the
 capacity failure or prove that planetary/century-scale histories are ready.
+
+## Atlas-capacity continuation evidence
+
+Commit `a3e56c6` adds [explicit atlas-scaled capacity](AtlasCapacity.md) without
+changing resident choices or resources. Its integrated gate passed 241 cases
+across 43 targets in 454.22 seconds; the release build took 389.44 seconds.
+The pinned release source fingerprint is
+`7692b866bbf647fee24f340607d1559848a25149a88b055993870aa009772fae`.
+The original 10,000-resident 30-day input is being rerun with
+`--enable-atlas-capacity`; no successful large-world output is established yet.
+
+The same existing 100-resident opening completed 365 days with explicit capacity
+activation, all ordinary saved models retained, and stage/component profiling
+enabled. The saved result reloads and independently passes native `validate`.
+It contains 101 living residents, 17 settlements and 33,396,478 output bytes.
+End-to-end child time was 46.18 seconds, with peak RSS 421,672 KiB. Native phase
+times were 1.326s setup (including 0.154s read/parse and 1.172s initial validation),
+42.378s simulation, 1.694s final validation, 0.313s serialization/publication and
+0.411s teardown. These are one-run observations under concurrent baseline and
+10,000-resident execution, not a matched speed comparison or evidence of
+century-scale stability.
+
+The largest measured annual stages were institutions (6.287s), associations
+(5.234s), subsistence (4.781s), day finish (4.734s) and reform review (3.358s).
+Selected inclusive component totals include 19,335 `history.record` calls at
+8.952s, with 7.221s nested in `history.archive`. These overlapping timings must
+not be summed. The archive measurement identifies a further optimization
+candidate; it does not justify dropping causal history or resident decisions.
+Artifacts are `build/scaling-current/capacity-100-day365.json`,
+`capacity-100-year-profile.json`, `capacity-100-year-rss.txt` and the corresponding
+run log. Cards 435/375 remain open for larger and longer matched evidence.
