@@ -136,12 +136,14 @@ fn options(person: &Value, context: &Value) -> BTreeMap<String, i64> {
     ])
 }
 pub fn prepare(world: &mut Value, day: i64) -> Result<()> {
+    let _profile_scope = crate::profiling::scope("neighborhoods.prepare");
     with_state(world, |world, state| {
         if state.prepared_day >= day {
             return Ok(());
         }
         state.offers.retain(|_, offer| offer.expires >= day);
         expeditions::encounters(world, state, day)?;
+        let mut residents = decisions::ReviewResidents::new(world);
         let sites: Vec<Value> = array(&world["regional_graph"]["sites"])
             .iter()
             .filter(|site| site["kind"] == "settlement")
@@ -181,7 +183,7 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<()> {
                     let mut candidates = Vec::new();
                     for (source, dest) in [(home, target), (target, home)] {
                         for actor in
-                            decisions::adults(world, s(&source["id"]), day, "neighbor_review")
+                            residents.adults(world, s(&source["id"]), day, "neighbor_review")
                         {
                             let report = crate::economy::knowledge::for_members(
                                 &world["society"],
@@ -289,6 +291,7 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<()> {
                     }
                     if chosen == "confront" && after >= state.rules.violence_threshold {
                         expeditions::launch(world, state, &key, &source, &dest, &proof, day)?;
+                        residents.after_launch(world, actor, s(&source["id"]));
                     }
                 }
             }

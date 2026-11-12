@@ -1196,3 +1196,92 @@ assigned current-source 10,000-resident quarter, native PID 2910735 under
 `build/meal-completion/quarter-continuation/result.json`. That quarter and the
 broader demographic/political/scaling acceptance remain pending. Preserve the
 assigned process and inspect terminal evidence before claiming completion.
+
+### Neighborhood review address index
+
+The open stage repeatedly asks for current workers on each side of each nearby
+settlement pair, including when no known report ultimately permits a decision.
+Previously each ordinary settlement query enumerated the whole resident registry.
+The preparation pass now builds a private complete-address index after encounters
+have applied returns and deaths. It stores outer registry identities, including
+dead records, rather than eligible-worker snapshots. Every review derives current
+logical membership and rechecks age, living/location state, current/future labor,
+militia purpose and the existing local-embodiment filter. Authoritative household
+rosters retain exact duplicate multiplicity and ordering.
+
+A successful border launch can move only its selected actor during this loop.
+After each launch the index refreshes that actor's address, including an arrival
+at an address already in the index. No new residents are created during the pass;
+the index is discarded before the next job/save and rebuilt after any later
+encounters. Defenders outside preparation retain the original query API. Candidate
+order, resident reports, weighted choices/counters, finite rations, guardians,
+claims and durable receipts remain unchanged.
+
+Two new differential cases compare against the original adult queries across
+household authority/duplicates, current and future claims, militia purposes,
+18-year age boundaries, local embodiment, life changes, refused/repeated launches,
+departures/arrivals, JSON reload and reconstruction after new arrivals/births.
+The integrated gate passes 261 cases across 45 targets (none ignored) in 317.95s,
+including actual neighborhood conflict, travel and partial-save continuation.
+Tested source fingerprint is
+`9ab4c47c99cef42e18c41b33ac4f8e269603854eb6479e4d562ef7e230924ebc`.
+Generated checks, fixture exporter and comparison artifacts live under ignored
+`build/neighborhood-roster/`. Release comparisons include an authored 32-person
+conflict input based on the existing neighborhood regression scenario, rather
+than treating quiet default histories as evidence of actual conflict behavior.
+Its input carries explicit delivered reports, confrontation weights and review
+rules; these are scenario endowments, not changes to default simulation behavior.
+
+The neighborhood release build passes in 360.72s with the same tested source
+fingerprint. All ten before/after release executions in
+`build/neighborhood-roster/comparisons.json` pass complete-world byte equality
+and unchanged-input checks. Immediate predecessor source is `e0169057`; current
+source is `9ab4c47c`. The assigned preceding 10,000-resident quarter remains live
+throughout these pairs, with its process command recorded at each run's start
+and finish. These are single observations under concurrent/changing load, not
+isolated throughput or memory guarantees; do not compare them as quiet repeats
+of earlier timing tables.
+
+| Pipeline-only pair | Before total | After total | Before simulation | After simulation |
+|---|---:|---:|---:|---:|
+| 100-resident opening, 30 days |3.224s|3.094s|0.746s|0.739s|
+| 1,000-resident day 200, 30 days |62.963s|59.760s|45.517s|43.247s|
+| 10,000-resident day 30, one day |33.923s|29.985s|19.621s|15.340s|
+
+The 10,000-person one-day setup is 7.403s/7.296s (read 2.730s/2.695s, initial
+validation 4.673s/4.601s), final validation 4.885s/5.006s, publication
+0.965s/1.080s and teardown 0.891s/1.085s. Peak RSS 1,458,196/1,458,040 KiB
+is effectively unchanged.
+
+The fresh ten-day diagnostic pair preserves every stage job, all 7,132 food jobs
+and all 21,852 food observations. Total is 195.667s/164.882s; simulation is
+178.125s/147.399s. Open stage is 38.756s/3.576s. Exactly 8,888 membership
+queries are removed (104,004 to 95,116), matching 8,888 indexed review queries
+(0.109s). Logical roster derivations grow by the same count, 11,363 to 20,251.
+The ten physical index constructions cost 0.115s; complete neighborhood preparation
+is 0.652s. These new scopes have no preceding-source counterpart. Inclusive
+scope times overlap the open stage and must not be summed. Other stages and
+pipeline phases can vary under load even though all worlds/jobs match.
+
+Diagnostic setup is 7.439s/7.099s (read 2.759s/2.631s, initial validation
+4.680s/4.468s), final validation 7.543s/7.873s, publication 1.074s/1.061s,
+teardown 1.317s/1.279s and peak RSS 1,437,244/1,437,596 KiB, effectively
+unchanged. The established day-40 world hash remains
+`6d770fc415c6fba8d3e066eadf786ef5c677afd6773c0cececb8d77b9482dfa9`.
+
+The separate 32-person authored conflict scenario advances from day 60 to 68
+with five real expeditions and four battles in each complete final world. Stage
+jobs and food observations match; final SHA256 is
+`54829c43077e8a9584d7234505e353bec583ff682b78f8e64e4e16a244998aef`.
+Input SHA256 is `4df1959377b4a7bf5367feffab3e7b847418f112da93da5a0201632b6735fcc9`.
+Its 0.587s/0.503s totals are small scenario checks, not scaling evidence. Real
+claims, departures, encounters, named decisions, receipts and full history remain
+identical, complementing the integrated partial-save regression.
+
+The guarded `build/neighborhood-roster/long-queue.json` controller (PID 2911873)
+waits for the preceding meal-completion quarter's controller (PID 2910732) to
+publish success before starting this source's actual 1,000-person annual and
+10,000-person quarter. It then checks all four/six native-validated checkpoints,
+full worlds and stage jobs against those immediate predecessor results. The
+queued current-source runs and broader 435/375 acceptance remain pending. Inspect
+those process/report identities rather than restarting on observation timeouts.

@@ -103,6 +103,14 @@ construction and completion do not move or create residents. Public completion
 and meal APIs retain their full-query fallback; other action kinds ignore the
 hint. Political meal time includes reproductive meal observations when that model
 is enabled.
+Neighborhood diagnostics cover `neighborhoods.prepare`, its single temporary
+`neighborhoods.index_locations` construction and `neighborhoods.review_adults`
+queries. The index is built after encounter consequences, refreshed for a selected
+actor after each border launch, and discarded after the preparation pass. Queries
+re-read current life, age, labor, militia purpose, local embodiment and household
+membership; they do not cache eligible workers or change candidate multiplicity.
+Defense queries outside preparation retain their full-query path. These scopes
+are inclusive and overlap the enclosing open stage and membership helpers.
 Connection diagnostics cover `connections.advance`, `connections.project_work`,
 `connections.plan_road`, `connections.survey_ring` and
 `connections.survey_observation`. Project work includes candidate planning and
