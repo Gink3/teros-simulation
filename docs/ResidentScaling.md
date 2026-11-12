@@ -1316,3 +1316,28 @@ The successful result released the separately guarded `bdf4915` neighborhood
 annual (`build/neighborhood-roster/year-result.json`, native PID 2916001), which
 will in turn release its own quarter comparison. Those current-source results
 and broader 435/375 acceptance remain pending.
+
+### Completed neighborhood-index annual validation
+
+The pinned `bdf4915` / source
+`9ab4c47c99cef42e18c41b33ac4f8e269603854eb6479e4d562ef7e230924ebc` build
+completes the actual 1,000-resident opening through day 365 with unchanged input,
+all four native-validated checkpoints and all stage jobs matching the immediate
+meal-completion predecessor. The complete 207,502,695-byte final world also
+matches and independently rehashes to
+`14bbdff71919a271b67ee1817fd45a75d5130c909051dc5b68e77ba4c37ef338`,
+preserving the established 1,012 living residents / 12 new offspring and their
+full resident histories.
+
+Child runtime is 513.199s. Setup is 1.145s (read 0.179s, initial validation
+0.966s), simulation 436.462s, checkpoint validation 43.917s/write 3.310s, final
+validation 25.441s, publication 1.328s and teardown 1.443s; peak RSS is
+1,714,444 KiB. Concurrent integrated checks/release compilation make this equality
+evidence rather than an isolated comparison with the prior 539.283s annual.
+
+The successful `build/neighborhood-roster/year-result.json` released the assigned
+same-source 10,000-resident quarter, native PID 2916896, under
+`build/neighborhood-roster/quarter-continuation/result.json`. That comparison
+retains all six checkpoints and the complete-world/job-count checks. It and the
+broader demographic/political/scaling acceptance remain pending; the ongoing
+construction optimization is a separate source and run namespace.
