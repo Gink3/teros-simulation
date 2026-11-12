@@ -237,3 +237,54 @@ after is `1617482cf9f9f77fa98251d34f7a2d53016c417336d828c927094ef0a5976f21`.
 Artifacts: `build/scaling-current/roster-results.json`, pinned binaries,
 capabilities, profiles, RSS records and full before/after worlds. This one-day
 continuation does not replace the remaining longer-horizon scale matrix.
+
+## Share a meal's roster between observers
+
+Reproductive food observations already read the current ordered living roster.
+Political food observations now reuse that roster immediately, with their own
+existing political-model and per-person checks. The reproductive observer only
+changes food observations, so membership remains valid for this operation.
+The public reproduction meal API is preserved. If reproduction is disabled,
+political observations still obtain their own roster. No roster persists across
+meals, moves, deaths, household edits, scheduler jobs or saved-world boundaries.
+Food shares,12-digit rounding, named causes, day resets and saturation retain
+their existing behavior.
+
+Two added behavioral cases cover all four model-gate combinations, fractional
+successive meals, children, authoritative household exclusion, empty rosters,
+new-day saturation, later moves/deaths/admissions and direct reproductive-only
+observation. Full `cargo test --all-targets` passes244 cases across44 targets
+in335.48s; release build passes in321.47s. Source-backed annual, political,
+reproductive and serialized continuation cases remain in the integrated gate.
+
+The same actual10,000-resident day30 checkpoint advances to day31 in the
+diagnostic after-run and a fresh throughput pair. All three saved worlds match
+the existing163,130,458-byte baseline exactly, including validated compressed
+history; inputs remain unchanged. Output SHA256 is
+`92d18a78f41057b46569360028018e79939c2451a7f443aaa9eedee5a9e2bcb7`.
+All stage job counts match. Membership calls decrease from15,907 to13,408,
+exactly2,499 removed lookups, while political and reproductive meal counts
+remain2,500/2,499 and settlement-food jobs remain693.
+
+| Stage/function timings disabled | Before | After |
+|---|---:|---:|
+| End-to-end child time |52.468s|50.395s|
+| Setup, including read and validation |5.316s|5.215s|
+| Simulation |41.001s|39.036s|
+| Final validation |4.180s|4.267s|
+| Serialization/publication |0.995s|0.930s|
+| Teardown |0.835s|0.805s|
+| Peak RSS |1,457,104 KiB|1,458,072 KiB|
+
+These are single sequential local measurements, not a statistical throughput
+or memory claim. Both throughput trials retain pipeline profiling only; build
+costs are excluded. Diagnostic membership time is14.037s and political meal
+time2.404s, compared with the earlier16.190s/4.629s observation under different
+load. Inclusive timings overlap; no sum or precise causal speedup follows from
+that cross-run timing comparison. The removed-call count is direct evidence of
+eliminated work. Before source identity is
+`1617482cf9f9f77fa98251d34f7a2d53016c417336d828c927094ef0a5976f21`;
+after is `7f3f94ef3eb77e95e235b110f8f85d3d2634df5d0742b75085b504c0f1f62086`.
+Ignored artifacts: `build/scaling-current/meal-results.json`, capabilities,
+pinned executables, full worlds, profiles and RSS/run logs. Longer1000/10000
+resident horizons and further membership/evidence scans remain open.

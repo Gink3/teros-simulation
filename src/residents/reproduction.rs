@@ -120,13 +120,27 @@ pub fn meal(
     population: i64,
     cause: &str,
 ) {
+    let _ = meal_and_members(state, location, day, quantity, population, cause);
+}
+
+/// Observe reproductive support and return the roster already read for this
+/// meal. Observations do not change membership, so another meal observer may
+/// reuse it immediately. No roster survives the operation or a save boundary.
+pub(super) fn meal_and_members(
+    state: &mut Value,
+    location: &str,
+    day: i64,
+    quantity: i64,
+    population: i64,
+    cause: &str,
+) -> Option<Vec<String>> {
     let _profile_scope = crate::profiling::scope("reproduction.meal");
     if state.get("reproduction").is_none() || population <= 0 {
-        return;
+        return None;
     }
     let ids = crate::residents::members_in_state(state, location);
-    for id in ids {
-        let previous = state["people"][&id]["reproductive"]["food"].clone();
+    for id in &ids {
+        let previous = state["people"][id]["reproductive"]["food"].clone();
         let old = if integer(&previous["day"], -1) == day {
             previous["received"].as_f64().unwrap_or(0.0)
         } else {
@@ -135,8 +149,9 @@ pub fn meal(
         let received = ((old + quantity as f64 / population as f64).min(1.0) * 1_000_000_000_000.0)
             .round()
             / 1_000_000_000_000.0;
-        state["people"][&id]["reproductive"]["food"] = json!({"day":day,"received":received,"score":(received*100.0).round() as i64,"cause":cause,"location":location});
+        state["people"][id]["reproductive"]["food"] = json!({"day":day,"received":received,"score":(received*100.0).round() as i64,"cause":cause,"location":location});
     }
+    Some(ids)
 }
 
 pub fn grandparents(state: &Value, id: &str) -> Vec<String> {

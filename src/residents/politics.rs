@@ -122,11 +122,12 @@ pub fn meal(
     if population <= 0 {
         return;
     }
-    super::reproduction::meal(state, location, day, quantity, population, cause);
+    let meal_members =
+        super::reproduction::meal_and_members(state, location, day, quantity, population, cause);
     if state.get("politics").is_none() {
         return;
     }
-    let ids: Vec<_> = super::members_in_state(state, location)
+    let ids: Vec<_> = meal_members.unwrap_or_else(|| super::members_in_state(state, location))
         .into_iter()
         .filter(|id| state["people"][id]["politics"].is_object())
         .collect();
