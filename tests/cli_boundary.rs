@@ -115,11 +115,42 @@ fn benchmark_trials_are_isolated_and_report_boundary_costs() {
     let report: serde_json::Value = serde_json::from_slice(&fs::read(report).unwrap()).unwrap();
     assert_eq!(report["opening_residents"], 4);
     assert_eq!(
+        report["input_sha256"],
+        teros_simulation::codec::digest(&original)
+    );
+    assert_eq!(report["input_bytes"], original.len());
+    assert_eq!(
+        report["build_identity"],
+        teros_simulation::capabilities::report()["build"]
+    );
+    for phase in [
+        "read",
+        "parse_normalize",
+        "input_digest",
+        "input_buffer_teardown",
+        "initial_validate",
+        "source_teardown",
+    ] {
+        assert!(report["seconds"][phase].as_f64().unwrap() >= 0.0);
+    }
+    let measured_sum = report["seconds"]["read"].as_f64().unwrap()
+        + report["seconds"]["parse_normalize"].as_f64().unwrap();
+    assert!((report["read_parse_seconds"].as_f64().unwrap() - measured_sum).abs() < 1e-9);
+    assert_eq!(
         report["trials"][0]["state_sha256"],
         report["trials"][1]["state_sha256"]
     );
     for trial in report["trials"].as_array().unwrap() {
-        for phase in ["setup", "simulate", "validate", "serialize", "teardown"] {
+        for phase in [
+            "setup",
+            "simulate",
+            "validate",
+            "serialize",
+            "digest",
+            "metadata",
+            "population",
+            "teardown",
+        ] {
             assert!(trial["seconds"][phase].as_f64().is_some());
         }
     }
@@ -152,6 +183,64 @@ fn benchmark_trials_are_isolated_and_report_boundary_costs() {
             .unwrap()
             >= 0.0
     );
+    let living = direct["society"]["people"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter(|p| p["alive"] == true)
+        .count();
+    for trial in report["trials"].as_array().unwrap() {
+        assert_eq!(
+            trial["functions"],
+            serde_json::json!({"enabled":false,"components":{}})
+        );
+        assert_eq!(trial["start_day"], 0);
+        assert_eq!(trial["end_day"], 2);
+        assert_eq!(trial["population"]["opening_records"], 4);
+        assert_eq!(trial["population"]["opening_living"], 4);
+        assert_eq!(trial["population"]["closing_living"], living);
+        assert_eq!(
+            trial["population"]["closing_records"],
+            direct["society"]["people"].as_object().unwrap().len()
+        );
+    }
+    let mut observed_counters = None;
+    for flag in ["--profile-functions", "--profile-functions=true"] {
+        let measured = dir.join("measured.json");
+        let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args([
+                "benchmark",
+                "--input",
+                input.to_str().unwrap(),
+                "--output",
+                measured.to_str().unwrap(),
+                "--days=2",
+                "--trials=2",
+                flag,
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let measured: serde_json::Value =
+            serde_json::from_slice(&fs::read(measured).unwrap()).unwrap();
+        for trial in measured["trials"].as_array().unwrap() {
+            assert_eq!(trial["state_sha256"], report["trials"][0]["state_sha256"]);
+            assert_eq!(trial["population"], report["trials"][0]["population"]);
+            assert_eq!(trial["functions"]["enabled"], true);
+            assert_eq!(trial["functions"]["counters_saturated"], false);
+            let counters = &trial["functions"]["counters"];
+            assert!(counters["frontier_choice.evaluations"].as_u64().unwrap() > 0);
+            if let Some(previous) = &observed_counters {
+                assert_eq!(counters, previous);
+            }
+            observed_counters = Some(counters.clone());
+        }
+    }
+    assert_eq!(fs::read(input).unwrap(), original);
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]
@@ -973,5 +1062,33 @@ fn periodic_checkpoints_and_opt_in_profiles_preserve_the_same_world() {
         .output()
         .unwrap();
     assert!(!result.status.success());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn invalid_benchmark_profile_flags_fail_before_reading_or_writing() {
+    let dir = directory();
+    let output = dir.join("report.json");
+    fs::write(&output, "keep existing report").unwrap();
+    for flag in [
+        "--profile-functions=false",
+        "--profile-functions=yes",
+        "--profile-functions=",
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_teros-simulation"))
+            .args([
+                "benchmark",
+                "--input=does-not-exist.json",
+                "--output",
+                output.to_str().unwrap(),
+                "--days=1",
+                flag,
+            ])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("Use --profile-functions"));
+        assert_eq!(fs::read_to_string(&output).unwrap(), "keep existing report");
+    }
     fs::remove_dir_all(dir).unwrap();
 }

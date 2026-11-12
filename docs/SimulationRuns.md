@@ -215,3 +215,45 @@ relationships help audit reports; they do not equate accepted intentions with
 completed effects. Counters have the same session window as function timings,
 independent of whether stage timings are enabled. Initial/final validation and IO
 remain measured by the pipeline phase fields.
+
+## Reproducible repeated benchmarks
+
+```sh
+cargo run --release -- benchmark --input=build/opening.json --days=30 \
+  --trials=3 --output=build/benchmark.json --profile-functions
+```
+
+`benchmark` validates a completed-day source once, then independently clones and
+initializes that same source for every trial. It runs all scheduler jobs and
+validates each final world. Every trial must produce the same complete serialized
+state digest. It writes a report, rather than a resumable world; use `advance` to
+publish worlds. Inputs remain unchanged. An annual measurement requires actually
+running `--days=365`; shorter timings are not annual projections.
+
+The version1 report retains its existing fields and adds `build_identity` from
+`capabilities`, exact original-file `input_sha256`/`input_bytes`, and top-level
+`seconds` for read, parse/normalize, input digest, input-buffer teardown, initial
+validation (including portable bodies), and immutable-source teardown. The bytes
+hashed are the same bytes parsed. `read_parse_seconds` is the sum of read and
+parse/normalize, so do not add it to those individual phases.
+
+Each trial retains setup, simulation, validation, serialization and teardown costs,
+and additionally reports metadata refresh, registry counting, and output digest
+costs. Setup includes cloning, portable-body checking and initialization. Stage
+times are always enabled and nested inside simulation. Population endpoints count
+all living registry characters, including founding parties and travelers; record
+endpoints also retain dead identities. Record growth is not labeled births.
+`start_day` and `end_day` identify the actual horizon.
+
+Optional `--profile-functions` (also `=true`) records the same simulation-only
+inclusive component times and activity counters described above. Each trial has a
+fresh profiling session; setup, final validation and serialization are excluded.
+Without the flag, each trial's `functions` is
+`{"enabled":false,"components":{}}`. Invalid values fail before reading the world
+or replacing a report. Reports and counters never enter simulation state.
+
+Benchmark timings omit report assembly/publication, stdout and small loop overhead;
+they are phase observations, not a process wall-clock total. For process elapsed
+time or peak memory, measure the command externally and record machine/load and
+executable identity. This command retains an immutable source alongside each
+trial clone, so its memory footprint differs from a single-world `advance` run.

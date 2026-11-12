@@ -1648,3 +1648,76 @@ Coverage remains partial for parent 375: domain-specific choice writers outside
 the shared record path, actual pending-work/backlog measures, broader political
 acceptance scenarios and workbench presentation still need their own acceptance.
 Cards 435/375 remain In Progress; these counts do not imply their completion.
+
+### Native repeated benchmark provenance and activity
+
+The native `benchmark` command now includes the same optional simulation-only
+component/counter collector used by `advance`. Each trial starts a fresh session
+after setup and closes it before final validation. Stage jobs remain enabled in
+all benchmark modes. The off shape stays unchanged and diagnostics never enter
+the world. Report version1 and existing fields remain compatible.
+
+Input SHA256 is calculated from the exact buffer parsed, then that buffer is
+released before validation/trials. Reports include capabilities build identity,
+input byte count, actual start/end dates, and all-location living/retained-record
+endpoints. They distinguish read, parse/normalization, input digest, input-buffer
+teardown, initial validation including portable bodies, and source teardown.
+Per-trial phases additionally expose metadata refresh, registry counting and
+output digest. No registry growth is mislabeled as births. Small report/loop
+costs are not presented as part of a fictitious complete process total.
+
+`docs/SimulationRuns.md` documents the command and timing boundaries. External
+wall/RSS measurements include report publication and process exit. Unlike
+`advance`, this command retains a full immutable source alongside a trial clone;
+its process peak is not interchangeable with single-world simulation memory.
+
+The integrated Rust gate passes **268 actual cases across45 targets**, none
+failed/ignored, in213.76s. Release build passes in264.10s. Tested/release source
+fingerprints match
+`e6e7b059ead736ffe44255ce1c4ddbf5ec8341ccd7e37be1e140a74acabc17db`.
+CLI tests verify provenance, phase fields, all-location population endpoints,
+invalid flags before IO, immutable input, repeated-counter reset, profile mode
+parity, and equality with a direct `advance` world's serialized body.
+
+Nine sequential release commands each run two independent trials: eighteen
+validated final worlds have equal serialized-body digests, output sizes and stage
+job counts across the pinned predecessor and both updated profile modes. All
+three inputs remain byte-identical. Every updated report's input/build identity
+matches independent measurements; profiled counters repeat exactly without
+saturation. Reports hash the serialized JSON body, excluding the newline that
+`save` adds when publishing a world, so these digests are not file digests.
+
+| Actual input/horizon, two trials each | Previous process seconds | Updated off | Updated profiled | Profiled process peak KiB |
+|---|---:|---:|---:|---:|
+|100 opening,30 days|4.054|4.228|4.002|354,896|
+|1,000 day200 to205|23.725|23.396|23.501|1,684,284|
+|10,000 day30 to31|39.997|40.696|40.087|2,869,264|
+
+These are whole command totals including shared validation and two trial cycles,
+not per-trial simulation timings. Tests/compilation finished before the pairs;
+ordinary desktop load is uncontrolled. This observability change does not claim
+a statistical speed or memory improvement. The100-person benchmark intentionally
+uses the source's original policy, without the explicit capacity upgrade used in
+some earlier `advance` comparisons; cross-command state hashes are not conflated.
+
+All three living/record populations remain100/1,000/10,000 at their endpoints.
+Per-trial fresh/cache observations are208/0,804/11 and762/0; frontier evaluations
+are615,268 and1,807; lease attempts969,3,579 and3,549. The1,000-person trial sees
+two duplicate lease refusals; none of these trials observes a capacity refusal.
+These are partial current-hook observations, not a global backlog or political
+acceptance proof.
+
+In the profiled10,000-person command, shared read/normalize is2.005s, input digest
+0.720s, initial validation2.821s, source teardown0.696s. Trial1 setup is1.062s,
+simulation10.412s, final validation3.210s, serialization0.555s, output digest
+0.747s and trial teardown0.733s; trial2 has its own measured phases. This makes
+previously omitted validation and digest costs visible without changing rules.
+
+Artifacts: `build/benchmark-report/checks.json`, tested/release capabilities,
+`comparisons.json`, `executables.json`, `environment.json`, command reports,
+raw logs and external process time/RSS files. Pinned predecessor executable SHA
+`8efac2bea8cfc55ee0900a3f92c351899d5513119afa99159c24e57c3988d4e7`; updated executable SHA
+`d455a82248413d2c799130b359dd282046a7cab85ba191373c4822fbcd8ddd11`.
+Cards435/375 remain In Progress for residual scaling, additional decision-hook
+coverage, actual backlog and broader political/UI acceptance. No new long model
+run is needed to validate this report-only change.
