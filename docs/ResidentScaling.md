@@ -794,3 +794,31 @@ The 10,000-resident day-40 comparison is active. A latest-build 10,000-resident
 same-input day-30-to-90 run is queued behind that comparison, with validated
 10-day checkpoints for comparison against the existing pinned baseline. Those
 larger/longer results and the overall scaling matrix remain pending.
+
+### Ten-thousand-resident history food-index verification
+
+The history food-index build completed the unchanged 10,000-resident day-30-to-40
+input with native initial/final validation. Its 135,168,706-byte output matches
+the institution-index baseline exactly, SHA256
+`6d770fc415c6fba8d3e066eadf786ef5c677afd6773c0cececb8d77b9482dfa9`.
+All stage jobs and all 21,852 food observations match. Ten lazy food indexes
+take 0.063s. Finish-stage time is 9.732s versus 37.614s for the same ten jobs;
+new inclusive `history.sample` time is 9.686s. Food-evidence time is 27.137s
+versus 49.557s across the same calls. These rows overlap rather than add.
+
+Observed profiled total is 270.375s versus 290.328s, simulation 255.229s versus
+273.708s. Setup takes 5.979s (read 2.154s, initial validation 3.826s), final
+validation 6.861s, publication 0.980s and teardown 1.158s. No periodic checkpoints
+were requested in either ten-day case. Peak RSS of 1,437,772 versus 1,437,880 KiB
+is effectively unchanged. This is a single profiled pair under varying concurrent
+load, not a statistical or quiet-throughput guarantee. Input remained unchanged.
+
+Artifacts and tested source identity are in
+`build/scaling-current/history-food-results.json`, related profiles/capabilities
+and pinned `history-food-engine`. After this successful comparison, the queued
+latest-build 10,000-resident day-30-to-90 run started with the same immutable
+input and validated 10-day checkpoints. Its command, input/build/binary hashes,
+status and results are retained in `history-food-10000-continuation/result.json`.
+It will compare all six checkpoints, complete final output and stage jobs against
+the earlier pinned baseline if that baseline succeeds. Neither that new quarter
+run nor the older paired queue is complete yet; the broader matrix stays open.
