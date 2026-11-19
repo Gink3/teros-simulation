@@ -2483,3 +2483,173 @@ remaining scans, history memory and annual acceptance are separate open work.
 Full commands, input/build identities, cycle phases, counters and RSS are recorded
 in `build/decision-rosters/release-acceptance.json`; the complete gate is recorded
 in `build/decision-rosters/gate-result.json`.
+
+
+### Lossless cold census storage: measured target and reader survey
+
+A bounded-memory streaming inventory of the validated10k day210 export
+(SHA `ce879bc0177d8b527fb719a74f25585c08f854bfda09f1f401ddf988b60c9664`)
+counts40,499,579 JSON Value cells. The211 plain census snapshots account for
+35,112,031 cells and2,308,642,330 of the estimated2,732,286,108 logical payload
+bytes (84.5%). The estimate counts Value cells, key headers, key/string bytes;
+it excludes tree slack, capacities and allocator overhead. It is neither RSS
+nor a promised saving. All resident identity records together contribute about
+77.9MB under this formula. The inventory reads the complete762,780,952-byte
+input in17.84s/2,580KiB RSS under a512MiB address guard without constructing a
+full world. Artifacts are in `build/world-memory/`.
+
+The current reader survey identifies these integration requirements:
+
+- `history::sample` captures replay from the complete new row, appends/replaces
+  that row and selects retained census days using neighboring day fields. Keep
+  its existing512-row retention policy exactly, including repeated-day updates;
+  compaction must not add pruning or change which days survive.
+- `history::validate` visits every census row in order, validates its complete
+  required fields and date relationships, then validates chronicles/replay. Cold
+  storage must reconstruct rows and preserve this error order; it grants no
+  model validation trust.
+- `conflict::bandit_scouting::retirable_group_ids` reads the latest census's
+  `regional_groups` to prove group retirement. Keep the latest row plain and
+  current, including its full ownership evidence.
+- CLI live advance prints the latest opening census and each newly returned
+  sample. Samples must remain full ordinary JSON with all unknown extensions.
+- CLI load/save, partial jobs and checkpoints need streaming ingestion/export.
+  Compacting only after allocating an entire mature world misses setup's peak.
+  Ordinary portable output must contain every original field, never native
+  references or envelopes. Incoming JSON must never create trusted references.
+- Benchmark clones and serializes whole worlds directly. Inspection-session has
+  its own file loader and reload lifecycle. Both require explicit integration;
+  merely changing the advance loader is insufficient. Library callers retain an
+  ordinary/plain reference path for independent parity tests.
+
+The first foundation is `snapshot_storage::PackedSnapshot`, an opaque immutable
+process-local binary representation with gzip compression. It streams encoding,
+retains signed/unsigned integer and exact finite float representations (including
+integral floats and negative zero), arbitrary JSON fields, key ordering and UTF-8.
+Every unpack checks compressed and raw SHA256, lengths, gzip CRC/end, binary
+structure and unique ordered keys. It is not the existing canonicalizing portable
+archive codec and does not bypass any world validator. Its size/depth budgets
+return plain fallback, never new world validity restrictions. Clones share only
+immutable compressed bytes. This codec alone is not yet connected to simulation
+execution: no engine RSS improvement or completed450 acceptance is claimed.
+
+
+The intended integration should own cold rows beside the mutable world in a
+native document type, rather than trusting references encoded in input JSON.
+Streaming input can move each preceding row into typed storage while retaining
+the newest complete row. Sampling and validation must explicitly operate on the
+combined cold/plain sequence; export must serialize that sequence one row at a
+time. An ordinary Value with only the latest row is not a complete export and
+must never escape this owner through save, benchmark clone/digest or inspection
+reload paths. Any execution context needs checked owner binding, nested-context
+rejection and panic/error cleanup; foreign or replaced history must fail or be
+rebound explicitly, never silently inherit another document's rows. Clone must
+copy the whole document (sharing immutable packed bytes), not only its mutable
+Value. This avoids making input-declared envelopes or handles into a second
+trusted world format. These ownership and lifecycle changes remain to implement
+and test; the plain library implementation remains the independent reference.
+
+
+The release-optimized history-only scanner reads each entire matched input,
+normalizes rows using the existing load rule, packs all but the latest row and
+then independently unpacks every cold row. The reexported census array matches
+its pre-pack normalized JSON byte hash, including every field. All three runs
+finish under a1GiB address guard with zero fallbacks. They do not execute a
+simulation, allocate the rest of the world or establish engine RSS savings.
+
+| Actual history input | Census rows / cold rows | Cold gzip bytes | Latest plain JSON bytes | Scanner peak RSS KiB | Whole scan seconds |
+| --- | --- | --- | --- | --- | --- |
+| 1000 residents, day200 | 201 / 200 | 7,982,445 | 469,766 | 19,140 | 9.71 |
+| 10000 residents, day30 | 31 / 30 | 4,089,798 | 1,699,658 | 39,188 | 8.59 |
+| 10000 residents, day210 | 211 / 210 | 73,482,350 | 3,991,103 | 151,072 | 106.48 |
+
+Buffered64KiB codec I/O removes an actual prototype cost: compression subsets
+are15.333→1.997s,12.535→1.354s and181.352→20.366s respectively, with identical
+compressed sizes and normalized array hashes. These are single concurrent
+observations, not engine throughput claims. The day210 scan spends61.952s
+reading/hashing/normalizing/compressing and calculating its reference digest,
+44.429s fully unpacking/verifying/reexporting/hashing, and0.034s in teardown.
+The encoded binary payload before compression is964,244,436B across cold rows;
+only the73,482,350 compressed bytes are retained, plus metadata/latest plain row.
+Raw binary length and logical JSON payload estimates are different quantities.
+The checked-in codec uses bounded buffers; the initial unbuffered validation
+attempt was deliberately superseded before a pass was claimed. Artifacts and
+source/executable/dependency identities are in `build/cold-codec/`, including
+`comparison.json`, `buffered/scan-results.json` and the actual scanner sources.
+
+
+A separate typed-document loader/export prototype now checks the whole export,
+not only census rows. Input is streamed into an owned cold sequence and a mutable
+Value containing the latest plain census. No references are read from JSON.
+Export restores the complete sequence while unpacking one row at a time. Source
+world roundtrips, ordinary reference-looking fields, duplicate-key last-wins,
+malformed rows,514-row input without pruning, tiny read chunks and whole-document
+clones are covered by four compatibility tests (the standalone test executable
+also includes the same five codec tests, not nine additional codec cases).
+An independent streaming canonical JSON-byte baseline has its own test against
+ordinary Value serialization, including numbers, arrays, escapes and Unicode.
+
+| Actual full document | Ordinary text load/export peak RSS KiB | Compact prototype peak RSS KiB | Ordinary / compact process seconds |
+| --- | --- | --- | --- |
+| 1000 residents, day200 | 841,596 | 232,508 | 7.39 / 17.64 |
+| 10000 residents, day30 | 1,541,248 | 927,412 | 8.94 / 14.65 |
+| 10000 residents, day210 | not rerun | 991,792 | not rerun / 86.71 |
+
+The two smaller complete normalized exports match the actual ordinary text
+loader's byte hashes. The mature export matches an independent full-file streaming
+normalization/serialization hash (25.30s/2,832KiB RSS), covering every field;
+its ordinary allocating path was deliberately not rerun alongside the integrated
+gate. Compact full-document measurements use a3GiB address guard, preserve all
+1000/10000 retained person records and all201/31/211 census rows, and have zero
+fallbacks. The smaller prototype process totals are slower; no throughput gain
+is claimed. These are load/retain/export/digest/teardown measurements, with no
+model execution or complete core validation. They establish lossless storage
+and memory feasibility, not completion of450 or engine residency/performance.
+Ownership/binding, sampling/pruning, full validation, partial/checkpoint and
+inspection/benchmark execution integration remain necessary. Commands, source
+and executable identities, complete checksums and separate phases are recorded
+in `build/cold-codec/document-runs/result.json`; prototype and independent baseline
+sources are `build/cold-codec/document.rs` and `canonical_hash.rs`.
+
+
+The same full-document prototype also roundtrips the last published day240
+checkpoint (902,207,022B, SHA
+`b49511ae3f17353a0dbfa677cf043ce853b30af19e8da10434c0c1c5b412e142`).
+Complete normalized output matches an independent full-file streaming byte hash
+`b6d3fae8552ac97178d9328095a90b891b9e676cf395c5cc02f58bb8bfb3673d`.
+The compact lifecycle finishes84.00s/1,036,936KiB peak RSS under3GiB; the
+independent streaming baseline takes25.58s/2,996KiB under512MiB. All241 census
+rows and10000 resident identity records remain present. This still excludes
+simulation and full core validation. Evidence is in
+`build/cold-codec/document240-runs/result.json`.
+
+The210→365 native verification was interrupted after logging249; its last
+published checkpoint is240 and its stderr/time file are empty. The process and
+controller were confirmed absent, so no terminal exit code, model invariant
+failure, memory failure or completed annual result is inferred. Its original
+manifest is preserved and its `interruption-audit.json` records the actual scope.
+This is distinct from the source lifecycle fix's earlier real invariant failure.
+
+
+Codec foundation acceptance: `cargo test --all-targets -j1 -- --test-threads=1`
+passes336 tests across56 targets,0 failures/ignored,588.24s, peak2,172,180KiB.
+Release build passes394.92s. Tested/release source is
+`0c5c21d53c77aea49f2adff96c52d480d6c9458c4447745ee4d0717341ed1c61`
+(94 inputs), executable
+`930609c2f8ae8e11d69192d2df914fb246d2a326e64b581603f874a9b3c3dca3`.
+Earlier superseded/interrupted checks are retained and not counted as passes.
+
+Frozen native release reruns mature1000, full10000 and actual partial10000
+advances, both pipeline-only and combined stage/function/caller/validation
+profiles, plus a true default1000 advance. All final world/checkpoint bytes,
+stage jobs, function calls and activity/decision counters match the rehashed
+accepted448 controls. Each combined output also passes fresh ordinary uncached
+native reload validation, including archives. Inputs remain unchanged. Combined
+process seconds/RSS KiB are9.445/879332,20.002/1473288 and20.060/1472932.
+The codec is intentionally not yet invoked by execution, so this is a regression
+check, not an engine memory or speed improvement. Full phase accounting,
+commands, checksums and provenance are in
+`build/cold-codec/native-acceptance/release-acceptance.json`; integrated checks
+are in `build/cold-codec/gate-result.json` and `checks-recovered/result.json`.
+Card450 stays In Progress for owner/execution integration and full annual
+acceptance;435/375/445 also remain open.
