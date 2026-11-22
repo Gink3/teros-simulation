@@ -1092,7 +1092,29 @@ fn periodic_checkpoints_and_opt_in_profiles_preserve_the_same_world() {
     ] {
         assert!(report["seconds"][key].as_f64().unwrap() >= 0.0, "{key}");
     }
+    assert_eq!(report["reused_final_checkpoint"], false);
+    let copied = dir.join("copied.json");
+    let copy_profile = dir.join("copy-timings.json");
+    let copied_checkpoints = dir.join("copied-checkpoints");
+    run(vec![
+        "advance".into(),
+        format!("--input={}", input.display()),
+        format!("--output={}", copied.display()),
+        "--days=3".into(),
+        format!("--profile-output={}", copy_profile.display()),
+        format!("--checkpoint-directory={}", copied_checkpoints.display()),
+        "--checkpoint-interval=2".into(),
+        "--reuse-final-checkpoint".into(),
+    ]);
+    let copied_bytes = fs::read(&copied).unwrap();
+    assert_eq!(copied_bytes, fs::read(&plain).unwrap());
+    assert_eq!(copied_bytes, fs::read(copied_checkpoints.join("day-0000000003.json")).unwrap());
+    run(vec!["validate".into(), format!("--input={}", copied.display())]);
+    let report: serde_json::Value = serde_json::from_slice(&fs::read(copy_profile).unwrap()).unwrap();
+    assert_eq!(report["reused_final_checkpoint"], true);
+    assert_eq!(report["seconds"]["validate_final"], 0.0);
     for extra in [
+        "--reuse-final-checkpoint",
         "--profile-stages",
         "--profile-stages=false",
         "--checkpoint-interval=0",

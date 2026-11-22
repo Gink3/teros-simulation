@@ -92,9 +92,11 @@ fn load(value: &str) -> Result<Value> {
     teros_simulation::util::canonicalize_in_place(&mut parsed);
     Ok(parsed)
 }
-fn save(value: &Value, destination: &str) -> Result<()> {
-    let destination = path(destination);
-    let parent = destination.parent().unwrap_or_else(|| Path::new("."));
+fn publish_atomic(destination: &Path, write: impl FnOnce(&mut fs::File) -> Result<()>) -> Result<()> {
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let temporary = parent.join(format!(".teros-simulation-{}.tmp", std::process::id()));
     let mut file = fs::OpenOptions::new()
@@ -103,19 +105,29 @@ fn save(value: &Value, destination: &str) -> Result<()> {
         .open(&temporary)
         .map_err(|e| e.to_string())?;
     let result = (|| {
-        {
-            let mut buffered = BufWriter::with_capacity(256 * 1024, &mut file);
-            serde_json::to_writer(&mut buffered, value).map_err(|e| e.to_string())?;
-            buffered.write_all(b"\n").map_err(|e| e.to_string())?;
-            buffered.flush().map_err(|e| e.to_string())?;
-        }
+        write(&mut file)?;
         file.sync_all().map_err(|e| e.to_string())?;
-        fs::rename(&temporary, &destination).map_err(|e| e.to_string())
+        fs::rename(&temporary, destination).map_err(|e| e.to_string())
     })();
     if result.is_err() {
         let _ = fs::remove_file(temporary);
     }
     result
+}
+fn save(value: &Value, destination: &str) -> Result<()> {
+    publish_atomic(&path(destination), |file| {
+        let mut buffered = BufWriter::with_capacity(256 * 1024, file);
+        serde_json::to_writer(&mut buffered, value).map_err(|e| e.to_string())?;
+        buffered.write_all(b"\n").map_err(|e| e.to_string())?;
+        buffered.flush().map_err(|e| e.to_string())
+    })
+}
+fn copy_validated_checkpoint(checkpoint: &Path, destination: &str) -> Result<()> {
+    let mut source = fs::File::open(checkpoint).map_err(|e| e.to_string())?;
+    publish_atomic(&path(destination), |file| {
+        std::io::copy(&mut source, file).map_err(|e| e.to_string())?;
+        Ok(())
+    })
 }
 fn required<'a>(opts: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str> {
     opts.get(key)
@@ -144,7 +156,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -369,6 +381,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "profile-validation",
             "checkpoint-directory",
             "checkpoint-interval",
+            "reuse-final-checkpoint",
             "enable-food-support",
             "enable-cooperative-founding",
             "enable-social-friction",
@@ -415,6 +428,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         return Err("Checkpoint interval requires a directory and a positive number of days".into());
     }
     let checkpoint_directory = opts.get("checkpoint-directory").map(|p| resolved_path(p)).transpose()?;
+    let reuse_final = enabled_flag(opts, "reuse-final-checkpoint")?;
+    if reuse_final && checkpoint_directory.is_none() {
+        return Err("Reusing the final checkpoint requires --checkpoint-directory".into());
+    }
     if let Some(directory) = &checkpoint_directory {
         if directory.exists() || [Some(input),Some(output),opts.get("profile-output").map(String::as_str)].into_iter().flatten()
             .any(|p| resolved_path(p).is_ok_and(|p|p.starts_with(directory))) {
@@ -500,6 +517,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let mut checkpoint_seconds = 0.0;
     let mut checkpoint_validation_seconds = 0.0;
     let mut checkpoint_count = 0;
+    let mut final_checkpoint = None;
     let live = opts.contains_key("live");
     println!(
         "SETTING_ADVANCE_PROGRESS {}",
@@ -542,6 +560,9 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
                 save(&world, destination.to_str().ok_or("Checkpoint path is not UTF8")?)?;
                 checkpoint_seconds += writing.elapsed().as_secs_f64();
                 checkpoint_count += 1;
+                if reuse_final && completed == days {
+                    final_checkpoint = Some(destination.clone());
+                }
                 println!("SETTING_ADVANCE_CHECKPOINT {}",json!({"day":day,"path":destination}));
                 std::io::stdout().flush().map_err(|e|e.to_string())?;
             }
@@ -550,16 +571,28 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let loop_seconds = simulate.elapsed().as_secs_f64();
     let function_report = function_profile.map(|profile|profile.finish()).unwrap_or_else(||json!({"enabled":false,"components":{}}));
     let simulation = (loop_seconds - checkpoint_seconds - checkpoint_validation_seconds).max(0.0);
-    refresh_export_metadata(&mut world);
-    let final_checks = Instant::now();
-    let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Final, || validator.validate(&world))??;
-    if !errors.is_empty() {
-        return Err(errors.join("; "));
+    let validation_seconds;
+    let save_seconds;
+    let reused_final_checkpoint = final_checkpoint.is_some();
+    if let Some(checkpoint) = final_checkpoint {
+        // The final day has already been refreshed, validated and written.
+        // Publish an independent file while retaining the recovery checkpoint.
+        validation_seconds = 0.0;
+        let writing = Instant::now();
+        copy_validated_checkpoint(&checkpoint, output)?;
+        save_seconds = writing.elapsed().as_secs_f64();
+    } else {
+        refresh_export_metadata(&mut world);
+        let final_checks = Instant::now();
+        let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Final, || validator.validate(&world))??;
+        if !errors.is_empty() {
+            return Err(errors.join("; "));
+        }
+        validation_seconds = final_checks.elapsed().as_secs_f64();
+        let writing = Instant::now();
+        save(&world, output)?;
+        save_seconds = writing.elapsed().as_secs_f64();
     }
-    let validation_seconds = final_checks.elapsed().as_secs_f64();
-    let writing = Instant::now();
-    save(&world, output)?;
-    let save_seconds = writing.elapsed().as_secs_f64();
     let event_count = array(&world["setting_history"]["events"]).len();
     let profile_models = if opts.contains_key("profile-output") {json!({"cooperative_founding":world["society"]["frontier"].get("cooperation").is_some(),"neighborhood_friction":world["society"].get("neighborhoods").is_some(),"food_support":world["society"]["food_support"]["version"]})} else {Value::Null};
     let reuse_report = if opts.contains_key("profile-output") { validator.report() } else { Value::Null };
@@ -569,7 +602,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let teardown_seconds = teardown.elapsed().as_secs_f64();
     if let Some(profile) = opts.get("profile-output") {
         save(
-            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
+            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"reused_final_checkpoint":reused_final_checkpoint,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
             profile,
         )?;
     }
@@ -924,5 +957,27 @@ fn refresh_export_metadata(world: &mut Value) {
     world["simulated_through_day"] = world["regional_graph"]["simulation_day"].clone();
     if world.get("regional_wildlife").is_some() {
         world["regional_wildlife_version"] = json!(1);
+    }
+}
+
+#[cfg(test)]
+mod publication_tests {
+    use super::*;
+
+    #[test]
+    fn terminal_copy_is_byte_exact_and_keeps_the_checkpoint_independent() {
+        let root = env::temp_dir().join(format!("teros-terminal-copy-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let checkpoint = root.join("checkpoint.json");
+        fs::write(&checkpoint, b"{\"number\":1.0}\n").unwrap();
+        let output = root.join("out").join("world.json");
+        let output_path = output.to_str().unwrap();
+        copy_validated_checkpoint(&checkpoint, output_path).unwrap();
+        assert_eq!(fs::read(&output).unwrap(), fs::read(&checkpoint).unwrap());
+        assert!(copy_validated_checkpoint(&root.join("absent"), output_path).is_err());
+        assert_eq!(fs::read(&output).unwrap(), fs::read(&checkpoint).unwrap());
+        fs::write(output, b"changed").unwrap();
+        assert_eq!(fs::read(&checkpoint).unwrap(), b"{\"number\":1.0}\n");
+        fs::remove_dir_all(root).unwrap();
     }
 }

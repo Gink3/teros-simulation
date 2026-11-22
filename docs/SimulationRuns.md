@@ -20,6 +20,14 @@ filenames (`day-0000000100.json`). A failed/cancelled process leaves already pub
 checkpoints available for validation and continuation. Final output retains the
 ordinary separately published file contract.
 
+`--reuse-final-checkpoint` optionally copies the already validated terminal
+checkpoint into the final output using a separate atomic write. It requires
+a checkpoint directory. The final output stays independent of the recovery
+checkpoint and has the same bytes. `reused_final_checkpoint` in the cycle report
+identifies this path. `validate_final` is zero when the terminal checkpoint
+validation is reused, and `serialize_write` measures the copy and publication.
+The default keeps separate validation and JSON serialization for comparison.
+
 After publication stdout emits one line:
 
 ```text
