@@ -28,6 +28,10 @@ pub struct PackedSnapshot {
 }
 
 impl PackedSnapshot {
+    #[cfg(test)]
+    pub(crate) fn corrupt_for_test(&mut self) {
+        self.raw_sha[0] ^= 1;
+    }
     /// None means leave the original snapshot plain, not reject the snapshot.
     /// Encoding streams directly into gzip instead of allocating raw JSON or a
     /// second uncompressed binary buffer. No model field is interpreted.

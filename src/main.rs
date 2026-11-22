@@ -1,4 +1,5 @@
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     env, fs,
@@ -92,6 +93,11 @@ fn load(value: &str) -> Result<Value> {
     teros_simulation::util::canonicalize_in_place(&mut parsed);
     Ok(parsed)
 }
+fn load_document(value: &str) -> Result<teros_simulation::native_document::NativeDocument> {
+    let file = fs::File::open(path(value)).map_err(|e| format!("Read {value}: {e}"))?;
+    teros_simulation::native_document::NativeDocument::read(file)
+        .map_err(|e| format!("Parse {value}: {e}"))
+}
 fn save(value: &Value, destination: &str) -> Result<()> {
     let destination = path(destination);
     let parent = destination.parent().unwrap_or_else(|| Path::new("."));
@@ -105,7 +111,11 @@ fn save(value: &Value, destination: &str) -> Result<()> {
     let result = (|| {
         {
             let mut buffered = BufWriter::with_capacity(256 * 1024, &mut file);
-            serde_json::to_writer(&mut buffered, value).map_err(|e| e.to_string())?;
+            serde_json::to_writer(
+                &mut buffered,
+                &teros_simulation::native_document::portable(value),
+            )
+            .map_err(|e| e.to_string())?;
             buffered.write_all(b"\n").map_err(|e| e.to_string())?;
             buffered.flush().map_err(|e| e.to_string())?;
         }
@@ -159,14 +169,16 @@ fn run() -> Result<()> {
         "benchmark" => benchmark(&opts),
         "validate" => {
             reject_unknown(&opts, &["input"])?;
-            let mut world = load(required(&opts, "input")?)?;
-            let errors = scheduler::validate_checkpoint(&mut world);
-            if errors.is_empty() {
-                println!("SETTING_VALIDATE_OK");
-                Ok(())
-            } else {
-                Err(errors.join("; "))
-            }
+            let mut document = load_document(required(&opts, "input")?)?;
+            document.with_world(|mut world| -> Result<()> {
+                let errors = scheduler::validate_checkpoint(&mut world);
+                if errors.is_empty() {
+                    println!("SETTING_VALIDATE_OK");
+                    Ok(())
+                } else {
+                    Err(errors.join("; "))
+                }
+            })?
         }
         "inspect-session" => {
             reject_unknown(&opts, &["input"])?;
@@ -179,33 +191,42 @@ fn run() -> Result<()> {
         "inspect" => {
             reject_unknown(&opts, &["input", "workload", "decision", "event"])?;
             if ["workload", "decision", "event"]
-                .iter().filter(|key| opts.contains_key(**key)).count() > 1
+                .iter()
+                .filter(|key| opts.contains_key(**key))
+                .count()
+                > 1
             {
                 return Err("Choose --workload or --decision or --event".into());
             }
-            let event = opts.get("event").map(|value| {
-                value.parse::<i64>().ok().filter(|id| *id > 0)
-                    .ok_or("Event inspection requires a positive integer event ID".to_owned())
-            }).transpose()?;
+            let event =
+                opts.get("event")
+                    .map(|value| {
+                        value.parse::<i64>().ok().filter(|id| *id > 0).ok_or(
+                            "Event inspection requires a positive integer event ID".to_owned(),
+                        )
+                    })
+                    .transpose()?;
             if opts.get("decision").is_some_and(|id| id.is_empty()) {
                 return Err("Decision inspection requires a nonempty decision ID".into());
             }
             let workload = enabled_flag(&opts, "workload")?;
-            let w = load(required(&opts, "input")?)?;
-            if let Some(id) = event {
-                println!("{}", teros_simulation::event_inspection::report(&w, id)?);
-                return Ok(());
-            }
-            if let Some(id) = opts.get("decision") {
-                println!("{}", teros_simulation::decision_inspection::report(&w, id)?);
-                return Ok(());
-            }
-            if workload {
-                println!("{}", teros_simulation::workload::report(&w)?);
-                return Ok(());
-            }
-            println!("{}", teros_simulation::inspection_session::summary(&w));
-            Ok(())
+            let mut document = load_document(required(&opts, "input")?)?;
+            document.with_world(|w| -> Result<()> {
+                if let Some(id) = event {
+                    println!("{}", teros_simulation::event_inspection::report(&w, id)?);
+                    return Ok(());
+                }
+                if let Some(id) = opts.get("decision") {
+                    println!("{}", teros_simulation::decision_inspection::report(&w, id)?);
+                    return Ok(());
+                }
+                if workload {
+                    println!("{}", teros_simulation::workload::report(&w)?);
+                    return Ok(());
+                }
+                println!("{}", teros_simulation::inspection_session::summary(&w));
+                Ok(())
+            })?
         }
         _ => Err(format!("Unknown command {command}")),
     }
@@ -407,24 +428,48 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         _ => return Err("Use --profile-validation with --profile-output=FILE".into()),
     };
     let caller_timings = enabled_flag(opts, "profile-callers")?;
-    if caller_timings && !function_timings { return Err("Use --profile-callers with --profile-functions and --profile-output=FILE".into()); }
-    let mut validation_profile = teros_simulation::validation_profile::Report::new(validation_timings);
+    if caller_timings && !function_timings {
+        return Err(
+            "Use --profile-callers with --profile-functions and --profile-output=FILE".into(),
+        );
+    }
+    let mut validation_profile =
+        teros_simulation::validation_profile::Report::new(validation_timings);
     let mut validator = teros_simulation::validation_reuse::Validator::default();
     let checkpoint_interval = number(opts, "checkpoint-interval", 100)?;
-    if checkpoint_interval < 1 || (opts.contains_key("checkpoint-interval") && !opts.contains_key("checkpoint-directory")) {
-        return Err("Checkpoint interval requires a directory and a positive number of days".into());
+    if checkpoint_interval < 1
+        || (opts.contains_key("checkpoint-interval") && !opts.contains_key("checkpoint-directory"))
+    {
+        return Err(
+            "Checkpoint interval requires a directory and a positive number of days".into(),
+        );
     }
-    let checkpoint_directory = opts.get("checkpoint-directory").map(|p| resolved_path(p)).transpose()?;
+    let checkpoint_directory = opts
+        .get("checkpoint-directory")
+        .map(|p| resolved_path(p))
+        .transpose()?;
     if let Some(directory) = &checkpoint_directory {
-        if directory.exists() || [Some(input),Some(output),opts.get("profile-output").map(String::as_str)].into_iter().flatten()
-            .any(|p| resolved_path(p).is_ok_and(|p|p.starts_with(directory))) {
-            return Err("Checkpoint directory must be new and separate from input/output/profile paths".into());
+        if directory.exists()
+            || [
+                Some(input),
+                Some(output),
+                opts.get("profile-output").map(String::as_str),
+            ]
+            .into_iter()
+            .flatten()
+            .any(|p| resolved_path(p).is_ok_and(|p| p.starts_with(directory)))
+        {
+            return Err(
+                "Checkpoint directory must be new and separate from input/output/profile paths"
+                    .into(),
+            );
         }
     }
     let started = Instant::now();
     let reading = Instant::now();
-    let mut world = load(input)?;
+    let mut document = load_document(input)?;
     let read_seconds = reading.elapsed().as_secs_f64();
+    let (mut profile_data,start_day,days,event_count)=document.with_world(|mut world| -> Result<_> {
     let start_day = i(&world["regional_graph"]["simulation_day"]);
     let days = number(opts, "days", 0)?;
     if !(1..=1_000_000).contains(&days) || start_day + days > 1_000_000 {
@@ -563,15 +608,20 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let event_count = array(&world["setting_history"]["events"]).len();
     let profile_models = if opts.contains_key("profile-output") {json!({"cooperative_founding":world["society"]["frontier"].get("cooperation").is_some(),"neighborhood_friction":world["society"].get("neighborhoods").is_some(),"food_support":world["society"]["food_support"]["version"]})} else {Value::Null};
     let reuse_report = if opts.contains_key("profile-output") { validator.report() } else { Value::Null };
+    let profile_data=if opts.contains_key("profile-output") {json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":0.0,"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":0.0}})} else {Value::Null};
+    Ok((profile_data,start_day,days,event_count))
+    })??;
+    if !profile_data.is_null() {
+        profile_data["native_history_storage"] = document.storage_report();
+    }
     let teardown = Instant::now();
-    drop(world);
+    drop(document);
     drop(validator);
     let teardown_seconds = teardown.elapsed().as_secs_f64();
     if let Some(profile) = opts.get("profile-output") {
-        save(
-            &json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":started.elapsed().as_secs_f64(),"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":teardown_seconds}}),
-            profile,
-        )?;
+        profile_data["native_total_seconds"] = json!(started.elapsed().as_secs_f64());
+        profile_data["seconds"]["teardown"] = json!(teardown_seconds);
+        save(&profile_data, profile)?;
     }
     println!(
         "SETTING_ADVANCE_OK day={} events={}",
@@ -591,7 +641,8 @@ fn step(opts: &BTreeMap<String, String>) -> Result<()> {
     if jobs < 1 {
         return Err("Job count must be positive".into());
     }
-    let mut world = load(input)?;
+    let mut document = load_document(input)?;
+    document.with_world(|mut world| -> Result<()> {
     let errors = scheduler::validate_checkpoint(&mut world);
     if !errors.is_empty() {
         return Err(errors.join("; "));
@@ -620,12 +671,32 @@ fn step(opts: &BTreeMap<String, String>) -> Result<()> {
         json!({"jobs":jobs,"completed_days":completed_days,"day":day,"pending_day":pending.as_ref().map(|w|i(&w["day"])),"stage":pending.as_ref().map(|w|i(&w["stage"]))})
     );
     Ok(())
+    })?
 }
 fn enabled_flag(opts: &BTreeMap<String, String>, name: &str) -> Result<bool> {
     match opts.get(name).map(String::as_str) {
         None => Ok(false),
         Some("true") => Ok(true),
         _ => Err(format!("Use --{name} without a value, or =true")),
+    }
+}
+/// Bounded output hashing keeps benchmark trials from retaining a second full
+/// JSON world. Hash work is timed per buffered chunk, separate from encoding.
+struct BenchmarkDigest {
+    hash: Sha256,
+    bytes: u64,
+    seconds: f64,
+}
+impl Write for BenchmarkDigest {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let started = Instant::now();
+        self.hash.update(bytes);
+        self.seconds += started.elapsed().as_secs_f64();
+        self.bytes += bytes.len() as u64;
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
     }
 }
 fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
@@ -648,7 +719,9 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
         _ => return Err("Use --profile-functions without a value, or =true".into()),
     };
     let caller_timings = enabled_flag(opts, "profile-callers")?;
-    if caller_timings && !function_timings { return Err("Use --profile-callers with --profile-functions".into()); }
+    if caller_timings && !function_timings {
+        return Err("Use --profile-callers with --profile-functions".into());
+    }
     let input = required(opts, "input")?;
     let output = required(opts, "output")?;
     if resolved_path(input)? == resolved_path(output)? {
@@ -660,117 +733,158 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
         return Err("Use days1..1000000 and trials1..20".into());
     }
     let reading = Instant::now();
-    let input_bytes = fs::read(path(input)).map_err(|e| format!("Read {input}: {e}"))?;
-    let read_seconds = reading.elapsed().as_secs_f64();
-    let parsing = Instant::now();
-    let mut source: Value =
-        serde_json::from_slice(&input_bytes).map_err(|e| format!("Parse {input}: {e}"))?;
-    teros_simulation::util::canonicalize_in_place(&mut source);
-    let parse_seconds = parsing.elapsed().as_secs_f64();
-    let hashing = Instant::now();
-    let input_sha256 = teros_simulation::codec::digest(&input_bytes);
-    let input_hash_seconds = hashing.elapsed().as_secs_f64();
-    let input_byte_count = input_bytes.len();
-    let releasing = Instant::now();
-    drop(input_bytes);
-    let input_buffer_teardown_seconds = releasing.elapsed().as_secs_f64();
+    let file = fs::File::open(path(input)).map_err(|e| format!("Read {input}: {e}"))?;
+    let (mut source, input_stats) =
+        teros_simulation::native_document::NativeDocument::read_hashed(file)
+            .map_err(|e| format!("Parse {input}: {e}"))?;
+    let read_seconds = input_stats.read_seconds;
+    let input_hash_seconds = input_stats.digest_seconds;
+    let parse_seconds =
+        (reading.elapsed().as_secs_f64() - read_seconds - input_hash_seconds).max(0.0);
+    let input_sha256 = input_stats.sha256;
+    let input_byte_count = input_stats.bytes;
+    let input_buffer_teardown_seconds = 0.0; // streaming buffers are released by read_hashed
     let initial_validation = Instant::now();
-    if source["regional_graph"].get("day_work").is_some() {
-        return Err("Benchmark requires a completed-day export".into());
-    }
-    let errors = scheduler::validate(&source);
-    if !errors.is_empty() {
-        return Err(errors.join("; "));
-    }
-    let body_errors = teros_simulation::embodiment::portable_errors(&source["society"]);
-    if !body_errors.is_empty() {
-        return Err(body_errors.join("; "));
-    }
-    let initial_validation_seconds = initial_validation.elapsed().as_secs_f64();
-    let start = i(&source["regional_graph"]["simulation_day"]);
-    if start + days > 1_000_000 {
-        return Err("Benchmark dates exceed the calendar".into());
-    }
-    let residents = source["society"]["people"]
-        .as_object()
-        .map_or(0, |m| m.values().filter(|p| p["alive"] == true).count());
-    let retained_records = source["society"]["people"]
-        .as_object()
-        .map_or(0, |m| m.len());
-    let mut rows = Vec::new();
-    let mut expected_digest = None;
-    for trial in 1..=trials {
-        let setup = Instant::now();
-        let mut world = source.clone();
+    let (start, residents, retained_records) = source.with_world(|world| -> Result<_> {
+        if world["regional_graph"].get("day_work").is_some() {
+            return Err("Benchmark requires a completed-day export".into());
+        }
+        let errors = scheduler::validate(world);
+        if !errors.is_empty() {
+            return Err(errors.join("; "));
+        }
         let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
         if !body_errors.is_empty() {
             return Err(body_errors.join("; "));
         }
-        scheduler::initialize(&mut world)?;
-        let setup = setup.elapsed().as_secs_f64();
-        let (opening_workload, opening_workload_seconds) = if workload_observations {
-            let started = Instant::now();
-            let snapshot = teros_simulation::workload::report(&world)?;
-            (snapshot, started.elapsed().as_secs_f64())
-        } else {
-            (Value::Null, 0.0)
-        };
-        let function_profile = if function_timings {
-            Some(teros_simulation::profiling::Session::start_with_callers(caller_timings)?)
-        } else {
-            None
-        };
-        let sim = Instant::now();
-        let mut stage_profile = scheduler::StageProfile::new();
-        for _ in 0..days {
-            scheduler::process_day_profiled(&mut world, &mut stage_profile)?;
+        let start = i(&world["regional_graph"]["simulation_day"]);
+        if start + days > 1_000_000 {
+            return Err("Benchmark dates exceed the calendar".into());
         }
-        let simulate = sim.elapsed().as_secs_f64();
-        let functions = match function_profile {
-            Some(session) => session.finish(),
-            None => json!({"enabled":false,"components":{}}),
-        };
-        let metadata = Instant::now();
-        refresh_export_metadata(&mut world);
-        let metadata_seconds = metadata.elapsed().as_secs_f64();
-        let population = Instant::now();
-        // Registry counts include residents outside settlements and retain dead identities.
         let people = world["society"]["people"].as_object();
-        let closing_residents =
-            people.map_or(0, |m| m.values().filter(|p| p["alive"] == true).count());
-        let closing_records = people.map_or(0, |m| m.len());
-        let population_seconds = population.elapsed().as_secs_f64();
-        let end_day = i(&world["regional_graph"]["simulation_day"]);
-        let validation = Instant::now();
-        let errors = scheduler::validate(&world);
-        if !errors.is_empty() {
-            return Err(errors.join("; "));
-        }
-        let validate_seconds = validation.elapsed().as_secs_f64();
-        let (workload, closing_workload_seconds) = if workload_observations {
-            let started = Instant::now();
-            let closing = teros_simulation::workload::report(&world)?;
-            (
-                json!({"enabled":true,"opening":opening_workload,"closing":closing}),
-                started.elapsed().as_secs_f64(),
-            )
-        } else {
-            (json!({"enabled":false}), 0.0)
-        };
+        Ok((
+            start,
+            people.map_or(0, |p| p.values().filter(|p| p["alive"] == true).count()),
+            people.map_or(0, |p| p.len()),
+        ))
+    })??;
+    let initial_validation_seconds = initial_validation.elapsed().as_secs_f64();
+    let mut rows = Vec::new();
+    let mut expected_digest = None;
+    for trial in 1..=trials {
+        let setup = Instant::now();
+        let mut document = source.clone();
+        let (
+            setup,
+            functions,
+            stage_profile,
+            simulate,
+            metadata_seconds,
+            closing_residents,
+            closing_records,
+            population_seconds,
+            end_day,
+            validate_seconds,
+            workload,
+            opening_workload_seconds,
+            closing_workload_seconds,
+        ) = document.with_world(|mut world| -> Result<_> {
+            let body_errors = teros_simulation::embodiment::portable_errors(&world["society"]);
+            if !body_errors.is_empty() {
+                return Err(body_errors.join("; "));
+            }
+            scheduler::initialize(&mut world)?;
+            let setup = setup.elapsed().as_secs_f64();
+            let (opening_workload, opening_workload_seconds) = if workload_observations {
+                let started = Instant::now();
+                let snapshot = teros_simulation::workload::report(&world)?;
+                (snapshot, started.elapsed().as_secs_f64())
+            } else {
+                (Value::Null, 0.0)
+            };
+            let function_profile = if function_timings {
+                Some(teros_simulation::profiling::Session::start_with_callers(
+                    caller_timings,
+                )?)
+            } else {
+                None
+            };
+            let sim = Instant::now();
+            let mut stage_profile = scheduler::StageProfile::new();
+            for _ in 0..days {
+                scheduler::process_day_profiled(&mut world, &mut stage_profile)?;
+            }
+            let simulate = sim.elapsed().as_secs_f64();
+            let functions = match function_profile {
+                Some(session) => session.finish(),
+                None => json!({"enabled":false,"components":{}}),
+            };
+            let metadata = Instant::now();
+            refresh_export_metadata(&mut world);
+            let metadata_seconds = metadata.elapsed().as_secs_f64();
+            let population = Instant::now();
+            // Registry counts include residents outside settlements and retain dead identities.
+            let people = world["society"]["people"].as_object();
+            let closing_residents =
+                people.map_or(0, |m| m.values().filter(|p| p["alive"] == true).count());
+            let closing_records = people.map_or(0, |m| m.len());
+            let population_seconds = population.elapsed().as_secs_f64();
+            let end_day = i(&world["regional_graph"]["simulation_day"]);
+            let validation = Instant::now();
+            let errors = scheduler::validate(&world);
+            if !errors.is_empty() {
+                return Err(errors.join("; "));
+            }
+            let validate_seconds = validation.elapsed().as_secs_f64();
+            let (workload, closing_workload_seconds) = if workload_observations {
+                let started = Instant::now();
+                let closing = teros_simulation::workload::report(&world)?;
+                (
+                    json!({"enabled":true,"opening":opening_workload,"closing":closing}),
+                    started.elapsed().as_secs_f64(),
+                )
+            } else {
+                (json!({"enabled":false}), 0.0)
+            };
+            Ok((
+                setup,
+                functions,
+                stage_profile,
+                simulate,
+                metadata_seconds,
+                closing_residents,
+                closing_records,
+                population_seconds,
+                end_day,
+                validate_seconds,
+                workload,
+                opening_workload_seconds,
+                closing_workload_seconds,
+            ))
+        })??;
         let serial = Instant::now();
-        let bytes = serde_json::to_vec(&world).map_err(|e| e.to_string())?;
-        let serialize_seconds = serial.elapsed().as_secs_f64();
+        let mut writer = BufWriter::with_capacity(
+            256 * 1024,
+            BenchmarkDigest {
+                hash: Sha256::new(),
+                bytes: 0,
+                seconds: 0.0,
+            },
+        );
+        serde_json::to_writer(&mut writer, &document).map_err(|e| e.to_string())?;
+        writer.flush().map_err(|e| e.to_string())?;
+        let writer = writer.into_inner().map_err(|e| e.to_string())?;
+        let serialize_seconds = (serial.elapsed().as_secs_f64() - writer.seconds).max(0.0);
         let hashing = Instant::now();
-        let hash = teros_simulation::codec::digest(&bytes);
-        let digest_seconds = hashing.elapsed().as_secs_f64();
+        let hash = format!("{:x}", writer.hash.finalize());
+        let digest_seconds = writer.seconds + hashing.elapsed().as_secs_f64();
         if expected_digest.as_ref().is_some_and(|old| old != &hash) {
             return Err("Benchmark trials produced different world state".into());
         }
         expected_digest = Some(hash.clone());
-        let byte_count = bytes.len();
+        let byte_count = writer.bytes;
         let teardown = Instant::now();
-        drop(bytes);
-        drop(world);
+        drop(document);
         let teardown_seconds = teardown.elapsed().as_secs_f64();
         let stage_profile: Map<String, Value> = stage_profile
             .into_iter()
@@ -786,7 +900,7 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
     drop(source);
     let source_teardown_seconds = teardown.elapsed().as_secs_f64();
     save(
-        &json!({"kind":"teros_rust_benchmark","format_version":1,"start_day":start,"days":days,"opening_residents":residents,"read_parse_seconds":read_seconds+parse_seconds,"input_sha256":input_sha256,"input_bytes":input_byte_count,"build_identity":teros_simulation::capabilities::report()["build"],"seconds":{"read":read_seconds,"parse_normalize":parse_seconds,"input_digest":input_hash_seconds,"input_buffer_teardown":input_buffer_teardown_seconds,"initial_validate":initial_validation_seconds,"source_teardown":source_teardown_seconds},"trials":rows,"build":if cfg!(debug_assertions){"debug"}else{"release"},"crate_version":env!("CARGO_PKG_VERSION")}),
+        &json!({"kind":"teros_rust_benchmark","format_version":1,"start_day":start,"days":days,"opening_residents":residents,"read_parse_seconds":read_seconds+parse_seconds,"input_sha256":input_sha256,"input_bytes":input_byte_count,"build_identity":teros_simulation::capabilities::report()["build"],"seconds":{"read":read_seconds,"parse_normalize":parse_seconds,"input_digest":input_hash_seconds,"input_buffer_teardown":input_buffer_teardown_seconds,"initial_validate":initial_validation_seconds,"source_teardown":source_teardown_seconds},"trials":rows,"build":if cfg!(debug_assertions){"debug"}else{"release"},"crate_version":env!("CARGO_PKG_VERSION"),"input_mode":"streaming_native_history","serialization_mode":"buffered_streaming_digest","digest_timing_scope":"incremental output hash updates plus finalization; encoding excludes measured hash work"}),
         output,
     )?;
     println!("SETTING_BENCHMARK_OK trials={trials} days={days}");

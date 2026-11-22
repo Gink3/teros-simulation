@@ -2653,3 +2653,70 @@ commands, checksums and provenance are in
 are in `build/cold-codec/gate-result.json` and `checks-recovered/result.json`.
 Card450 stays In Progress for owner/execution integration and full annual
 acceptance;435/375/445 also remain open.
+
+
+### Native owner and CLI integration
+
+Native execution now uses `NativeDocument`: a private mutable world plus immutable
+prior census rows, with the latest census left plain. Typed compressed rows are
+shared by whole-document clones; no input JSON field creates native references or
+validity. Sampling preserves the original replacement/pruning algorithm, including
+retention of the first row and newest32. Validation reconstructs each visited cold
+row and applies the original census predicate and error order. Scoped owner binding
+rejects foreign history/reset, nested execution, invalid clones and poisoned owners;
+errors/panics release the active context. Oversized/deep snapshots retain ordinary
+values rather than acquire new validity limits. The original library Value path
+remains the independent sampler/reference.
+
+CLI advance/step/checkpoint/live/validation/inspection and inspection-session
+reload use the complete owner. Benchmark source/trial clones share immutable cold
+bytes, hash input streams and encode complete output through a bounded digest
+writer, preserving state hashes without a second whole JSON buffer. Profiling
+and ownership contracts are documented in `SimulationRuns.md` and `AGENTS.md`.
+
+The frozen integration source
+`4a0d5f1ce45331ae64c6399f615d8d2cf0ad5b9339be88dfb245dfb1ea95aaf8`
+(95 build inputs), executable
+`a80ab5a89325b0e5f79dc31b2c33b88822869f52c4629e451d266ca8dfc95449`,
+passes352 tests across57 targets with0 failures/ignored in1160.97s; release
+build passes662.63s. Fourteen owner tests include real complete/partial jobs and
+reload, foreign/reset/clone/panic/thread lifecycle, corruption, original error
+ordering, exact source pruning/runtime numbers, latest-census retirement and a
+valid64MiB plain fallback. Two CLI tests compare whole exports, live samples,
+checkpoints/partial resume and benchmark hashes with ordinary public kernels.
+
+Matched release1k/full10k/actual partial10k advances pass both pipeline-only and
+combined diagnostics, plus true default1k. Complete world/checkpoint bytes, all
+old function calls and activity/jobs match rehashed accepted e0b1a9b controls;
+new cold store/read scopes are separate. Fresh ordinary old-loader validation
+passes each small candidate. The actual mature10k day240 input also completes
+241 under the same8GiB address guard on old and new engines, with complete world
+and checkpoint bytes, old calls, stage jobs and activity counters equal. Its
+output SHA is `1cf1b89b0891f74fd848148e61a75dfaaa2546ff5150ee11a3055a429246163d`.
+
+| Actual input | Ordinary / cold process seconds | Ordinary / cold peak RSS KiB |
+| --- | --- | --- |
+| mature1000 | 9.445 / 37.375 | 879,332 / 393,820 |
+| large10000 | 20.002 / 51.227 | 1,473,288 / 1,091,948 |
+| partial10000 | 20.060 / 51.608 | 1,472,932 / 1,091,236 |
+| 10000 residents, day240→241 | 233.701 / 305.473 | 7,909,400 / 1,160,188 |
+
+Small controls reuse rehashed accepted prior executions; the mature pair is newly
+executed sequentially. These are single observations with host/cache variation,
+not statistical speed ratios. Memory is lower, but total runtime regresses. The
+mature simulation portion is94.220→45.484s while total233.70→305.47s; cold
+input/validation/export costs dominate the remaining tradeoff. At1k, cold census
+reconstruction alone takes2.850s initially and3.174/3.125s at checkpoint/final
+validation, with4.293/4.582s checkpoint/final writes. No throughput improvement
+or completed year is claimed. Extended mature ordinary reload, benchmark and
+inspection comparisons continue independently; full calendar acceptance remains
+open on450/445/435/375.
+
+All commands, models, hashes, phase/caller/validation profiles and RSS are under
+`build/cold-owner/checks/` and `build/cold-owner/acceptance/`;
+`gate-result.json`, `acceptance/release-acceptance.json` and
+`acceptance/extended-result.json` distinguish completed from active evidence.
+Tracked user services retain validation and acceptance status independently of a
+tool session. Previous interrupted annual240 continuation logged254 without a
+terminal code/new checkpoint; its audit preserves that scope rather than calling
+it a model or memory failure.

@@ -105,6 +105,10 @@ pub fn record(
         return 0;
     }
     if !world["setting_history"].is_object() {
+        if let Err(error) = crate::native_document::reset(world) {
+            world["rust_execution"]["error"] = json!(error);
+            return 0;
+        }
         world["setting_history"] = empty(s(&world["regional_graph"]["world"]));
     }
     let mut history = world["setting_history"].take();
@@ -381,11 +385,22 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
         map.extend(crate::residents::snapshot_fields(world));
     }
     if !world["setting_history"].is_object() {
+        if let Err(error) = crate::native_document::reset(world) {
+            world["rust_execution"]["error"] = json!(error);
+            return row;
+        }
         world["setting_history"] = empty(s(&world["regional_graph"]["world"]));
     }
     let mut history = world["setting_history"].take();
     if let Err(error) = crate::replay::capture(&mut history, &row, world) {
         world["rust_execution"]["error"] = json!(error);
+    }
+    if let Some(result) = crate::native_document::append(&mut history, &row, day) {
+        if let Err(error) = result {
+            world["rust_execution"]["error"] = json!(error);
+        }
+        world["setting_history"] = history;
+        return row;
     }
     if !history["snapshots"].is_array() {
         history["snapshots"] = json!([]);
@@ -464,6 +479,10 @@ pub fn valid_snapshot(row: &Value, now: i64) -> bool {
 }
 pub fn validate(history: &Value, now: i64) -> Vec<String> {
     use crate::util::whole;
+    let census_len = match crate::native_document::census_len(history) {
+        Ok(n) => n,
+        Err(e) => return vec![e],
+    };
     if !history.is_object()
         || history["version"] != 1
         || !history["world"].is_string()
@@ -472,7 +491,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         || !history["events"].is_array()
         || array(&history["events"]).len() > 2048
         || !history["snapshots"].is_array()
-        || array(&history["snapshots"]).len() > 512
+        || census_len > 512
     {
         return vec!["Invalid setting history envelope".into()];
     }
@@ -483,12 +502,10 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         }
         previous = i(&row["id"]);
     }
-    let mut previous = -1;
-    for row in array(&history["snapshots"]) {
-        if !valid_snapshot(row, now) || i(&row["day"]) <= previous {
-            return vec!["Invalid setting census history".into()];
-        }
-        previous = i(&row["day"]);
+    match crate::native_document::valid_census(history, now) {
+        Ok(true) => (),
+        Ok(false) => return vec!["Invalid setting census history".into()],
+        Err(e) => return vec![e],
     }
     let mut errors = crate::chronicle::validate(history, now);
     errors.extend(crate::replay::validate(history, now));

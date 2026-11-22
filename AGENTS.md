@@ -21,6 +21,14 @@ resident labor claims, action receipts and persisted job boundaries. An absent
 execution branch must fail explicitly, rather than silently run a reduced model.
 Separate expected action refusals from scheduler failures according to source rules.
 
+Native CLI worlds use `native_document::NativeDocument` to own older census rows
+outside the mutable JSON tree. Run kernels and validators through `with_world`;
+serialize and clone the complete document, never its borrowed execution Value.
+That Value intentionally contains only the latest census. New historical readers
+must use owner-aware helpers; foreign worlds, errors, reloads and clones must not
+inherit another owner's rows. Keep the ordinary Value path as an independent
+reference and test actual CLI save/load, partial jobs and inspection boundaries.
+
 Run tests appropriate to each change. `cargo test --all-targets` is the integrated
 Rust gate; source-backed fixtures compare state and decoded historical meaning.
 Compressed blocks must independently pass integrity checks. A passing smoke or

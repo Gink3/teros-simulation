@@ -885,3 +885,47 @@ prove every current registry scan safe to cache.
 Artifacts: `build/caller-profile/{gate-result.json,release-acceptance.json}`,
 focused unit/CLI logs, complete commands, phase reports, hashes and RSS.
 Broader435/375 and the actual fresh-year445 acceptance remain open.
+
+
+## Native census ownership and streaming benchmark output
+
+CLI advance, step, validate, inspect and inspection-session loading use an owned
+native document. Earlier census rows are immutable compressed typed values kept
+outside the mutable execution tree; the newest row stays plain. Full world saves
+and periodic checkpoints restore the complete sequence without allocating a
+second complete decoded history. The portable world schema and source sampling,
+same-day replacement and512-row retention policy are unchanged. Validation independently reconstructs and verifies each visited cold row before
+applying the existing date, count and ordering rules, preserving their early-error
+behavior. Cold blocks are process-local; input JSON
+cannot declare native references or cached validity. Unknown fields and runtime
+integral floats/negative zero survive exact typed roundtrips. Large/deep rows use
+plain fallback instead of introducing new world validity limits.
+
+The execution owner scopes kernels/validators to its history and rejects foreign
+history use and nested activation. It restores context on errors/unwind, and an
+invalid binding cannot be repaired by cloning. Whole-document clones share only
+immutable compressed bytes. The ordinary Value-based library sampler remains the
+independent reference. The borrowed execution Value intentionally contains only
+the latest census, so historical consumers must use the owner-aware census helpers
+and saves must serialize the owner or its scoped portable adapter.
+
+Pipeline reports add `native_history_storage`: retained prior rows, actual cold
+rows, plain fallback rows and compressed payload bytes. Payload bytes exclude
+metadata, allocator overhead and the current census; they are not process RSS.
+Function diagnostics add `history.cold_store` and `history.cold_read`; optional
+validation profiles include `native_history.decode`. Setup includes input parsing
+and cold encoding; validation/checkpoint/export phases include their actual decode
+and integrity work. These changes do not establish a throughput improvement.
+
+Benchmark source/trial clones use the whole owner. Input is streamed and hashed;
+`input_mode` is `streaming_native_history`. `seconds.read` measures underlying reads,
+`input_digest` measures input hash updates and `parse_normalize` includes parsing,
+normalization and input compression. There is no retained whole input byte buffer;
+`input_buffer_teardown` is zero because reader buffers are released during loading.
+Output encoding streams through a256KiB buffer into a digest writer instead of
+retaining a second full serialized world. `serialization_mode` is
+`buffered_streaming_digest`; `serialize` excludes measured hash-update time and
+`digest` includes incremental output hashing/finalization. Output byte counts and
+state hashes cover the same complete JSON bytes as ordinary serialization.
+Inspection sessions also hash the original input stream and retain their existing
+immutable-until-reload behavior and header/cursor-only startup validation scope.

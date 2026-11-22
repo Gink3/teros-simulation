@@ -21,7 +21,8 @@ pub fn summary(world: &Value) -> Value {
     json!({"day":world["regional_graph"]["simulation_day"],"living_residents":population,"sites":array(&world["regional_graph"]["sites"]).len(),"seed":world["seed"],"world":world["regional_graph"]["world"]})
 }
 struct Snapshot {
-    world: Value,
+    world: crate::native_document::NativeDocument,
+    base_metadata: Value,
     input: String,
     revision: u64,
     sha256: String,
@@ -30,10 +31,10 @@ struct Snapshot {
 impl Snapshot {
     fn load(input: &str, revision: u64) -> Result<Self> {
         let path = Path::new(input.strip_prefix("res://").unwrap_or(input));
-        let bytes = fs::read(path).map_err(|e| format!("Read {input}: {e}"))?;
-        let mut world: Value =
-            serde_json::from_slice(&bytes).map_err(|e| format!("Parse {input}: {e}"))?;
-        crate::util::canonicalize_in_place(&mut world);
+        let file = fs::File::open(path).map_err(|e| format!("Read {input}: {e}"))?;
+        let (mut world, stats) = crate::native_document::NativeDocument::read_hashed(file)
+            .map_err(|e| format!("Parse {input}: {e}"))?;
+        let base_metadata=world.with_world(|world| -> Result<Value> {
         if world["kind"] != "teros_setting_export"
             || world.get("format_version").is_some_and(|v| v != 1)
             || !world["regional_graph"].is_object()
@@ -48,20 +49,24 @@ impl Snapshot {
         if !errors.is_empty() {
             return Err(errors.join("; "));
         }
+        let graph=&world["regional_graph"];
+        Ok(json!({"world":graph["world"],"seed":world["seed"],"completed_day":graph["simulation_day"],"observed_day":graph.get("day_work").map(|v|i(&v["day"])).unwrap_or(i(&graph["simulation_day"]))}))
+        })??;
         Ok(Self {
             world,
+            base_metadata,
             input: input.to_owned(),
             revision,
-            sha256: crate::codec::digest(&bytes),
-            bytes: bytes.len(),
+            sha256: stats.sha256,
+            bytes: usize::try_from(stats.bytes)
+                .map_err(|_| "Inspection source size exceeds native address range")?,
         })
     }
+
     fn metadata(&self) -> Value {
-        let graph = &self.world["regional_graph"];
-        json!({"revision":self.revision,"input":self.input,"source_sha256":self.sha256,"source_bytes":self.bytes,
-            "world":graph["world"],"seed":self.world["seed"],"completed_day":graph["simulation_day"],
-            "observed_day":graph.get("day_work").map(|v|i(&v["day"])).unwrap_or(i(&graph["simulation_day"])),
-            "validation_scope":"Export header and durable cursor only; each inspection retains its documented coverage. Use validate for complete world integrity."})
+        let mut value = self.base_metadata.clone();
+        value.as_object_mut().unwrap().extend(json!({"revision":self.revision,"input":self.input,"source_sha256":self.sha256,"source_bytes":self.bytes,"validation_scope":"Export header and durable cursor only; each inspection retains its documented coverage. Use validate for complete world integrity."}).as_object().unwrap().clone());
+        value
     }
 }
 #[derive(Deserialize)]
@@ -250,14 +255,19 @@ pub fn serve(input: &str, reader: &mut impl BufRead, writer: &mut impl Write) ->
         let reload = matches!(request, Request::Reload { .. });
         let closing = matches!(request, Request::Close { .. });
         let result = match request {
-            Request::Summary { .. } => Ok(summary(&snapshot.world)),
-            Request::Workload { .. } => crate::workload::report(&snapshot.world),
-            Request::Decision { decision_id, .. } => {
-                crate::decision_inspection::report(&snapshot.world, &decision_id)
-            }
-            Request::Event { event_id, .. } => {
-                crate::event_inspection::report(&snapshot.world, event_id)
-            }
+            Request::Summary { .. } => snapshot.world.with_world(|w| summary(w)),
+            Request::Workload { .. } => snapshot
+                .world
+                .with_world(|w| crate::workload::report(w))
+                .and_then(|r| r),
+            Request::Decision { decision_id, .. } => snapshot
+                .world
+                .with_world(|w| crate::decision_inspection::report(w, &decision_id))
+                .and_then(|r| r),
+            Request::Event { event_id, .. } => snapshot
+                .world
+                .with_world(|w| crate::event_inspection::report(w, event_id))
+                .and_then(|r| r),
             Request::Reload { input, .. } => {
                 let path = input.unwrap_or_else(|| snapshot.input.clone());
                 if path.is_empty() {

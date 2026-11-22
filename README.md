@@ -92,6 +92,14 @@ Dynamic cultures, fantasy peoples and active magic remain future work.
 
 ## Ownership and verification
 
+Native execution keeps older census rows in lossless compressed storage owned
+beside the mutable world. It preserves their fields and numeric representations;
+saved worlds remain complete portable JSON. The latest census stays plain for
+current retirement decisions and live samples. Core calls run through
+`NativeDocument::with_world`; serialize or clone the document rather than its
+borrowed execution Value, which contains only the latest census. The ordinary
+Value-based library path remains available for independent comparisons.
+
 Geography covers climate, hydrology, names and wildlife. Residents cover household
 founding, weighted decisions, migration, reproduction and political organization.
 Economy covers food, farming, resource connections, trade, knowledge and travel.
