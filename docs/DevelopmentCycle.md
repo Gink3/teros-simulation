@@ -1,0 +1,65 @@
+# Simulation development cycle
+
+Work from an immutable saved world. For a model fix, start at a checkpoint just
+before the affected job. For a workbench change, open a saved world or use
+`inspect-session` to reuse the loaded snapshot while querying work, decisions
+and events. Neither inspection path advances the clock. The workbench's **Run
+Options → Checkpoint interval** setting controls durable saves independently of
+daily live chart samples.
+
+## Focused iteration
+
+Use the existing fixture groups on Cargo's warm development target. Build the
+debug CLI incrementally only when a direct checkpoint replay is needed.
+
+```sh
+python3 tools/setting_dev.py check food
+cargo build --locked
+python3 tools/setting_dev.py replay build/before-food.json build/food-fix --jobs 1
+python3 tools/setting_dev.py replay build/before-closure.json build/closure-fix --days 1
+```
+
+The other fixture groups are `travel`, `succession` and `history`. A job replay
+can stop inside a day. Use a day replay for an ordinary completed-day export
+and phase timings. All replays take an existing input and make a new result
+directory. Record the failing checkpoint and pin an exact job and expected
+outcome before changing model behavior.
+
+`status.json` gives the child exit code, the last published checkpoint and wall
+time to the first completed-day progress or completed job export. It also gives
+wall time from the wrapper request, including any pinning and queue delay. For
+a true edit-to-evidence measurement, add the time spent rebuilding or running
+the focused checks before launching the replay. `phases.json`, when available,
+breaks out native setup, simulation, validation and publication. Compare these
+separately and avoid overlapping a timed run with compilation.
+
+## Frozen release acceptance
+
+Run the integrated Rust gate and build an optimized executable for a frozen
+candidate. Keep the executable and starting save pinned for any long run.
+
+```sh
+cargo test --locked --all-targets
+cargo build --locked --release
+python3 tools/setting_dev.py accept build/day-0000000240.json build/annual-resume \
+  --days 125 --checkpoint-interval 30 --address-space-mib 8192 --details
+```
+
+On a Linux host with an active user systemd manager, `accept` copies and hashes
+the input and release executable into a new run directory. It records paths,
+native capabilities, build identity, input and executable digests, and the
+exact command in `request.json`. The service continues independently of the
+launching terminal while the user manager is running. Check `status.json`,
+`process.log` and the named service's status. Checkpoint and output files use the
+ordinary Rust export format. After an interruption, choose the last published
+checkpoint, validate it independently, and resume into a new directory. Label
+resumed and uninterrupted acceptance results separately. A reboot or killed
+service can leave a running status record. The log and published checkpoints
+retain the last observed progress.
+
+On a build that advertises `--reuse-final-checkpoint` in its help, add that flag
+to a second matched run. It should copy the checkpoint already validated and
+serialized at the terminal boundary into a separate final file. Compare the
+complete checkpoint/final bytes and independently validate the output. Compare
+phase totals, elapsed time and peak RSS with reuse disabled. Keep the same
+input, executable, horizon, checkpoint cadence and profiler flags across both.
