@@ -59,6 +59,8 @@ def launch_args(options, directory, binary, source):
 
 def worker(directory):
     manifest = json.loads((directory / "request.json").read_text(encoding="utf-8"))
+    # A submitted directory belongs to one worker. A continuation needs a new one.
+    (directory / "worker.started").touch(exist_ok=False)
     started = time.monotonic()
     first_result = None
     request_to_first_result = None
@@ -119,8 +121,12 @@ def worker(directory):
         if sys.platform.startswith("linux"):
             state["peak_child_rss_kib"] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         record(directory, "status.json", state)
+    if state["state"] == "complete":
+        return 0
     code = state["exit_code"]
-    return 0 if state["state"] == "complete" else 128 - code if code and code < 0 else code or 1
+    if code is not None and code < 0:
+        return 128 - code
+    return code or 1
 
 
 def parse_args(argv=None):
