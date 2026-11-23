@@ -99,3 +99,9 @@ worlds/defaults nor claims that every camp can provision a sustainable town.
 Standalone draft books without the policy remain non-executable; older signed terms
 do not gain new permissions. See [cooperative founding](CooperativeFounding.md) for
 current natural-run limits and the remaining survival work.
+
+`frontier_farming_v1` identifies `--frontier-farming=household_v1`: personal seed,
+hoe and labor at physical camps, the established crop calendar, owned harvest
+receipts and same-location incorporation into a real town. It is separately
+opt-in and does not grant shared-pantry rights or create additional starting tools.
+See [household-owned camp farming](FrontierFarming.md).

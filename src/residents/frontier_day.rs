@@ -316,6 +316,7 @@ fn options_indexed(
 ) -> Result<Value, String> {
     let mut result = base_options_indexed(state, plan, graph, party, patch, population, workers, day, occupation)?;
     super::cofounding::policy::coordinate_options(state, graph, party, workers, day, &mut result)?;
+    for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,workers,day)? {result[&kind]=json!(offer.weight);}
     Ok(result)
 }
 
@@ -560,19 +561,18 @@ fn choose_indexed(
     if adults.is_empty() {
         return Err("frontier choice requires an adult".into());
     }
-    let mut opts = survival::prioritize(
-        state,
-        party,
-        population,
-        &options_indexed(
-            state, plan, graph, party, patch, population, adults, day, occupation,
-        )?,
-    );
     let seed = integer(&state["seed"], 0);
     let pid = strv(&party["id"]);
-    let speaker =
-        adults[crate::geography::roll(seed, pid, &format!("speaker/{day}"), adults.len())].clone();
-    let camp_offers = super::cofounding::daily::resident_offers(state, graph, party, adults, day)?;
+    let speaker = adults[crate::geography::roll(seed,pid,&format!("speaker/{day}"),adults.len())].clone();
+    let mut raw = options_indexed(state,plan,graph,party,patch,population,adults,day,occupation)?;
+    raw.as_object_mut().unwrap().retain(|kind,_|!kind.starts_with("frontier_farm_"));
+    let mut camp_offers=super::cofounding::daily::resident_offers(state,graph,party,adults,day)?;
+    // The actual selected farmer performs the work, rather than appointing
+    // another household member to spend that person's private kit.
+    for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,&[speaker.clone()],day)? {
+        raw[&kind]=json!(offer.weight);camp_offers.insert(kind,offer);
+    }
+    let mut opts=survival::prioritize(state,party,population,&raw);
     // Every selected action must be performed by its named speaker. A speaker
     // without the skill/consent age cannot appoint an unrelated proxy crew.
     for (kind, offer) in &camp_offers {
@@ -662,6 +662,8 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     if !world["society"]["frontier"]["parties"].is_object() {
         return Ok(());
     }
+    let farming_errors=crate::economy::frontier_farming::capability_errors(world);
+    if !farming_errors.is_empty(){return Err(farming_errors.join("; "));}
     super::cofounding::daily::validate_camps(&world["society"], &world["regional_graph"], day)?;
     let mut plan = world["regional_plan"].take();
     let mut state = world["society"].take();
@@ -760,7 +762,7 @@ fn advance_owned(
         let mut decision = json!({"id":action_id,"day":day,"action":action,"accepted":true,"actor_id":speaker,"actor_name":state["people"][&speaker]["name"],"group_id":id,"group_name":party0["name"],"member_ids":choice["crew"],"options":choice["weighted"],"chosen":action,"reason":"known sites, food need, fatigue, tools and finite work inputs","known":party0["known"],"choice_rule":"sorted_string_actions_v1"});
         if let Some(context) = choice.get("cofounding_context") {
             decision["cofounding_context"] = context.clone();
-            decision["choice_rule"] = json!("shared_camp_actions_v4");
+            decision["choice_rule"] = json!(if context.get("frontier_farm").is_some(){"frontier_farming_v1"}else{"shared_camp_actions_v4"});
             if action == "cofounding_consent" {
                 let counters: Map<String,Value> = choice["crew"].as_array().unwrap().iter()
                     .map(|id| (strv(id).to_owned(), state["people"][strv(id)]["decision_counter"].clone())).collect();
@@ -781,7 +783,7 @@ fn advance_owned(
                 &patch,
                 roster.len() as i64,
                 roster.len() as i64,
-                action == "forage",
+                ["forage","frontier_farm_harvest"].contains(&action.as_str()),
             );
         }
         super::remember_decision(state, &decision, graph);
@@ -804,7 +806,7 @@ fn advance_owned(
             std::mem::swap(&mut history_world["society"], state);
         }
         let mut empty_after_meal = false;
-        if survival_on && action != "forage" {
+        if survival_on && !["forage","frontier_farm_harvest"].contains(&action.as_str()) {
             consume_meal(
                 history_world,
                 state,
@@ -833,7 +835,10 @@ fn advance_owned(
             continue;
         }
         let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
-        let effects = if action.starts_with("cofounding_") {
+        let effects = if action.starts_with("frontier_farm_") {
+            with_cofounding_world(history_world,state,plan,graph,
+                |world|crate::economy::frontier_farming::execute(world,&action_id,day))?
+        } else if action.starts_with("cofounding_") {
             with_cofounding_world(history_world, state, plan, graph,
                 |world| super::cofounding::daily::execute(world, &action_id, day))?
         } else { execute(
@@ -848,7 +853,7 @@ fn advance_owned(
             &action_id,
             Some(&occupation),
         )? };
-        if survival_on && action == "forage" {
+        if survival_on && ["forage","frontier_farm_harvest"].contains(&action.as_str()) {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
@@ -884,6 +889,10 @@ fn advance_owned(
                 &action_cause,
                 &post_chunk,
             );
+        }
+        if crate::economy::frontier_farming::enabled(state) {
+            with_cofounding_world(history_world,state,plan,graph,
+                |world|crate::economy::frontier_farming::adopt(world,&action_id,day))?;
         }
         // Source finishes the selected action after a starvation death, then
         // releases a ruin claim and retires the party if the morning roster
@@ -933,6 +942,10 @@ fn advance_owned(
             |world| super::cofounding::daily::execute_reserved(world, &action_id, day))?;
         record_effect(history_world, state, graph, &id, &action_id, &effects, day,
             &format!("decision/{action_id}"), &chunk);
+        if crate::economy::frontier_farming::enabled(state) {
+            with_cofounding_world(history_world,state,plan,graph,
+                |world|crate::economy::frontier_farming::adopt(world,&action_id,day))?;
+        }
     }
     Ok(())
 }

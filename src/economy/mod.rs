@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 pub mod commerce;
 pub mod connections;
 pub mod farming;
+pub mod frontier_farming;
 mod farming_rosters;
 pub mod food_support;
 pub(crate) mod food_rosters;
@@ -149,6 +150,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
             Ok(())
         }
         "crop_growth" => {
+            frontier_farming::grow(world,day)?;
             farming::grow(world, day);
             Ok(())
         }

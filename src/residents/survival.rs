@@ -43,6 +43,9 @@ pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value
         return options.clone();
     }
     let mut result = options.clone();
+    if result.get("frontier_farm_harvest").is_some() {
+        result["frontier_farm_harvest"]=json!(n(&result["frontier_farm_harvest"],0)*12);
+    }
     let urgent = n(&party["food"], 0) < population || n(&party["hunger"], 0) > 0;
     if result.get("forage").is_some() {
         result["forage"] = json!(n(&result["forage"], 0) * 12);
@@ -54,7 +57,7 @@ pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value
         }
         if urgent {
             if let Some(m) = result.as_object_mut() {
-                m.retain(|k, _| k == "forage" || k == "rest" || k == "enter_settlement");
+                m.retain(|k, _| k == "forage" || k == "rest" || k == "enter_settlement" || k == "frontier_farm_harvest");
             }
         }
     } else {
@@ -75,6 +78,7 @@ pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value
                 m.retain(|k, _| {
                     [
                         "rest",
+                        "frontier_farm_harvest",
                         "travel",
                         "explore",
                         "survey",
