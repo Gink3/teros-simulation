@@ -976,6 +976,48 @@ fn forget_distant(memory: &mut Value, center: &Value, limit: usize) {
     }
 }
 
+// A completed local gathering action can reveal the settlement whose land the
+// household used. It reveals no neighboring site and grants no admission rights.
+fn learn_foraged_settlement(
+    state: &mut Value,
+    plan: &Value,
+    graph: &Value,
+    id: &str,
+    day: i64,
+) -> Option<Value> {
+    if !super::communities::enabled(state) {
+        return None;
+    }
+    let chunk = state["frontier"]["parties"][id]["chunk"].clone();
+    let observed = ruins::observed(graph, &chunk);
+    if integer(&observed["population"], 0) <= 0
+        || ["abandoned", "ruined"].contains(&strv(&observed["status"]))
+    {
+        return None;
+    }
+    let at = key(&chunk);
+    let party = &mut state["frontier"]["parties"][id];
+    if party["known"][&at]["ruin"]["id"] == observed["id"] {
+        return None;
+    }
+    if !party["known"][&at].is_object() {
+        let x = integer(&chunk[0], -1);
+        let y = integer(&chunk[1], -1);
+        if x < 0
+            || y < 0
+            || x >= integer(&plan["chunk_grid"][0], 0)
+            || y >= integer(&plan["chunk_grid"][1], 0)
+        {
+            return None;
+        }
+        party["known"][&at] = frontier::facts(plan, x as usize, y as usize);
+    }
+    party["known"][&at]["observed_day"] = json!(day);
+    party["known"][&at]["ruin"] = observed.clone();
+    forget_distant(&mut party["known"], &chunk, 128);
+    Some(observed)
+}
+
 fn execute(
     state: &mut Value,
     plan: &Value,
@@ -1093,6 +1135,11 @@ fn execute(
                 json!(integer(&party["ledger"]["gathered_food"], 0) + n);
             effects["food"] = json!(n);
             effects["source"] = r["source"].clone();
+            if n > 0 {
+                if let Some(observed) = learn_foraged_settlement(state, plan, graph, id, day) {
+                    effects["encountered_settlement"] = observed;
+                }
+            }
         }
         "timber" => {
             let r = ruins::take_timber(state, graph, id, workers.len() as i64);
@@ -1364,6 +1411,121 @@ fn execute(
 #[cfg(test)]
 mod refusal_tests {
     use super::*;
+
+    fn encounter_world() -> (Value, Value, Value) {
+        let mut state = json!({"seed":42,"people":{
+            "worker":{"name":"Willow","alive":true,"location":"household","household_id":"household","born_day":-7300,"weights":{"work":100,"settle":100,"wait":0},"skills":{"foraging":1}},
+            "child":{"name":"Reed","alive":true,"location":"household","household_id":"household","born_day":-2920}},
+            "frontier":{"cooperation":{"version":1,"enabled_day":0,"cohorts":{"arrival/0":["household","host"]}},"survival":{"version":2,"wild_food_access":"common"},"parties":{
+                "household":{"id":"household","status":"searching","arrival_group":"arrival/0","chunk":[0,0],"food":0,"fatigue":0,"travel":{},"project":{},"household_members":["worker","child"],"ledger":{"labor":0,"gathered_food":0},"known":{"0,0":{"viable":true,"water":true,"observed_day":1,"ruin":{}}}}},
+                "patches":{"0,0":{"food":20,"capacity":20,"rate":0,"gathered_food":0}}},
+            "admissions":{"records":{},"pending":{}}});
+        let ids: Vec<String> = (0..4).map(|n| format!("host/{n}")).collect();
+        for (n, id) in ids.iter().enumerate() {
+            state["people"][id] = json!({"name":format!("Resident {n}"),"alive":true,"location":"town","household_id":"host","born_day":if n<2 {-10000} else {-2000}});
+        }
+        state["frontier"]["parties"]["host"] = json!({"id":"host","status":"established","arrival_group":"arrival/0","settlement_id":"town","household_members":ids});
+        let graph = json!({"world":"test","simulation_day":0,"sites":[{"id":"town","name":"Copperbell","kind":"settlement","status":"stable","population":4,"chunk":[0,0],"condition":75,"controller":"","forage_stock":20,"forage_capacity":20,"forage_rate":0,"forage_last_day":1,"food_reserve":100,"housing_capacity":8,"wild_food_access":"common","owner_household":"host"}]});
+        let plan = json!({"chunk_grid":[2,1],"chunks":vec![json!({"biomes":["woodland"]});2]});
+        (state, plan, graph)
+    }
+
+    #[test]
+    fn successful_local_foraging_reveals_a_host_without_granting_entry() {
+        let (mut state, plan, mut graph) = encounter_world();
+        assert!(crate::households::admissions::quote(
+            &state,
+            &graph,
+            &state["frontier"]["parties"]["household"],
+            1
+        )
+        .as_object()
+        .unwrap()
+        .is_empty());
+        let effects = execute(
+            &mut state,
+            &plan,
+            &mut graph,
+            "household",
+            "forage",
+            &json!(["worker"]),
+            &json!({"food":20}),
+            1,
+            "forage/encounter",
+            None,
+        )
+        .unwrap();
+        assert_eq!(effects["food"], 3);
+        assert_eq!(effects["encountered_settlement"]["id"], "town");
+        assert_eq!(
+            state["frontier"]["parties"]["household"]["known"]["0,0"]["ruin"]["id"],
+            "town"
+        );
+        assert!(!crate::households::admissions::quote(
+            &state,
+            &graph,
+            &state["frontier"]["parties"]["household"],
+            1
+        )
+        .as_object()
+        .unwrap()
+        .is_empty());
+        assert_eq!(graph["sites"][0]["forage_stock"], 17);
+        assert_eq!(graph["sites"][0]["food_reserve"], 100);
+        assert_eq!(graph["sites"][0]["population"], 4);
+        assert_eq!(state["people"]["worker"]["location"], "household");
+        assert!(state["admissions"]["records"]
+            .as_object()
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn legacy_remote_and_refused_foraging_do_not_reveal_settlements() {
+        for mode in 0..3 {
+            let (mut state, plan, mut graph) = encounter_world();
+            match mode {
+                0 => {
+                    state["frontier"]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("cooperation");
+                }
+                1 => {
+                    graph["sites"][0]["chunk"] = json!([1, 0]);
+                }
+                _ => {
+                    state["labor"] = json!({"version":1,"day":1,"claims":{"worker":"earlier-work"},"actions":{}});
+                }
+            }
+            let effects = execute(
+                &mut state,
+                &plan,
+                &mut graph,
+                "household",
+                "forage",
+                &json!(["worker"]),
+                &json!({"food":20}),
+                1,
+                "forage/no-encounter",
+                None,
+            )
+            .unwrap();
+            assert!(
+                effects.get("encountered_settlement").is_none(),
+                "mode {mode}"
+            );
+            assert!(
+                state["frontier"]["parties"]["household"]["known"]["0,0"]["ruin"]
+                    .as_object()
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(state["frontier"]["parties"]["household"]["known"]
+                .get("1,0")
+                .is_none());
+        }
+    }
 
     #[test]
     fn local_claims_gate_foundation_but_keep_outward_exploration() {

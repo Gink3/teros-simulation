@@ -106,6 +106,14 @@ the locally visible claim locations with their decision evidence.
 Use `--founding-spacing=legacy` for comparisons with the original rules.
 Saved worlds without the new policy keep their existing behavior.
 
+In cooperative worlds, successful local foraging also reveals an inhabited
+settlement in the household's current sector. The named gathering action records
+the encounter and updates local memory; neighboring settlements remain unknown.
+This matters when hunger makes foraging take priority over surveying. The encounter
+does not grant entry, reserve beds or transfer town reserves: adult consent, host
+approval, food and finished housing remain separate admission requirements.
+Legacy worlds without the cooperation marker retain survey-based discovery.
+
 ## Founding household size
 
 New CLI settler worlds use `--founding-households=varied_v1`. The world seed
