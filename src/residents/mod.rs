@@ -2006,7 +2006,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     let Some(people) = state.get("people").and_then(Value::as_object) else {
         return vec!["society.people must be an object".into()];
     };
-    let mut errors = vec![];
+    let mut errors = cofounding::registry::errors(world);
     let mut counts = std::collections::BTreeMap::<String, i64>::new();
     for (id, p) in people {
         if strv(&p["id"]) != id || !p["alive"].is_boolean() || !p["weights"].is_object() {

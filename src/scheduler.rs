@@ -531,6 +531,7 @@ fn process_job_with_indices(
     food_index: Option<&economy::food_rosters::FoodResidentIndex>,
     association_index: Option<&residents::association_rosters::AssociationResidentIndex>,
 ) -> Result<Option<Value>> {
+    residents::cofounding::registry::ensure_execution_available(world)?;
     let day = i(&world["regional_graph"]["simulation_day"]) + 1;
     if world["regional_graph"].get("day_work").is_none() {
         crate::actions::refresh_resident_budget(world);

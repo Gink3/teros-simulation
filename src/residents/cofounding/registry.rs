@@ -290,6 +290,22 @@ pub fn load(state: &Value, graph: &Value, through_day: i64) -> Result<Registry, 
     Ok(book)
 }
 
+pub fn errors(world: &Value) -> Vec<String> {
+    if world["society"]["frontier"].get(STORAGE).is_none() { return vec![]; }
+    let graph = &world["regional_graph"];
+    let through = i(&graph["simulation_day"]).saturating_add(i64::from(graph.get("day_work").is_some()));
+    load(&world["society"],graph,through).err().into_iter().collect()
+}
+
+/// Draft storage is inspectable, but its unfinished execution pipeline cannot
+/// be silently ignored by either one-job or whole-day advancement.
+pub fn ensure_execution_available(world: &Value) -> Result<(), String> {
+    if world["society"]["frontier"].get(STORAGE).is_some() {
+        return fail("draft_execution_not_implemented");
+    }
+    Ok(())
+}
+
 fn ready(world: &Value, day: i64) -> Result<Registry, String> {
     if !world["setting_history"].is_object() || i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return fail("missing_execution_context");

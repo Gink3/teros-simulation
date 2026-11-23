@@ -219,3 +219,18 @@ fn independent_registry_validation_rejects_reused_counters_across_closed_and_new
     assert!(forged.records["pact/2"].agreement.valid(),"each ballot still replays independently");
     assert!(!forged.valid(4),"cross-agreement history cannot reuse a resident's consumed counter");
 }
+
+#[test]
+fn unfinished_draft_execution_fails_before_any_scheduler_job_or_day_mutates_the_world() {
+    let (mut w,_)=fixture();registry::initialize_drafts(&mut w).unwrap();
+    assert!(registry::errors(&w).is_empty());
+    for whole_day in [false,true] {
+        let mut attempt=w.clone();
+        let result=if whole_day {teros_simulation::scheduler::process_day(&mut attempt).map(|_| ())}
+            else {teros_simulation::scheduler::process_job(&mut attempt).map(|_| ())};
+        assert!(result.unwrap_err().contains("draft_execution_not_implemented"));
+        assert_eq!(attempt,w);
+    }
+    w["society"]["frontier"]["cofounding_drafts"]["version"]=json!(99);
+    assert!(!registry::errors(&w).is_empty());
+}

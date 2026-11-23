@@ -355,7 +355,7 @@ all prior census rows. A direct owner roundtrip test compares complete ordinary 
 native exports, including opaque older observations and the continued draft ballot.
 This is not a complete native scheduler job/save acceptance test.
 
-The current 24 focused cases span consent and registry behavior, including refusal,
+The current 25 focused cases span consent and registry behavior, including refusal,
 exclusivity, withdrawal, tampering and partial continuation. The generation API
 rejects the unsupported draft policy. Actual scheduler offers, production policy
 activation and shared camp/material/meal/founding/rights transactions remain absent.
@@ -363,3 +363,11 @@ Draft methods must not be reused as post-construction withdrawal transactions:
 those will need the active project's explicit property and escrow rules. Likewise,
 pre-signature Proposal::current checks searching households; a future active camp
 needs phase-specific authority checks, not continued use of that draft predicate.
+
+
+Until the shared-camp executor exists, both one-job and whole-day advancement
+explicitly refuse any world carrying cofounding_drafts, before mutating its
+cursor, counters or stocks. Drafts can be inspected and round-tripped; they cannot
+silently fall back to the legacy frontier executor. Resident validation also
+checks stored registries against the actual completed/partial-day boundary.
+Ordinary worlds without draft storage keep the existing execution path.
