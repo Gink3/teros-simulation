@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matched execution acceptance benchmark; requires the sibling reference checkout.
+"""Matched execution acceptance benchmark; requires a historical Teros checkout.
 
 World generation is preparation outside the measured advance processes. Results
 include startup, load, validation, simulation, save and shutdown, but exclude build.
@@ -9,12 +9,18 @@ import sys, json, gzip, hashlib, subprocess, time, statistics
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--source', type=Path, default=root.parent / 'teros')
+parser.add_argument('--source', type=Path, required=True, help='Historical Teros checkout with the Godot runner')
+parser.add_argument('--godot', type=Path, help='Headless Godot executable')
 parser.add_argument('--binary', type=Path, default=root / 'target/release/teros-simulation')
 parser.add_argument('--output', type=Path, default=root / 'build/port-acceptance')
 parser.add_argument('--build-info', type=Path)
 args = parser.parse_args()
 source = args.source.resolve()
+if not (source / 'tools/advance_setting_world.gd').is_file():
+    parser.error('--source must point to a historical Teros checkout with the Godot runner (e.g. 8ed50526)')
+native = (args.godot or source / '.tools/godot').resolve()
+if not native.is_file():
+    parser.error('headless Godot executable is missing; specify it with --godot')
 sys.path[:0] = [str(root / 'tools'), str(source / 'tools')]
 from profile_setting_pipeline import measure
 from compare_worlds import normalize
@@ -22,7 +28,6 @@ from compare_reference import differences
 out = args.output.resolve()
 out.mkdir(exist_ok=True, parents=True)
 binary = args.binary.resolve()
-native = source / '.tools/godot'
 fields = ['regional_plan', 'regional_graph', 'society', 'regional_wildlife', 'setting_history']
 report = {'kind': 'teros_final_port_acceptance', 'build': json.load(open(args.build_info)) if args.build_info else {'binary_sha256': hashlib.sha256(binary.read_bytes()).hexdigest()}, 'scenarios': [], 'timing_scope': 'Fresh child processes, input validation, advancement, final validation, serialization, atomic write and shutdown; compiler time excluded. Local measurements include system load.'}
 

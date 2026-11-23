@@ -19,7 +19,7 @@ pub fn validate(world: &Value) -> Vec<String>;
 ```
 Every domain implements all three. run_stage does nothing only for stages genuinely owned by another domain. Document actual ownership; never silently ignore an unported assigned feature. Geography also exposes `pub fn generate(options: &Value) -> Result<Value,String>` returning a full export envelope with geography and empty graph; residents.initialize creates requested founders. Geography owns `pub fn roll(seed:i64,identity:&str,salt:&str,count:usize)->usize` and name methods under geography::names matching existing source.
 
-Export fields match tools/export_setting_world.gd: regional_plan, regional_graph, society, setting_history, regional_wildlife, generation_settings, seed, profile_id, format_version, kind. No UI-specific dependencies.
+Export fields match the historical Teros export in `tools/export_setting_world.gd`: regional_plan, regional_graph, society, setting_history, regional_wildlife, generation_settings, seed, profile_id, format_version, kind. No UI-specific dependencies.
 
 Root util helpers planned: `i(&Value)->i64` accepts integral JSON floats, `s(&Value)->&str`, `b(&Value)->bool`, `array(&Value)->&[Value]`, `object(&Value)->Option<&serde_json::Map<String,Value>>`. Use serde_json::json! freely. Unknown/malformed inputs must return errors rather than panic.
 

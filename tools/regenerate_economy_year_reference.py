@@ -3,7 +3,7 @@
 
 The source opening export is embedded in the checked fixture, so regeneration
 needs no ignored build artifact. This invokes the read-only source runner in the
-sibling Teros project and writes only the requested Rust-repository fixture.
+historical Teros checkout and writes only the requested Rust-repository fixture.
 """
 import argparse
 import gzip
@@ -15,7 +15,7 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2] / "teros")
+    parser.add_argument("--source", type=Path, required=True, help="Historical Teros checkout with the Godot runner")
     parser.add_argument("--days", type=int, default=365)
     parser.add_argument(
         "--fixture",
@@ -31,6 +31,8 @@ def main() -> None:
         parser.error(f"checked fixture is missing: {args.fixture}")
 
     source = args.source.resolve()
+    if not (source / "tools/advance_setting_world.gd").is_file():
+        parser.error("--source must point to a historical Teros checkout with the Godot runner (e.g. 8ed50526)")
     godot = (args.godot or source / ".tools/godot").resolve()
     if not source.is_dir() or not godot.is_file():
         parser.error("source project or configured headless Godot executable is missing")

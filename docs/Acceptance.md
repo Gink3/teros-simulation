@@ -1,13 +1,13 @@
 # Standalone Rust adoption
 
-The setting workbench now uses the Rust executable by default. The three requested
+The setting workbench now uses the Rust executable for generation and advancement. The three requested
 GPT-6 Luna workers ported geography/ecology, residents/society and economy/mobility
 in parallel; shared scheduler, household, history and launcher integration were
 completed in the parent task. This repository owns standalone generation and macro
 execution. Python owns the workbench, charts, inspection and process supervision.
 
-The original GDScript remains a verification reference selected explicitly with
-`TEROS_SIMULATION_BACKEND=reference`. Godot scene attachment, rendering, local
+Frozen fixtures retain the original GDScript results for verification. Historical
+Teros checkouts can regenerate those fixtures. Godot scene attachment, rendering, local
 physics and tactical play remain game-side behavior. A Godot GDExtension and
 cross-platform binary packaging are separate work, not prerequisites of this CLI.
 There is no Godot subprocess or interpreter in the Rust production execution path.
@@ -72,19 +72,20 @@ accept new scaled worlds.
 
 ## Reproduce
 
-From this repository, with the sibling Teros reference checkout and its bundled
-Godot runner available:
+From this repository, with a historical Teros checkout containing the Godot runner
+(for example, Teros commit `8ed50526`) and a headless Godot executable available:
 
 ```sh
 cargo build --release
 cargo test --all-targets
-python3 tools/benchmark_port.py --output=build/port-acceptance
+python3 tools/benchmark_port.py --source ../teros-godot-reference \
+  --godot ../teros/.tools/godot --output=build/port-acceptance
 ```
 
 The benchmark tool extracts checked opening fixtures, generates the two scaling
 openings outside the timers, starts independent processes, compares complete core
 state and decoded history, and writes detailed phases/RSS/results under `build/`.
-Use `--source`, `--binary` and `--build-info` for alternate checkouts and recorded
+Use `--binary` and `--build-info` for alternate Rust binaries and recorded
 build provenance. Production runs need only the Rust binary, not the reference
 checkout or benchmarking Python utilities.
 

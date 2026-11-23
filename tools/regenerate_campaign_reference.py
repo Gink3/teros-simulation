@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the checked Godot day90→day120 campaign parity fixture.
 
-This invokes only the read-only source runner in the sibling Teros project,
+This invokes only the read-only source runner in the historical Teros checkout,
 then packages its output with the original day90 source export. The source tree
 is not edited. Requires the repository's configured headless Godot binary.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2] / "teros")
+    parser.add_argument("--source", type=Path, required=True, help="Historical Teros checkout with the Godot runner")
     parser.add_argument(
         "--input", type=Path, help="Optional opening export; defaults to the checked fixture’s embedded opening"
     )
@@ -30,6 +30,8 @@ def main() -> None:
     args = parser.parse_args()
 
     source = args.source.resolve()
+    if not (source / "tools/advance_setting_world.gd").is_file():
+        parser.error("--source must point to a historical Teros checkout with the Godot runner (e.g. 8ed50526)")
     godot = (args.godot or source / ".tools/godot").resolve()
     if not source.is_dir() or not godot.is_file() or args.days < 1:
         parser.error("source project, headless Godot executable and positive duration are required")
