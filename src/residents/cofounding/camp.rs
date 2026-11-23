@@ -1,5 +1,5 @@
 //! Shared camp claims and household-owned timber escrow. No free shelter.
-use super::{registry::{self, Ending, EndReason, Entry, Evidence, Registry}, CAMP_TERMS};
+use super::{registry::{self, Ending, EndReason, Entry, Evidence, Registry}, CAMP_TERMS, BUILD_TERMS, construction};
 use crate::util::{array, i, s};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -14,7 +14,7 @@ pub struct Labor {
     pub fatigue_after: i64,
 }
 impl Labor {
-    fn valid(&self, proof: &Evidence) -> bool {
+    pub(super) fn valid(&self, proof: &Evidence) -> bool {
         self.before >= 0 && self.before.checked_add(array(&proof.work["workers"]).len() as i64)==Some(self.after)
             && (0..6).contains(&self.fatigue_before) && self.fatigue_after==self.fatigue_before+1
     }
@@ -23,6 +23,8 @@ impl Labor {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Deposit {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub sequence: Option<u64>,
     pub evidence: Evidence,
     pub labor: Labor,
     pub quantity: i64,
@@ -30,6 +32,14 @@ pub struct Deposit {
     pub carried_after: i64,
     pub ledger_before: i64,
     pub ledger_after: i64,
+}
+impl Deposit {
+    pub(super) fn valid(&self,p:&super::Proposal)->bool {
+        self.quantity>0 && registry::proof_valid(&self.evidence,p,"cofounding_supply") && self.labor.valid(&self.evidence)
+            && self.evidence.decision["cofounding_context"]["quantity"]==self.quantity
+            && self.carried_before>=self.quantity && self.carried_before.checked_sub(self.quantity)==Some(self.carried_after)
+            && self.ledger_before>=0 && self.ledger_before.checked_add(self.quantity)==Some(self.ledger_after)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -60,11 +70,14 @@ pub struct Camp {
     pub start_labor: Labor,
     pub deposits: Vec<Deposit>,
     pub release: Option<Release>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub construction: Vec<construction::Work>,
 }
 
 impl Camp {
     pub fn proofs(&self) -> Vec<&Evidence> {
-        std::iter::once(&self.started).chain(self.deposits.iter().map(|d| &d.evidence)).collect()
+        std::iter::once(&self.started).chain(self.deposits.iter().map(|d| &d.evidence))
+            .chain(self.construction.iter().map(|w| &w.evidence)).collect()
     }
 
     /// Unspent stock stays at the camp, owned by its supplying household.
@@ -75,6 +88,13 @@ impl Camp {
             if d.quantity<=0{return Err(error("invalid_deposit"));}
             let total=result.entry(s(&d.evidence.decision["group_id"]).into()).or_insert(0i64);
             *total=total.checked_add(d.quantity).ok_or_else(||error("escrow_overflow"))?;
+        }
+        for work in &self.construction {
+            for spend in &work.spent {
+                let total=result.entry(spend.household.clone()).or_insert(0);
+                if spend.quantity<=0 || spend.quantity>*total{return Err(error("invalid_spend"));}
+                *total-=spend.quantity;
+            }
         }
         if let Some(release)=&self.release {
             for r in &release.refunds {
@@ -88,24 +108,25 @@ impl Camp {
 
     pub fn valid(&self, entry:&Entry, through:i64)->bool {
         let p=&entry.agreement.proposal;
-        if self.version!=1 || p.terms!=CAMP_TERMS || !entry.agreement.consent_complete()
+        if self.version!=1 || ![CAMP_TERMS,BUILD_TERMS].contains(&p.terms.as_str()) || !entry.agreement.consent_complete()
             || self.started.day>through || !registry::proof_valid(&self.started,p,"cofounding_camp")
             || !self.start_labor.valid(&self.started)
         {return false;}
         let mut total:i64=0;let mut day=self.started.day;
         let mut escrow=BTreeMap::<String,i64>::new();
         for d in &self.deposits {
-            if d.evidence.day<day || d.evidence.day>through || d.quantity<=0
-                || !registry::proof_valid(&d.evidence,p,"cofounding_supply") || !d.labor.valid(&d.evidence)
-                || d.evidence.decision["cofounding_context"]["quantity"]!=d.quantity
-                || d.carried_before<d.quantity || d.carried_before.checked_sub(d.quantity)!=Some(d.carried_after)
-                || d.ledger_before<0 || d.ledger_before.checked_add(d.quantity)!=Some(d.ledger_after)
+            if d.evidence.day<day || d.evidence.day>through || !d.valid(p)
             {return false;}
             let Some(n)=total.checked_add(d.quantity) else{return false;};total=n;
             if total>p.timber{return false;}
             *escrow.entry(s(&d.evidence.decision["group_id"]).into()).or_default()+=d.quantity;
             day=d.evidence.day;
         }
+        if p.terms==BUILD_TERMS {
+            let Ok(building)=construction::replay(self,p,through) else{return false;};
+            escrow=building.escrow;
+            day=day.max(building.last_day);
+        } else if !self.construction.is_empty() || self.deposits.iter().any(|d|d.sequence.is_some()) {return false;}
         match (&self.release,&entry.ending) {
             (None,None)=>true,
             (Some(release),Some(end))=>{
@@ -122,13 +143,13 @@ impl Camp {
     }
 }
 
-fn unavailable(reason:&str)->Value {json!({"outcome":"cofounding_unavailable","reason":reason,"labor":0})}
-fn error(reason:&str)->String {format!("cofounding_camp:{reason}")}
-fn nonnegative(value:&Value)->Result<i64,String> {
+pub(super) fn unavailable(reason:&str)->Value {json!({"outcome":"cofounding_unavailable","reason":reason,"labor":0})}
+pub(super) fn error(reason:&str)->String {format!("cofounding_camp:{reason}")}
+pub(super) fn nonnegative(value:&Value)->Result<i64,String> {
     if value.is_null(){return Ok(0);}
     value.as_i64().filter(|n| *n>=0).ok_or_else(||error("invalid_stock_or_ledger"))
 }
-fn labor(state:&Value,proof:&Evidence)->Result<Option<Labor>,String> {
+pub(super) fn labor(state:&Value,proof:&Evidence)->Result<Option<Labor>,String> {
     let party=&state["frontier"]["parties"][s(&proof.decision["group_id"])];
     let before=nonnegative(&party["ledger"]["labor"])?;
     let fatigue=nonnegative(&party["fatigue"])?;
@@ -136,7 +157,7 @@ fn labor(state:&Value,proof:&Evidence)->Result<Option<Labor>,String> {
     Ok(Some(Labor{before,after:before.checked_add(array(&proof.work["workers"]).len() as i64)
         .ok_or_else(||error("labor_overflow"))?,fatigue_before:fatigue,fatigue_after:fatigue+1}))
 }
-fn apply_labor(state:&mut Value,proof:&Evidence,work:&Labor) {
+pub(super) fn apply_labor(state:&mut Value,proof:&Evidence,work:&Labor) {
     let party=&mut state["frontier"]["parties"][s(&proof.decision["group_id"])];
     party["ledger"]["labor"]=json!(work.after);party["fatigue"]=json!(work.fatigue_after);
 }
@@ -175,7 +196,7 @@ pub fn start(world:&mut Value,id:&str,action:&str,day:i64)->Result<Value,String>
     let Some(entry)=book.records.get(id) else{return Ok(unavailable("missing_agreement"));};
     if book.action_used(action){return Ok(unavailable("already_executed"));}
     let p=&entry.agreement.proposal;
-    if p.terms!=CAMP_TERMS{return Ok(unavailable("camp_terms_not_signed"));}
+    if ![CAMP_TERMS,BUILD_TERMS].contains(&p.terms.as_str()){return Ok(unavailable("camp_terms_not_signed"));}
     if entry.ending.is_some() || entry.camp.is_some() || !entry.agreement.consent_complete()
         || !p.current(&world["society"],&world["regional_graph"],day)
     {return Ok(unavailable("agreement_not_ready"));}
@@ -187,7 +208,7 @@ pub fn start(world:&mut Value,id:&str,action:&str,day:i64)->Result<Value,String>
         party["status"]=json!("camped");party["camp_day"]=json!(day);party["cofounding_camp"]=json!(id);
     }
     apply_labor(&mut world["society"],&evidence,&work);
-    book.records.get_mut(id).unwrap().camp=Some(Camp{version:1,started:evidence,start_labor:work,deposits:vec![],release:None});
+    book.records.get_mut(id).unwrap().camp=Some(Camp{version:1,started:evidence,start_labor:work,deposits:vec![],release:None,construction:vec![]});
     registry::publish(world,book,id,action,"cofounding_camp_established",day,json!({"camp_id":id}))
 }
 
@@ -209,7 +230,9 @@ pub fn supply(world:&mut Value,id:&str,action:&str,quantity:i64,day:i64)->Result
     let ledger=nonnegative(&party["ledger"]["cofounding_supplied_timber"])?;
     let after=ledger.checked_add(quantity).ok_or_else(||error("ledger_overflow"))?;
     let Some(work)=labor(&world["society"],&evidence)? else{return Ok(unavailable("fatigued"));};
-    let deposit=Deposit{evidence:evidence.clone(),labor:work.clone(),quantity,carried_before:carried,
+    let sequence=(entry.agreement.proposal.terms==BUILD_TERMS)
+        .then_some((camp.deposits.len()+camp.construction.len()+1) as u64);
+    let deposit=Deposit{sequence,evidence:evidence.clone(),labor:work.clone(),quantity,carried_before:carried,
         carried_after:carried-quantity,ledger_before:ledger,ledger_after:after};
     let party=&mut world["society"]["frontier"]["parties"][&household];
     party["timber"]=json!(carried-quantity);party["ledger"]["cofounding_supplied_timber"]=json!(after);
@@ -265,11 +288,28 @@ pub fn release(world:&mut Value,id:&str,reason:EndReason,action:&str,day:i64)->R
 
 pub(super) fn resource_errors(state:&Value,book:&Registry)->Vec<String> {
     let mut supplied=BTreeMap::<String,i64>::new();let mut returned=BTreeMap::<String,i64>::new();
+    let mut spent=BTreeMap::<String,i64>::new();let mut tools=BTreeMap::<String,i64>::new();let mut build_labor=BTreeMap::<String,i64>::new();
     for (id,entry) in &book.records {
         let Some(camp)=&entry.camp else{continue;};
         for d in &camp.deposits {
             let total=supplied.entry(s(&d.evidence.decision["group_id"]).into()).or_default();
             let Some(after)=total.checked_add(d.quantity) else{return vec![error("ledger_overflow")];};*total=after;
+        }
+        for w in &camp.construction {
+            for builder in &w.builders {
+                if state["people"][&builder.id]["id"]!=builder.id || state["people"][&builder.id]["born_day"]!=builder.born_day {
+                    return vec![error("builder_birth_record_mismatch")];
+                }
+            }
+            let h=s(&w.evidence.decision["group_id"]).to_owned();
+            for (map,quantity) in [(&mut tools,1),(&mut build_labor,w.builders.len() as i64)] {
+                let total=map.entry(h.clone()).or_default();
+                let Some(after)=total.checked_add(quantity) else{return vec![error("ledger_overflow")];};*total=after;
+            }
+            for material in &w.spent {
+                let total=spent.entry(material.household.clone()).or_default();
+                let Some(after)=total.checked_add(material.quantity) else{return vec![error("ledger_overflow")];};*total=after;
+            }
         }
         if let Some(release)=&camp.release {
             for r in &release.refunds {
@@ -281,15 +321,22 @@ pub(super) fn resource_errors(state:&Value,book:&Registry)->Vec<String> {
         {return vec![error("camp_claim_missing")];}
     }
     let mut owners=std::collections::BTreeSet::new();owners.extend(supplied.keys().cloned());owners.extend(returned.keys().cloned());
+    owners.extend(spent.keys().cloned());owners.extend(tools.keys().cloned());owners.extend(build_labor.keys().cloned());
     if let Some(parties)=state["frontier"]["parties"].as_object(){
         owners.extend(parties.iter().filter(|(_,p)|p["ledger"].get("cofounding_supplied_timber").is_some()
-            ||p["ledger"].get("cofounding_returned_timber").is_some()).map(|(id,_)|id.clone()));
+            ||p["ledger"].get("cofounding_returned_timber").is_some()
+            ||p["ledger"].get("cofounding_spent_timber").is_some()
+            ||p["ledger"].get("cofounding_build_tool_uses").is_some()
+            ||p["ledger"].get("cofounding_build_labor").is_some()).map(|(id,_)|id.clone()));
     }
     for owner in owners {
         let party=&state["frontier"]["parties"][&owner];
         if party["id"]!=owner
             || nonnegative(&party["ledger"]["cofounding_supplied_timber"]).ok()!=Some(supplied.get(&owner).copied().unwrap_or(0))
             || nonnegative(&party["ledger"]["cofounding_returned_timber"]).ok()!=Some(returned.get(&owner).copied().unwrap_or(0))
+            || nonnegative(&party["ledger"]["cofounding_spent_timber"]).ok()!=Some(spent.get(&owner).copied().unwrap_or(0))
+            || nonnegative(&party["ledger"]["cofounding_build_tool_uses"]).ok()!=Some(tools.get(&owner).copied().unwrap_or(0))
+            || nonnegative(&party["ledger"]["cofounding_build_labor"]).ok()!=Some(build_labor.get(&owner).copied().unwrap_or(0))
         {return vec![error("household_escrow_ledger_mismatch")];}
     }
     vec![]

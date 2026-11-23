@@ -403,3 +403,43 @@ invoke chosen actions; they are not unmodified-world formation or survival tests
 The full gate remains separate. Shared construction/tool spending, estate pickup,
 food-sharing authorization, actual founding/co-founder rights, scheduler offers
 and production activation remain absent. The execution guard stays in place.
+
+
+### Experimental shared shelter construction
+
+The `resident-cofounding-construction` successor requires explicit
+cofounding_owned_shelters_v3 terms to spend jointly committed timber. V1 draft
+and V2 camp signatures keep their original permissions. Completed shelters are
+jointly owned by the signing households; individual material sources and actual
+household person-day contributions remain attributed in each stable shelter record.
+This is temporary camp housing, not automatic settlement founding or admission.
+
+Each four-place shelter reserves exactly four real escrowed timber and requires
+eight claimed capable person-days. Funding takes a stable ordered set of owners
+and stays fixed while that unit is worked, including when more stock arrives.
+An action must fit the remaining person-days; surplus workers cannot create extra
+credit. Workers need building skill, their household's usable axe and a free work
+claim. Each accepted work action spends one of that household's tool uses, records
+all claimed labor, and charges fatigue. V3 delegates physical work to capable
+members aged16 or over while political consent remains18; younger children cannot
+supply labor. No neighboring household's tools are borrowed implicitly.
+
+Typed ordered receipts reconstruct progress and capacity without a persisted
+validity/progress flag. Interleaved deliveries and work retain their actual order.
+The eighth person-day consumes the unit's four reserved timber once, records paired
+owner spending ledgers and creates four places. Partial units create no capacity.
+Upon release, unfinished reserved timber remains refundable under the existing
+camp rules; spent tools and labor remain spent. Finished structures and their joint
+ownership survive release and cannot be refunded as loose timber. Separate prefixes
+cross-check construction tool, material and person-day costs against household
+ledgers. Builders' historical birth dates are checked against their actual records.
+
+The current50 focused cases across four targets include exact inputs and completion
+costs, more than one shelter, interleaved deliveries, younger/adolescent helpers,
+stale orders, exhausted tools, skills, overstaffed completion, repeat actions,
+partial cancellation, tampering, standalone replay checks and complete NativeDocument
+reload while partial work finishes identically. They use declared finite fixture
+capital and explicitly selected actions, not natural-world or full native scheduler
+acceptance. Full all-target regression and release/default-world acceptance remain
+separate. Food sharing, estate recovery, actual founding/co-founder town rights and
+policy/scheduler activation remain required. The unfinished-execution guard remains.
