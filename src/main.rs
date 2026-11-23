@@ -632,7 +632,19 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     save(&world, output)?;
     let save_seconds = writing.elapsed().as_secs_f64();
     let event_count = array(&world["setting_history"]["events"]).len();
-    let profile_models = if opts.contains_key("profile-output") {json!({"cooperative_founding":world["society"]["frontier"].get("cooperation").is_some(),"neighborhood_friction":world["society"].get("neighborhoods").is_some(),"food_support":world["society"]["food_support"]["version"]})} else {Value::Null};
+    let profile_models = if opts.contains_key("profile-output") {
+        let state = &world["society"];
+        let cooperative_v1 = state["frontier"].get("cooperation").is_some();
+        let founding = if teros_simulation::residents::cofounding::policy::enabled(state) {
+            teros_simulation::residents::cofounding::policy::MODEL
+        } else if cooperative_v1 { "cooperative_v1" } else { "legacy" };
+        let farming = if teros_simulation::economy::frontier_farming::enabled(state) {
+            teros_simulation::economy::frontier_farming::MODEL
+        } else { "legacy" };
+        json!({"cooperative_founding":cooperative_v1,"founding_communities":founding,
+            "frontier_farming":farming,"neighborhood_friction":state.get("neighborhoods").is_some(),
+            "food_support":state["food_support"]["version"]})
+    } else {Value::Null};
     let reuse_report = if opts.contains_key("profile-output") { validator.report() } else { Value::Null };
     let profile_data=if opts.contains_key("profile-output") {json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":0.0,"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":0.0}})} else {Value::Null};
     Ok((profile_data,start_day,days,event_count))

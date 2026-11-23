@@ -54,6 +54,8 @@ fn optional_internal_timings_preserve_full_state_and_reject_invalid_flags() {
     };
     let (plain, p) = run("plain", &[]);
     assert_eq!(p["functions"], json!({"enabled":false,"components":{}}));
+    assert_eq!(p["models"]["founding_communities"], "cooperative_v1");
+    assert_eq!(p["models"]["frontier_farming"], "legacy");
     let (measured, p) = run("measured", &["--profile-functions", "--profile-stages"]);
     assert_eq!(
         measured, plain,
@@ -153,5 +155,46 @@ fn optional_internal_timings_preserve_full_state_and_reject_invalid_flags() {
         assert!(!output.exists());
     }
     assert_eq!(original, fs::read(&input).unwrap());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn shared_camp_profiles_identify_active_models_and_registry_cost_without_changing_state() {
+    let dir=std::env::temp_dir().join(format!("teros-shared-camp-profile-{}",std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let binary=env!("CARGO_BIN_EXE_teros-simulation");let input=dir.join("opening.json");
+    let generated=Command::new(binary).args(["generate","--seed=42","--scope=region","--width=8","--height=8",
+        "--biome=forest","--settler-parties=4","--founding-communities=cofounding_v4","--frontier-farming=household_v1",
+        &format!("--output={}",input.display())]).output().unwrap();
+    assert!(generated.status.success(),"{}",String::from_utf8_lossy(&generated.stderr));
+    let original=fs::read(&input).unwrap();let mut outputs=vec![];
+    for measured in [false,true] {
+        let output=dir.join(format!("world-{measured}.json"));let profile=dir.join(format!("profile-{measured}.json"));
+        let mut command=Command::new(binary);
+        command.args(["advance",&format!("--input={}",input.display()),"--days=3",
+            &format!("--output={}",output.display()),&format!("--profile-output={}",profile.display())]);
+        if measured {command.args(["--profile-functions","--profile-callers"]);}
+        let result=command.output().unwrap();assert!(result.status.success(),"{}",String::from_utf8_lossy(&result.stderr));
+        let p:Value=serde_json::from_slice(&fs::read(profile).unwrap()).unwrap();
+        assert_eq!(p["models"]["founding_communities"],"cofounding_v4");
+        assert_eq!(p["models"]["frontier_farming"],"household_v1");
+        assert_eq!(p["models"]["cooperative_founding"],false,"legacy boolean describes V1 only");
+        if measured {
+            let load=p["functions"]["components"]["cofounding.registry.load"]["calls"].as_u64().unwrap();
+            assert!(load>0);
+            for name in ["cofounding.registry.copy","cofounding.registry.decode","cofounding.registry.validate"] {
+                assert_eq!(p["functions"]["components"][name]["calls"],load);
+                assert!(p["functions"]["components"][name]["seconds"].as_f64().unwrap()>=0.0);
+            }
+            assert!(p["functions"]["counters"]["cofounding.registry.records_examined"].as_u64().unwrap()>0);
+        } else {
+            assert_eq!(p["functions"],json!({"enabled":false,"components":{}}));
+        }
+        outputs.push(fs::read(&output).unwrap());
+        let validated=Command::new(binary).args(["validate",&format!("--input={}",output.display())]).output().unwrap();
+        assert!(validated.status.success(),"{}",String::from_utf8_lossy(&validated.stderr));
+    }
+    assert_eq!(outputs[0],outputs[1],"registry instrumentation changed complete saved state/history");
+    assert_eq!(fs::read(&input).unwrap(),original);
     fs::remove_dir_all(dir).unwrap();
 }

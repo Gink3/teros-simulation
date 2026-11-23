@@ -317,12 +317,24 @@ pub fn initialize_drafts(world: &mut Value) -> Result<(), String> {
 }
 
 pub fn load(state: &Value, graph: &Value, through_day: i64) -> Result<Registry, String> {
-    let book: Registry = serde_json::from_value(state["frontier"][STORAGE].clone())
-        .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))?;
-    if !book.matches(state,graph) || !book.valid(through_day) { return fail("invalid_registry"); }
-    let mut resource_errors=super::camp::resource_errors(state,&book);
-    resource_errors.extend(super::foundation::world_errors(state,graph,&book));
-    if !resource_errors.is_empty(){return Err(resource_errors.join("; "));}
+    let _profile_scope = crate::profiling::scope("cofounding.registry.load");
+    let stored = {
+        let _scope = crate::profiling::scope("cofounding.registry.copy");
+        state["frontier"][STORAGE].clone()
+    };
+    let book: Registry = {
+        let _scope = crate::profiling::scope("cofounding.registry.decode");
+        serde_json::from_value(stored)
+            .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))?
+    };
+    crate::profiling::counts(|| [("cofounding.registry.records_examined", book.records.len() as u64)]);
+    {
+        let _scope = crate::profiling::scope("cofounding.registry.validate");
+        if !book.matches(state,graph) || !book.valid(through_day) { return fail("invalid_registry"); }
+        let mut resource_errors=super::camp::resource_errors(state,&book);
+        resource_errors.extend(super::foundation::world_errors(state,graph,&book));
+        if !resource_errors.is_empty(){return Err(resource_errors.join("; "));}
+    }
     Ok(book)
 }
 

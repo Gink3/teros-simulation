@@ -957,3 +957,26 @@ retaining a second full serialized world. `serialization_mode` is
 state hashes cover the same complete JSON bytes as ordinary serialization.
 Inspection sessions also hash the original input stream and retain their existing
 immutable-until-reload behavior and header/cursor-only startup validation scope.
+
+
+## Shared-founding model identity and registry costs
+
+Pipeline profiles identify the active `models.founding_communities` as `legacy`,
+`cooperative_v1` or `cofounding_v4`, using the validated execution state rather
+than generation defaults. `models.frontier_farming` distinguishes `legacy` from
+`household_v1`. The historical `cooperative_founding` boolean still describes the
+V1 marker only; a false value does not mean V4 is disabled.
+
+With `--profile-functions`, shared agreement reads report inclusive
+`cofounding.registry.load` and nested `copy`, `decode` and `validate` components.
+Validation still replays every actual agreement, verifies ownership and checks
+world bindings; these measurements do not skip or cache validation. Optional
+`cofounding.registry.records_examined` adds the loaded book's size after each
+successful decode, including repeated reads; validation can subsequently reject
+the book. It is not the number of distinct pacts or people.
+`--profile-callers` can attribute reads to enclosing instrumented operations.
+Nested durations overlap their parents and must not be summed as total time.
+Disabled function diagnostics read no clocks and allocate no component/counter
+rows. Model labels and measurements remain outside the saved world. Actual CLI
+controls compare complete output bytes with diagnostics disabled/enabled and
+freshly validate both results. None of these additions establishes a speedup.
