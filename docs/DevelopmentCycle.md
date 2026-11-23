@@ -39,11 +39,17 @@ Run the integrated Rust gate and build an optimized executable for a frozen
 candidate. Keep the executable and starting save pinned for any long run.
 
 ```sh
-cargo test --locked --all-targets
+cargo test --locked --all-targets --no-fail-fast
 cargo build --locked --release
 python3 tools/setting_dev.py accept build/day-0000000240.json build/annual-resume \
   --days 125 --checkpoint-interval 30 --address-space-mib 8192 --details
 ```
+
+Use `--no-fail-fast` for the integrated gate so Cargo reports failures across
+all test targets in one run. Fix the reported failures and then rerun the full
+gate; a partial or failed run is not acceptance. Keep each attempt's logs and
+source identity separately. This avoids repeatedly rebuilding or replaying early
+targets only to discover another failure in the next target.
 
 On a Linux host with an active user systemd manager, `accept` copies and hashes
 the input and release executable into a new run directory. It records paths,
