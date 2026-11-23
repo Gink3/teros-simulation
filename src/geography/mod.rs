@@ -97,10 +97,11 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if !["legacy","habitat_v1"].contains(&catchments.as_str()) || (options.get("established-catchments").is_some() && initialization!="established")
         || (catchments=="habitat_v1" && food!="catchment") { return Err("Established catchments require initialization=established, food-support=catchment and legacy|habitat_v1".into()); }
     let communities = option_s(options,"founding-communities","legacy");
-    if !["legacy","cooperative_v1"].contains(&communities.as_str())
+    if !["legacy","cooperative_v1","cofounding_v4"].contains(&communities.as_str())
         || (options.get("founding-communities").is_some() && initialization!="settlers") {
-        return Err("Founding communities require settlers and legacy|cooperative_v1".into());
+        return Err("Founding communities require settlers and legacy|cooperative_v1|cofounding_v4".into());
     }
+    if communities=="cofounding_v4" && food!="catchment" {return Err("Cofounding V4 requires food-support=catchment".into());}
     let households = option_s(options, "founding-households", "fixed_four");
     if !["fixed_four", "varied_v1"].contains(&households.as_str())
         || (options.get("founding-households").is_some() && initialization != "settlers")

@@ -528,3 +528,57 @@ acceptance. Existing `legacy` and `cooperative_v1` generation behavior stays int
 The predecessor atomic-foundation commit `2ff4de6` passed the full all-target gate:
 431 cases across 62 targets, no failures or ignored cases, 609.19 seconds with
 unchanged tracked source. That result does not cover this successor.
+
+### Opt-in resident proposal policy
+
+The `resident-cofounding-policy` successor adds `--founding-communities=cofounding_v4`
+to Rust generation. This is experimental and does not replace the CLI's existing
+`cooperative_v1` default or activate imported worlds automatically. It requires
+finite catchment food support and the resident-scaled action/decision budget.
+Completed-boundary activation records an explicit version/day, installs the draft
+book and preserves people and capital. Missing policy, unknown versions, unsupported
+terms or lost capabilities fail before a scheduler job changes state. Draft storage
+without this policy remains guarded. Existing V1/V2/V3 signatures are not upgraded.
+
+Physically present co-arrivals with fresh local observations can consider a pact.
+The selected named character chooses whom to invite: the recorded `local_coalitions_v1`
+rule initially gives each possible group size equal weight and samples actual
+candidates with seeded, purpose-specific draws in that daily decision slot. It
+retains the full candidate proposal, selected members and counter. Independent
+replay checks the selected roster, quote and draws; registration also checks the
+actor's actual selection counter. Every invited household still needs independent
+votes from ALL of its current adult members. Invitations alone reserve nobody.
+Actual consent reserves the household against simultaneous promises; independent
+claims cannot spend that promise while it is active. Withdrawal, cancellation,
+stale reconsideration, travel, ordinary work and survival remain possible.
+
+A refusal closes that particular pact and releases accepted commitments. The
+14-day refusal memory tracks the actual refusing households, allowing other willing
+families to propose a different coalition. An earlier implementation incorrectly
+excluded every invitee after one family's refusal. A second limitation always
+invited all available families, rather than letting the actor choose a coalition.
+Both original failed natural runs are retained for comparison under `build/`.
+Negotiation and ballots reserve actual named work; successful discussions charge
+real person-days and fatigue. Camp establishment updates all participating parties;
+subsequent supplies, construction and deferred founding use the existing conserved
+transactions. Consent counters are captured AFTER the daily speaker-choice draw;
+the ballot consumes each adult's next vote draw exactly once.
+
+The unchanged seed42, 16-varied-family, local-claims forest control reaches nine
+proposals, thirteen household responses and one shared camp by day120, retaining
+all90 initial residents. That camp completes shelters but has not accumulated the
+required four-day provisions to found its shared town. This is evidence of actual
+proposal/consent/camp execution, not acceptance of the complete settlement-survival
+contract. Pre-founding authorized food sharing, later recruitment/estate handling,
+multiple-seed and longer/scaled survival controls remain outstanding. Do not relax
+food, work, consent or capacity requirements merely to turn that control green.
+
+New tests exercise actual partial scheduler jobs, complete native-owner save/reload
+and newly captured census data against the independent ordinary path. A separate
+CLI test generates with this explicit option, saves after fifteen jobs, advances
+thirty days, validates in a fresh process and compares the entire result with the
+ordinary reference. The reference includes `advance`'s `simulated_through_day`
+export-envelope update; simulation fields are neither normalized afterward nor
+excluded. The prior dispatcher commit `dccb1cf` passed its full gate:440 cases
+across63 targets, no failures or ignored cases,612.39seconds, unchanged source.
+That result does not validate this policy successor.

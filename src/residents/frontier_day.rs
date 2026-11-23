@@ -311,6 +311,15 @@ pub fn options(
 }
 
 fn options_indexed(
+    state: &Value, plan: &Value, graph: &Value, party: &Value, patch: &Value,
+    population: i64, workers: &[String], day: i64, occupation: Option<&OccupationIndex>,
+) -> Result<Value, String> {
+    let mut result = base_options_indexed(state, plan, graph, party, patch, population, workers, day, occupation)?;
+    super::cofounding::policy::coordinate_options(state, graph, party, workers, day, &mut result)?;
+    Ok(result)
+}
+
+fn base_options_indexed(
     state: &Value,
     plan: &Value,
     graph: &Value,
@@ -563,7 +572,7 @@ fn choose_indexed(
     let pid = strv(&party["id"]);
     let speaker =
         adults[crate::geography::roll(seed, pid, &format!("speaker/{day}"), adults.len())].clone();
-    let camp_offers = super::cofounding::daily::offers(state, graph, party, adults, day)?;
+    let camp_offers = super::cofounding::daily::resident_offers(state, graph, party, adults, day)?;
     // Every selected action must be performed by its named speaker. A speaker
     // without the skill/consent age cannot appoint an unrelated proxy crew.
     for (kind, offer) in &camp_offers {
@@ -587,7 +596,9 @@ fn choose_indexed(
             "claim_ruin" => "reuse",
             "seek_admission" | "enter_settlement" => "settlement_join",
             "wait_admission" | "cofounding_withdraw" => "wait",
-            "cofounding_found" => "settle",
+            "cofounding_found" | "cofounding_camp" | "cofounding_propose" => "settle",
+            "cofounding_consent" => "settlement_join",
+            "cofounding_cancel" => "wait",
             "cofounding_reconsider" => "travel",
             _ => "work",
         };
@@ -640,6 +651,7 @@ fn choose_indexed(
     });
     let mut choice = json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted});
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
+    super::cofounding::policy::select_invitees(&mut choice, state, day)?;
     Ok(choice)
 
 }
@@ -749,6 +761,11 @@ fn advance_owned(
         if let Some(context) = choice.get("cofounding_context") {
             decision["cofounding_context"] = context.clone();
             decision["choice_rule"] = json!("shared_camp_actions_v4");
+            if action == "cofounding_consent" {
+                let counters: Map<String,Value> = choice["crew"].as_array().unwrap().iter()
+                    .map(|id| (strv(id).to_owned(), state["people"][strv(id)]["decision_counter"].clone())).collect();
+                decision["cofounding_context"]["counters"] = json!(counters);
+            }
         }
         let local = local_claims(state, graph, Some(&occupation), &party0);
         if !local.is_empty() {

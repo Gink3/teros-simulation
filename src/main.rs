@@ -154,7 +154,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -297,6 +297,9 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     let budget = opts.get("action-budget").map_or("resident", String::as_str);
     if !["resident", "legacy"].contains(&budget) {
         return Err("Choose action-budget=resident|legacy".into());
+    }
+    if settings.get("founding-communities")==Some(&json!("cofounding_v4")) && budget!="resident" {
+        return Err("Cofounding V4 requires --action-budget=resident".into());
     }
     let values_model = opts.get("values-model").map_or("legacy_v1", String::as_str);
     if !["legacy_v1", "learned_v2"].contains(&values_model) {

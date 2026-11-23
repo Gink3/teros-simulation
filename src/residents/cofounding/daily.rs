@@ -1,7 +1,7 @@
 //! Daily weighted work for an already signed shared camp.
 //!
-//! This is not a generation policy: draft proposal/ballot execution remains
-//! guarded at the scheduler boundary until the whole pipeline is supported.
+//! The opt-in policy supplies proposal/ballot/camp choices. Draft storage alone
+//! remains guarded; standalone transaction APIs never activate a saved world.
 use super::{camp, construction, foundation, registry::{self, EndReason}, FOUND_TERMS};
 use crate::util::{i, s};
 use serde_json::{json, Value};
@@ -12,6 +12,13 @@ pub struct Offer {
     pub weight: i64,
     pub crew: Vec<String>,
     pub context: Value,
+}
+
+pub fn resident_offers(state: &Value, graph: &Value, party: &Value, workers: &[String], day: i64)
+    -> Result<BTreeMap<String, Offer>, String>
+{
+    if has_camp(party) { offers(state, graph, party, workers, day) }
+    else { super::policy::offers(state, graph, party, workers, day) }
 }
 
 pub fn has_camp(party: &Value) -> bool {
@@ -109,7 +116,7 @@ pub fn prepare(world: &mut Value, action: &str, day: i64) -> Result<Option<Value
     let kind = s(&d["chosen"]).to_owned();
     let household = s(&d["group_id"]).to_owned();
     let workers: Vec<_> = crate::util::array(&d["member_ids"]).iter().map(|v| s(v).to_owned()).collect();
-    if !["cofounding_build", "cofounding_supply", "cofounding_found", "cofounding_withdraw", "cofounding_reconsider"].contains(&kind.as_str()) {
+    if !["cofounding_build", "cofounding_supply", "cofounding_found", "cofounding_withdraw", "cofounding_reconsider", "cofounding_propose", "cofounding_consent", "cofounding_camp", "cofounding_cancel"].contains(&kind.as_str()) {
         return Err("cofounding_daily:unsupported_action".into());
     }
     if let Err(e) = crate::actions::claim_action(&mut world["regional_graph"], action, day) {
@@ -136,6 +143,11 @@ pub fn execute_reserved(world: &mut Value, action: &str, day: i64) -> Result<Val
     if world["regional_graph"]["action_day"] != day
         || world["regional_graph"]["committed_actions"].get(action) != Some(&json!(0))
     { return Ok(camp::unavailable("action_not_reserved")); }
+    let existing_camp = world["society"]["frontier"]["cofounding_drafts"]["records"][&id]["camp"].is_object();
+    if ["cofounding_propose", "cofounding_consent", "cofounding_camp", "cofounding_cancel"].contains(&kind.as_str())
+        || (!existing_camp && ["cofounding_withdraw", "cofounding_reconsider"].contains(&kind.as_str())) {
+        return super::policy::execute(world, action, day);
+    }
     let mut effect = match kind.as_str() {
         "cofounding_build" => construction::build(world, &id, action, day),
         "cofounding_supply" => camp::supply(world, &id, action, quantity, day),

@@ -1,4 +1,4 @@
-//! Pre-town consent kernel. Not enabled by any generation policy yet.
+//! Resident-authorized shared founding with explicit V4 policy execution.
 //!
 //! A signed agreement grants no housing, food, property or settlement membership.
 //! The frontier caller must first record and reserve each household's named
@@ -12,6 +12,7 @@ pub mod camp;
 pub mod construction;
 pub mod foundation;
 pub mod daily;
+pub mod policy;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
 pub const CAMP_TERMS: &str = "cofounding_owned_camp_v2";

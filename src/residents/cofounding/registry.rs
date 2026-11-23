@@ -158,6 +158,8 @@ impl Registry {
             if id != &proposal.id || proposal.seed != self.seed || !entry.agreement.valid() || proposal.issued_day < self.started_day
                 || proposal.issued_day > through_day || entry.opening.day != proposal.issued_day
                 || !proof_valid(&entry.opening, proposal, "cofounding_propose")
+                || (entry.opening.decision["cofounding_context"].get("invitation_choice").is_some()
+                    && !super::policy::invitation_valid(&entry.opening.decision,proposal))
                 || entry.opening.decision["group_id"] != proposal.proposer
                 || !actions.insert(s(&entry.opening.decision["id"]))
                 || array(&entry.opening.work["workers"]).iter()
@@ -227,6 +229,13 @@ impl Registry {
         }
         let opening = current_proof(state,graph,&proposal,"cofounding_propose",action,day)?;
         if opening.decision["group_id"] != proposal.proposer { return fail("not_proposer"); }
+        if opening.decision["cofounding_context"].get("invitation_choice").is_some() {
+            let counter=opening.decision["cofounding_context"]["invitation_choice"]["counter"].as_i64();
+            if !super::policy::invitation_valid(&opening.decision,&proposal)
+                || counter.and_then(|n|n.checked_add(1)) != state["people"][s(&opening.decision["actor_id"])]["decision_counter"].as_i64() {
+                return fail("invalid_invitation_decision");
+            }
+        }
         if self.action_used(action) { return fail("action_replayed"); }
         self.records.insert(proposal.id.clone(),Entry { agreement:Agreement::new(proposal), opening, ending:None, camp:None, foundation:None });
         Ok(())
@@ -288,7 +297,7 @@ impl Registry {
 const STORAGE: &str = "cofounding_drafts";
 
 /// Install empty draft storage at a completed boundary. This is deliberately
-/// not a policy activation: the scheduler still offers no co-founding actions.
+/// not a policy activation: draft storage alone offers no co-founding actions.
 pub fn initialize_drafts(world: &mut Value) -> Result<(), String> {
     let graph = &world["regional_graph"];
     let state = &world["society"];
@@ -324,9 +333,13 @@ pub fn errors(world: &Value) -> Vec<String> {
     load(&world["society"],graph,through).err().into_iter().collect()
 }
 
-/// Draft storage is inspectable, but its unfinished execution pipeline cannot
-/// be silently ignored by either one-job or whole-day advancement.
+/// Only explicit supported policy/capabilities activate execution. Standalone
+/// draft storage must not silently fall through to legacy household execution.
 pub fn ensure_execution_available(world: &Value) -> Result<(), String> {
+    if super::policy::enabled(&world["society"]) || world["generation_settings"]["founding_communities"]==super::policy::MODEL {
+        let bad=super::policy::errors(world);
+        return if bad.is_empty(){Ok(())}else{Err(bad.join("; "))};
+    }
     if world["society"]["frontier"].get(STORAGE).is_some() {
         return fail("draft_execution_not_implemented");
     }

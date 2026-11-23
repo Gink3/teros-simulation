@@ -31,9 +31,13 @@ pub const STAGES: [&str; 27] = [
     "finish",
 ];
 pub fn initialize(world: &mut Value) -> Result<()> {
+    let new_residents = !world["society"]["people"].is_object();
     geography::initialize(world)?;
     residents::initialize(world)?;
     economy::initialize(world)?;
+    if new_residents && world["generation_settings"]["founding_communities"]==residents::cofounding::policy::MODEL {
+        residents::cofounding::policy::enable(world)?;
+    }
     Ok(())
 }
 fn validate_state(world: &Value, day: i64) -> Vec<String> {

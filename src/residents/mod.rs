@@ -2048,6 +2048,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         }
     }
     errors.extend(communities::errors(world));
+    errors.extend(cofounding::policy::errors(world));
     errors.extend(neighborhoods::errors(world));
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));
