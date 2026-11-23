@@ -130,3 +130,63 @@ Compare population, individual deaths, food access, actual work/commerce and
 cause attribution; more food or fewer selected victims alone is not acceptance.
 Document mixed outcomes and costs. Runtime integration and installation require
 separate evidence; this design does not complete card 317 or promise survival.
+
+## Initial current-stock reader
+
+`examples/settlement_food_access.rs` provides the first read-only baseline:
+
+```sh
+cargo run --locked --release --example settlement_food_access -- \
+  /path/to/world.json > build/food-access.json
+```
+
+It reads the whole file into `NativeDocument` and observes current state through
+`with_world`. It never serializes the borrowed execution world, advances a job,
+activates a policy, changes stock or grants access. The report records the input
+hash/size, reader-source hash and analysis-kernel build identity separately.
+
+Every living named resident appears once, grouped by recorded household and
+physical location; residents without a recorded household remain visible.
+Adult age, recorded labor claim/day, party fatigue, underfeeding and travel are
+facts, not a work-eligibility certificate. Current party food is compared with
+one food unit per living household member before any future acquisition, but
+that arithmetic is explicitly not a guaranteed executable meal or forecast.
+A split household does not become a single work crew by appearing in a group.
+
+Site reserves and mobile provisions remain separate account observations.
+Provision batches partition a group's balance and are not additional stock.
+Open food orders show issuer, remaining demand and escrow without crediting
+food or guaranteeing arrival. No cross-account food total is produced, and no
+household is credited another owner's reserve. Withdrawal rights, actual offered
+crews, contract fulfillment, current meal allocation and historical causes remain
+unresolved by this initial reader. The rights/feasibility binding and the
+subsequent decision integration above are still required.
+
+Use the pinned CLI validator separately. This analysis reader rejects invalid
+recorded quantities, impossible birth dates and missing required top-level
+registries, but is not a replacement for whole-checkpoint semantic validation.
+Its focused tests cover outside reserves/orders/cargo, split households and
+claims, missing household/account information and malformed input quantities.
+It does not introduce or accept `settlement_subsistence_v1`.
+
+
+The initial reader passes four focused example cases (zero failed or ignored),
+plus explicit no-argument/extra-argument refusal checks. It is compiled separately
+against the unchanged own-gated `94ce2317` debug core; these checks do not claim a
+new whole-runtime all-target gate. Actual whole native-document reads cover the
+complete mature and opening annual saves: 1,403 and 1,394 living residents,
+respectively, each appearing exactly once across 250 households. Physical-location
+partitions contain every living member once; neither world has an unassigned
+living resident. Both complete input hashes remain unchanged.
+
+Debug full-file reader wall times are 37.95s (mature) and 49.77s (opening), not
+release performance measurements. The generated reports are separate artifacts;
+no large world is parsed by the Python control/check script. Provenance, library
+hashes, compiler/test/usage logs, full reports and comparisons are retained under
+`build/settlement-food-access-tests/`. The mature report includes 148 separate
+site-reserve accounts, 212 group-provision accounts and 57 open orders, without
+adding them to household stock. Established households can retain a frontier
+party record: its low carried-food number alone does not establish hunger or
+access to settlement stores. The report is an initial observation baseline;
+rights, actual meal feasibility, historical causal joins and policy execution
+remain unfinished under card 317.
