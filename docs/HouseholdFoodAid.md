@@ -132,3 +132,45 @@ unknowns and phase/caller/RSS costs. Retain negative/mixed outcomes and compare
 access rather than crop totals alone. Broader settlement procurement, migration
 and full resident-led world acceptance remain separate; card317 is not completed
 by an aid transaction. No installation before the whole scoped acceptance.
+
+
+## First conditional binding component
+
+`residents::food_aid` now provides strict serialized `Terms`/named member rows
+and read-only prospective `Balances`. `draft` binds actual current physical
+households, a named adult author, sorted recipient contacts, local chunk, finite
+carried stock and explicit quantity/deadline/retained-meal parameters. It does
+not select a willing recipient or inspect hidden hunger. Current frontier
+phase20/day/world and labor clocks must agree. The two parties must be active,
+local and not traveling; duplicated/foreign members, invalid resources and
+out-of-grid coordinates refuse.
+
+`recheck` preserves exact names, dates and physical rosters, requires an original
+recipient contact with current available labor and no mandatory rest, and
+recomputes source/recipient balances with checked arithmetic. Ordinary stock
+changes can satisfy conditional terms only while the current donor still retains
+the stated meal buffer. Outside reserves/cargo are never funding. Overflow,
+expired terms, changed people, travel and inadequate stock remain refusals.
+The original author's offer-day work is not charged again during recipient
+acceptance; the actual offer/accept action records remain to be implemented.
+
+These APIs are deliberately not authority tokens. Caller-created terms or
+prospective balances do not establish actual donor consent, an active published
+offer, current revocation/book status, knowledge, the real recipient choice or
+a previous meal. The module makes no policy dependency/activation decision,
+spends no labor, mutates no world and draws no RNG. In particular, its phase20
+check alone does not prove the acting household has already eaten; the future
+transaction adapter must bind the actual nonforage meal/action boundary and
+recheck again after the real meal. No CLI feature or capability is advertised.
+
+Ten focused cases pass with zero failed or ignored: immutable finite named
+balances, conditional stock changes, private outside reserves/cargo, movement/
+travel/foreign world, deaths/new dependents/names, child/claimed/resting speakers,
+held service/future clocks, actual-day expiry, strict shape/unknown fields, and
+overflow/duplicate roster refusal. They compile this exact new module through a
+bridge to the accepted immutable kernel's public member/labor helpers; this is
+not a new combined kernel gate or proof of a successful production gift.
+Library/module hashes and build/test timings/logs are under this worktree's
+`build/food-aid-tests/`. Own full-source gate, executed transactions, durable
+consent/replay, real weighted choices, activation and full-scale acceptance
+remain required. The policy remains unimplemented and uninstalled as a whole.
