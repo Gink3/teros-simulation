@@ -192,8 +192,10 @@ movement, changed terms, missing decisions, wrong claims and uncompleted receipt
 refuse. Current capture is read-only and never publishes or modifies an offer.
 
 A strict serialized `OfferEvidence` retains these specific records. Its
-`check_retained` checks static shape/attribution/arithmetic bindings only. It does
-not prove archive existence, a current active/nonrevoked book entry, the actual
+`check_retained` checks static shape/attribution/term bindings only. It retains
+no historical physical-stock certificate: an offer moves no food, and actual
+transfer balances belong to the later transaction. It does not prove archive
+existence, a current active/nonrevoked book entry, the actual
 random draw, communication/knowledge, the preceding meal, independent recipient
 consent or permission to transfer anything. Historical evidence is not recomputed
 from today's roster. A future transfer adapter still needs the real post-meal
