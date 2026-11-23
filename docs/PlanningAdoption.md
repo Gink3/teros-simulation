@@ -68,3 +68,7 @@ Placement evidence, prior binary, capability report and fresh validation/refusal
 logs are under `build/accepted-planning-clock-adoption/`. Package version alone
 is insufficient to identify a development engine: use the source digest from
 `capabilities` and the recorded full executable hash.
+
+The [isolated history ownership port](HistoryOwnershipAdoption.md) records the
+next performance candidate and its separate acceptance. It does not change the
+placed planning/clock artifact until those checks complete.

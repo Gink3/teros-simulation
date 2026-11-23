@@ -176,6 +176,7 @@ fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> 
         }
     }
     let mut pending = vec![event];
+    // Borrow source rows until their one canonical owned copy is produced.
     let mut rows = BTreeMap::new();
     let mut missing = BTreeMap::new();
     let mut expanded = BTreeSet::new();
@@ -205,13 +206,13 @@ fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> 
                 }
             }
         }
-        rows.insert(id, row.clone());
+        rows.insert(id, row);
     }
     drop(pool);
     drop(actions);
     let mut retained = Vec::with_capacity(rows.len());
     for (id, row) in rows {
-        let mut row = canonical(&row);
+        let mut row = canonical(row);
         let mut refs = BTreeSet::new();
         let mut present = BTreeSet::new();
         let at = i(&row["at"]);
@@ -249,8 +250,9 @@ fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> 
             unresolved.insert(cause.clone());
         }
         let role = if major(&row) { "major" } else { "cause" };
-        row["data"]["archive_evidence"] =
-            json!({"role":role,"decisions":proofs,"unresolved":unresolved});
+        let mut evidence = json!({"role":role,"unresolved":unresolved});
+        evidence["decisions"] = Value::Object(proofs);
+        row["data"]["archive_evidence"] = evidence;
         retained.push(row);
     }
     retained

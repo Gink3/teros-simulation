@@ -1,5 +1,6 @@
-use crate::util::{array, canonical, i, s};
+use crate::util::{array, i, s};
 use serde_json::{json, Value};
+use std::borrow::Cow;
 
 pub fn empty(world: &str) -> Value {
     json!({"version":1,"world":world,"sequence":0,"last_sample_day":-1,"events":[],"snapshots":[],"chronicle":{"version":1,"first_sequence":1,"started_at":0,"through_sequence":0,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0}})
@@ -18,8 +19,7 @@ fn name(state: &Value, id: &str) -> String {
     }
     id.to_owned()
 }
-fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
-    let mut data = data.clone();
+fn decorate(state: &Value, subject: &str, mut data: Value) -> Value {
     if state.as_object().map_or(true, |m| m.is_empty()) {
         return data;
     }
@@ -40,10 +40,9 @@ fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
         }
     }
     data["named_references"] = Value::Object(refs);
-    let mut decision = state["decisions"]
-        .get(s(&data["action_id"]))
-        .cloned()
-        .unwrap_or(Value::Null);
+    // Current state remains immutable for this call. Parent-derived evidence
+    // lives in the mutable payload and therefore needs its own bounded copy.
+    let mut decision = Cow::Borrowed(&state["decisions"][s(&data["action_id"])]);
     if !decision.is_object() {
         let retained = &state["frontier"]["pending_departures"][subject]["decision"];
         if retained["id"] == data["action_id"]
@@ -51,7 +50,7 @@ fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
             && retained["accepted"] == true
             && state["people"].get(s(&retained["actor_id"])).is_some()
         {
-            decision = retained.clone();
+            decision = Cow::Borrowed(retained);
             data["departure_decision"] = retained.clone();
         }
     }
@@ -61,7 +60,7 @@ fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
             && retained["action"] == "family_plan"
             && state["people"].get(s(&retained["actor_id"])).is_some()
         {
-            decision = retained.clone();
+            decision = Cow::Owned(retained.clone());
             data["parent_decision_ids"] = json!(array(&data["parent_decisions"])
                 .iter()
                 .map(|v| v["id"].clone())
@@ -122,7 +121,10 @@ pub fn record(
     let id = i(&history["sequence"]) + 1;
     let result = (|| -> crate::Result<()> {
         crate::chronicle::upgrade(&mut history, at, &world["society"])?;
-        let row = json!({"id":id,"at":at,"domain":domain,"kind":kind,"subject":subject,"cause":cause,"location":if chunk.is_array(){chunk}else{json!([])},"data":canonical(&decorate(&world["society"],subject,&data))});
+        let mut data = decorate(&world["society"],subject,data);
+        crate::util::canonicalize_in_place(&mut data);
+        let mut row = json!({"id":id,"at":at,"domain":domain,"kind":kind,"subject":subject,"cause":cause,"location":if chunk.is_array(){chunk}else{json!([])}});
+        row["data"] = data;
         history["sequence"] = json!(id);
         history["events"]
             .as_array_mut()
