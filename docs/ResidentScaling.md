@@ -3064,3 +3064,54 @@ terminal result.json, full profile, all checkpoints and audit/{provenance,summar
 JSON. The service is terminal/exit0. This closes the pending uninterrupted native
 year/reload observation, not every storage/scaling-card acceptance item or the
 unmodified varied-family shared-founding requirement.
+
+## Shared-agreement registry diagnostic
+
+An experimental instrumentation-only successor, `e10266a`, distinguishes active
+V4 founding and household frontier farming from the older V1 profile boolean.
+It measures agreement copying, typed decoding and the unchanged strict proof/
+resource validation. This source is separate from the installed exit correction
+until its own integrated gate and release controls pass.
+
+Three actual DEBUG processes start at the same normal seed42 opening: 128×64 forest
+sectors spanning 4096 km, 250 varied households and 1,401 named people, with V4 founding,
+frontier farming, local claims, social friction, catchment food and atlas capacity.
+Each runs three complete days and freshly validates its output. Before instrumentation,
+new source with function diagnostics off, and new source with function/caller/stage/
+validation diagnostics on all preserve the input and produce identical complete
+saved bytes, SHA256
+`8bca7121f7fb87773be0f129f6951a572f12e4c7312c4d55261d12049dad3bc5`.
+Native totals are 220.603/217.535/214.936 seconds. These are single observations under
+concurrent load, not speedup evidence; this change adds measurements only.
+
+In the instrumented process, 197.451 seconds are simulation, 8.976 setup, 7.036 final
+validation, 1.170 serialization and 0.296 teardown. The frontier job accounts for
+191.929 simulation seconds. Its measured registry work is:
+
+| Inclusive component | Calls | Seconds |
+|---|---:|---:|
+|Registry read|2,563|131.236|
+|Copy stored JSON, nested in the read|2,563|15.400|
+|Decode owned typed records, nested in the read|2,563|37.419|
+|Validate proofs and current resource bindings, nested in the read|2,563|78.314|
+
+Those 131.236 seconds are about 66.5% of simulation time. Nested component times overlap
+their parent; do not add this table as a total. The repeated loaded-book sizes sum
+to 127,571 entries, not 127,571 different pacts or residents. Of 750 household choices,
+registry reads nested directly in `frontier.choose` occur 1,462 times and consume
+70.775 seconds. Execution still needs its separate current-state checks.
+
+Code inspection finds that a choice queries signed offers while assembling options
+and again while attaching the selected action's context, without intervening world
+mutation. Reusing that one immutable query's prepared offers is a measured follow-up
+candidate. It must preserve actual eligibility, actor-owned farm tools, seeded draw
+order, final execution revalidation, named receipts, partial-job continuation and
+complete saved output. No such optimization or larger-world speedup is established
+by this diagnostic.
+
+Build/source identities, full worlds, profiles, caller edges, commands and process
+logs are retained under ignored
+`build/cofounding-profile-worktree/build/profile-control/`, including `analysis.json`.
+The separate 1,401-person annual release run remains live on its pinned earlier
+source; this three-day DEBUG control does not prove annual survival or release
+throughput. Profiling flags do not sample residents or disable model work.
