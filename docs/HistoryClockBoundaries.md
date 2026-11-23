@@ -66,3 +66,34 @@ Artifacts are under `build/bandit-clock-tests/` in the isolated
 matched legacy/source controls remain required. The other branches' gates and
 original full-world runs do not establish acceptance of this source. Main and
 the installed executable remain unchanged.
+
+
+## Completed isolated clock acceptance
+
+Runtime572e29e completes523cases across73targets, zero failed or ignored,
+813.27s, then a normal release build586.30s. Its108-input core source is
+`19f28d4abaec1cf7b3d6a5897060dbcc1168e573941f407a7a268beced7feae7`.
+Pinned release SHA-256:
+`ddbe2d671054c0817953e5a4175ade3a796ca952f998c7c9753d38a992e6daf7`.
+The terminal controller is inactive. All three complete-input controls pass
+fresh validation with exact reference output bytes, matching all stage jobs
+and all profiled function counters, and unchanged inputs:
+
+| Control | Actual residents, days | Advance | Peak RSS | Output SHA-256 |
+|---|---|---:|---:|---|
+| Legacy |1000, day200 through230|55.41s|406104KiB|`39677c954a66144e3abfb2f820c2417cea502e251171b596b0bf826cc48bb0cc`|
+| Cooperative V1 |64, day0 through120|2.51s|65052KiB|`e0d4956a45bf8777549fb6a5970a04b33b09411fe766872c79d8cf812fc8ea14`|
+| V4, food/work disabled |90 initially,91 at365; all365days|33.51s|70368KiB|`8430c6ac4481bd36bc301522fda2db0d180a724e13add42a73e6dbdda801c920`|
+
+These are compatibility controls with concurrent background work, not a speedup
+claim. Reports, complete worlds, profiles, stdout/stderr and GNU time are under
+`build/bandit-clock-tests/` in the clock worktree. Output and input hashes and
+pinned executable were independently rechecked after completion. Source fixtures
+and the actual transaction tests above cover the corrected event paths; preserved
+controls alone would not prove those formerly malformed timestamps.
+
+This finishes card502's isolated correction and acceptance. Its code is already
+included in the separate66eea80 recovery integration candidate, whose own release
+controls and original full-year requirements remain independent. Main and the
+installed executable remain unchanged. Card501's original1401-person full265day
+rerun is still required for that separate blocker.
