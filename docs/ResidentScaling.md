@@ -3208,3 +3208,56 @@ profiles, engine, checkpoints and original worlds remain in
 `build/cofounding-compat-worktree/build/new-model-scale/`; read-only outcome reports
 are under `build/annual-observations/`. Large exports are inspected through the
 complete native owner rather than materializing them in Python.
+
+
+### Completed accepted-physics baseline before household planning
+
+The accepted `8e2a579` runtime (integrated as `c89f343`) completes the original
+1,401-person, 250-varied-household annual input over all 365 days. The forest
+region remains 128 by 64 macro sectors spanning 4,096 km, with existing V4
+founding, household farming, catchment food and neighborhood rules. No actors,
+systems or days are sampled. Household food/work planning is absent from this
+engine and input; this is the reference before that explicit policy change.
+
+The final world has 1,407 living residents and 96 sites. Its complete
+126,049,361-byte export passes fresh-process validation in 10.86 seconds and
+inspection in 4.21 seconds. The original input remains unchanged:
+
+- Input SHA-256: `fb17238f8af12e63a4ada0a0c758d049bdbd278192002754bd806d2471651690`.
+- Output SHA-256: `fceb13eb8bd83287e9f85a57215981460c1afd47c13eb3a654310237b88f0736`.
+- Pinned release: `e095d976d9ed76397d5de280ecf195e76711db00c092a4bc753e15c20d398fc7`.
+- Runtime source fingerprint (104 inputs): `7cf136bfa52e431358f624a1eb307621c573cf26eb4223ca1b4e1b48834d00b4`.
+
+The native command takes 6,541.35 seconds (about 1h49m), with 504,544 KiB peak
+RSS (about 493 MiB). The profile separates its full lifecycle:
+
+| Phase | Seconds |
+| --- | ---: |
+| Setup, including read and initial validation | 0.961 |
+| Read/parse within setup | 0.197 |
+| Initial validation within setup | 0.764 |
+| Simulation | 6,492.846 |
+| Four checkpoint validations | 22.127 |
+| Checkpoint serialization/writes | 12.809 |
+| Final validation | 5.953 |
+| Final serialization/write | 5.980 |
+| Teardown | 0.663 |
+
+The frontier stage accounts for 5,665.157 seconds across its full 365 passes.
+Function/caller, stage and validation profiling remain enabled. Nested component
+times are inclusive and must not be summed as independent costs. Setup's read
+and initial-validation rows are its components, not additional phases.
+
+This result is distinct from the older `f1a1f06` annual above, which ended with
+1,409 living residents under an earlier kernel. Their physics and profiling
+settings differ; their elapsed-time difference is not a matched optimization
+speedup. The accepted baseline establishes one original-scale reference point,
+not the entire 100/1,000/10,000-resident matrix or universal settlement health.
+[Card435](https://dashboard.taylorkhomelab.com/tools/kanban?board=8) and #375
+remain the acceptance sources for those broader requirements.
+
+The completed controller, immutable pinned engine, source/input guards, complete
+worlds, checkpoints and all runtime/validation/RSS profiles remain under
+`build/household-planning-baseline/`. Inspect the large output through the complete
+native owner; do not materialize the whole export in Python or serialize a
+borrowed execution Value that omits older census rows.
