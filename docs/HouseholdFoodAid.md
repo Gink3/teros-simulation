@@ -1,0 +1,134 @@
+# Conditional food aid between named households
+
+Teros card **506**, related to 317 and dependent on accepted recovery 500, tracks
+this proposed Rust-only `household_food_aid_v1` extension. Nothing in this document
+activates the policy or changes the installed engine. The streaming replay and
+camp benchmarks retain their original sources, worlds, ordering and processes.
+
+## Problem and existing authorities
+
+More aggregate crop food has not established better household survival. The
+complete recovery annuals preserve mixed outcomes; the current meal reader
+observes partial/zero proportional support in both snapshots. Those support
+records are not physical item-transfer receipts or a full explanation of past
+deaths. Never tune this feature just until the named seeded victims survive.
+
+Existing settlement `food_work_with_roster` already uses actual named weighted
+decisions and finite accepted labor. Reuse it. Existing founding/entry operations
+can transfer food into settlements; they do not constitute a general voluntary
+household aid offer. Existing cofounding agreements retain their separate signed
+terms, private tools and escrow. This proposal spends only a donor party's owned
+carried food; it cannot spend granaries, shared camp escrow, crop seeds, tools,
+another household's food, an expected harvest or incoming merchant cargo.
+
+## Conditional offer, independent acceptance, physical transfer
+
+A real named household speaker may choose `food_aid_offer` for another locally
+observed active household. Its terms name the world, donor and recipient,
+author, current eligible recipient contacts, physical member rosters, coarse
+location, quantity, retained-meal buffer and short explicit deadline. Personal
+weights and actually known need/risk affect willingness; a positive option is
+not compulsory charity or a promise that anyone will accept.
+
+The offer is conditional communication, not a food reservation. It creates no
+incoming inventory, escrow container, debt or guaranteed meal. Other legitimate
+uses can consume the donor's stock. An independent actual named recipient speaker
+must choose `food_aid_accept`. At its real action boundary, atomically recheck:
+
+- Exact current policy/world, offer identity/terms, status and deadline.
+- Living original author and actual recipient speaker, current household
+  authority and the recorded eligible contact; no inherited consent from a dead
+  or unrelated actor.
+- Current physical member rosters and common high-level chunk, with no ongoing
+  travel. Chunk co-location is a macro-simulation meeting condition, not a claim
+  about Godot tactical distance or collision.
+- Current donor ownership and carried stock, positive exact offered quantity,
+  and enough remaining food for the declared number of current donor meals.
+  Changed local dependents or another household's reserves cannot silently
+  validate an old quote.
+- Actual available speaker labor and the existing one-action/person-day budget;
+  prior spending, held service, fatigue and meal timing remain binding.
+
+Only successful acceptance debits donor food and credits recipient food by the
+same exact amount. Partial fulfillment is not silently substituted for agreed
+terms. Competing acceptances recheck the now-current stock; one cannot duplicate
+an already completed transfer. Do not take food on behalf of a recipient who
+never chose to accept. The donor may choose `food_aid_revoke`; expiry and failed
+acceptance preserve explicit reasons. Reopening requires a new actual decision.
+
+A conditional consent may cover ordinary intervening stock changes only while
+its exact stated retained-buffer/roster/authority conditions still hold. It is not
+a blank authorization over future private inventory. Neither side receives
+another person's work assignment or equipment consent. Child-only households
+receive no synthetic adult or coerced guardian; dependent care/admission requires
+its own future rules. This first scope is active frontier households, not a
+settlement treasury, caravan interception or general container-gifting system.
+
+## Calendar, knowledge and failure
+
+Keep the current frontier order. Nonforage actions execute after the acting
+household's meal. Prepare conditional options before the decision, then rederive
+actual effects after the real meal: a birth/death, food change, revoked authority
+or unavailable speaker can invalidate the quote. A transfer to a household that
+already ate does not retroactively change its support score or prevent an earlier
+death. The food stays in actual carried stock for a later ordinary meal.
+
+An unaccepted offer is never included in a safe-meal forecast. A valid transfer
+still cannot guarantee future foraging, travel or another speaker's choice.
+Preserve refusals, failed relief and deaths. Recipients and offers come from
+current local encounters/communications, not a global search of private hunger
+scores. The later actual meal has its own conserved allocation and cause;
+proportional reproductive support is a separate observation.
+
+One active offer per donor bounds the durable active book by the number of
+households, rather than an unrelated fixed world-size cap. Build local identity
+indexes once for an immutable frontier pass, refresh them after actual movement,
+expiry, revocation or transfer, and re-read mutable stock/rights at every commit.
+Do not use a cross-day permission cache, global repeated household-pair scan,
+future RNG inspection or actor/job sampling. Persist explicit expiry/buffer
+parameters before calibration; none is selected as a survival-guaranteeing default.
+
+## Persistence and compatibility
+
+Declare the new policy separately, with explicit dependencies on the existing
+finite-food/frontier/household model. Support pristine generation and explicit
+completed-boundary activation; reject partial-day activation or changed saved
+parameters before mutation. Loading does not upgrade or repair a world.
+
+Opening policy balances anchor the actual existing party food, granting no food
+or retroactive aid. Add incoming/outgoing transfer ledgers only under the new
+version. Preserve the old ledger equation and saved bytes when disabled. Future
+party creation must initialize from its actual funded inputs, not a free policy
+endowment. No new physical food account exists before a successful transfer.
+
+Persist actual offer/accept/revoke choices, terms, author/recipient names,
+refusals and conserved transfer effects. Expiry is a consequence of the original
+named offer and deadline, not a fabricated fresh character decision. Bind durable
+receipt IDs, parent offers, both balances and real labor/action records. Cold
+replay after ring rollover must reconstruct the active/retired book and verify
+all transfer counters/quantities without inventing consent from today's roster.
+Cross-world snapshots and caller-supplied validity flags cannot mint authority.
+
+## Implementation and acceptance
+
+First implement typed conditional terms and fresh read-only bindings, then the
+ordinary transfer transaction and replay, followed by actual weighted options,
+explicit activation and CLI capability declarations. Intermediate calculations
+or hand-authored fixtures are not an integrated policy or completed feature.
+
+Public-boundary cases must cover successful independently chosen transfer and a
+later ordinary meal, refused aid, expiry/revocation, changed/dead/foreign actors,
+private/insufficient stock, new dependents, travel, labor collisions and competing
+acceptance. Check source/recipient conservation, no retroactive meal, no invented
+crew and no double transfer. Show a natural local production opportunity as well
+as controlled failures. Full native-owner partial save/reload must match an
+independent ordinary execution, including older census and retained decisions.
+
+Require own all-target gate, pinned normal release and exact disabled legacy,
+V1 and recovery outputs. Freeze normal seeds and both original 1,401-person
+horizons before policy calibration; do not drop actors, shorten years or restart
+old runs. Report actual offers/refusals/transfers/meals, population/deaths, labor,
+unknowns and phase/caller/RSS costs. Retain negative/mixed outcomes and compare
+access rather than crop totals alone. Broader settlement procurement, migration
+and full resident-led world acceptance remain separate; card317 is not completed
+by an aid transaction. No installation before the whole scoped acceptance.
