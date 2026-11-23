@@ -182,7 +182,11 @@ fn shared_camp_profiles_identify_active_models_and_registry_cost_without_changin
         if measured {
             let load=p["functions"]["components"]["cofounding.registry.load"]["calls"].as_u64().unwrap();
             assert!(load>0);
-            for name in ["cofounding.registry.copy","cofounding.registry.decode","cofounding.registry.validate"] {
+            assert!(p["functions"]["components"].get("cofounding.registry.copy").is_none(),
+                "borrowed decoding must not perform or report a stored JSON copy");
+            assert!(!p["functions"]["callers"]["edges"].as_array().unwrap().iter()
+                .any(|edge|edge["callee"]=="cofounding.registry.copy"));
+            for name in ["cofounding.registry.decode","cofounding.registry.validate"] {
                 assert_eq!(p["functions"]["components"][name]["calls"],load);
                 assert!(p["functions"]["components"][name]["seconds"].as_f64().unwrap()>=0.0);
             }

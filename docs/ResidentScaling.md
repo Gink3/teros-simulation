@@ -3112,9 +3112,10 @@ by this diagnostic.
 Build/source identities, full worlds, profiles, caller edges, commands and process
 logs are retained under ignored
 `build/cofounding-profile-worktree/build/profile-control/`, including `analysis.json`.
-The separate 1,401-person annual release run remains live on its pinned earlier
-source; this three-day DEBUG control does not prove annual survival or release
-throughput. Profiling flags do not sample residents or disable model work.
+The separate 1,401-person annual experiment subsequently completed on its pinned
+earlier source, as recorded below. This three-day DEBUG control itself does not
+prove annual survival or release throughput. Profiling flags do not sample
+residents or disable model work.
 
 
 ### Prepared-offer reuse with lossless reloads (2026-11-23)
@@ -3170,3 +3171,206 @@ old-parser matrix is retained separately under
 mature output freshly validates with the corrected release without rewriting its
 bytes. Transient offer ownership ends at the immutable query; every later query,
 meal, work reservation, action and deferred foundation still checks current state.
+
+
+### Completed original 1,401-person annual experiment
+
+The frozen `f1a1f06` release completed all 365 days from the original 250 varied
+households in a 128 by 64 forest region spanning 4,096 km. It retains explicit
+V4 founding, household farming and catchment food support. The old profile's
+`cooperative_founding: false` reports its separate V1 marker, not absence of V4;
+its metadata predates the explicit model IDs added by `e10266a`.
+
+Initial population is 1,401; the completed export has 1,409 living residents and
+96 sites. Owner-aware inspection finds 372 settled residents across 89 inhabited
+sites, nine living nonfounder IDs, and 97 established, 77 camped and 76 searching
+household parties. These outcomes demonstrate this run's survival and limited
+settlement development, not universal prosperity or freedom from the camp food/
+investment trap. The same run had 1,400 living residents at day 300.
+
+The advance takes 8,830.56 seconds wall time, with 8,779.80 seconds of simulation
+and 496,732 KiB peak RSS. Setup is 0.955 seconds, final validation 5.888,
+serialization/write 6.648 and teardown 0.678; checkpoint validation/write consume
+22.523/14.001 seconds. Setup includes initial parsing/validation, and checkpoint
+costs are separate from final export. Frontier work dominates at 7,984.52 seconds;
+all 365 frontier passes and the other scheduler stages remain enabled. The saved
+122,984,316-byte result passes a fresh validation (10.19 seconds) and inspection.
+Input hash remains unchanged. Whole output SHA-256 is
+`94f66b500fad36b810c9aec57ec25d2da3f8519eac442b5783caf3cd49d8a0ee`.
+
+This is the earlier engine
+`71b28aa65e3c02b2a18848528851cde59820bf640f2cf5a04822eabbc9631e9f`,
+source fingerprint `bea4749afdfb7a8d84c315a1db24df2cd81b89dd9fb989e85d909a8715280bef`.
+It predates the subsequently integrated voluntary-exit, prepared-offer reuse,
+exact JSON parsing and V4 local-facts corrections. It is not a current-kernel
+annual acceptance or a matched performance comparison. Complete source, commands,
+profiles, engine, checkpoints and original worlds remain in
+`build/cofounding-compat-worktree/build/new-model-scale/`; read-only outcome reports
+are under `build/annual-observations/`. Large exports are inspected through the
+complete native owner rather than materializing them in Python.
+
+
+### Completed accepted-physics baseline before household planning
+
+The accepted `8e2a579` runtime (integrated as `c89f343`) completes the original
+1,401-person, 250-varied-household annual input over all 365 days. The forest
+region remains 128 by 64 macro sectors spanning 4,096 km, with existing V4
+founding, household farming, catchment food and neighborhood rules. No actors,
+systems or days are sampled. Household food/work planning is absent from this
+engine and input; this is the reference before that explicit policy change.
+
+The final world has 1,407 living residents and 96 sites. Its complete
+126,049,361-byte export passes fresh-process validation in 10.86 seconds and
+inspection in 4.21 seconds. The original input remains unchanged:
+
+- Input SHA-256: `fb17238f8af12e63a4ada0a0c758d049bdbd278192002754bd806d2471651690`.
+- Output SHA-256: `fceb13eb8bd83287e9f85a57215981460c1afd47c13eb3a654310237b88f0736`.
+- Pinned release: `e095d976d9ed76397d5de280ecf195e76711db00c092a4bc753e15c20d398fc7`.
+- Runtime source fingerprint (104 inputs): `7cf136bfa52e431358f624a1eb307621c573cf26eb4223ca1b4e1b48834d00b4`.
+
+The native command takes 6,541.35 seconds (about 1h49m), with 504,544 KiB peak
+RSS (about 493 MiB). The profile separates its full lifecycle:
+
+| Phase | Seconds |
+| --- | ---: |
+| Setup, including read and initial validation | 0.961 |
+| Read/parse within setup | 0.197 |
+| Initial validation within setup | 0.764 |
+| Simulation | 6,492.846 |
+| Four checkpoint validations | 22.127 |
+| Checkpoint serialization/writes | 12.809 |
+| Final validation | 5.953 |
+| Final serialization/write | 5.980 |
+| Teardown | 0.663 |
+
+The frontier stage accounts for 5,665.157 seconds across its full 365 passes.
+Function/caller, stage and validation profiling remain enabled. Nested component
+times are inclusive and must not be summed as independent costs. Setup's read
+and initial-validation rows are its components, not additional phases.
+
+This result is distinct from the older `f1a1f06` annual above, which ended with
+1,409 living residents under an earlier kernel. Their physics and profiling
+settings differ; their elapsed-time difference is not a matched optimization
+speedup. The accepted baseline establishes one original-scale reference point,
+not the entire 100/1,000/10,000-resident matrix or universal settlement health.
+[Card435](https://dashboard.taylorkhomelab.com/tools/kanban?board=8) and #375
+remain the acceptance sources for those broader requirements.
+
+The completed controller, immutable pinned engine, source/input guards, complete
+worlds, checkpoints and all runtime/validation/RSS profiles remain under
+`build/household-planning-baseline/`. Inspect the large output through the complete
+native owner; do not materialize the whole export in Python or serialize a
+borrowed execution Value that omits older census rows.
+
+### Borrowed founding-registry decoding
+
+The accepted annual profile above identifies a specific remaining cost:
+
+| Inclusive component | Calls | Seconds |
+| --- | ---: | ---: |
+| Registry load | 81,977 | 4,348.681 |
+| Stored JSON copy within load | 81,977 | 1,519.074 |
+| Typed decode within load | 81,977 | 1,421.270 |
+| Validation within load | 81,977 | 1,407.682 |
+
+These are overlapping nested measurements from the same complete original
+1,401-person annual, not separate additions to total runtime. The next isolated
+change deserializes the typed owned `Registry` directly from an immutable
+borrow of its stored JSON, removing the temporary full JSON-tree clone. It
+still decodes owned records and performs all existing schema, world/day,
+ballot, commitment, camp-resource and foundation checks on every load. There
+is no parsed-registry cache, persisted validity flag, or permission to reuse
+older observations. Publication and NativeDocument ownership stay unchanged.
+
+The previous owned `serde_json::from_value` decoder remains an independent
+test reference for a real registered/partially consented pact and malformed
+schema/numeric/nested proof inputs. Existing authority and native continuation
+tests cover later ballots, exclusive commitments, camps and foundations.
+The change removes the `cofounding.registry.copy` profiling scope deliberately;
+load/decode/validation and records-examined counts should otherwise remain
+unchanged on a matched execution. Removing that measured cost does not yet
+establish an overall speedup, lower RSS, or annual/planetary performance.
+
+Production card499 tracks targeted and integrated gates, a normal optimized
+release, and unchanged-original-input before/after release comparisons with
+complete saved bytes, all scheduler jobs, fresh validation, source/build hashes
+and phase/RSS measurements. The accepted engine remains installed until those
+checks pass. Baseline profiling evidence is retained in
+`build/registry-decode-investigation/baseline-costs.json`; isolated candidate
+artifacts belong under `build/registry-borrowed-decode-worktree/build/`.
+This optimization is independent of the optional household-planning candidate
+and cannot change its still-running annual evidence or recovery-choice limits.
+
+Initial targeted validation passes all 63 cases across registry, camp,
+foundation, construction and consent targets (2m34.60s including fresh build,
+3.73s summed test execution, zero failed/ignored). This includes direct
+owned/borrowed strict-codec equivalence; it does not replace the integrated
+gate or real-world release measurements tracked on card499.
+
+The first full candidate gate finishes with 467 passed and one failed case
+across 67 targets (910.04s). Its function-profiling contract still required the
+deliberately removed copy scope on every load. The corrected contract requires
+that scope and its caller edges to be absent, keeps equal load/decode/validation
+counts, and retains complete profiled/unprofiled output equality and fresh
+validation. Both function-profiling cases then pass in 3.49s execution. The first
+failed gate and its halted release-comparison record remain preserved under
+`build/borrowed-registry-tests/attempt-ea70ced/` in the isolated worktree.
+A fresh integrated gate and normal release are still required; this is a test
+contract correction and changes no runtime source fingerprint.
+
+The corrected `19c7865` slice passes its full 468-case/67-target gate with zero
+failed/ignored cases in 677.28s and its normal release build in 569.34s. Pinned
+release SHA-256 is `391acc241e470035198747f7dee92d6c27fb098fec826e2e80d4f97e0fb5e89e`;
+104-input source fingerprint is
+`e5970f0993961ab630d9d8cbcaae4a393ac3e0c9d967a0c20f115c1c99069d04`.
+
+The original immutable 1,401-person checkpoint100
+(`d74f9d05217adb93bb82d70b31ea42b089062fa4ce850181c2a2cbf816bdd496`)
+then runs thirty complete actual days on independently pinned accepted and
+candidate releases, without sampling actors or jobs. Both freshly validate,
+end at 1,400 living residents/67 sites, and preserve all stage-job counts,
+function counters and remaining function-component call counts. Exactly 7,246
+redundant copy-component calls disappear; all 7,246 load/decode/validation calls
+remain. The input hash is unchanged. All three complete checkpoint files match:
+
+| Day | Complete saved bytes | SHA-256 |
+|---|---:|---|
+| 110 | 57,622,826 | `29b30c7f6f79de3273fbb7f0c9160b012033a3716eee7f7e27d711b7f77e3246` |
+| 120 | 59,251,261 | `f310e3c486361a698b1c70a025d8888db9d33061f18f400ac14ae3a2239be161` |
+| 130 | 44,649,020 | `79a27b96e40d7ad2d9f8b92ebc87dc1f32cd000291eddd6384d1ac63f2fb19a5` |
+
+The last checkpoint and complete final export have the same hash in both runs.
+This compares the complete native owner, including older census, not a borrowed
+execution tree. Per-component counters and complete byte equality remain
+separate from elapsed-time observations:
+
+| Observed measurement | Accepted | Candidate |
+|---|---:|---:|
+| Native total seconds | 595.408 | 526.926 |
+| Simulation seconds | 574.368 | 506.704 |
+| Setup seconds | 3.587 | 3.380 |
+| Checkpoint validation seconds | 7.814 | 7.316 |
+| Checkpoint writes seconds | 5.139 | 4.861 |
+| Final validation seconds | 2.627 | 2.498 |
+| Final serialization/write seconds | 1.605 | 1.879 |
+| Teardown seconds | 0.260 | 0.280 |
+| Registry load seconds, inclusive | 397.120 | 358.612 |
+| Registry copy seconds, within load | 120.532 | absent |
+| Registry decode seconds, within load | 128.432 | 225.487 |
+| Registry validation seconds, within load | 148.104 | 133.080 |
+| Peak RSS KiB | 485,796 | 488,664 |
+
+Borrowed decoding still allocates owned records and nested evidence, so some
+work moves into the decode measurement. Removing the copy scope does not remove
+its entire former elapsed time from the program. This one pair ran amid changing
+concurrent development/simulation load; it is not a statistical, quiet-run or
+annual speedup claim, and there is no measured RSS reduction. The broader
+100/1,000/10,000-resident matrix and original annual outcomes remain separate.
+No physics, militia authority check, survival policy or resource rule changes.
+
+The complete corrected gate, pinned release, source guards, matched outputs,
+fresh validations, function/caller and phase/RSS profiles, and separately
+rehashed checkpoint parity are retained under
+`build/registry-borrowed-decode-worktree/build/borrowed-registry-tests/` in
+`gate-r2-result.json`, `release-engine-r2`, and `original-mature-comparison-r2/`.
+The completed gate and comparison services are inactive with MainPID zero.
