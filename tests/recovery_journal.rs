@@ -198,3 +198,61 @@ fn optional_function_and_caller_profiles_preserve_all_world_and_journal_results(
     assert!(report.get("callers").is_some());
     assert!(teros_simulation::profiling::scope("disabled_again").is_none());
 }
+
+#[test]
+fn cold_replay_preserves_numeric_order_archive_precedence_and_valid_storage_variants() {
+    let (mut original, expected, _) = completed();
+    let action = original["society"]["decisions"].as_object().unwrap().keys().last().unwrap().clone();
+    for n in 0..150 {
+        history::record(&mut original,"household","fixture_annotation","h",
+            json!({"action_id":action,"n":n,"extension":{"unicode":"雪","fraction":0.25}}),
+            102,"declared storage-order fixture",json!([0,0]));
+    }
+    for n in 0..8 {
+        history::record(&mut original,"diagnostic","minor","h",json!({"n":n}),
+            102,"declared unarchived fixture",json!([0,0]));
+    }
+    let expected_rows = chronicle::rows(&original["setting_history"]).unwrap();
+    let packed: Vec<Vec<Value>> = array(&original["setting_history"]["chronicle"]["blocks"])
+        .iter().map(|block|codec::decode(block,64).unwrap()).collect();
+    assert!(packed.len() >= 2);
+    for variant in 0..4 {
+        let mut world = original.clone();
+        let mut blocks = packed.clone();
+        match variant {
+            0 => { blocks.reverse(); for rows in &mut blocks { rows.reverse(); } }
+            1 => {
+                // Valid interleaved IDs require the conservative collector path.
+                let all: Vec<_> = blocks.into_iter().flatten().collect();
+                let first: Vec<_> = all[..128].iter().step_by(2).cloned().collect();
+                let second: Vec<_> = all[1..128].iter().step_by(2).cloned().collect();
+                blocks = vec![first,second];
+                blocks.extend(all[128..].chunks(64).map(|rows|rows.to_vec()));
+            }
+            _ => {}
+        }
+        let archive = &mut world["setting_history"]["chronicle"];
+        archive["blocks"] = json!(blocks.iter().map(|rows|codec::pack(rows).unwrap()).collect::<Vec<_>>());
+        archive["index"] = json!({});
+        for (position, rows) in blocks.iter().enumerate() {
+            for row in rows { archive["index"][i(&row["id"]).to_string()] =
+                if variant == 2 { json!(position as f64) } else { json!(position) }; }
+        }
+        for row in array(&archive["tail"]).to_vec() {
+            archive["index"][i(&row["id"]).to_string()] = json!(blocks.len());
+        }
+        if variant == 3 {
+            // The ring may contain a different valid payload for an archived ID.
+            // Existing collector semantics preserve the archive's version.
+            let ring = world["setting_history"]["events"].as_array_mut().unwrap();
+            let duplicate = ring.iter_mut().find(|r|r["kind"]=="fixture_annotation").unwrap();
+            duplicate["data"]["ring_only_extension"] = json!("must not replace archive");
+        }
+        assert!(history::validate(&world["setting_history"],102*teros_simulation::DAY).is_empty(),"variant {variant}");
+        assert_eq!(chronicle::rows(&world["setting_history"]).unwrap(),expected_rows,"reference meaning {variant}");
+        let before = world.clone();
+        assert_eq!(journal::replay(&world).unwrap(),expected,"replay {variant}");
+        expected.check_against_history(&world).unwrap();
+        assert_eq!(world,before,"read-only {variant}");
+    }
+}

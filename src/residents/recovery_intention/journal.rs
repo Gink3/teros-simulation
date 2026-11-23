@@ -248,6 +248,59 @@ fn publish(world: &mut Value, e: &Envelope) -> Result<i64, String> {
     Ok(id)
 }
 
+// Called only after replay's strict history validation, while that same history
+// remains immutably borrowed. Compact index ranges establish a bounded traversal;
+// they are not a substitute for validating the archive or its named evidence.
+fn ordered_blocks(history: &Value) -> Option<Vec<usize>> {
+    let archive = &history["chronicle"];
+    let blocks = archive["blocks"].as_array()?;
+    let index = archive["index"].as_object()?;
+    let mut ranges = vec![None::<(i64, i64)>; blocks.len() + 1];
+    for (id, position) in index {
+        let id = id.parse::<i64>().ok()?;
+        let position = usize::try_from(position.as_u64()?).ok()?;
+        let range = ranges.get_mut(position)?;
+        *range = Some(match *range {
+            Some((first, last)) => (first.min(id), last.max(id)),
+            None => (id, id),
+        });
+    }
+    let mut order: Vec<_> = ranges.into_iter().enumerate()
+        .filter_map(|(position, range)| range.map(|(first, last)| (first, last, position)))
+        .collect();
+    order.sort_unstable_by_key(|range| range.0);
+    // Valid archives can interleave IDs across blocks. Preserve their accepted
+    // meaning with the reference collector rather than rejecting or reordering.
+    if order.windows(2).any(|pair| pair[0].1 >= pair[1].0) { return None; }
+    Some(order.into_iter().map(|range| range.2).collect())
+}
+
+fn visit_replay_rows(history: &Value, mut visit: impl FnMut(&Value) -> Result<(), String>) -> Result<(), String> {
+    let Some(order) = ordered_blocks(history) else {
+        for row in crate::chronicle::rows(history)? { visit(&row)?; }
+        return Ok(());
+    };
+    let archive = &history["chronicle"];
+    let blocks = array(&archive["blocks"]);
+    let mut recent = array(&history["events"]).iter().peekable();
+    for position in order {
+        let mut rows = if position == blocks.len() { array(&archive["tail"]).to_vec() }
+            else { crate::codec::decode(&blocks[position], 64)? };
+        rows.sort_unstable_by_key(|row| i(&row["id"]));
+        for row in rows {
+            let id = i(&row["id"]);
+            while recent.peek().is_some_and(|next| i(&next["id"]) < id) {
+                visit(recent.next().unwrap())?;
+            }
+            // The ordinary collector gives the archived version precedence.
+            if recent.peek().is_some_and(|next| i(&next["id"]) == id) { recent.next(); }
+            visit(&row)?;
+        }
+    }
+    for row in recent { visit(row)?; }
+    Ok(())
+}
+
 /// Explicit cold reader, never a load-time upgrade or hot choice operation.
 /// Retained source facts are attribution/consistency witnesses, not permission.
 pub fn replay(world: &Value) -> Result<Journal, String> {
@@ -268,11 +321,11 @@ pub fn replay(world: &Value) -> Result<Journal, String> {
     }
     let errors = crate::history::validate(h, day * crate::DAY);
     if !errors.is_empty() { return Err(failure(&format!("invalid_history:{errors:?}"))); }
-    for row in crate::chronicle::rows(h)? {
+    visit_replay_rows(h, |row| {
         if let Some(e) = crate::residents::recovery_planning::trace::tree_error(&row["data"], Some(st)) {
             return Err(e);
         }
-        if !marked(&row) && !known_kind(s(&row["kind"])) { continue; }
+        if !marked(row) && !known_kind(s(&row["kind"])) { return Ok(()); }
         let e = decode(&row)?;
         let household = &e.plan.origin.household;
         let author = &st["people"][&e.plan.origin.author_id];
@@ -291,7 +344,8 @@ pub fn replay(world: &Value) -> Result<Journal, String> {
         }
         journal.heads.insert(household.clone(), Head { intention: e.plan.id, event: i(&row["id"]),
             revision: e.plan.revision, status: e.plan.status });
-    }
+        Ok(())
+    })?;
     journal.check()?;
     Ok(journal)
 }

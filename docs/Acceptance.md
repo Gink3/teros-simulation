@@ -6,8 +6,10 @@ in parallel; shared scheduler, household, history and launcher integration were
 completed in the parent task. This repository owns standalone generation and macro
 execution. Python owns the workbench, charts, inspection and process supervision.
 
-The [current recovery adoption](RecoveryAdoption.md) identifies the placed
-engine, opt-in policy, own 597-case/81-target gate and complete acceptance.
+The [current streaming adoption](RecoveryStreamingAdoption.md) identifies the
+placed engine, its own 611-case/82-target gate, full measurements and acceptance.
+The [recovery adoption](RecoveryAdoption.md) retains the opt-in model's earlier
+gate and mixed survival outcomes.
 The [earlier planning/clock adoption](PlanningAdoption.md) retains its provenance.
 The timings below describe the historical port
 baseline; later source fingerprints and experiments retain their own scope.
