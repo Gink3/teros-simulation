@@ -772,3 +772,57 @@ it does not rerun those annual simulations or prove a survival improvement.
 Remaining release compatibility checks and installation are separate acceptance
 steps. No defaults, policy weights, executable placement or runtime code change
 as part of this evidence update.
+
+
+## Completed fixed-CPU camp follow-up
+
+The unchanged second camp-observation protocol and independent read-only review
+now complete all four declared full pairs. Each new child command runs on CPU 3;
+the review verifies the actual GNU-time command, engine/source/input hashes,
+complete output hashes, stages, counters and raw profiles. Older jobs were not
+restarted or changed. The original 1,401-resident continuation covers day100+30;
+each normal seed42 case covers all 365 days. No actor or job was dropped.
+
+A is baseline `f984979` / executable `c164f4ba`; B is camp prototype `1442318` /
+executable `e783a836`. Both include the same recovery and owned-history runtime;
+the candidate only combines camp offers and timber facts in one immutable query.
+The newly accepted recovery main does not include this optimization.
+
+| Workload | Order | Advance wall A / B seconds | User+system CPU A / B seconds | Peak RSS A / B KiB |
+|---|---|---:|---:|---:|
+|Original 1,401, 30 days|A/B|431.89 / 385.52|430.99 / 376.64|962,424 / 962,508|
+|Normal 365, pair 1|A/B|85.16 / 93.26|84.94 / 89.59|415,668 / 415,604|
+|Normal 365, pair 2|B/A|99.87 / 84.23|97.28 / 84.03|415,672 / 415,856|
+|Normal 365, pair 3|A/B|77.17 / 74.74|76.87 / 74.48|415,824 / 415,592|
+
+Every complete paired output and all stage jobs match. Nonregistry function
+counters and component calls match; only the three documented registry load,
+decode and validation operations decrease: 7,040 to 5,775 in the original month
+and 5,298 to 4,860 in every normal year. Registry records examined only decrease;
+there are no dropped caller observations. Later queries still revalidate current
+facts; this is not a cross-query cache or removal of semantic validation.
+
+The original follow-up improves wall time by 10.7%, with lower actual CPU work,
+but the normal pairs vary: two faster, one slower, paired median B/A 0.96854.
+Their unpaired advance medians are 85.16s A and 84.23s B. Those are different
+statistics and must not be presented as the same percentage. Normal simulation
+phase in the third pair is essentially unchanged (70.23s A / 70.28s B), despite
+slightly lower full-process wall time. RSS does not show a material improvement.
+The first protocol remains retained: its original month was nearly unchanged
+and its normal paired median B/A was 1.04041, with two slower and one faster.
+
+This follow-up supplies measured evidence of less registry work and a faster
+original month under its conditions. The broader timing evidence remains mixed;
+CPU pinning does not isolate shared memory, IO or other host activity. Do not
+pool unlike workloads, discard the negative first protocol, claim statistical
+significance or declare a universal runtime/RSS gain. Camp promotion stays on
+hold pending a justified practical benefit; no accepted-core port or install is
+made by this evidence update. Recovery acceptance is separate and now complete
+as recorded in [the adoption record](RecoveryAdoption.md).
+
+Complete frozen manifest, all eight trials, raw CPU/wall/RSS/phase/caller logs
+and independent review remain under `build/camp-observation-fixed-cpu/`,
+particularly `result.json` and `acceptance-review.json`. Both services are
+terminal success. The independently pinned streaming-replay benchmark has now
+passed its wait conditions and is building its separate release measurement
+helpers; no streaming result is inferred from this camp result.
