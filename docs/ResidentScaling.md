@@ -3306,3 +3306,14 @@ foundation, construction and consent targets (2m34.60s including fresh build,
 3.73s summed test execution, zero failed/ignored). This includes direct
 owned/borrowed strict-codec equivalence; it does not replace the integrated
 gate or real-world release measurements tracked on card499.
+
+The first full candidate gate finishes with 467 passed and one failed case
+across 67 targets (910.04s). Its function-profiling contract still required the
+deliberately removed copy scope on every load. The corrected contract requires
+that scope and its caller edges to be absent, keeps equal load/decode/validation
+counts, and retains complete profiled/unprofiled output equality and fresh
+validation. Both function-profiling cases then pass in 3.49s execution. The first
+failed gate and its halted release-comparison record remain preserved under
+`build/borrowed-registry-tests/attempt-ea70ced/` in the isolated worktree.
+A fresh integrated gate and normal release are still required; this is a test
+contract correction and changes no runtime source fingerprint.
