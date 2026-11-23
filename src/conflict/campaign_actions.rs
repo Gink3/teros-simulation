@@ -248,7 +248,8 @@ pub fn commit(world: &mut Value, p: &Value) -> Result<Value, String> {
         let side = crate::util::s(&p["side"]);
         let c = json!({"id":id,"serial":serial,"contest":p["contest"],"source_call":p["source_call"],"source":p["source"],"site":p["place"],"polity":p["polity"],"side":side,"leader":person,"platform":p["platform"],"issued_day":day,"expires":day+super::DAYS,"status":"open","closed_day":-1,"reason":"","opening":signature,"members":{person:[signature]},"closing":{},"name":format!("{site_name} {} Campaign {serial}",if side=="challenger"{"Reform"}else{"Continuity"}),"objective":if side=="challenger"{"replace original incumbent"}else{"defend original incumbent"}});
         root["records"][id] = c;
-        world["society"]["militia"]["calls"][crate::util::s(&p["target"])]["campaign"] = json!(id);
+        // Founding cites existing civilian service; it does not transfer its
+        // authority or extend its leases (resident_campaigns.gd::commit).
     } else {
         let c = &mut world["society"]["campaigns"]["records"][target];
         c["serial"] = json!(crate::util::i(&c["serial"]) + 1);

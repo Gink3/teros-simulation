@@ -1113,9 +1113,8 @@ day365 output was accepted. The controller is terminal failed, not still live.
 The latest validated published checkpoint is day200, SHA-256
 `4df1403fa1e289ed43e07421d0fa9c6221302438b7023160a8472ae640899592`.
 An owner-aware Rust read using the same runtime source finds no militia calls at
-that boundary and no militia validation errors. The later error's cause has
-not yet been established; it is not evidence by itself of an expired decision
-ring, absent authority, bad food arithmetic, or an acceptable world.
+that boundary and no militia validation errors. The first-invalid diagnostic
+below subsequently establishes the cause; the rejected run remains a failure.
 
 Card501 tracks first-invalid-state reproduction and correction; card498 depends
 on it. The diagnostic uses the complete native owner and original resident/job
@@ -1130,3 +1129,66 @@ Original failed result, logs and GNU time remain in
 Read-only extraction and pinned-source diagnostic tools/evidence are under
 `build/militia-authority-investigation/`. A passing 514-case integrated gate and
 the earlier partial-resume proof do not establish this missing long-run acceptance.
+
+#### First invalid campaign transition (card501)
+
+The exact-source diagnostic executes all jobs for 80 actual days from the
+validated day200 owner. Day279 is militia-valid; day280 first fails. Cora
+Foxdale (`person/founder/160/0`) actually starts `campaign/1` from
+`militia-call/2`. That call was approved on day277 against
+`authority-contest/1`, with its original deadline303. Rust's campaign commit
+then incorrectly adds `campaign/1` to the existing call. Its genuine retained
+approval still describes the contest, while validation now expects a campaign
+authorization. The proof validator correctly rejects that mismatch.
+
+The original `resident_campaigns.gd::commit` stores the campaign and its source
+observations without modifying the militia call. `ResidentCampaigns.md` states
+that original civilian leases retain their authority and deadlines. The repair
+removes only the extra Rust mutation. It does not retrofit approvals, extend
+service, transfer gear, enroll the observed follower, or relax validation.
+Campaign command still requires independently pledged local members and fresh
+named decisions for its own militia calls.
+
+Diagnostic execution took 1,597.75s. The complete invalid native export is
+diagnostic evidence only, at
+`build/militia-authority-investigation/reproduction/first-invalid-day280.json`.
+The small `result.json` beside it retains the before/after calls and parents.
+The exact-source diagnostic executable SHA-256 is
+`1caacb79c723a495f94475df00956572baef7e5799fe7104455ac29187fd7a7a`.
+
+The transaction regression reconstructs the opening observations retained in
+the existing Godot campaign fixture. Its declared harness is not a historical
+checkpoint or natural-world outcome. It exercises actual proposal/claim/commit,
+preserves the entire militia ledger, checks original approval and new campaign
+proofs, checks that the follower has not pledged, round-trips the result, and
+rejects altered call/actor/target/world/day/labor proofs. The unchanged complete
+Godot day90-to120 fixture remains a separate source compatibility test.
+The correction requires its own integrated gate, pinned release and complete
+original day100-to365 acceptance before 501 or 498 can be closed.
+
+#### Completed opening and mature reference annuals
+
+The independent original day0-to365 planning treatment completed using the
+unchanged `bd7a5eb6...` / `f9b99fef...` engine: 1,395 living residents and 151
+sites, from 1,401 living residents. Advance 7,691.93s, fresh validation 10.57s,
+inspection 4.01s, peak 501,212KiB RSS. Its 135,209,037-byte whole export SHA-256 is
+`b248b823addea15dbb38b3c86c014a8040e35b6aa8ede652dd29ead9511ea9ba`.
+Input hash was unchanged; the controller completed and is inactive. Evidence is
+in `build/household-planning-traces-worktree/build/planning-trace-tests/original-annual/`.
+
+The independent unchanged-policy mature reference also completed all 265 days
+from the original day100 input, ending at day365 with 1,408 living residents and 96
+sites. Advance 5,302.36s and fresh validation 16.87s. Its 125,203,552-byte export
+SHA-256 is `8f24b3f7098e732e8447e88f0b2dca8f29c278406b7f36bfb0a78e5f9d54a3aa`;
+input unchanged, controller inactive. Evidence is in the sibling
+`original-mature-off/` directory. These are distinct declared starting points,
+not interchangeable baseline trajectories. Neither passing annual repairs the
+failed mature planning treatment or establishes improved survival. Timings
+under concurrent work are not a matched performance claim.
+
+Targeted gate: `cargo test --locked --test campaign_source_authority --test
+campaign_continuation_reference --test conflict_reference -j1 --
+--test-threads=1`: **5 cases across 3 targets passed**, zero failed or ignored,
+82.37s including a fresh dependency/core build. Artifact directory:
+`build/militia-source-authority-worktree/build/militia-source-authority-tests/`.
+This does not stand in for the pending integrated and original-horizon gates.
