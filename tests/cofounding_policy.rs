@@ -47,6 +47,18 @@ fn natural_varied_coarrivals_make_named_proposals_ballots_and_finite_camps() {
     std::fs::write(dir.join("natural120.json"),serde_json::to_vec(&w).unwrap()).unwrap();
     assert!(!book.records.is_empty());assert!(responses>0);assert!(camps>0);
     assert!(scheduler::validate(&w).is_empty(),"{:?}",scheduler::validate(&w));
+    let private:Vec<_>=array(&w["regional_graph"]["sites"]).iter()
+        .filter(|site|w["society"]["sites"][site["id"].as_str().unwrap()].get("cofounding_charter").is_none())
+        .collect();
+    assert!(!private.is_empty(),"natural run must exercise individual founding");
+    for site in private {
+        let founder=site["founder_ids"][0].as_str().unwrap();
+        let owner=&w["society"]["people"][founder]["household_id"];
+        assert_eq!(&site["owner_household"],owner,"private founding must retain its actual household");
+        assert!(array(&site["founder_ids"]).iter().all(|id|
+            w["society"]["people"][id.as_str().unwrap()]["household_id"]==*owner));
+        assert!(w["society"]["frontier"].get("cooperation").is_none());
+    }
     for entry in book.records.values() {
         assert!(!entry.opening.decision["actor_name"].as_str().unwrap().is_empty());
         if let Some(c)=&entry.camp {assert!(c.valid(entry,120));}

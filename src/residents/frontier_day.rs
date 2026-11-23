@@ -1117,6 +1117,12 @@ fn forget_distant(memory: &mut Value, center: &Value, limit: usize) {
     }
 }
 
+// Both explicit cooperation policies can record ordinary local facts. This
+// does not activate V1 cohort coordination or grant shared-charter rights.
+fn local_settlement_facts_enabled(state: &Value) -> bool {
+    super::communities::enabled(state) || super::cofounding::policy::enabled(state)
+}
+
 // A completed local gathering action can reveal the settlement whose land the
 // household used. It reveals no neighboring site and grants no admission rights.
 fn learn_foraged_settlement(
@@ -1126,7 +1132,7 @@ fn learn_foraged_settlement(
     id: &str,
     day: i64,
 ) -> Option<Value> {
-    if !super::communities::enabled(state) {
+    if !local_settlement_facts_enabled(state) {
         return None;
     }
     let chunk = state["frontier"]["parties"][id]["chunk"].clone();
@@ -1486,7 +1492,7 @@ fn execute(
                     site["elevation"] = chunk["elevation"].clone();
                     site["founding_day"] = json!(day);
                     site["founder_ids"] = json!(roster);
-                    if super::communities::enabled(state) { site["owner_household"] = json!(id); }
+                    if local_settlement_facts_enabled(state) { site["owner_household"] = json!(id); }
                     site["structures"] = json!([{"kind":"lean_to","capacity":roster.len(),"labor":need,"timber":quote_timber(&party)}]);
                     site["food_workers"] = json!(roster.len());
                     site["food_reserve"] = json!(integer(&party["food"], 0));
@@ -1572,6 +1578,67 @@ mod refusal_tests {
         let graph = json!({"world":"test","simulation_day":0,"sites":[{"id":"town","name":"Copperbell","kind":"settlement","status":"stable","population":4,"chunk":[0,0],"condition":75,"controller":"","forage_stock":20,"forage_capacity":20,"forage_rate":0,"forage_last_day":1,"food_reserve":100,"housing_capacity":8,"wild_food_access":"common","owner_household":"host"}]});
         let plan = json!({"chunk_grid":[2,1],"chunks":vec![json!({"biomes":["woodland"]});2]});
         (state, plan, graph)
+    }
+
+    fn v4_encounter_world() -> (Value, Value, Value) {
+        let (mut state, plan, graph) = encounter_world();
+        state["world"] = graph["world"].clone();
+        for (id, person) in state["people"].as_object_mut().unwrap() {
+            person["id"] = json!(id);
+        }
+        state["frontier"].as_object_mut().unwrap().remove("cooperation");
+        state["frontier"]["cofounding_policy"] = json!({"version":4,"enabled_day":0});
+        state["frontier"]["cofounding_drafts"] = serde_json::to_value(
+            super::super::cofounding::registry::Registry::new("test", 42, 0).unwrap()
+        ).unwrap();
+        (state, plan, graph)
+    }
+
+    #[test]
+    fn v4_successful_local_forage_records_observation_without_admission_or_v1_policy() {
+        let (mut state, plan, mut graph) = v4_encounter_world();
+        let effects = execute(&mut state, &plan, &mut graph, "household", "forage",
+            &json!(["worker"]), &json!({"food":20}), 1, "v4/forage/encounter", None).unwrap();
+        assert_eq!(effects["food"], 3);
+        assert_eq!(effects["encountered_settlement"]["id"], "town");
+        let known = &state["frontier"]["parties"]["household"]["known"];
+        assert_eq!(known["0,0"]["ruin"]["id"], "town");
+        assert_eq!(known["0,0"]["observed_day"], 1);
+        assert!(known.get("1,0").is_none());
+        assert!(state["frontier"].get("cooperation").is_none());
+        assert!(!super::super::communities::enabled(&state));
+        assert_eq!(graph["sites"][0]["forage_stock"], 17);
+        assert_eq!(graph["sites"][0]["food_reserve"], 100);
+        assert_eq!(graph["sites"][0]["population"], 4);
+        assert_eq!(state["people"]["worker"]["location"], "household");
+        assert!(state["admissions"]["records"].as_object().unwrap().is_empty());
+        assert!(!crate::households::admissions::quote(&state, &graph,
+            &state["frontier"]["parties"]["household"], 1).as_object().unwrap().is_empty());
+        assert!(!crate::households::admissions::can_enter(&state, &graph,
+            &state["frontier"]["parties"]["household"], 1));
+    }
+
+    #[test]
+    fn v4_failed_remote_empty_and_ruined_forage_do_not_create_a_town_observation() {
+        for mode in 0..6 {
+            let (mut state, plan, mut graph) = v4_encounter_world();
+            match mode {
+                0 => graph["sites"][0]["chunk"] = json!([1,0]),
+                1 => graph["sites"][0]["forage_stock"] = json!(0),
+                2 => { graph["sites"][0]["status"] = json!("ruined");
+                    graph["sites"][0]["population"] = json!(0); },
+                3 => { graph["sites"][0]["population"] = json!(0);
+                    for n in 0..4 {state["people"].as_object_mut().unwrap().remove(&format!("host/{n}"));} },
+                4 => state["labor"] = json!({"version":1,"day":1,"claims":{"worker":"earlier-work"},"actions":{}}),
+                _ => {state["frontier"].as_object_mut().unwrap().remove("cofounding_policy");},
+            }
+            let effects = execute(&mut state, &plan, &mut graph, "household", "forage",
+                &json!(["worker"]), &json!({"food":20}), 1, "v4/forage/no-encounter", None).unwrap();
+            assert!(effects.get("encountered_settlement").is_none(), "mode {mode}: {effects}");
+            let known = &state["frontier"]["parties"]["household"]["known"];
+            assert!(known["0,0"]["ruin"].as_object().unwrap().is_empty(), "mode {mode}");
+            assert!(known.get("1,0").is_none());
+        }
     }
 
     #[test]

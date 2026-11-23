@@ -638,3 +638,66 @@ Ignored evidence is under `build/cofounding-exit-worktree/build/exit-{gate,relea
 and main's `build/release-adoption-exit/`. The separately instrumented profiling
 successor is not included in this release. The larger 1,401-person annual run still
 uses the pinned earlier release; its results must not be attributed to this fix.
+
+### Local settlement facts under V4
+
+V4 private founding records the household performing the completed build as the
+new settlement's `owner_household`. The existing founding action and named roster
+supply that identity; no later resident lookup invents a historical deed. Loading
+an older site without this metadata leaves its ownership unknown. Refounding and
+shared foundations retain their separate ownership and charter transactions.
+
+A successful named local foraging action can observe an inhabited settlement in
+its current sector under either explicit V1 or V4 policy. The observation uses the
+existing dated sector knowledge and retention rules. Remote sectors, zero or
+refused gathering, and empty or ruined sites cannot create a town encounter. Food
+still comes from the actual permitted local stock. Learning where a town exists
+grants no beds, reserves, admission, tools or labor: adult and host decisions and
+current food/housing checks remain necessary.
+
+These two generic facts have an explicit mode-aware predicate. The V1
+`communities::enabled` predicate retains its original meaning and cohort-index
+requirements. V4 never installs that policy or upgrades old agreement signatures
+as a side effect of observing or founding a settlement. Scheduler entry still
+validates the requested V4 policy and required capabilities before mutation.
+
+The native CLI continuation fixture uses sixteen varied households and local
+claims so its thirty-day run exercises real private founding, rather than only
+saving a pre-founding world. It compares the complete native partial-job result
+with independent ordinary execution and continues an imported unknown-owner site
+without manufacturing its missing deed. Focused foraging cases separately test
+observation versus actual admission. This ownership/discovery routing does not
+solve household food planning or establish long-term settlement survival.
+
+
+#### Verified release coverage
+
+The isolated implementation `8e2a579` passed 467 cases across 67 all-target Rust
+suites in 730.06 seconds, with no failures or ignored cases. The gate disabled
+debug symbols and incremental compilation to bound cache size; it retained all
+model/test execution. Its ordinary release build passed in 540.74 seconds.
+Runtime source fingerprint (104 inputs) is
+`7cf136bfa52e431358f624a1eb307621c573cf26eb4223ca1b4e1b48834d00b4`;
+pinned release SHA-256 is
+`e095d976d9ed76397d5de280ecf195e76711db00c092a4bc753e15c20d398fc7`.
+
+Matched release controls preserve complete saved bytes, all stage jobs and
+non-registry counters against the accepted parent for a legacy 1,000-person
+checkpoint continued thirty days and an explicitly generated V1 sixteen-family
+world continued 120 days. Inputs remain unchanged and every result freshly
+validates. A separate natural V4 sixteen-varied-family, 120-day release run
+retains all 90 residents and records five private sites with actual owners:
+`founders/5`, `/11`, `/14`, `/3`, and `/10`, founded on days 11, 12, 12, 60, and 67.
+It retains no V1 cohort-policy marker. This is intentional V4 behavior acceptance,
+not a claim that changed V4 output must match the prior missing-owner model.
+
+The actual 1,401-person checkpoint at day 100 also advances the full three days
+and its complete saved result freshly validates. The native CLI regression covers
+real private founding, independent ordinary partial-job continuation and an older
+site whose deleted owner metadata stays unknown after import and continuation.
+Shared-charter rights and assets retain their independent foundation coverage.
+These checks do not establish safe household investment, recruitment or thriving
+shared towns. Food/work planning remains distinct from ownership and discovery.
+
+Pinned engines, source guards, worlds and logs are under
+`build/v4-local-facts-worktree/build/{local-facts-acceptance,local-facts-release-controls}`.
