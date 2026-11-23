@@ -89,8 +89,31 @@ DEBUG diagnostics do not establish release throughput or large-population scalin
 Artifacts are under ignored `build/cofounding-compat-worktree/build/`:
 `combined-gate/`, `multiseed-debug/seed-{42,43,44}/` (inputs, annual outputs,
 checkpoints, resume results and serialization type audits), and `history-profile/`.
-Release build, unchanged default-output controls at 1,000/10,000 residents and
-new-model release/debug controls are pending separately. These three small annual
+The release built from this source in 379.91 seconds. Its 1,000-resident day200→230
+and 10,000-resident day240→250 controls preserve inputs, pass fresh native validation
+and match the complete saved bytes of the previous `4bdf62a` release. Their advance/
+fresh-validate times are 41.506/8.044 seconds and 467.753/90.986 seconds respectively.
+Those references are retained exact outputs, not fresh paired timing trials;
+these observations do not establish a speedup. Release executions of the same
+three annual inputs also validate and match every byte of their DEBUG controls.
+
+The integration preserves main's performance documentation and exactly the tested
+runtime/build/data/test inputs. Its installed release executable has SHA256
+`71b28aa65e3c02b2a18848528851cde59820bf640f2cf5a04822eabbc9631e9f`,
+with 104-input source fingerprint
+`bea4749afdfb7a8d84c315a1db24df2cd81b89dd9fb989e85d909a8715280bef`.
+Installation verifies that fingerprint against the actual main checkout, preserves
+the previous executable, and verifies the installed capabilities and a generated
+world. The workbench still explicitly generates `cooperative_v1`; the README's
+new shared-camp/field flags remain opt-in and existing saves keep their policies.
+Artifacts include `release-controls/` alongside the controls above, and main's
+`build/release-adoption/` provenance and installed-command check.
+
+A separate release control now runs 250 varied founding families (1,401 actual
+initial residents) through a requested 365 days on 128×64 forest sectors spanning
+4096 km, retaining all models, checkpoints and opt-in stage/function/validation
+profiles. This larger new-model run is still in progress; no outcome, throughput
+or long-history memory claim is established for it. The three small annual
 worlds do not prove century-scale stability, broad biomes or universal survival.
 Pre-founding sharing, recruitment, estate handling and larger new-model memory
 measurements remain open. Controlled domain fixtures explicitly declare habitat,
