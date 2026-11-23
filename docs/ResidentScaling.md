@@ -2720,3 +2720,36 @@ Tracked user services retain validation and acceptance status independently of a
 tool session. Previous interrupted annual240 continuation logged254 without a
 terminal code/new checkpoint; its audit preserves that scope rather than calling
 it a model or memory failure.
+
+
+Extended integration acceptance subsequently completes for the frozen de3859c /
+4a0d5f1c executable. The ordinary loader independently validates the mature241
+output in61.93s. Two mature10k benchmark trials retain10000 records/9999 living
+residents and both match the complete ordinary advance JSON hash without its
+transport newline. They agree on stage jobs, calls and activity. The full benchmark
+process takes464.51s/2,053,940KiB peak RSS, including source load, two complete
+owner clones, both model days, full validation, output hashes and teardown.
+
+Newly executed matched1000-resident benchmarks agree on both trial world hashes,
+byte counts, population, work estimates, all old calls/jobs/activity. Ordinary/cold
+process times are23.48/37.22s and peak RSS1,663,128/603,716KiB. These are matched
+entry points; the memory improvement still has a wall-time cost. Actual1000
+inspection workload reports match the ordinary engine; inspection-session preserves
+raw source SHA and atomic reload revision2. This completes the extended CLI/owner
+boundary checks, not full-calendar acceptance. Complete reports and phase costs
+remain in `build/cold-owner/acceptance/extended-result.json`.
+
+A new fresh10000-resident0→365 verification now runs as the tracked user service
+`teros-cold-owner-year-20261122.service`, using frozen de3859c /4a0d5f1c and the
+same original input SHA0e58809b and8GiB address guard. It is a fresh continuous run,
+not a sum of earlier interrupted pieces. Ten-day checkpoints preserve source
+sampling and allow prefix comparisons; final completion is followed by an
+independent uncached reload. Live progress/provenance are in
+`build/cold-owner/fresh10000-year/`. Its result remains pending; later founding
+changes in current HEAD are outside this pinned engine's scope.
+
+Two isolated export/hash batching prototypes preserve complete normalized bytes
+but show no convincing speed benefit on the measured1k input; they were not
+promoted. A separate masked-JSON/exact-float-bits format experiment is private and
+not part of the frozen engine or production source. No historical validation rule,
+model activity or resident count was reduced to obtain these results.
