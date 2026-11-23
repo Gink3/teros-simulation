@@ -93,6 +93,20 @@ fn named_person(state: &mut Value, id: &str, location: &str, born: i64, day: i64
     super::politics::new_person(state, id, day);
     id.to_owned()
 }
+pub fn opening_household_size(seed: i64, household: &str, varied: bool) -> usize {
+    if varied {
+        3 + crate::geography::roll(seed, household, "opening-household-size/v1", 6)
+    } else {
+        4
+    }
+}
+
+fn opening_birth_days(size: usize) -> Vec<i64> {
+    let mut ages = [8, 5, 11, 3, 13, 1][..size - 2].to_vec();
+    ages.sort_unstable_by(|left, right| right.cmp(left));
+    [28, 30].into_iter().chain(ages).map(|age| -age * 365).collect()
+}
+
 pub fn initialize(world: &mut Value) -> Result<(), String> {
     if strv(&world["initialization"]) != "settlers" {
         return Ok(());
@@ -143,6 +157,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
     if !["catchment", "legacy"].contains(&strv(&settings["food_support"])) {
         return Err("food_support must be catchment or legacy".into());
     }
+    let varied = settings["founding_households"] == "varied_v1";
     let mut arrivals = Map::new();
     let mut used = std::collections::BTreeSet::new();
     let seed = integer(&state["seed"], 0);
@@ -169,15 +184,17 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
         let x = tile % cols as usize;
         let y = tile / cols as usize;
         let chunk = json!([x, y]);
-        let mut party = json!({"id":id,"name":"","chunk":chunk,"status":"searching","food":56,"timber":0,"tools":{"axe":1},"tool_uses":40,"fatigue":0,"hunger":0,"known":{},"visited":{},"camp_day":-1,"project":{"reserved_timber":0,"labor":0,"completed":false},"travel":{},"last_day":0,"decision_counter":0,"household_members":[],"journey":0,"review_day":0,"ledger":{"initial_food":56,"initial_axe":1,"initial_tool_uses":40,"gathered_food":0,"consumed_food":0,"gathered_timber":0,"construction_timber":0,"labor":0,"travel_days":0,"tool_uses":0},"source":"declared initial migrant household; productive arrival habitat when available","connections_enabled":true});
+        let size = opening_household_size(seed, &id, varied);
+        let born = opening_birth_days(size);
+        let food = size as i64 * 14;
+        let mut party = json!({"id":id,"name":"","chunk":chunk,"status":"searching","food":food,"timber":0,"tools":{"axe":1},"tool_uses":40,"fatigue":0,"hunger":0,"known":{},"visited":{},"camp_day":-1,"project":{"reserved_timber":0,"labor":0,"completed":false},"travel":{},"last_day":0,"decision_counter":0,"household_members":[],"journey":0,"review_day":0,"ledger":{"initial_food":food,"initial_axe":1,"initial_tool_uses":40,"gathered_food":0,"consumed_food":0,"gathered_timber":0,"construction_timber":0,"labor":0,"travel_days":0,"tool_uses":0},"source":"declared initial migrant household; productive arrival habitat when available","connections_enabled":true});
         if layout == "clustered" {
             party["arrival_group"] = json!(format!("arrival/{gi}"))
         }
-        let born = [-28 * 365, -30 * 365, -8 * 365, -5 * 365];
         let mut adults = vec![];
-        for member in 0..4 {
+        for (member, &birth_day) in born.iter().enumerate() {
             let pid = format!("person/founder/{n}/{member}");
-            let age = named_person(state, &pid, &id, born[member], 0);
+            let age = named_person(state, &pid, &id, birth_day, 0);
             if member < 2 {
                 state["people"][&age]["sex"] =
                     json!(if member % 2 == 0 { "female" } else { "male" })
@@ -197,7 +214,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
                 .push(json!(age));
         }
         let related = super::reproduction::kinship(state, &adults[0], &adults[1]);
-        for member in 2..4 {
+        for member in 2..size {
             let child = party["household_members"][member]
                 .as_str()
                 .unwrap()
@@ -215,7 +232,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
                 json!("declared opening family; no past conception or birth decision inferred");
             state["people"][&child]["caregiver_ids"] = json!([adults[0], adults[1]]);
         }
-        state["people"][&adults[0]]["reproductive"]["last_birth_day"] = json!(born[3]);
+        state["people"][&adults[0]]["reproductive"]["last_birth_day"] = json!(born.last().expect("opening families have at least one child"));
         let surname = state["people"][&adults[0]]["name"]
             .as_str()
             .unwrap_or("")
@@ -291,6 +308,26 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn opening_household_sizes_and_birth_days_are_deterministic() {
+        let mut seen = std::collections::BTreeSet::new();
+        for n in 0..128 {
+            let id = format!("founders/{n}");
+            let size = opening_household_size(42, &id, true);
+            seen.insert(size);
+            assert_eq!(size, opening_household_size(42, &id, true));
+            let born = opening_birth_days(size);
+            assert_eq!(&born[..2], &[-28 * 365, -30 * 365]);
+            assert_eq!(born.len(), size);
+            assert!(born[2..].iter().all(|&day| day > -16 * 365 && day < 0));
+            assert!(born[2..].windows(2).all(|pair| pair[0] < pair[1]));
+            assert_eq!(opening_household_size(42, &id, false),4);
+        }
+        assert_eq!(seen.into_iter().collect::<Vec<_>>(), (3..=8).collect::<Vec<_>>());
+        assert_eq!(opening_birth_days(4), vec![-28 * 365, -30 * 365, -8 * 365, -5 * 365]);
+    }
+
+
     #[test]
     fn generates_exact_declared_founders_with_care_and_opening_assets() {
         let chunks: Vec<Value> = (0..4)

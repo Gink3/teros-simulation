@@ -41,7 +41,28 @@ fn cli_defaults_and_explicit_completed_day_conversion_preserve_imports() {
             .len(),
         4
     );
-    let legacy = gen("legacy.json", &["--founding-communities=legacy"]);
+    assert_eq!(w["generation_settings"]["founding_households"], "varied_v1");
+    assert_eq!(w["generation_settings"]["founding_spacing"], "local_claims_v1");
+    let parties = w["society"]["frontier"]["parties"].as_object().unwrap();
+    let mut total = 0;
+    for party in parties.values() {
+        let roster = party["household_members"].as_array().unwrap();
+        assert!((3..=8).contains(&roster.len()));
+        total += roster.len();
+        assert_eq!(party["food"], 14 * roster.len());
+        assert_eq!(party["ledger"]["initial_food"], party["food"]);
+        for member in &roster[2..] {
+            let child = &w["society"]["people"][member.as_str().unwrap()];
+            assert_eq!(child["parent_ids"], serde_json::json!(&roster[..2]));
+        }
+    }
+    assert_eq!(w["generation_settings"]["initial_residents"], total);
+    assert_eq!(w["society"]["people"].as_object().unwrap().len(), total);
+    let legacy = gen("legacy.json", &[
+        "--founding-communities=legacy",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
+    ]);
     let before = fs::read(&legacy).unwrap();
     let output = dir.join("upgraded.json");
     let result = Command::new(binary)

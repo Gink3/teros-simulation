@@ -154,7 +154,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--founding-spacing=legacy|local_claims_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -252,6 +252,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "established-catchments",
             "founding-communities",
             "founding-spacing",
+            "founding-households",
             "social-friction",
             "world-capacity",
             "action-budget",
@@ -282,10 +283,13 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         && !opts.contains_key("founding-communities") {
         settings.insert("founding-communities".into(),json!("cooperative_v1"));
     }
-    if opts.get("initialization").map_or(true, |v| v == "settlers")
-        && !opts.contains_key("founding-spacing")
-    {
-        settings.insert("founding-spacing".into(), json!("local_claims_v1"));
+    if opts.get("initialization").map_or(true, |v| v == "settlers") {
+        if !opts.contains_key("founding-spacing") {
+            settings.insert("founding-spacing".into(), json!("local_claims_v1"));
+        }
+        if !opts.contains_key("founding-households") {
+            settings.insert("founding-households".into(), json!("varied_v1"));
+        }
     }
     if !opts.contains_key("social-friction") {settings.insert("social-friction".into(),json!("neighbors_v1"));}
     let world_capacity=opts.get("world-capacity").map_or("atlas_v1",String::as_str);
@@ -339,12 +343,24 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     }
     scheduler::initialize(&mut world)?;
     if world["initialization"] == "settlers" {
-        let expected = i(&world["generation_settings"]["settler_parties"]) * 4;
-        let people = world["society"]["people"]
-            .as_object()
-            .map(|m| m.len())
-            .unwrap_or(0) as i64;
-        if expected < 4 || people != expected {
+        let count = i(&world["generation_settings"]["settler_parties"]);
+        let varied = world["generation_settings"]["founding_households"] == "varied_v1";
+        let parties = world["society"]["frontier"]["parties"].as_object().map_or(0, Map::len);
+        let mut expected = 0;
+        for n in 0..count {
+            let id = format!("founders/{n}");
+            let size = teros_simulation::residents::frontier::opening_household_size(
+                i(&world["seed"]), &id, varied,
+            );
+            if array(&world["society"]["frontier"]["parties"][&id]["household_members"]).len() != size {
+                return Err("Founding roster does not match its seeded household size".into());
+            }
+            expected += size;
+        }
+        let people = world["society"]["people"].as_object().map_or(0, Map::len);
+        if parties != count as usize || people != expected
+            || i(&world["generation_settings"]["initial_residents"]) != expected as i64
+        {
             return Err("Founding census does not match the requested households; no partial world was saved".into());
         }
     }

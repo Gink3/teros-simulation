@@ -30,6 +30,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "established-catchments",
         "founding-communities",
         "founding-spacing",
+        "founding-households",
         "social-friction",
     ];
     if let Some(obj) = options.as_object() {
@@ -100,6 +101,12 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         || (options.get("founding-communities").is_some() && initialization!="settlers") {
         return Err("Founding communities require settlers and legacy|cooperative_v1".into());
     }
+    let households = option_s(options, "founding-households", "fixed_four");
+    if !["fixed_four", "varied_v1"].contains(&households.as_str())
+        || (options.get("founding-households").is_some() && initialization != "settlers")
+    {
+        return Err("Founding households require settlers and fixed_four|varied_v1".into());
+    }
     let spacing = option_s(options, "founding-spacing", "legacy");
     if !["legacy", "local_claims_v1"].contains(&spacing.as_str())
         || (options.get("founding-spacing").is_some() && initialization != "settlers")
@@ -123,7 +130,12 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     settings["food_support"] = json!(food);
     settings["settler_parties"] = json!(parties);
     if initialization == "settlers" {
-        settings["family_composition"] = json!("two adult parents and two children")
+        if households == "varied_v1" {
+            settings["founding_households"] = json!(households);
+            settings["family_composition"] = json!("two adult parents and one to six children");
+        } else {
+            settings["family_composition"] = json!("two adult parents and two children");
+        }
     }
     settings["initial_residents"] = json!(0);
     if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}

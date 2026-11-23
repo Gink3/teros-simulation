@@ -17,6 +17,8 @@ fn cli_defaults_explicit_legacy_and_completed_day_upgrades_preserve_sources() {
                 "--height=8",
                 "--biome=forest",
                 "--settler-parties=4",
+                "--founding-households=fixed_four",
+                "--founding-spacing=legacy",
                 &format!("--output={}", path.display()),
             ])
             .args(flags)

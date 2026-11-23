@@ -60,7 +60,7 @@ for name, fixture in [('month16', 'world-forest-16-30.json.gz'), ('month100', 'r
 
 def scale_opening(families, budget):
     opening = out / f'scale-{families * 4}-opening.json'
-    subprocess.run([str(binary), 'generate', '--seed=42', '--scope=region', '--width=128', '--height=64', '--biome=forest', f'--settler-parties={families}', '--arrival-layout=clustered', '--food-support=catchment', f'--action-budget={budget}', f'--output={opening}'], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([str(binary), 'generate', '--seed=42', '--scope=region', '--width=128', '--height=64', '--biome=forest', f'--settler-parties={families}', '--founding-households=fixed_four', '--founding-spacing=legacy', '--arrival-layout=clustered', '--food-support=catchment', f'--action-budget={budget}', f'--output={opening}'], check=True, stdout=subprocess.DEVNULL)
     return opening
 opening = scale_opening(250, 'legacy')
 pair = {b: run(b, opening, 1, 'day1000') for b in ['reference', 'rust']}

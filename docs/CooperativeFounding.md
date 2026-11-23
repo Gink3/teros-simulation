@@ -97,3 +97,16 @@ the locally visible claim locations with their decision evidence.
 
 Use `--founding-spacing=legacy` for comparisons with the original rules.
 Saved worlds without the new policy keep their existing behavior.
+
+## Founding household size
+
+New CLI settler worlds use `--founding-households=varied_v1`. The world seed
+and founding household ID select a size from three to eight. The two adult
+parents keep their roles. The one to six children have individual ages,
+recorded parent and caregiver links, and inherited traits. Opening food and its
+ledger use 14 units per person. Tools and capital belong to the household and
+the recorded opening census counts the actual named residents.
+
+Use `--founding-households=fixed_four --founding-spacing=legacy` to regenerate
+the old four-person fixture setup and claim behavior. Both generation policies
+can be selected independently. Existing saved households retain their rosters.

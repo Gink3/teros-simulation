@@ -83,6 +83,8 @@ fn benchmark_trials_are_isolated_and_report_boundary_costs() {
             "--height=8",
             "--biome=forest",
             "--settler-parties=1",
+            "--founding-households=fixed_four",
+            "--founding-spacing=legacy",
             "--output",
             input.to_str().unwrap(),
         ])
@@ -326,6 +328,8 @@ fn a_saved_job_checkpoint_resumes_to_the_same_day_without_replaying_work() {
         "--height=8",
         "--biome=forest",
         "--settler-parties=1",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
         "--output",
         input.to_str().unwrap(),
     ]);
@@ -380,6 +384,8 @@ fn live_dashboard_receives_the_recorded_opening_census_before_advancing() {
             "--height=8",
             "--biome=forest",
             "--settler-parties=1",
+            "--founding-households=fixed_four",
+            "--founding-spacing=legacy",
             "--output",
             input.to_str().unwrap(),
         ])
@@ -440,6 +446,8 @@ fn learned_values_cli_is_explicit_persistent_and_cannot_upgrade_partial_days() {
         "--height=8",
         "--biome=forest",
         "--settler-parties=1",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
         "--output",
         opening.to_str().unwrap(),
     ]);
@@ -516,6 +524,8 @@ fn learned_values_cli_is_explicit_persistent_and_cannot_upgrade_partial_days() {
         "--height=8",
         "--biome=forest",
         "--settler-parties=1",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
         "--values-model=learned_v2",
         "--output",
         learned.to_str().unwrap()
@@ -554,6 +564,8 @@ fn check_value_extension_cli(field: &str, flag: &str) {
         "--height=8",
         "--biome=forest",
         "--settler-parties=1",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
         "--output",
         opening.to_str().unwrap(),
     ];
@@ -676,6 +688,8 @@ fn culture_generation_freezes_authored_data_and_rejects_invalid_or_retroactive_o
         "--height=8",
         "--biome=forest",
         "--settler-parties=1",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
         "--output",
         output.to_str().unwrap(),
     ];
@@ -783,6 +797,8 @@ fn magic_generation_is_optional_independent_and_freezes_file_rules_without_impor
         "--height=8",
         "--biome=forest",
         "--settler-parties=1",
+        "--founding-households=fixed_four",
+        "--founding-spacing=legacy",
         "--output",
         output.to_str().unwrap(),
     ];
@@ -1010,6 +1026,8 @@ fn periodic_checkpoints_and_opt_in_profiles_preserve_the_same_world() {
         "--height=8".into(),
         "--biome=forest".into(),
         "--settler-parties=1".into(),
+        "--founding-households=fixed_four".into(),
+        "--founding-spacing=legacy".into(),
         format!("--output={}", input.display()),
     ]);
     let source = fs::read(&input).unwrap();

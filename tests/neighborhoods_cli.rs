@@ -16,6 +16,8 @@ fn new_world_defaults_and_explicit_legacy_upgrade_are_unambiguous() {
                 "--height=8",
                 "--biome=forest",
                 "--settler-parties=4",
+                "--founding-households=fixed_four",
+                "--founding-spacing=legacy",
             ])
             .args(extra)
             .arg(format!("--output={}", output.display()))
