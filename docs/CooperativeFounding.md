@@ -582,3 +582,10 @@ export-envelope update; simulation fields are neither normalized afterward nor
 excluded. The prior dispatcher commit `dccb1cf` passed its full gate:440 cases
 across63 targets, no failures or ignored cases,612.39seconds, unchanged source.
 That result does not validate this policy successor.
+
+Existing clients may send `--enable-cooperative-founding` whenever the old V1
+marker is absent. On an explicitly active V4 world that request validates and
+preserves V4, including an actual partial-day save. It does not install the V1
+policy beside it. A lost/invalid V4 policy or unsupported standalone draft book
+still fails without mutation. Legacy worlds retain their completed-boundary V1
+conversion and explicit generation requests keep their requested version.

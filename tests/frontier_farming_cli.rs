@@ -18,7 +18,7 @@ fn actual_crops_and_partial_jobs_continue_identically_in_the_native_cli() {
     let mut reference=read(&partial);teros_simulation::util::canonicalize_in_place(&mut reference);assert!(reference["regional_graph"]["day_work"].is_object());let target=i(&reference["regional_graph"]["simulation_day"])+100;
     while i(&reference["regional_graph"]["simulation_day"])<target {scheduler::process_job(&mut reference).unwrap();}
     reference["simulated_through_day"]=json!(target);
-    command(&["advance".into(),format!("--input={}",partial.display()),"--days=100".into(),format!("--output={}",final_path.display())]);
+    command(&["advance".into(),format!("--input={}",partial.display()),"--days=100".into(),"--enable-cooperative-founding".into(),format!("--output={}",final_path.display())]);
     command(&["validate".into(),format!("--input={}",final_path.display())]);
     let actual=read(&final_path);
     if actual!=reference {fs::write(dir.join("reference.json"),serde_json::to_vec(&reference).unwrap()).unwrap();panic!("complete native/ordinary outputs differ; retained in {}",dir.display());}

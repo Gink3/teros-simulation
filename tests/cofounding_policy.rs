@@ -106,3 +106,20 @@ fn policy_activation_is_idempotent_and_partial_days_cannot_be_converted() {
     scheduler::process_job(&mut w).unwrap();let before=w.clone();assert!(policy::enable(&mut w).is_err());assert_eq!(w,before);
     assert!(geography::generate(&json!({"founding-communities":"cofounding_v4","food-support":"legacy"})).is_err());
 }
+
+#[test]
+fn existing_client_cooperation_request_keeps_the_actual_active_v4_policy() {
+    let mut w=world(4);let before=w.clone();
+    residents::communities::enable(&mut w).unwrap();assert_eq!(w,before);
+    scheduler::process_job(&mut w).unwrap();let before=w.clone();
+    residents::communities::enable(&mut w).unwrap();assert_eq!(w,before,"already-active policy is not a partial-day upgrade");
+    for variant in 0..3 {
+        let mut bad=w.clone();
+        match variant {
+            0=>{bad["society"]["frontier"].as_object_mut().unwrap().remove("cofounding_policy");},
+            1=>bad["society"]["frontier"]["cofounding_policy"]["version"]=json!(999),
+            _=>{bad["society"]["frontier"].as_object_mut().unwrap().remove("cofounding_drafts");},
+        }
+        let before=bad.clone();assert!(residents::communities::enable(&mut bad).is_err());assert_eq!(bad,before);
+    }
+}
