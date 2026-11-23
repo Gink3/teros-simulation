@@ -617,3 +617,24 @@ withdrawal is forced. A separate controlled signed transaction verifies actual
 withdrawal, owned refunds, preserved construction, ordinary meals, the original
 named actor/counter and complete native-owner reload. This evidence establishes
 exit availability, not recovery from the food/investment trap.
+
+
+The correction's frozen source `fcca842` passes 462 tests across 67 targets with
+no failures or ignored cases in 843.60 seconds. Its release builds in 484.50 seconds.
+A 1,000-person day200→230 control freshly validates and preserves every byte of
+the prior default-model output (advance 57.014 seconds, validation 12.054 seconds).
+The unmodified seed44 day365→395 release control freshly validates and matches
+all bytes of the corrected DEBUG replay (advance 3.502 seconds, validation 0.682 seconds).
+These are single local observations under changing load, not speedup measurements.
+
+Main merge `8b91423` preserves the existing release documentation and exactly
+matches that tested runtime, dependencies, data and tests. The installed release
+SHA256 is `8e7a5f95905acf016d750ace723346bfeea48007a6544537b103c85a5aa9d577`,
+with 104-file source fingerprint
+`9b3af778f32bc50a21b048a9edd2ddb729d2e9015273dfda19685fbb483c813e`.
+The prior executable is preserved separately; installed capabilities, validation
+of the actual camp replay and exact reproduction of the accepted opening pass.
+Ignored evidence is under `build/cofounding-exit-worktree/build/exit-{gate,release,release-controls}/`
+and main's `build/release-adoption-exit/`. The separately instrumented profiling
+successor is not included in this release. The larger 1,401-person annual run still
+uses the pinned earlier release; its results must not be attributed to this fix.

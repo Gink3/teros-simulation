@@ -98,7 +98,7 @@ these observations do not establish a speedup. Release executions of the same
 three annual inputs also validate and match every byte of their DEBUG controls.
 
 The integration preserves main's performance documentation and exactly the tested
-runtime/build/data/test inputs. Its installed release executable has SHA256
+runtime/build/data/test inputs. Its initial integrated release executable has SHA256
 `71b28aa65e3c02b2a18848528851cde59820bf640f2cf5a04822eabbc9631e9f`,
 with 104-input source fingerprint
 `bea4749afdfb7a8d84c315a1db24df2cd81b89dd9fb989e85d909a8715280bef`.
@@ -108,6 +108,12 @@ world. The workbench still explicitly generates `cooperative_v1`; the README's
 new shared-camp/field flags remain opt-in and existing saves keep their policies.
 Artifacts include `release-controls/` alongside the controls above, and main's
 `build/release-adoption/` provenance and installed-command check.
+
+The later [voluntary-exit correction](CooperativeFounding.md#food-emergencies-preserve-voluntary-exit)
+has its own accepted release and is included in main. It preserves the previous
+1,000-person default output and the corrected same-input camp replay; the earlier
+10,000-person comparison belongs to the initial release above. Its installed
+executable and validation provenance are recorded with that correction.
 
 A separate release control now runs 250 varied founding families (1,401 actual
 initial residents) through a requested 365 days on 128×64 forest sectors spanning
