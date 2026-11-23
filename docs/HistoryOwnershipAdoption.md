@@ -72,3 +72,50 @@ The isolated-port targeted run passes35cases across5targets, zero failed or
 ignored,69.24s including a fresh build: owned payloads, history port, native CLI,
 retained planning traces and camp daily transactions. Full gate and release
 controls remain required. Logs are under `build/ownership-core-tests/`.
+
+## Accepted-core release and installation
+
+The isolated port is now on main at `3e47063`. Its own all-target gate passes
+525 cases across 74 targets, zero failed or ignored, in 961.94s including build;
+normal release compilation completes in 596.92s. The frozen eight-pair release
+controls and independent review both complete. Every whole export, stage job,
+function counter and component call count matches; inputs and pinned engines
+remain unchanged. No actor, day, job, archive or census is omitted.
+
+| Complete workload | Advance reference /candidate |
+|---|---:|
+| Original1,401 planning,100–130 |553.56 /510.71s|
+| Legacy1,000,200–230 |59.30 /57.35s|
+| Cooperative V1,0–120 |2.51 /2.37s|
+| V4 seed42 planning off,0–365 |34.53 /31.49s|
+| V4 seed42 planning on,0–365 |38.38 /36.79s|
+| V4 seed43 planning on,0–365 |18.05 /18.72s|
+| V4 seed44 planning on,0–365 |34.05 /35.54s|
+| Original1,401 planning off,100–130 |497.80 /525.63s|
+
+These are separate single AB controls on a concurrent host, not repeated matched
+samples of one workload. The active original planning case improves7.74%; the
+original disabled case is5.59% slower. Several other cases are slower. There is
+no pooled median, universal speedup, established cause of variation or material
+RSS reduction. The earlier recovery-source repeated normal measurements remain
+separate evidence. Promotion accepts the tested removal of duplicate payload
+copies and exact behavioral preservation, not a guarantee of lower elapsed time
+on every input.
+
+The exact tested artifact is placed at `target/release/teros-simulation`:
+
+- Executable SHA-256: `81bc48efb8bdce65a16130c0ad0ea5be7e4888c5b1c2d96befc99e6187c72606`.
+- Core SHA-256: `6610d2b3881b5c5d8715075072777d14e9344b3f3ef49e70acbdfe70b483f3e3`,108inputs.
+
+The previous ddbe planning/clock engine is preserved before atomic replacement.
+Placed capabilities and full binary hashes match the gated release. Fresh placed
+validation of the complete original corrected year365 passes13.26s. The preserved
+invalid331 diagnostic is still strictly refused, expected exit1,5.46s; both
+validation inputs remain unchanged. Recovery500 and camp504 remain outside this
+source and installation. Their pinned running processes are unaffected.
+
+Own gate logs are under
+`build/history-ownership-core-worktree/build/ownership-core-tests/`, all controls
+and independent review under `build/ownership-core-controls/`, and placement,
+prior binary, capabilities and refusal evidence under
+`build/accepted-history-ownership-adoption/`. No Python UI or Godot source changes.

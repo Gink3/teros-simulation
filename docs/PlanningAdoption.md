@@ -1,9 +1,10 @@
 # Accepted food planning and history clocks
 
-The accepted food/work planning and militia/history-clock corrections are now on
-`main`. The workbench's default Rust executable at
-`target/release/teros-simulation` is the identical release artifact validated for
-runtime `572e29e`, with documentation head `6f9b372`:
+The accepted food/work planning and militia/history-clock corrections are on
+`main`. The current placed engine also includes the separately accepted
+[history ownership port](HistoryOwnershipAdoption.md#accepted-core-release-and-installation).
+The original planning/clock adoption below records the prior artifact validated
+for runtime `572e29e`, with documentation head `6f9b372`:
 
 - Engine SHA-256: `ddbe2d671054c0817953e5a4175ade3a796ca952f998c7c9753d38a992e6daf7`.
 - Core source SHA-256: `19f28d4abaec1cf7b3d6a5897060dbcc1168e573941f407a7a268beced7feae7`,
@@ -57,9 +58,9 @@ reference, with nine births in each. Contributed farm food rises from 102,935 to
 the planning source; it is not a same-binary causal isolation or speed claim.
 Those outcomes remain the reference for the independent recovery experiment.
 
-Recovery planning, owned-history performance changes and camp-observation
-performance changes continue in separately pinned worktrees and engines. They
-are not part of this installed source. Their running full-scale experiments
+Recovery planning and camp-observation performance changes continue in
+separately pinned worktrees and engines. They are not installed. History
+ownership is now accepted separately, as linked above. Their running full-scale experiments
 retain their original inputs, residents, jobs and horizons; changing the default
 engine does not change those pinned processes. No Python UI or Godot source is
 changed by this adoption.
@@ -69,6 +70,5 @@ logs are under `build/accepted-planning-clock-adoption/`. Package version alone
 is insufficient to identify a development engine: use the source digest from
 `capabilities` and the recorded full executable hash.
 
-The [isolated history ownership port](HistoryOwnershipAdoption.md) records the
-next performance candidate and its separate acceptance. It does not change the
-placed planning/clock artifact until those checks complete.
+The [history ownership acceptance](HistoryOwnershipAdoption.md) identifies the
+current placed artifact, its own completed gate and eight complete control pairs.

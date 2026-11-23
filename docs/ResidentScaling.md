@@ -3385,3 +3385,9 @@ and source hashes, 523-case own gate and full original planning-year acceptance.
 The earlier391acc registry-only artifact remains preserved as historical measured
 evidence. Later recovery and performance candidates retain separate engines and
 acceptance; they have not been installed by this adoption.
+
+
+The subsequent [accepted history ownership port](HistoryOwnershipAdoption.md#accepted-core-release-and-installation)
+is now on main and installed after its own525-case/74-target gate and all eight
+complete exact-output controls. It does not include recovery or camp-observation
+changes. Mixed per-workload timings and placement evidence are documented there.
