@@ -2867,10 +2867,34 @@ that audit is preserved in the parent result, not labeled a model failure.
 The repaired source (`3fe0d5c1`) passed the complete Rust all-target gate with
 355 tests across 57 targets, zero failures or ignored tests, 825.80 seconds
 elapsed and 2,171,316 KiB peak RSS. The gate rechecked all pinned source and
-test hashes. The release build then started. Matched native comparisons and
-combined-default behavior acceptance remain pending. The summary is in
+test hashes. The release build subsequently passes in612.23s with1,589,348KiB
+peak RSS. Matched native comparisons and combined-default behavior acceptance
+continue separately. The summary is in
 `build/cold-batch/full-gate-repaired-summary.json`.
 
 The tested source includes the test and founding repairs plus the checksum
 batching committed as `c7d7381`. The older frozen annual engine used a separate
 source revision.
+
+The repaired release executable has SHA256
+`abceddb7b569cac2802c54e58fac905f277c79acd210428ad9a2c9fd959d3e69`,
+with source3fe0d5c1 /95 declared build inputs. The first matched native pair uses
+actual1000-resident day200 input and advances one full day with a checkpoint,
+functions/callers/stages/validation enabled and the unchanged8GiB guard.
+Complete world and checkpoint bytes match, as do all calls, jobs, activity and
+cold-storage accounting; the original input remains unchanged. The common output
+SHA256 is `fe5e6a48795fa13b92aec4f42b5ad459e3d0525bb46bfd32e6a9dcb9e76a0deb`.
+A fresh ordinary-loader validation passes in7.79s.
+
+The native1000 pair takes27.60s baseline and27.52s batched, with peak RSS
+393,468KiB and393,984KiB. This is no meaningful overall speed difference. Input
+loading/packing is4.281s and3.879s, while initial validation is7.216s and7.497s;
+all remaining phases are reported too. These are single observations on a shared
+host, not an isolated throughput result. Mature10000 controls, ordinary reload
+and the truly default command remain pending in
+`build/cold-batch/native-acceptance-repaired/result.json`.
+
+The separate frozen de3859c year run reaches a byte-identical ordinary day120
+prefix, SHA256
+`7244b2db144b837b3927b3646c0c5dc7b589d3a96bf44db04185f71d7f18d5b7`.
+Full365-day acceptance remains pending and excludes the newer repaired source.
