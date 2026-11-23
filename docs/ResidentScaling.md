@@ -2863,3 +2863,14 @@ Results are pending in `build/founding-default-acceptance/serial/result.json`
 under `teros-founding-default-serial-acceptance-20261122.service`. Its first
 waiting controller was intentionally rescheduled before any Rust execution;
 that audit is preserved in the parent result, not labeled a model failure.
+
+The repaired source (`3fe0d5c1`) passed the complete Rust all-target gate with
+355 tests across 57 targets, zero failures or ignored tests, 825.80 seconds
+elapsed and 2,171,316 KiB peak RSS. The gate rechecked all pinned source and
+test hashes. The release build then started. Matched native comparisons and
+combined-default behavior acceptance remain pending. The summary is in
+`build/cold-batch/full-gate-repaired-summary.json`.
+
+The tested source includes the test and founding repairs plus the checksum
+batching committed as `c7d7381`. The older frozen annual engine used a separate
+source revision.
