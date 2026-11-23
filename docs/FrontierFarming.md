@@ -66,3 +66,14 @@ simulation field and include the CLI export-envelope bookkeeping. The initial
 native test incorrectly compared an in-memory f64 with a decimal-parsed input;
 bounded diagnostics found one ULP of temperature difference in a prior decision.
 No resulting simulation output is rounded or excluded to make parity pass.
+
+## Durable event evidence
+
+New co-founding transactions and field incorporation are durable chronicle
+milestones. Successful camp sowing/harvest receipts use the established farming
+event kinds; crop growth and spoilage refer to the actual retained sowing event.
+Frontier-origin fields keep those links when incorporated into a town, and later
+settled sowings refresh their own receipt. Names and decision evidence remain
+inspectable after recent caches are evicted, without consulting current character
+names. Historical events already lost by an older prototype are not reconstructed
+from current state; evidence capture begins when the actual event is recorded.

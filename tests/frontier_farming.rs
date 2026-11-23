@@ -23,7 +23,9 @@ fn action(w:&mut Value,day:i64)->(String,Value) {
 fn work(w:&mut Value,day:i64,expected:&str)->Value {
     let (a,p)=action(w,day);assert_eq!(p["kind"],expected);
     let effect=fields::execute(w,&a,day).unwrap();assert_eq!(effect["outcome"],expected,"{effect}");
-    let receipt=history::record(w,"frontier",expected,"b",json!({"action_id":a,"effects":effect}),day,&format!("decision/{a}"),p["chunk"].clone());
+    let receipt=if ["frontier_farm_sow","frontier_farm_harvest"].contains(&expected){
+        fields::record_crop_effect(w,"b",&a,&effect,day,&format!("decision/{a}"),&p["chunk"]).unwrap()
+    }else{history::record(w,"frontier",expected,"b",json!({"action_id":a,"effects":effect}),day,&format!("decision/{a}"),p["chunk"].clone())};
     teros_simulation::actions::complete_action(&mut w["regional_graph"],&a,receipt);effect
 }
 fn complete_day(w:&mut Value,day:i64) {
@@ -154,4 +156,20 @@ fn unsupported_or_lost_model_cannot_run_a_reduced_scheduler() {
         }
         let before=w.clone();assert!(teros_simulation::scheduler::process_job(&mut w).is_err());assert_eq!(w,before);
     }
+}
+
+#[test]
+fn mature_crop_has_a_durable_named_sowing_cause_after_cache_eviction() {
+    let mut w=crop(true);w["kind"]=json!("teros_setting_export");
+    let growth=w["setting_history"]["events"].as_array().unwrap().iter().find(|r|r["kind"]=="crop_matured").unwrap().clone();
+    let event=growth["id"].as_i64().unwrap();let source=growth["data"]["sowing_event"].as_i64().unwrap();
+    assert_eq!(growth["cause"],format!("history/{source}"));
+    for _ in 0..2100 {history::record(&mut w,"diagnostic","sample","w",json!({}),180,"audit",json!([]));}
+    w["society"]["decisions"]=json!({});w["society"]["decision_order"]=json!([]);
+    w["society"]["people"]["b/0"]["name"]=json!("Later name");
+    let report=teros_simulation::event_inspection::report(&w,event).unwrap();assert_eq!(report["status"],"found");
+    assert!(report["nodes"].as_array().unwrap().iter().any(|n|n["capture"]["event"]["id"]==source && n["status"]=="retained"));
+    let decision=teros_simulation::decision_inspection::report(&w,"b/field/day/90").unwrap();
+    assert!(decision["variants"].as_array().unwrap().iter().any(|v|v["record"]["actor_name"]=="Named b/0"));
+    assert!(history::validate(&w["setting_history"],180*teros_simulation::DAY).is_empty());
 }

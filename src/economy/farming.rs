@@ -256,8 +256,10 @@ fn commit_with_index(
     let mut kit = world["society"]["people"][&owner]["farming"].take();
     let effects = work_crop(&mut kit,&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index],&kind,day,seed_value,&p["expected"]["climate"],&owner)?;
     let harvest_food=i(&effects["food"]);
+    let new_field_model=super::frontier_farming::enabled(&world["society"]);
     let plot=&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index];
-    if kind=="farm_sow" && plot.get("sowing_action").is_some(){plot["sowing_action"]=json!(id);}
+    let retain_sowing=kind=="farm_sow" && (new_field_model || plot.get("sowing_action").is_some());
+    if retain_sowing {plot["sowing_action"]=json!(id);}
     world["society"]["people"][&owner]["farming"] = kit;
     if harvest_food > 0 {
         let site = &mut world["regional_graph"]["sites"][graph_site_index];
@@ -299,6 +301,10 @@ fn commit_with_index(
         "resident_food_production",
         world["regional_graph"]["sites"][graph_site_index]["chunk"].clone(),
     );
+    if retain_sowing {
+        if receipt<=0{return Err("farming:history_publication_failed".into());}
+        world["society"]["sites"][&site_id]["farming"]["plots"][plot_index]["sowing_event"]=json!(receipt);
+    }
     crate::actions::complete(world, &id, receipt)?;
     Ok(json!({"committed":true,"receipt":receipt,"food":effects["food"]}))
 }
@@ -413,6 +419,7 @@ pub(crate) fn grow_crop(p:&mut Value,day:i64)->Option<(&'static str,Value)> {
         p["last_event_day"]=json!(day);
         let mut data=json!({"plot":p["id"],"owner":p["owner"],"biomass":p["biomass"],"tends":p["tends"],"source":"seasonal photosynthesis using soil, climate, seed and tending","sink":if kind=="crop_spoiled"{"unharvested crop decay"}else{"standing crop biomass"}});
         if let Some(action)=p.get("sowing_action"){data["action_id"]=action.clone();}
+        if let Some(event)=p.get("sowing_event"){data["sowing_event"]=event.clone();}
         Some((kind,data))
     }
 }
@@ -437,7 +444,8 @@ pub fn grow(world: &mut Value, day: i64) {
         }
     }
     for (kind, site, data) in events {
-        let cause=data["action_id"].as_str().map(|a|format!("decision/{a}")).unwrap_or_else(||"crop_growth".into());
+        let cause=data["sowing_event"].as_i64().filter(|id|*id>0).map(|id|format!("history/{id}"))
+            .or_else(||data["action_id"].as_str().map(|a|format!("decision/{a}"))).unwrap_or_else(||"crop_growth".into());
         crate::history::record(
             world,
             "farming",

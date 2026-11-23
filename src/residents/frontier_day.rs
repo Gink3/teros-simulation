@@ -828,7 +828,7 @@ fn advance_owned(
                 |world| super::cofounding::daily::prepare(world, &action_id, day))?;
             if let Some(effects) = refusal {
                 record_effect(history_world, state, graph, &id, &action_id, &effects, day,
-                    &action_cause, &chunk);
+                    &action_cause, &chunk)?;
             } else {
                 pending_foundations.push((id.clone(), action_id, chunk));
             }
@@ -865,7 +865,7 @@ fn advance_owned(
                 day,
                 &action_cause,
                 &post_chunk,
-            );
+            )?;
             consume_meal(
                 history_world,
                 state,
@@ -888,7 +888,7 @@ fn advance_owned(
                 day,
                 &action_cause,
                 &post_chunk,
-            );
+            )?;
         }
         if crate::economy::frontier_farming::enabled(state) {
             with_cofounding_world(history_world,state,plan,graph,
@@ -941,7 +941,7 @@ fn advance_owned(
         let effects = with_cofounding_world(history_world, state, plan, graph,
             |world| super::cofounding::daily::execute_reserved(world, &action_id, day))?;
         record_effect(history_world, state, graph, &id, &action_id, &effects, day,
-            &format!("decision/{action_id}"), &chunk);
+            &format!("decision/{action_id}"), &chunk)?;
         if crate::economy::frontier_farming::enabled(state) {
             with_cofounding_world(history_world,state,plan,graph,
                 |world|crate::economy::frontier_farming::adopt(world,&action_id,day))?;
@@ -973,11 +973,22 @@ fn record_effect(
     day: i64,
     cause: &str,
     chunk: &Value,
-) {
+) -> Result<(),String> {
     let _profile_scope = crate::profiling::scope("frontier.record_effect");
     std::mem::swap(&mut world["society"], state);
     std::mem::swap(&mut world["regional_graph"], graph);
-    let receipt = crate::history::record(
+    let receipt = if ["frontier_farm_sow","frontier_farm_harvest"].contains(&strv(&effects["outcome"])) {
+        let result=crate::economy::frontier_farming::record_crop_effect(world,subject,action_id,effects,day,cause,chunk);
+        // Restore the detached execution fields on every error as well.
+        match result {
+            Ok(receipt)=>receipt,
+            Err(e)=>{
+                std::mem::swap(&mut world["regional_graph"], graph);
+                std::mem::swap(&mut world["society"], state);
+                return Err(e);
+            }
+        }
+    } else { crate::history::record(
         world,
         "frontier",
         strv(&effects["outcome"]),
@@ -986,10 +997,11 @@ fn record_effect(
         day,
         cause,
         chunk.clone(),
-    );
+    ) };
     crate::actions::complete_action(&mut world["regional_graph"], action_id, receipt);
     std::mem::swap(&mut world["regional_graph"], graph);
     std::mem::swap(&mut world["society"], state);
+    Ok(())
 }
 
 fn consume_meal(

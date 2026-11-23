@@ -147,3 +147,29 @@ fn household_treasuries_move_without_pooling_or_minting_coins() {
         let wallet=&w["society"]["commerce"]["wallets"][h];assert_eq!(wallet["owner"],h);assert_eq!(wallet["coins"],coins);assert_eq!(wallet["location"],sid);
     }
 }
+
+#[test]
+fn named_founding_and_consent_evidence_survives_both_recent_views_being_evicted() {
+    let (mut w,p)=ready(FOUND_TERMS,true);let a=founding_action(&mut w,&p);
+    let result=foundation::found(&mut w,&p.id,&a,9).unwrap();let event=result["history_id"].as_i64().unwrap();
+    w["kind"]=json!("teros_setting_export");w["regional_graph"]["simulation_day"]=json!(9);
+    assert!(w["setting_history"]["chronicle"]["index"].get(event.to_string()).is_some());
+    // Synthetic log/cache pressure tests retention, not additional simulation
+    // days or actions. The original named kernel transactions remain unchanged.
+    for _ in 0..2100 {teros_simulation::history::record(&mut w,"diagnostic","sample","w",json!({}),9,"audit",json!([]));}
+    assert!(!w["setting_history"]["events"].as_array().unwrap().iter().any(|r|r["id"]==event));
+    w["society"]["decisions"]=json!({});w["society"]["decision_order"]=json!([]);
+    w["society"]["people"]["b/0"]["name"]=json!("Current name must not replace the captured actor");
+    let owner=teros_simulation::native_document::NativeDocument::from_value(w);
+    let mut loaded=teros_simulation::native_document::NativeDocument::read(serde_json::to_vec(&owner).unwrap().as_slice()).unwrap();
+    loaded.with_world(|w|{
+        assert!(teros_simulation::history::validate(&w["setting_history"],9*teros_simulation::DAY).is_empty());
+        let report=teros_simulation::event_inspection::report(w,event).unwrap();assert_eq!(report["status"],"found");
+        let rows=teros_simulation::chronicle::rows(&w["setting_history"]).unwrap();
+        for kind in ["cofounding_proposed","cofounding_consent","cofounding_camp_established","cofounding_shelter_completed","cofounding_settlement_founded"] {
+            assert!(rows.iter().any(|r|r["kind"]==kind),"missing retained {kind}");
+        }
+        let report=teros_simulation::decision_inspection::report(w,&a).unwrap();
+        assert!(report["variants"].as_array().unwrap().iter().any(|v|v["record"]["actor_name"]=="Named b/0"));
+    }).unwrap();
+}

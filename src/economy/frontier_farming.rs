@@ -119,6 +119,24 @@ pub fn execute(world:&mut Value,action:&str,day:i64)->Result<Value,String> {
     effects["outcome"]=json!(kind);effects["labor"]=json!(1);effects["food_destination"]=json!(household);Ok(effects)
 }
 
+/// Publish the completed seed/harvest work under the established durable farming
+/// kinds. A sowing receipt is the immutable cause of subsequent biological events.
+pub fn record_crop_effect(world:&mut Value,subject:&str,action:&str,effects:&Value,day:i64,cause:&str,chunk:&Value)->Result<i64,String> {
+    let chosen=s(&effects["outcome"]);
+    let kind=match chosen {"frontier_farm_sow"=>"farm_sow","frontier_farm_harvest"=>"farm_harvest",_=>return Err(fail("unsupported_durable_crop_effect"))};
+    let receipt=crate::history::record(world,"farming",kind,subject,json!({"action_id":action,"effects":effects,"frontier":true}),day,cause,chunk.clone());
+    if receipt<=0{return Err(fail("history_publication_failed"));}
+    if kind=="farm_sow" {
+        let p=&world["society"]["decisions"][action]["cofounding_context"]["frontier_farm"];
+        let k=s(&p["parcel"]).to_owned();let plot=p["plot"]["id"].clone();
+        let index=crop_rows(&world["society"],&k).iter().position(|r|r["id"]==plot).ok_or_else(||fail("missing_sown_field"))?;
+        let current=&mut world["society"]["frontier"]["farming"]["parcels"][k]["plots"][index];
+        if current["phase"]!="growing" || current["cycle"]!=effects["cycle"] || current["sowing_action"]!=action {return Err(fail("sowing_receipt_mismatch"));}
+        current["sowing_event"]=json!(receipt);
+    }
+    Ok(receipt)
+}
+
 pub fn grow(world:&mut Value,day:i64)->Result<(),String> {
     if !enabled(&world["society"]){return Ok(());}
     let bad=errors(world);if !bad.is_empty(){return Err(bad.join("; "));}
@@ -132,7 +150,8 @@ pub fn grow(world:&mut Value,day:i64)->Result<(),String> {
     }
     for (kind,owner,chunk,mut data) in events {
         data["owner_name"]=world["society"]["people"][&owner]["name"].clone();
-        let cause=data["action_id"].as_str().map(|a|format!("decision/{a}")).unwrap_or_else(||"resident_sown_crop_growth".into());
+        let cause=data["sowing_event"].as_i64().filter(|id|*id>0).map(|id|format!("history/{id}"))
+            .or_else(||data["action_id"].as_str().map(|a|format!("decision/{a}"))).unwrap_or_else(||"resident_sown_crop_growth".into());
         crate::history::record(world,"farming",&kind,&owner,data,day,&cause,chunk);
     }Ok(())
 }
