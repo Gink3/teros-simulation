@@ -727,7 +727,8 @@ fn culture_generation_freezes_authored_data_and_rejects_invalid_or_retroactive_o
     assert_eq!(fs::read(&output).unwrap(), original);
     definitions["defaults"]["position"]["center"] = serde_json::json!(6000);
     fs::write(&catalog, definitions.to_string()).unwrap();
-    args[8] = custom.to_str().unwrap();
+    let output_index = args.iter().position(|arg| *arg == "--output").unwrap() + 1;
+    args[output_index] = custom.to_str().unwrap();
     let generated = run(&args);
     assert!(
         generated.status.success(),
@@ -827,7 +828,8 @@ fn magic_generation_is_optional_independent_and_freezes_file_rules_without_impor
     assert_eq!(fs::read(&output).unwrap(), before);
     rules["mutation_bps"] = serde_json::json!(100);
     fs::write(&catalog, rules.to_string()).unwrap();
-    args[8] = custom.to_str().unwrap();
+    let output_index = args.iter().position(|arg| *arg == "--output").unwrap() + 1;
+    args[output_index] = custom.to_str().unwrap();
     let result = run(&args);
     assert!(
         result.status.success(),
