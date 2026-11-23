@@ -1192,3 +1192,49 @@ campaign_continuation_reference --test conflict_reference -j1 --
 82.37s including a fresh dependency/core build. Artifact directory:
 `build/militia-source-authority-worktree/build/militia-source-authority-tests/`.
 This does not stand in for the pending integrated and original-horizon gates.
+
+
+#### First invalid campaign-ending clock (card501)
+
+The corrected militia-authority source68cbc4a passes517cases across71targets
+(582.73s) and its pinned normal release, then executes all265actual days of the
+original1401-person day100 input. Final day365 validation refuses a durable event;
+advance4136.36s, peak504212KiB RSS. It is a failed acceptance run, not an accepted
+annual. Its day300 checkpoint independently validates (9.11s), SHA-256
+`5b87d3dbd1223edc798e531f27d7a362df802d3e6e7baa46f1ce26a67003345b`.
+
+An exact-source Rust native-owner diagnostic resumes that valid300 checkpoint
+and executes every actual resident/job until the first history-invalid day331;
+day330 remains valid. This31day diagnostic takes590.49s. It is additional cause
+analysis, not a replacement for the required original265day acceptance. The
+complete107MiB diagnostic owner and23KiB extracted event are retained under
+`build/militia-authority-investigation/history-reproduction/`. They are invalid
+evidence, not checkpoints to load as valid worlds.
+
+Event170196 is `campaign_ended` for campaign/1 after Cora Foxdale dies. It retains
+the actual campaign-start day280 decision as cause. Its timestamp is
+2470901760000, equal to331 times86400 twice. The Godot history API accepts clock
+seconds, while Rust `history::record` accepts a simulation day and converts it
+internally. Campaign reconciliation had copied the Godot caller's conversion
+into this different Rust API. The correction passes331 as a day exactly once;
+it changes no campaign eligibility, ending reason, leader state, decision,
+authority lease, resources, counters or validator. Strict future timestamps
+continue to refuse. The Rust history API now documents this boundary explicitly.
+
+Two new regression cases exercise the existing source fixture's actual campaign
+reconciliation and a current-campaign no-op. The ending case declares five input
+observations: dead leader, moved leader, abandoned station, missing station and
+expiry. Each checks the exact clock, retained named opening cause, unchanged
+people/militia/labor/decisions, strict future-date refusal, cold history validation,
+complete native-owner roundtrip and idempotence. These are declared transactions,
+not claims of simulated deaths, migration or full-year outcomes.
+
+Targeted validation:7cases across4targets, zero failed/ignored,98.08s including
+a fresh build. This includes the two new clock cases, two authority-proof cases,
+one complete Godot campaign90-to120 comparison, and two existing conflict source
+fixtures. Artifacts: `build/campaign-clock-tests/`. A balanced direct-call audit
+records126 Rust history call boundaries. Five other seconds-valued callers in
+bandit plans/scouting remain unchanged and are tracked separately on card502
+for actual transaction regressions; no untested bulk replacement is included.
+Own integrated gate, pinned normal release and original full100-to365 rerun
+remain required. Main and the installed executable remain unchanged.

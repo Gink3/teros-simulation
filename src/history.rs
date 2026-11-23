@@ -93,6 +93,9 @@ fn decorate(state: &Value, subject: &str, data: &Value) -> Value {
     }
     data
 }
+/// Append a receipt at a simulation **day**, converting to clock seconds once.
+/// The reference Godot history API accepts seconds; callers must not carry that
+/// conversion across this Rust boundary.
 pub fn record(
     world: &mut Value,
     domain: &str,

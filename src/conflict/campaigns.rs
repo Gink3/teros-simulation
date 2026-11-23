@@ -344,7 +344,7 @@ fn reconcile(world: &mut Value, id: &str, day: i64) {
         "campaign_ended",
         id,
         json!({"campaign":event,"leader_name":name,"leader_alive":world["society"]["people"][&leader]["alive"],"leader_location":world["society"]["people"][&leader]["location"]}),
-        day * crate::DAY,
+        day,
         &cause,
         json!([]),
     );
