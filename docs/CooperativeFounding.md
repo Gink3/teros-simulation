@@ -1038,8 +1038,12 @@ The subsequent test-only commit `75aec21` adds a direct prepared camp-field
 season/private-kit regression and extends unavailable-worker checks to death and
 maximum fatigue. The frontier-farming target passes all ten cases in 1.92 seconds
 after 1 minute 54 seconds compilation (the retained log is authoritative over the
-commit body's approximate compilation figure). Its fresh integrated gate is
-tracked separately; this addition changes no runtime source or pinned engine.
+commit body's approximate compilation figure). Its fresh integrated all-target
+gate subsequently passes all 514 cases across 70 targets with zero failures or
+ignored cases in 744.18 seconds. The completed report, log and RSS measurements
+are `negative-audit-gate.json` and `negative-audit-all-targets.{log,time}` under
+the same artifact root. This test-only addition changes no runtime source or
+pinned release engine; the final `f9b99fef...` release evidence still applies.
 
 #### Interim original-scale recovery limitation
 
