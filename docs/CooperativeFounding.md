@@ -443,3 +443,56 @@ capital and explicitly selected actions, not natural-world or full native schedu
 acceptance. Full all-target regression and release/default-world acceptance remain
 separate. Food sharing, estate recovery, actual founding/co-founder town rights and
 policy/scheduler activation remain required. The unfinished-execution guard remains.
+
+
+### Experimental atomic community founding
+
+The `resident-cofounding-foundation` successor adds explicit
+cofounding_community_v4 terms for founding and depositing current carried food into
+a communal town reserve. V1/V2/V3 agreements keep their prior permissions. The
+preflight requires all planned shelters complete, actual present households,
+unchanged adult consent rosters, reserved births, four days of carried provisions,
+current finite habitat and sustainable support from actual willing workers. A
+child becoming an adult before founding requires renewed consent. Existing sites,
+competing claims and stale banks prevent the transaction. Founding imports are
+initial capital, never inferred recurring trade production.
+
+One named founding action creates a standard themed/named settlement using the
+already built stable shelter IDs. The actual founders move with their existing
+identity, household, genealogy and profiles. Each family's axes, remaining tool
+uses and loose timber move once into a separate household account in the shared
+depot; actual carried food becomes the reserve. Existing household treasuries move
+through the owner-preserving commerce path without pooling or minting coins. The
+physical habitat bank transfers once and closes; no constructor-generated forage
+stock is retained. Paired transfer ledgers and retained before/after evidence
+conserve every supported input.
+
+Current frontier capital supports axes, tool uses, timber and food. Unsupported
+tool shapes fail explicitly before mutation; they are never silently dropped.
+Settlement ownership has no single-household ruler. A retained founding charter
+grants current resident rights to each actual co-founder, using the same worker,
+development and host interfaces as admitted residents without creating fictional
+admission events. A household that leaves no longer receives resident permission.
+Owned accounts cannot overdraw the shared depot or another family's balance.
+Historical founding deeds survive later residence/ownership changes.
+
+The current61 focused cases across five targets include exact people/capital and
+habitat transfers, continued support evidence, co-founder/outsider permissions,
+current adult consent, capital replay, old permissions, missing housing/provisions,
+competing claims, invalid tool schemas, treasury ownership, and complete native
+owner save/reload performing identical founding while preserving older rows.
+Both parity paths start at the same normalized portable-input boundary; outputs
+are compared in full without post-execution normalization. The first comparison
+incorrectly mixed an in-memory generator value with a file-normalized one; bounded
+first-difference diagnostics identified 256.0 versus256 in plan metadata.
+
+These remain controlled kernel fixtures, not actual native scheduler or natural
+world-generation acceptance. The execution guard remains until policy and dispatch
+are implemented. In particular, the household loop must account for EVERY member
+household's daily survival before committing a group founding. Deferring the
+selected named commitment until the end of the uninterrupted frontier job can
+preserve meal order and the selecting character's authority; newly established
+households must not be skipped before their daily meal. Food-sharing authorization,
+estate recovery, rich census/cold-storage compatibility, actual versioned offers
+and unmodified varied-family/local-claims acceptance remain required before default
+activation. The full regression gate and release/scaling results are separate.

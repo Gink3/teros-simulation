@@ -559,7 +559,7 @@ pub fn reserve_labor_in_state(
 }
 
 pub fn admitted(state: &Value, site: &str, household: &str) -> bool {
-    state["admissions"]["records"]
+    cofounding::foundation::resident_rights(state,site,household) || state["admissions"]["records"]
         .as_object()
         .into_iter()
         .flat_map(|m| m.values())

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub enum EndReason { Withdrawal, Cancelled, Stale }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Status { Pending, Consented, Refused, Withdrawn, Cancelled, Stale }
+pub enum Status { Pending, Consented, Refused, Withdrawn, Cancelled, Stale, Founded }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -36,10 +36,13 @@ pub struct Entry {
     pub ending: Option<Ending>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub camp: Option<super::camp::Camp>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub foundation: Option<super::foundation::Foundation>,
 }
 
 impl Entry {
     pub fn status(&self) -> Status {
+        if self.foundation.is_some(){return Status::Founded;}
         if let Some(ending) = &self.ending {
             return match ending.reason {
                 EndReason::Withdrawal => Status::Withdrawn,
@@ -180,6 +183,12 @@ impl Registry {
                     last_day=last_day.max(proof.day);
                 }
             }
+            if let Some(foundation)=&entry.foundation {
+                if entry.ending.is_some() || !foundation.valid(entry,through_day)
+                    || foundation.evidence.day<last_day || !actions.insert(s(&foundation.evidence.decision["id"]))
+                    || array(&foundation.evidence.work["workers"]).iter().any(|person|
+                        !workdays.insert((s(person),foundation.evidence.day))) {return false;}
+            }
             if let Some(ending) = &entry.ending {
                 if entry.agreement.responses.values().any(|r| r.votes.iter().any(|v| !v.accepts)) { return false; }
                 let proof = &ending.evidence;
@@ -219,7 +228,7 @@ impl Registry {
         let opening = current_proof(state,graph,&proposal,"cofounding_propose",action,day)?;
         if opening.decision["group_id"] != proposal.proposer { return fail("not_proposer"); }
         if self.action_used(action) { return fail("action_replayed"); }
-        self.records.insert(proposal.id.clone(),Entry { agreement:Agreement::new(proposal), opening, ending:None, camp:None });
+        self.records.insert(proposal.id.clone(),Entry { agreement:Agreement::new(proposal), opening, ending:None, camp:None, foundation:None });
         Ok(())
     }
 
@@ -227,7 +236,8 @@ impl Registry {
         self.records.values().any(|entry| entry.opening.decision["id"] == action
             || entry.agreement.responses.values().any(|r| r.decision["id"] == action)
             || entry.ending.as_ref().is_some_and(|end| end.evidence.decision["id"] == action)
-            || entry.camp.as_ref().is_some_and(|camp| camp.proofs().iter().any(|p| p.decision["id"] == action)))
+            || entry.camp.as_ref().is_some_and(|camp| camp.proofs().iter().any(|p| p.decision["id"] == action))
+            || entry.foundation.as_ref().is_some_and(|f| f.evidence.decision["id"] == action))
     }
 
     pub fn respond(&mut self, state: &mut Value, graph: &Value, id: &str,
@@ -301,7 +311,8 @@ pub fn load(state: &Value, graph: &Value, through_day: i64) -> Result<Registry, 
     let book: Registry = serde_json::from_value(state["frontier"][STORAGE].clone())
         .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))?;
     if !book.matches(state,graph) || !book.valid(through_day) { return fail("invalid_registry"); }
-    let resource_errors=super::camp::resource_errors(state,&book);
+    let mut resource_errors=super::camp::resource_errors(state,&book);
+    resource_errors.extend(super::foundation::world_errors(state,graph,&book));
     if !resource_errors.is_empty(){return Err(resource_errors.join("; "));}
     Ok(book)
 }

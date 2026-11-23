@@ -1,5 +1,5 @@
 //! Shared shelter work from owned tools, escrow and claimed person-days.
-use super::{camp::{self,Camp,Labor},registry::{self,Evidence},Proposal,BUILD_TERMS};
+use super::{camp::{self,Camp,Labor},registry::{self,Evidence},Proposal,BUILD_TERMS,FOUND_TERMS};
 use crate::util::{array,i,s};
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
@@ -72,7 +72,7 @@ fn proof_valid(w:&Work,p:&Proposal)->bool {
 /// Rebuild exact material allocation and finished structures from ordered
 /// receipt evidence; no persisted progress/capacity cache is trusted.
 pub fn replay(camp:&Camp,p:&Proposal,through:i64)->Result<Progress,String> {
-    if !p.valid() || p.terms!=BUILD_TERMS{return Err(err("terms_not_signed"));}
+    if !p.valid() || ![BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()){return Err(err("terms_not_signed"));}
     if camp.started.day>through || !registry::proof_valid(&camp.started,p,"cofounding_camp")
         || !camp.start_labor.valid(&camp.started) {return Err(err("invalid_camp_origin"));}
     enum Event<'a>{Deposit(&'a super::camp::Deposit),Work(&'a Work)}
@@ -129,9 +129,9 @@ pub fn build(world:&mut Value,id:&str,action:&str,day:i64)->Result<Value,String>
     let Some(entry)=book.records.get(id) else{return Ok(camp::unavailable("missing_agreement"));};
     if book.action_used(action){return Ok(camp::unavailable("already_executed"));}
     let p=&entry.agreement.proposal;
-    if p.terms!=BUILD_TERMS{return Ok(camp::unavailable("construction_terms_not_signed"));}
+    if ![BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()){return Ok(camp::unavailable("construction_terms_not_signed"));}
     let Some(c)=&entry.camp else{return Ok(camp::unavailable("no_camp"));};
-    if entry.ending.is_some() || !camp::present(&world["society"],entry){return Ok(camp::unavailable("camp_authority_changed"));}
+    if entry.ending.is_some() || entry.foundation.is_some() || !camp::present(&world["society"],entry){return Ok(camp::unavailable("camp_authority_changed"));}
     let progress=replay(c,p,day)?;
     if progress.finished.len() as i64>=p.structures{return Ok(camp::unavailable("housing_complete"));}
     let funding=if progress.labor==0 {allocation(&progress.escrow)} else {Some(progress.funding.clone())};

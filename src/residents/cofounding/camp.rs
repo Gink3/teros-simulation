@@ -1,5 +1,5 @@
 //! Shared camp claims and household-owned timber escrow. No free shelter.
-use super::{registry::{self, Ending, EndReason, Entry, Evidence, Registry}, CAMP_TERMS, BUILD_TERMS, construction};
+use super::{registry::{self, Ending, EndReason, Entry, Evidence, Registry}, CAMP_TERMS, BUILD_TERMS, FOUND_TERMS, construction};
 use crate::util::{array, i, s};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -108,7 +108,7 @@ impl Camp {
 
     pub fn valid(&self, entry:&Entry, through:i64)->bool {
         let p=&entry.agreement.proposal;
-        if self.version!=1 || ![CAMP_TERMS,BUILD_TERMS].contains(&p.terms.as_str()) || !entry.agreement.consent_complete()
+        if self.version!=1 || ![CAMP_TERMS,BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()) || !entry.agreement.consent_complete()
             || self.started.day>through || !registry::proof_valid(&self.started,p,"cofounding_camp")
             || !self.start_labor.valid(&self.started)
         {return false;}
@@ -122,7 +122,7 @@ impl Camp {
             *escrow.entry(s(&d.evidence.decision["group_id"]).into()).or_default()+=d.quantity;
             day=d.evidence.day;
         }
-        if p.terms==BUILD_TERMS {
+        if [BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()) {
             let Ok(building)=construction::replay(self,p,through) else{return false;};
             escrow=building.escrow;
             day=day.max(building.last_day);
@@ -196,7 +196,7 @@ pub fn start(world:&mut Value,id:&str,action:&str,day:i64)->Result<Value,String>
     let Some(entry)=book.records.get(id) else{return Ok(unavailable("missing_agreement"));};
     if book.action_used(action){return Ok(unavailable("already_executed"));}
     let p=&entry.agreement.proposal;
-    if ![CAMP_TERMS,BUILD_TERMS].contains(&p.terms.as_str()){return Ok(unavailable("camp_terms_not_signed"));}
+    if ![CAMP_TERMS,BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()){return Ok(unavailable("camp_terms_not_signed"));}
     if entry.ending.is_some() || entry.camp.is_some() || !entry.agreement.consent_complete()
         || !p.current(&world["society"],&world["regional_graph"],day)
     {return Ok(unavailable("agreement_not_ready"));}
@@ -217,7 +217,7 @@ pub fn supply(world:&mut Value,id:&str,action:&str,quantity:i64,day:i64)->Result
     let Some(entry)=book.records.get(id) else{return Ok(unavailable("missing_agreement"));};
     if book.action_used(action){return Ok(unavailable("already_executed"));}
     let Some(camp)=&entry.camp else{return Ok(unavailable("no_camp"));};
-    if entry.ending.is_some() || !present(&world["society"],entry){return Ok(unavailable("camp_authority_changed"));}
+    if entry.ending.is_some() || entry.foundation.is_some() || !present(&world["society"],entry){return Ok(unavailable("camp_authority_changed"));}
     let Some(evidence)=proof(world,&entry.agreement.proposal,"cofounding_supply",action,day)?
         else{return Ok(unavailable("workers_unavailable"));};
     let household=s(&evidence.decision["group_id"]).to_owned();
@@ -230,7 +230,7 @@ pub fn supply(world:&mut Value,id:&str,action:&str,quantity:i64,day:i64)->Result
     let ledger=nonnegative(&party["ledger"]["cofounding_supplied_timber"])?;
     let after=ledger.checked_add(quantity).ok_or_else(||error("ledger_overflow"))?;
     let Some(work)=labor(&world["society"],&evidence)? else{return Ok(unavailable("fatigued"));};
-    let sequence=(entry.agreement.proposal.terms==BUILD_TERMS)
+    let sequence=([BUILD_TERMS,FOUND_TERMS].contains(&entry.agreement.proposal.terms.as_str()))
         .then_some((camp.deposits.len()+camp.construction.len()+1) as u64);
     let deposit=Deposit{sequence,evidence:evidence.clone(),labor:work.clone(),quantity,carried_before:carried,
         carried_after:carried-quantity,ledger_before:ledger,ledger_after:after};
@@ -248,7 +248,7 @@ pub fn release(world:&mut Value,id:&str,reason:EndReason,action:&str,day:i64)->R
     let Some(entry)=book.records.get(id) else{return Ok(unavailable("missing_agreement"));};
     if book.action_used(action){return Ok(unavailable("already_executed"));}
     let Some(camp)=&entry.camp else{return Ok(unavailable("no_camp"));};
-    if entry.ending.is_some(){return Ok(unavailable("closed_camp"));}
+    if entry.ending.is_some() || entry.foundation.is_some(){return Ok(unavailable("closed_camp"));}
     let kind=match reason {EndReason::Withdrawal=>"cofounding_withdraw",EndReason::Cancelled=>"cofounding_cancel",EndReason::Stale=>"cofounding_reconsider"};
     let p=&entry.agreement.proposal;
     let Some(evidence)=proof(world,p,kind,action,day)? else{return Ok(unavailable("workers_unavailable"));};
@@ -316,7 +316,7 @@ pub(super) fn resource_errors(state:&Value,book:&Registry)->Vec<String> {
                 let total=returned.entry(r.household.clone()).or_default();
                 let Some(after)=total.checked_add(r.quantity) else{return vec![error("ledger_overflow")];};*total=after;
             }
-        } else if entry.agreement.proposal.households.keys().any(|owner|
+        } else if entry.foundation.is_none() && entry.agreement.proposal.households.keys().any(|owner|
             state["frontier"]["parties"][owner]["cofounding_camp"]!=*id)
         {return vec![error("camp_claim_missing")];}
     }

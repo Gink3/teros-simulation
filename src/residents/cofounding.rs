@@ -10,10 +10,12 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod registry;
 pub mod camp;
 pub mod construction;
+pub mod foundation;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
 pub const CAMP_TERMS: &str = "cofounding_owned_camp_v2";
 pub const BUILD_TERMS: &str = "cofounding_owned_shelters_v3";
+pub const FOUND_TERMS: &str = "cofounding_community_v4";
 const ADULT_DAYS: i64 = 18 * 365;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,7 +116,7 @@ fn local_household(state: &Value, id: &str, day: i64) -> Result<Household, Strin
 impl Proposal {
     pub fn valid(&self) -> bool {
         if self.id.is_empty() || self.issued_day < 0 || self.arrival_group.is_empty()
-            || self.chunk.iter().any(|n| *n < 0) || ![TERMS,CAMP_TERMS,BUILD_TERMS].contains(&self.terms.as_str())
+            || self.chunk.iter().any(|n| *n < 0) || ![TERMS,CAMP_TERMS,BUILD_TERMS,FOUND_TERMS].contains(&self.terms.as_str())
             || self.households.len() < 2 || !self.households.contains_key(&self.proposer)
         { return false; }
         let mut people = BTreeSet::new();
