@@ -195,3 +195,134 @@ pinned engines and every world remain. Before/after protected executable hashes
 match; the exact deletion manifest is
 `build/cache-maintenance/completed-history-controls-test-elfs.json`. Cache cleanup
 is not simulation work or a performance measurement.
+
+## First completed streaming pair and accepted-core preparation
+
+The original 1,401-resident day100+30 AB pair now completes on CPU3 with all
+original residents, jobs, three checkpoints and full output retained. A separate
+read-only check rehashes both complete outputs, pinned engines and input. All
+stage jobs, function counters/component calls, model declarations and all
+initial/checkpoint/final validation counters/component calls match. No caller
+observations are dropped. Complete saved output SHA-256 on both sides is
+`e127141b2c0c3b0f43101d9f6caaae37926c43d69bcb3752405c046d8ecbe651`.
+
+A is the owned-history baseline `f984979` / `c164f4ba`; B is streaming prototype
+`4a13791` / `3502eeec`. Neither includes camp optimization 504.
+
+| Matched original month observation | A | B |
+|---|---:|---:|
+| Full advance wall seconds |411.55|356.82|
+| Advance user CPU seconds |404.37|355.80|
+| Advance system CPU seconds |0.84|0.49|
+| Advance peak RSS KiB |962,536|602,256|
+| Fresh saved-month validation wall seconds |11.15|10.87|
+| Fresh validation peak RSS KiB |956,800|438,520|
+| Profile final validation seconds |22.83|11.95|
+| Profile checkpoint validation seconds, combined |28.69|22.72|
+
+This one declared pair observes lower full-process memory and time while
+preserving the measured work. Its saved-month validation is distinct from
+in-process final validation, and neither replaces the required full mature365
+cold trials. Do not compare its month peak directly with the older 66eea80
+265-day run's 4 GiB peak: both source and horizon differ. CPU pinning does not
+isolate shared memory/IO or other host activity. Normal balanced full-year pairs,
+three balanced complete mature365 cold pairs, strict malformed331 control and
+the independent full review remain required. No universal performance benefit,
+full-protocol acceptance or installation follows from this single pair.
+
+Evidence is under `build/recovery-stream-benchmark/`, including both
+`advance-original-active-diagnostic-30-0-{A,B}/` directories and
+`original-pair-review.json`. All frozen protocol scripts and earlier results
+remain unchanged; subsequent pairs continue on their original controller.
+
+A prepared branch `integrate-streaming-replay-main`, commit `a2bc5fd`, imports
+only the visitor and storage-order regression onto accepted main `7ce7b77`.
+Runtime/data/build inputs are byte-identical to `4a13791`. It retains the current
+analysis reader, corrected audits and natural active-plan/native test. The
+prepared branch is not main and is not installed. Twenty-five targeted cases
+pass against the exact immutable prototype debug core: twelve journal cases
+(1.84s test execution) and thirteen analysis-reader cases (0.01s rounded); their
+build steps and raw results are separately retained. This is not a combined
+all-target gate or a fresh normal-release compilation.
+
+The candidate's own expected 611-case/82-target full gate is queued behind both
+the full immutable benchmark and its independent review. Expected counts are
+not passing results. Its controller verifies live handles while waiting, then
+runs all targets on unchanged source with new process affinity excluding CPU3.
+No benchmark worker is changed, paused, restarted or shortened. Exact runtime,
+compiler/target and own-gate checks are required before explicitly reusing the
+existing normal release. Complete annual and compatibility/placement checks
+remain additional promotion steps. Gate, targeted build/library identities and
+logs are under that worktree's `build/recovery-stream-main-tests/`; the integration
+requirements are in its `docs/RecoveryStreamingIntegration.md`.
+
+
+## Complete frozen streaming protocol
+
+All eight declared pairs (sixteen trials) and the independent full-file/profile
+review now complete. The original month, three normal365 pairs, three actual
+complete mature365 cold pairs and preserved invalid331 pair retain their full
+inputs, original order, all actors/jobs and every required validation. Both
+engines use CPU3. Complete exports, actual stage jobs/function counters/component
+calls/models, cold validation counters/components and strict error results match.
+No dropped caller observations or reduced proof checks explain the differences.
+
+| Full normal365 pair, declared order | A wall s | B wall s | A peak RSS KiB | B peak RSS KiB |
+|---|---:|---:|---:|---:|
+|1 A/B|64.86|65.56|415,624|130,300|
+|2 B/A|65.76|64.35|415,824|130,220|
+|3 A/B|64.10|63.00|415,892|130,068|
+
+The normal advance paired median B/A is 0.98284: two faster and one slower.
+The paired median peak-RSS ratio is 0.31316, about 69% less memory on these full
+normal-year inputs. Keep the slower first pair and the original-month observation
+above; do not combine unlike workloads into one favorable average.
+
+| Complete mature365 cold CLI pair, order | A wall s | B wall s | A peak RSS KiB | B peak RSS KiB |
+|---|---:|---:|---:|---:|
+|1 A/B|54.52|46.44|4,103,360|495,428|
+|2 B/A|48.66|46.51|4,103,744|495,316|
+|3 A/B|47.73|47.74|4,103,944|495,372|
+
+These are the same complete 160,284,279-byte `ed4cdc95` saved world in each case,
+with 1,403 living / 1,410 recorded residents and its full durable history. CLI
+paired median wall B/A is 0.95582, two faster and one slightly slower. Median
+peak-RSS B/A is 0.12071: about 88% less memory, approximately 3.91 GiB to 0.47 GiB.
+This is a matched same-input/source-control comparison, unlike comparing the
+original-month peak with the historical 265-day run.
+
+The separately instrumented whole-world helpers report median paired wall B/A
+0.95050, all three faster, and peak-RSS ratio 0.12041. Keep helper time distinct
+from actual CLI time: each invocation independently reads, validates and drops
+the whole native document. All final validation counters and component-call
+counts match, including repeated actual named review checks. Neither validation
+is a simulation or a shortened substitute for an original annual run.
+
+The malformed day331 world remains rejected on both sides, exit1 and identical
+`Invalid setting diagnostic receipts`; both input hashes remain unchanged.
+The complete controller, all sixteen raw trials, source/build/helper identities,
+profiles/CPU/wall/RSS and independent review are under
+`build/recovery-stream-benchmark/{result,acceptance-review}.json` and sibling
+trial directories. Balanced orders and fixed CPU do not imply host-wide isolation,
+statistical significance or a universal speed benefit. The clearest repeatable
+observation here is lower validation/advance memory with unchanged semantic work.
+
+Prepared integration `a2bc5fd` has now begun its own combined gate after the full
+protocol/review, rather than during the benchmark. Its expected611/82 counts
+remain expectations until raw results complete. Five fresh final-artifact
+preserved-mode controls and independent review are queued under
+`build/recovery-stream-main-acceptance/`, followed by fresh validation/inspection
+of BOTH complete original recovery annual worlds and malformed331 under
+`build/recovery-stream-final-review/`. No installation or Done status is claimed
+before these concrete gates and adoption checks. Camp optimization 504 remains
+separate and uninstalled; no policy weights or resident decisions change here.
+
+The prepared accepted-core `a2bc5fd` combined gate now completes: **611 cases
+across 82 targets**, zero failed or ignored, 706.09s whole command. Raw suite
+summaries match the recorded counts. Runtime/data/build inputs remain exactly
+`4a13791`; debug source/compiler/target identity matches the prior normal release,
+which is explicitly reused as executable `3502eeec` / core `a184db5d`. No new
+normal-release compilation or old gate substitution is claimed. Five fresh
+preserved-mode controls are now executing on that exact artifact; their queued
+independent review and both complete annual validations remain required. This
+milestone is source-specific gate acceptance, not installation or card505 Done.

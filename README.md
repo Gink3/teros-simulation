@@ -77,13 +77,15 @@ binary. [The acceptance evidence](docs/RecoveryCalibration.md) records outcomes,
 remaining losses and both complete original annual reviews. The installed engine
 supports this opt-in model; [the adoption record](docs/RecoveryAdoption.md) gives
 its exact identity, checks and mixed survival results.
+The current [streaming replay release](docs/RecoveryStreamingAdoption.md) records
+its measured memory reduction, compatibility checks and installed artifact.
 
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.
 
-The [accepted planning and clock release](docs/PlanningAdoption.md) records the
-installed engine identity, complete validation and current survival limitations.
+The [planning and clock adoption](docs/PlanningAdoption.md) retains earlier
+release provenance and survival limitations.
 
 ## Utilities
 

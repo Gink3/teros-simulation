@@ -1,7 +1,12 @@
 # Accepted experimental resident recovery planning
 
+The current installed engine additionally includes the accepted
+[streaming replay optimization](RecoveryStreamingAdoption.md). That record
+identifies its current artifact and checks; this page retains the earlier
+recovery-model adoption provenance and mixed survival outcomes.
+
 Main includes recovery execution commit `766a0df` and annual evidence commit
-`703dfe2`. The installed normal release is the exact previously compiled artifact:
+`703dfe2`. The original recovery-adoption normal release is the exact previously compiled artifact:
 
 - Executable SHA-256: `c164f4ba41a2970ef554c2f806bfa1606610af444b3ade90d3220500d5c76c19`.
 - Core source SHA-256: `94ce2317443a6f0d35a3e99ac2ae619eec6a30303deaa8d300c03a874cf1bc26`,
@@ -16,7 +21,8 @@ The previous installed executable, SHA-256
 `81bc48efb8bdce65a16130c0ad0ea5be7e4888c5b1c2d96befc99e6187c72606`, is retained at
 `build/accepted-recovery-adoption/previous-engine` before atomic replacement.
 Placed capabilities and the complete executable digest match the pinned release.
-No camp-observation (504) or journal-streaming (505) prototype is included.
+That original recovery-adoption artifact excludes camp504 and streaming505.
+The current streaming addition is recorded above.
 
 ## Preserved behavior and whole-world checks
 
