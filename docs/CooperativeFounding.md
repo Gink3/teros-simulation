@@ -1002,3 +1002,41 @@ the entire earlier history and does not replace or shorten the day-zero annual.
 The live/terminal state of those runs and remaining adoption work belongs to
 card498 on the Teros board. No installed-engine change follows from this smaller
 release matrix alone.
+
+#### Mature partial-native continuation proof
+
+A separate final-source check uses the unchanged original 1,401-person day100
+checkpoint (`d74f9d05217adb93bb82d70b31ea42b089062fa4ce850181c2a2cbf816bdd496`).
+It explicitly enables planning, executes fifteen actual public scheduler jobs,
+validates that partial boundary, and writes the **complete NativeDocument**.
+The original owner is dropped. Two independent reloads then continue that same
+partial file through day103: ordinary `Value` execution and native-owner execution.
+Both use public scheduler jobs; this does not benchmark the CLI's indexed path.
+
+Both paths execute 1,612 remaining jobs and validate. Their complete 53,201,130-byte
+exports are identical, SHA-256
+`adee2476a387624d64cff4365f5392f9fc9aaf20821c1937e2a78ce2b27f2cce`.
+All 104 census rows remain, beginning at day zero; the native owner retains 103
+older rows in compressed storage and the current row in its execution tree.
+Twenty-five actual selected new-format investment quotes remain in current
+decisions, so this comparison exercises the new planning records as well as
+older history. Fresh final-release CLI validations pass separately for ordinary
+and native exports (5.62 and 6.08 seconds). The original input hash is unchanged.
+
+The release-linked verifier takes 95.18 seconds and peaks at 583,244 KiB RSS,
+including both executions, complete exports and boundary checks. This is neither
+a per-path throughput measurement nor a substitute for the annual runs. Its
+executable SHA-256 is
+`ba16c2435a26270f91d0c07e3be71e120da6576f8e5a3d8b6db7bcfaf0f2194a`;
+the linked library reports the same final 108-input `f9b99fef...` runtime source.
+Source, both full worlds, partial export, hashes, validations and measurements
+remain under `build/household-planning-traces-worktree/build/planning-trace-tests/`
+in `mature_partial_parity.rs`, `run_mature_partial_parity.py` and
+`mature-partial-parity/`.
+
+The subsequent test-only commit `75aec21` adds a direct prepared camp-field
+season/private-kit regression and extends unavailable-worker checks to death and
+maximum fatigue. The frontier-farming target passes all ten cases in 1.92 seconds
+after 1 minute 54 seconds compilation (the retained log is authoritative over the
+commit body's approximate compilation figure). Its fresh integrated gate is
+tracked separately; this addition changes no runtime source or pinned engine.
