@@ -1095,3 +1095,7 @@ small reports. Full actor/quote/death receipts and provenance are retained in
 `build/household-planning-traces-worktree/build/planning-trace-tests/`
 at `mature200-recovery-analysis.json`, `inspect_mature_deaths.rs`, and
 `original-mature-{off,on}/checkpoint200-{analysis,deaths,validate}.*`.
+
+[Resident recovery plans](ResidentRecoveryPlans.md) defines the separate
+card500 design for persistent intentions and current-choice consequence appraisal.
+It preserves this observed policy/version and its ongoing annual references.
