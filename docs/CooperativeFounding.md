@@ -91,7 +91,8 @@ A searching household can move to a known host or join co-arrivals waiting at
 the same camp site. Actual admission still needs named adult consent, host
 approval, and real food and shelter. When households have no host opportunity,
 their existing exploration choice prefers a step farther from the nearest
-competing claim. An existing camp that encounters a competing claim can abandon
+competing claim. A host refusal or guest dissent records a fourteen-day
+avoidance of that host site, so the household can look farther afield. An existing camp that encounters a competing claim can abandon
 its project through the current resource and labor rules. Founding choices retain
 the locally visible claim locations with their decision evidence.
 

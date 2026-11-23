@@ -98,6 +98,15 @@ pub fn pending(state: &Value, household: &str) -> Value {
         })
         .unwrap_or(json!({}))
 }
+fn avoid_refused_founding_host(state: &mut Value, household: &str, day: i64) {
+    if state["frontier"]["founding_spacing"] != "local_claims_v1" {
+        return;
+    }
+    let party = &mut state["frontier"]["parties"][household];
+    party["avoid_chunk"] = party["chunk"].clone();
+    party["avoid_until"] = json!(day + 14);
+}
+
 pub fn quote(state: &Value, graph: &Value, party: &Value, day: i64) -> Value {
     if !enabled(state, graph)
         || party["status"] != "searching"
@@ -107,6 +116,8 @@ pub fn quote(state: &Value, graph: &Value, party: &Value, day: i64) -> Value {
         || nonempty(&pending(state, s(&party["id"])))
         || ids(&state["admissions"]["records"]).len() >= RECORD_LIMIT
         || day - party.get("admission_review_day").map(i).unwrap_or(-1000) < 7
+        || (state["frontier"]["founding_spacing"] == "local_claims_v1"
+            && party["avoid_chunk"] == party["chunk"] && i(&party["avoid_until"]) > day)
     {
         return json!({});
     }
@@ -258,6 +269,8 @@ pub fn request(
     state["frontier"]["parties"][household]["admission_review_day"] = json!(day);
     if agreed {
         state["admissions"]["pending"][household] = json!(id);
+    } else {
+        avoid_refused_founding_host(state, household, day);
     }
     json!({"outcome":if agreed{"admission_requested"}else{"admission_dissent"},"admission_id":id,"household_name":state["frontier"]["parties"][household]["name"],"request":state["admissions"]["records"][&id],"labor":workers.len()})
 }
@@ -348,6 +361,8 @@ pub fn commit_response(world: &mut Value, p: &Value) -> Result<Value, String> {
             day,
             "an actual host representative refused",
         );
+        let guest = s(&state["admissions"]["records"][id]["household"]).to_owned();
+        avoid_refused_founding_host(state, &guest, day);
     } else if ids(&state["admissions"]["records"][id]["responses"]).len()
         == ids(&state["admissions"]["records"][id]["hosts"]).len()
     {

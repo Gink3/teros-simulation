@@ -1162,6 +1162,12 @@ fn execute(
             let mut best = f64::NEG_INFINITY;
             let mut best_priority = -1;
             for candidate in ns {
+                if state["frontier"]["founding_spacing"] == "local_claims_v1"
+                    && party["avoid_chunk"] == candidate
+                    && integer(&party["avoid_until"], 0) > day
+                {
+                    continue;
+                }
                 let candidate_key = key(&candidate);
                 let known = &party["known"][&candidate_key];
                 let mut score = if party["visited"].get(&candidate_key).is_some() {
