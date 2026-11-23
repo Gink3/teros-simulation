@@ -1439,6 +1439,34 @@ mod refusal_tests {
     }
 
     #[test]
+    fn hungry_foragers_can_consider_ready_entry_but_not_unfunded_or_cramped_entry() {
+        let (mut state, plan, mut graph) = encounter_world();
+        state["frontier"]["survival"]["version"] = json!(2);
+        state["frontier"]["parties"]["household"]["hunger"] = json!(1);
+        state["frontier"]["parties"]["household"]["known"]["0,0"]["ruin"] = ruins::observed(&graph, &json!([0,0]));
+        state["food_support"] = json!({"version":2,"started_day":0,"sites":{}});
+        graph["sites"][0]["forage_rate"] = json!(20);
+        for id in ["host/0","host/1"] {
+            state["people"][id]["weights"] = json!({"work":100,"wait":0});
+        }
+        state["admissions"]["records"]["request"] = json!({"id":"request","household":"household","site":"town","status":"approved","issued_day":0,"expires":21,"roster":["child","worker"],"adults":["worker"],"hosts":{"host":"host/0"}});
+        state["admissions"]["pending"]["household"] = json!("request");
+        let weighted = |state: &Value, graph: &Value| {
+            choose(state, &plan, graph, &state["frontier"]["parties"]["household"],
+                &json!({"food":20}), 2, &["worker".into()], 1).unwrap()["weighted"].clone()
+        };
+        assert!(crate::households::admissions::can_enter(&state,&graph,&state["frontier"]["parties"]["household"],1));
+        let offered = weighted(&state,&graph);
+        assert!(integer(&offered["forage"],0)>0);
+        assert!(integer(&offered["enter_settlement"],0)>0);
+        graph["sites"][0]["food_reserve"] = json!(23);
+        assert!(weighted(&state,&graph).get("enter_settlement").is_none());
+        graph["sites"][0]["food_reserve"] = json!(100);
+        graph["sites"][0]["housing_capacity"] = json!(5);
+        assert!(weighted(&state,&graph).get("enter_settlement").is_none());
+    }
+
+    #[test]
     fn successful_local_foraging_reveals_a_host_without_granting_entry() {
         let (mut state, plan, mut graph) = encounter_world();
         assert!(crate::households::admissions::quote(

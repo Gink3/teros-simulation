@@ -46,9 +46,15 @@ pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value
     let urgent = n(&party["food"], 0) < population || n(&party["hunger"], 0) > 0;
     if result.get("forage").is_some() {
         result["forage"] = json!(n(&result["forage"], 0) * 12);
+        // Frontier options offer entry only after current approval, real beds,
+        // food reserves and sustainable support have all passed. Local forage
+        // should not hide that already feasible source of shelter and meals.
+        if result.get("enter_settlement").is_some() {
+            result["enter_settlement"] = json!(n(&result["enter_settlement"], 0) * 12);
+        }
         if urgent {
             if let Some(m) = result.as_object_mut() {
-                m.retain(|k, _| k == "forage" || k == "rest");
+                m.retain(|k, _| k == "forage" || k == "rest" || k == "enter_settlement");
             }
         }
     } else {
@@ -210,6 +216,18 @@ pub fn errors(state: &Value, graph: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn urgent_foraging_keeps_ready_admission_without_inventing_unavailable_entry() {
+        let state = json!({"frontier":{"survival":{"version":2}}});
+        let hungry = json!({"food":0,"hunger":1});
+        let options = json!({"forage":3,"enter_settlement":5,"claim":4,"rest":1});
+        assert_eq!(prioritize(&state,&hungry,4,&options),
+            json!({"forage":36,"enter_settlement":60,"rest":1}));
+        assert!(prioritize(&state,&hungry,4,&json!({"forage":3,"rest":1}))
+            .get("enter_settlement").is_none());
+        let legacy = json!({"frontier":{"survival":{"version":1}}});
+        assert_eq!(prioritize(&legacy,&hungry,4,&options), options);
+    }
     #[test]
     fn priority_preserves_only_urgent_frontier_survival_choices() {
         let state = json!({"frontier":{"survival":{"version":2}}});

@@ -132,6 +132,13 @@ Each contribution retains its named decision and before/after project and tool
 receipts, including after an invitation closes or daily decisions are pruned.
 Existing invitations without these terms grant no construction permission.
 
+Under need-first survival rules, fully ready town entry remains a weighted
+choice alongside local foraging even when a household is hungry. The frontier
+offers entry only after current approval, real beds, conserved food reserves
+and sustainable support (including expected births) pass. Nearby wild food
+must not hide that feasible route to shelter and meals. Final adult consent
+still applies; the priority rule cannot create an unavailable entry offer.
+
 ## Founding household size
 
 New CLI settler worlds use `--founding-households=varied_v1`. The world seed
