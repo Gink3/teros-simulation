@@ -3015,3 +3015,52 @@ the earlier one-day profiled comparisons provide that separate evidence. Whole
 process times include setup, final validation, serialization and teardown.
 Full commands, frozen binary provenance, hashes, time/RSS and fresh reload logs
 are under ignored `build/food-default-controls/`; result.json is terminal completed.
+
+
+## Fresh complete 10,000-resident native-owner year
+
+The original pinned `de3859c` native-owner experiment now completes an
+uninterrupted day0-to365 run and a separate fresh-process full validation. This
+is not assembled from earlier resumed segments and does not use the current food
+index optimization or experimental co-founding code. All enabled models, the
+original 8 GiB address-space guard and ten-day/final checkpoint cadence stayed
+unchanged. The 31,940,934-byte opening input remains unchanged, SHA256
+`0e58809bbc8a32b91f2685bd4b0389accf9e9db69b78aa5b74f5ed0773277abe`.
+
+The advance exits0 in 18,483.03 controller seconds (18,482.04 child elapsed),
+peak RSS1,576,760 KiB. All37 checkpoints are published. Complete final export:
+1,528,239,735 bytes, SHA256
+`74cc6de4fe6abc192edf8ee25f5f786021d34dca53376f875e3a22cb09745a4a`.
+The separate pinned-engine validation exits0 in166.92 seconds/1,369,196 KiB.
+An additional bounded native inspection exits0 in57.57 seconds/1,214,644 KiB,
+reporting day365,10,194 living residents and2,677 total sites. The site count
+includes unoccupied sites; the population is a living total, not proof that every
+original founder survived.
+
+Source fingerprint:
+`4a0d5f1ce45331ae64c6399f615d8d2cf0ad5b9339be88dfb245dfb1ea95aaf8`;
+frozen engine SHA256:
+`a80ab5a89325b0e5f79dc31b2c33b88822869f52c4629e451d266ca8dfc95449`.
+The optional profile reports native total18,481.832 seconds, simulation15,448.548,
+checkpoint validation1,467.095, checkpoint writing1,428.179, final validation61.003,
+final serialization71.873 and teardown2.069. Checkpoint costs are separate from
+simulation. Inclusive stage costs are not extra disjoint components. Larger stage
+costs include subsistence3,715.809 seconds, associations2,655.955 and
+frontier1,975.776. These old-source measurements guide investigation; they are not
+current-release throughput guarantees or a matched annual optimization result.
+
+Native storage retains365 prior rows plus the current row. Packed payload is
+163,159,354 bytes,365 cold rows,zero plain fallbacks. This payload count excludes
+metadata/current census/allocator overhead and must not be described as RSS.
+Ordinary-reference checkpoint byte comparisons are exact at days30,60,90,120,150,
+180 and210. No complete ordinary-reference day365 export exists; the fresh final
+reload is the native-owner CLI path, not an ordinary Value reference execution.
+The original result's independent_acceptance wording incorrectly says ordinary;
+its saved command and audit/provenance.json clarify the actual native-owner scope
+without rewriting the original manifest.
+
+Evidence is retained under ignored `build/cold-owner/fresh10000-year/`, including
+terminal result.json, full profile, all checkpoints and audit/{provenance,summary}
+JSON. The service is terminal/exit0. This closes the pending uninterrupted native
+year/reload observation, not every storage/scaling-card acceptance item or the
+unmodified varied-family shared-founding requirement.
