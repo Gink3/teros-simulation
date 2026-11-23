@@ -15,6 +15,7 @@ fn s(v: &Value) -> &str {
 /// report. This reserve is part of the food action proposal and therefore
 /// also affects named food-work decisions.
 fn needs_contacts(state: &Value, graph: &Value, home: &str, day: i64) -> bool {
+    let _profile_scope = crate::profiling::scope("food_support.needs_contacts");
     let contact_enabled = state["frontier"]["parties"]
         .as_object()
         .map_or(false, |parties| {
@@ -58,6 +59,7 @@ pub fn enabled(state: &Value) -> bool {
 /// finite food action. Climate values are the mean of the settlement's 2x2
 /// atlas cell footprint.
 pub fn harvest(site: &Value, day: i64, seed: i64, plan: &Value) -> Value {
+    let _profile_scope = crate::profiling::scope("food_support.harvest");
     let mut moisture = 0.5f64;
     let mut elevation = site["elevation"].as_f64().unwrap_or(0.5);
     let chunk = &site["chunk"];
@@ -481,6 +483,7 @@ fn advance_settlements_selected(
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
+    let selection_profile = crate::profiling::scope("food_support.select_sites");
     let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["sites"])
         .iter()
         // Single-site scheduler jobs must not allocate/sort all other IDs.
@@ -490,12 +493,15 @@ fn advance_settlements_selected(
         .map(|v| s(&v["id"]).to_owned())
         .collect();
     ids.sort();
+    drop(selection_profile);
     for id in ids {
+        let lookup_profile = crate::profiling::scope("food_support.site_lookup");
         let ix = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
             .position(|v| s(&v["id"]) == id)
             .ok_or("missing_site")?;
         let site = world["regional_graph"]["sites"][ix].clone();
+        drop(lookup_profile);
         let mut harvest = harvest(
             &site,
             day,
@@ -543,6 +549,7 @@ fn advance_settlements_selected(
             &mut harvest,
             physical,
         )?;
+        let food_action_profile = crate::profiling::scope("food_support.food_action");
         let proposal = propose_settlement_food_day(
             &site,
             day - 1,
@@ -621,11 +628,13 @@ fn advance_settlements_selected(
         crate::actions::complete_with_food_roster(world, &action_id, 0, physical)?;
         let result = json!({"harvest":effects["harvest"],"spoiled":effects["storage_spoilage"],"ruin_spoiled":effects["ruin_spoilage"]});
         completed_food(&mut world["society"], &site, day, &result);
+        drop(food_action_profile);
         if !world["regional_graph"]["day_work"]["causes"].is_object() {
             world["regional_graph"]["day_work"]["causes"] = json!({});
         }
         world["regional_graph"]["day_work"]["causes"][&id] =
             json!(format!("regional_action/{action_id}"));
+        let _condition_profile = crate::profiling::scope("food_support.condition_update");
         let current = world["regional_graph"]["sites"][ix].clone();
         let row = crate::util::array(&current["food_action_window"])
             .iter()

@@ -149,6 +149,17 @@ validation runs inside that loop and can also invoke these components; such
 rows overlap the separately reported checkpoint-validation phase. They are not
 exclusive simulation-cost or accepted-decision totals.
 
+Settlement food diagnostics additionally split `food_support.select_sites`,
+`food_support.site_lookup`, `food_support.harvest`,
+`food_support.needs_contacts`, `food_support.food_action` and
+`food_support.condition_update`. Selection covers the source ID scan/sort;
+lookup includes finding and copying the current site. Food action covers proposal,
+labor checks, receipt/history and meal completion, while condition update covers
+current condition observation and any resulting action. Harvest/contact helpers
+aggregate all their callers. These scopes use the existing opt-in function flag;
+disabled calls retain the profiler's no-clock/no-row behavior. They do not change
+jobs, decisions, eligibility, resources or stored world data.
+
 Times are **inclusive**: frontier choices contain option generation, history
 recording contains archive append, and these can nest inside other components.
 Rows aggregate all callers: options can run during choice and again during
