@@ -2984,3 +2984,34 @@ Raw measurements, commands, provenance and reload logs are retained under ignore
 `build/food-topology-worktree/build/food-topology-controls/`. This narrow parity
 result does not establish annual acceptance, default shared founding, or normal
 profiling-disabled multi-day throughput.
+
+
+### Profiling-disabled multi-day follow-up
+
+The same frozen parent253428d and indexed4bdf62a executables also pass complete
+matched native cycles without any profiling flags. All models and the original
+8 GiB address-space guard stayed enabled. Complete output bytes match at both
+horizons, both inputs remain unchanged, and independent fresh parent-executable
+processes fully validate both optimized outputs.
+
+| Opening / horizon | Parent whole process | Indexed whole process | Parent/indexed peak RSS (KiB) | Fresh reference reload |
+| --- | ---: | ---: | ---: | ---: |
+| 1,000-person day200 +30days | 59.17 s | 56.24 s | 405052 / 404752 | 10.33 s |
+| 10,000-person day240 +10days | 700.10 s | 597.31 s | 1227096 / 1226960 | 103.83 s |
+
+Output SHA256: 1,000-person
+`39677c954a66144e3abfb2f820c2417cea502e251171b596b0bf826cc48bb0cc`;
+10,000-person
+`7178a1e1187c20abf6ac650d02b97fb9130c5f579121cf95e83bb19e58c085e0`.
+The 10,000-person input was the same 902207022-byte day240 checkpoint used in the
+profiled one-day comparison, not the separately running fresh annual experiment.
+
+These are single paired observations on a shared host with other work, including
+focused test compilation, occurring during portions of the measurement window.
+They demonstrate complete normal-mode multi-day parity and observed lower elapsed
+time, not a statistical throughput guarantee, annual equivalence or shared-founding
+acceptance. Profiler stage/work counters were not collected in this off-mode run;
+the earlier one-day profiled comparisons provide that separate evidence. Whole
+process times include setup, final validation, serialization and teardown.
+Full commands, frozen binary provenance, hashes, time/RSS and fresh reload logs
+are under ignored `build/food-default-controls/`; result.json is terminal completed.
