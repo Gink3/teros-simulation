@@ -3112,9 +3112,10 @@ by this diagnostic.
 Build/source identities, full worlds, profiles, caller edges, commands and process
 logs are retained under ignored
 `build/cofounding-profile-worktree/build/profile-control/`, including `analysis.json`.
-The separate 1,401-person annual release run remains live on its pinned earlier
-source; this three-day DEBUG control does not prove annual survival or release
-throughput. Profiling flags do not sample residents or disable model work.
+The separate 1,401-person annual experiment subsequently completed on its pinned
+earlier source, as recorded below. This three-day DEBUG control itself does not
+prove annual survival or release throughput. Profiling flags do not sample
+residents or disable model work.
 
 
 ### Prepared-offer reuse with lossless reloads (2026-11-23)
@@ -3170,3 +3171,40 @@ old-parser matrix is retained separately under
 mature output freshly validates with the corrected release without rewriting its
 bytes. Transient offer ownership ends at the immutable query; every later query,
 meal, work reservation, action and deferred foundation still checks current state.
+
+
+### Completed original 1,401-person annual experiment
+
+The frozen `f1a1f06` release completed all 365 days from the original 250 varied
+households in a 128 by 64 forest region spanning 4,096 km. It retains explicit
+V4 founding, household farming and catchment food support. The old profile's
+`cooperative_founding: false` reports its separate V1 marker, not absence of V4;
+its metadata predates the explicit model IDs added by `e10266a`.
+
+Initial population is 1,401; the completed export has 1,409 living residents and
+96 sites. Owner-aware inspection finds 372 settled residents across 89 inhabited
+sites, nine living nonfounder IDs, and 97 established, 77 camped and 76 searching
+household parties. These outcomes demonstrate this run's survival and limited
+settlement development, not universal prosperity or freedom from the camp food/
+investment trap. The same run had 1,400 living residents at day 300.
+
+The advance takes 8,830.56 seconds wall time, with 8,779.80 seconds of simulation
+and 496,732 KiB peak RSS. Setup is 0.955 seconds, final validation 5.888,
+serialization/write 6.648 and teardown 0.678; checkpoint validation/write consume
+22.523/14.001 seconds. Setup includes initial parsing/validation, and checkpoint
+costs are separate from final export. Frontier work dominates at 7,984.52 seconds;
+all 365 frontier passes and the other scheduler stages remain enabled. The saved
+122,984,316-byte result passes a fresh validation (10.19 seconds) and inspection.
+Input hash remains unchanged. Whole output SHA-256 is
+`94f66b500fad36b810c9aec57ec25d2da3f8519eac442b5783caf3cd49d8a0ee`.
+
+This is the earlier engine
+`71b28aa65e3c02b2a18848528851cde59820bf640f2cf5a04822eabbc9631e9f`,
+source fingerprint `bea4749afdfb7a8d84c315a1db24df2cd81b89dd9fb989e85d909a8715280bef`.
+It predates the subsequently integrated voluntary-exit, prepared-offer reuse,
+exact JSON parsing and V4 local-facts corrections. It is not a current-kernel
+annual acceptance or a matched performance comparison. Complete source, commands,
+profiles, engine, checkpoints and original worlds remain in
+`build/cofounding-compat-worktree/build/new-model-scale/`; read-only outcome reports
+are under `build/annual-observations/`. Large exports are inspected through the
+complete native owner rather than materializing them in Python.
