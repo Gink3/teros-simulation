@@ -202,3 +202,33 @@ fn a_hungry_named_signer_can_choose_withdrawal_and_preserve_owned_property_on_re
     assert_eq!(ordinary["society"]["frontier"]["parties"]["a"]["hunger"],1);
     let before=ordinary.clone();frontier_day::advance(&mut ordinary,9).unwrap();assert_eq!(ordinary,before);
 }
+
+#[test]
+fn one_readonly_choice_reuses_offers_but_later_queries_recheck_current_state() {
+    let mut w=fixture(true);let before=w.clone();
+    let party=&w["society"]["frontier"]["parties"]["a"];
+    let workers=vec!["a/0".into(),"a/1".into()];
+    let key=format!("{},{}",party["chunk"][0],party["chunk"][1]);
+    let run=teros_simulation::profiling::Session::start().unwrap();
+    let options=frontier_day::options(&w["society"],&w["regional_plan"],&w["regional_graph"],party,
+        &w["society"]["frontier"]["patches"][key],3,&workers,9).unwrap();
+    let option_reads=run.finish()["components"]["cofounding.registry.load"]["calls"].as_u64().unwrap();
+    let run=teros_simulation::profiling::Session::start().unwrap();
+    let selected=choice(&w,"a");
+    let choice_reads=run.finish()["components"]["cofounding.registry.load"]["calls"].as_u64().unwrap();
+    assert!(option_reads>0);
+    assert_eq!(choice_reads,option_reads,"attaching context must not repeat the already validated immutable offer query");
+    let independent=daily::resident_offers(&w["society"],&w["regional_graph"],party,&workers,9).unwrap();
+    let kind=selected["chosen"].as_str().unwrap();assert!(options.get(kind).is_some());
+    assert_eq!(selected["cofounding_context"],independent[kind].context);
+    assert_eq!(selected["crew"],json!(independent[kind].crew));
+    assert_eq!(w,before,"query cannot spend work, move stocks or advance RNG");
+    w["society"]["frontier"]["parties"]["a"]["fatigue"]=json!(6);
+    let rested=choice(&w,"a");assert_eq!(rested["chosen"],"rest");
+    assert!(rested.get("cofounding_context").is_none(),"a later call cannot reuse an earlier authority snapshot");
+    w=before;w["society"]["frontier"]["cofounding_drafts"]["records"]["pact/1"]["agreement"]["proposal"]["terms"]=json!("unsupported");
+    let party=&w["society"]["frontier"]["parties"]["a"];
+    let key=format!("{},{}",party["chunk"][0],party["chunk"][1]);
+    assert!(frontier_day::choose(&w["society"],&w["regional_plan"],&w["regional_graph"],party,
+        &w["society"]["frontier"]["patches"][key],3,&workers,9).is_err(),"a fresh query must reject a changed malformed book");
+}

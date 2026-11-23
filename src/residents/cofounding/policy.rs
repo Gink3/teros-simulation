@@ -125,7 +125,13 @@ pub fn offers(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64)-
 }
 
 pub fn coordinate_options(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64,options:&mut Value)->Result<(),String> {
-    if !enabled(state) || party.get("cofounding_camp").is_some(){return Ok(());}
+    coordinate_options_prepared(state,graph,party,workers,day,options).map(|_| ())
+}
+
+/// Keep the offers used for these weights within this one immutable query.
+/// They are decision context, never authorization for a later transaction.
+pub(crate) fn coordinate_options_prepared(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64,options:&mut Value)->Result<BTreeMap<String,Offer>,String> {
+    if !enabled(state) || party.get("cofounding_camp").is_some(){return Ok(BTreeMap::new());}
     let offers=offers(state,graph,party,workers,day)?;
     if offers.keys().any(|k|["cofounding_propose","cofounding_consent","cofounding_camp"].contains(&k.as_str()))
         || state["frontier"]["cofounding_drafts"]["commitments"].get(s(&party["id"])).is_some() {
@@ -134,8 +140,8 @@ pub fn coordinate_options(state:&Value,graph:&Value,party:&Value,workers:&[Strin
         options.as_object_mut().unwrap().remove("claim");
         options.as_object_mut().unwrap().remove("claim_ruin");
     }
-    for (kind,offer) in offers {options[&kind]=json!(offer.weight);}
-    Ok(())
+    for (kind,offer) in &offers {options[kind]=json!(offer.weight);}
+    Ok(offers)
 }
 
 /// Translate only enumerated stale/authority refusals. Invalid books, counters,

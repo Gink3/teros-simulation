@@ -957,3 +957,82 @@ retaining a second full serialized world. `serialization_mode` is
 state hashes cover the same complete JSON bytes as ordinary serialization.
 Inspection sessions also hash the original input stream and retain their existing
 immutable-until-reload behavior and header/cursor-only startup validation scope.
+
+
+## Shared-founding model identity and registry costs
+
+Pipeline profiles identify the active `models.founding_communities` as `legacy`,
+`cooperative_v1` or `cofounding_v4`, using the validated execution state rather
+than generation defaults. `models.frontier_farming` distinguishes `legacy` from
+`household_v1`. The historical `cooperative_founding` boolean still describes the
+V1 marker only; a false value does not mean V4 is disabled.
+
+With `--profile-functions`, shared agreement reads report inclusive
+`cofounding.registry.load` and nested `copy`, `decode` and `validate` components.
+Validation still replays every actual agreement, verifies ownership and checks
+world bindings; these measurements do not skip or cache validation. Optional
+`cofounding.registry.records_examined` adds the loaded book's size after each
+successful decode, including repeated reads; validation can subsequently reject
+the book. It is not the number of distinct pacts or people.
+`--profile-callers` can attribute reads to enclosing instrumented operations.
+Nested durations overlap their parents and must not be summed as total time.
+Disabled function diagnostics read no clocks and allocate no component/counter
+rows. Model labels and measurements remain outside the saved world. Actual CLI
+controls compare complete output bytes with diagnostics disabled/enabled and
+freshly validate both results. None of these additions establishes a speedup.
+
+## Prepared offers within one decision query
+
+Frontier choices retain the signed offers used to assemble their numeric options
+and reuse those same offers for speaker eligibility, crew and selected context.
+The prepared map lives only within an immutable option/choice call. Public numeric
+option queries still produce the same weights. Each subsequent query, preparation,
+execution or deferred founding rebuilds checks from its current world, including
+changed meals, stocks, fatigue, rosters and action claims. The selected farmer's
+private kit still gets its own offer rather than borrowing another worker's kit.
+No prepared authorization is serialized or shared across calls or worlds.
+
+This removes a repeated query; it does not weaken the registry's proof/resource
+validation or the actual action transactions. In the controlled signed-camp test,
+choice construction performs no extra registry read beyond numeric option assembly,
+returns the independently queried crew/context and leaves the entire input unchanged.
+A subsequent exhausted crew has no shared-work context, and a newly corrupted book
+is rejected rather than reusing earlier offers. Actual CLI partial-job, late-meal
+founding refusal, starvation, default-mode and source-backed reference cases remain
+part of the checks.
+
+A same-input 1,401-person three-day DEBUG control saves exactly the prior complete
+world bytes, SHA256
+`8bca7121f7fb87773be0f129f6951a572f12e4c7312c4d55261d12049dad3bc5`,
+and freshly validates. Stage job counts and all non-registry counters match.
+Registry reads decrease from 2,563 to 1,824; the repeated loaded-entry diagnostic may
+also decrease because it counts internal lookup work. Native totals are 214.936 and
+170.338 seconds, with simulation 197.451 and 153.287 seconds. These are single DEBUG
+observations under concurrent load; they establish reduced duplicate work and
+unchanged outputs, not release throughput or a general speedup. This candidate's
+own integrated gate and matched release acceptance remain required.
+
+
+### Lossless fractional values at JSON boundaries
+
+`serde_json` enables `float_roundtrip` for ordinary, native-owner and compressed
+archive readers. Saved fractional evidence must reload to the same floating-point
+value. Otherwise a valid in-memory chronicle can fail its byte-count check after
+saving, even though every event and index entry is present. Do not repair this by
+recounting imported tails or relaxing archive validation.
+
+The actual 1,401-person checkpoint at day 100 advanced to day 103 with the pinned
+profiling baseline. Its 1,278 durable events consisted of 1,262 sealed rows and a
+16-row tail. The reader rounded a farmer's recorded climate temperature from
+`20.649250000000002` to `20.64925`; canonical tail size became 49,838 bytes instead
+of the recorded 49,848. The original output is retained unchanged under
+`build/shared-offer-worktree/build/offer-release-controls/mature-1401-before.json`.
+A focused history regression reproduces the default-parser failure and checks
+complete save/load equality, chronicle validation and compressed numeric rows.
+
+This parsing correction applies to all fractional inputs, including geography and
+historical evidence. Older executables may have rounded these inputs differently;
+whole-world equality against such executables must be measured, never presumed.
+For isolated optimization comparisons, both engines must use the same parsing
+semantics. Required full-gate, release and retained mature-world acceptance remain
+separate from the focused regression.

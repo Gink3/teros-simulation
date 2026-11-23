@@ -1,7 +1,9 @@
 //! Source-faithful frontier patch regeneration, option generation and named choice.
 use super::{frontier, integer, ruins, strv, survival};
 use serde_json::{json, Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+type SharedOffers = BTreeMap<String, super::cofounding::daily::Offer>;
 
 /// Day-local occupancy lookup. It is derived from the current world and is
 /// updated as each household finishes its action; it is never serialized.
@@ -314,10 +316,21 @@ fn options_indexed(
     state: &Value, plan: &Value, graph: &Value, party: &Value, patch: &Value,
     population: i64, workers: &[String], day: i64, occupation: Option<&OccupationIndex>,
 ) -> Result<Value, String> {
-    let mut result = base_options_indexed(state, plan, graph, party, patch, population, workers, day, occupation)?;
-    super::cofounding::policy::coordinate_options(state, graph, party, workers, day, &mut result)?;
+    prepared_options_indexed(state,plan,graph,party,patch,population,workers,day,occupation)
+        .map(|(options,_)|options)
+}
+
+/// This result lives only inside one immutable option/choice query. Execution
+/// always prepares a fresh result against its current people, stocks and claims.
+fn prepared_options_indexed(
+    state: &Value, plan: &Value, graph: &Value, party: &Value, patch: &Value,
+    population: i64, workers: &[String], day: i64, occupation: Option<&OccupationIndex>,
+) -> Result<(Value, SharedOffers), String> {
+    let mut shared=SharedOffers::new();
+    let mut result = base_options_indexed(state, plan, graph, party, patch, population, workers, day, occupation, &mut shared)?;
+    shared.extend(super::cofounding::policy::coordinate_options_prepared(state, graph, party, workers, day, &mut result)?);
     for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,workers,day)? {result[&kind]=json!(offer.weight);}
-    Ok(result)
+    Ok((result,shared))
 }
 
 fn base_options_indexed(
@@ -330,6 +343,7 @@ fn base_options_indexed(
     workers: &[String],
     day: i64,
     occupation: Option<&OccupationIndex>,
+    prepared: &mut SharedOffers,
 ) -> Result<Value, String> {
     let _profile_scope = crate::profiling::scope("frontier.options");
     let mut o = json!({"rest":1});
@@ -355,7 +369,8 @@ fn base_options_indexed(
     }
     if super::cofounding::daily::has_camp(party) {
         let offers = super::cofounding::daily::offers(state, graph, party, workers, day)?;
-        for (kind, offer) in offers { o[&kind] = json!(offer.weight); }
+        for (kind, offer) in &offers { o[kind] = json!(offer.weight); }
+        *prepared=offers;
         // Gathering is still personal, finite and uses the ordinary tool rules.
         // No individual shelter or rival-claim abandonment applies to this pact.
         if integer(&party["fatigue"], 0) < 6
@@ -564,9 +579,8 @@ fn choose_indexed(
     let seed = integer(&state["seed"], 0);
     let pid = strv(&party["id"]);
     let speaker = adults[crate::geography::roll(seed,pid,&format!("speaker/{day}"),adults.len())].clone();
-    let mut raw = options_indexed(state,plan,graph,party,patch,population,adults,day,occupation)?;
+    let (mut raw,mut camp_offers) = prepared_options_indexed(state,plan,graph,party,patch,population,adults,day,occupation)?;
     raw.as_object_mut().unwrap().retain(|kind,_|!kind.starts_with("frontier_farm_"));
-    let mut camp_offers=super::cofounding::daily::resident_offers(state,graph,party,adults,day)?;
     // The actual selected farmer performs the work, rather than appointing
     // another household member to spend that person's private kit.
     for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,&[speaker.clone()],day)? {

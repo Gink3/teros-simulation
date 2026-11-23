@@ -3115,3 +3115,58 @@ logs are retained under ignored
 The separate 1,401-person annual release run remains live on its pinned earlier
 source; this three-day DEBUG control does not prove annual survival or release
 throughput. Profiling flags do not sample residents or disable model work.
+
+
+### Prepared-offer reuse with lossless reloads (2026-11-23)
+
+The accepted candidate `a3d966a` combines the immutable-query offer reuse from
+`7fae8c4`, opt-in registry diagnostics from `e10266a`, and exact JSON float parsing.
+The comparison baseline `d70a77c` applies the identical parsing correction to
+`e10266a`, so parser behavior cannot masquerade as an optimization benefit. A
+previous unchanged-baseline mature save exposed the problem: parsing an archived
+`20.649250000000002` as `20.64925` shortened its chronicle tail by ten bytes.
+The correction preserves the original value and integrity checks; it does not
+rewrite imported metadata or discard receipts.
+
+Both frozen sources passed their own full all-target gates: candidate 465 cases
+across 67 targets in 999.94 seconds, baseline 464/67 in 1,025.76 seconds, with no
+failures or ignored cases. Their release builds completed in 525.61 and 516.94
+seconds. Candidate runtime source fingerprint (104 inputs) is
+`c6935446dcf2ce22436ba3b426847f0da1e5f2c02e4d6af8e8347100931c90a0`;
+its pinned release SHA-256 is
+`3240ab7e9ec0b96a8af3eda87ef228a498a466f1e0e66541b6962405dd68e7ad`.
+
+Every paired release case preserves complete saved bytes, all stage job counts,
+all non-registry function counters, unchanged inputs and fresh-process validation:
+
+| Case | Horizon | Registry reads before / after | Native seconds before / after |
+| --- | --- | --- | --- |
+| 1,401-person opening | 3 days | 2,563 / 1,824 | 49.476 / 37.050 |
+| Annual seed 42 | 365 days | 8,049 / 5,581 | 42.418 / 35.413 |
+| Annual seed 43 | 365 days | 6,317 / 4,215 | 17.582 / 15.539 |
+| Annual seed 44 | 365 days | 11,107 / 7,858 | 33.228 / 27.858 |
+| Actual 1,401-person checkpoint 100 | 3 days | 1,035 / 735 | 49.860 / 37.596 |
+| Legacy 1,000-person checkpoint 200 | 30 days | 0 / 0 | 54.458 / 54.396 |
+
+The legacy result also matches the older pinned reference bytes, SHA-256
+`39677c954a66144e3abfb2f820c2417cea502e251171b596b0bf826cc48bb0cc`.
+This measured compatibility does not imply that arbitrary fractional inputs will
+produce identical results under the old inaccurate parser.
+
+Opening setup takes 1.446 / 1.268 seconds (including parse and initial validation),
+simulation 46.409 / 34.401, final validation 1.282 / 1.074, serialization/write
+0.182 / 0.167, and teardown 0.154 / 0.137. Peak RSS is 332,712 / 333,016 KiB;
+no memory improvement is established. Timings are individual sequential pairs
+with function/caller/stage/validation diagnostics enabled under changing concurrent
+load, not statistical speed guarantees or unprofiled workbench latency. Annual
+seed cases use their original smaller populations; the representative 1,401-person
+cases retain their actual population and original three-day horizons.
+
+Artifacts and both engines remain under
+`build/json-roundtrip-worktree/build/{json-acceptance,exact-parser-offer-controls}`
+and `build/exact-json-control-worktree/build/json-acceptance`. The original failed
+old-parser matrix is retained separately under
+`build/shared-offer-worktree/build/offer-release-controls`. The original failing
+mature output freshly validates with the corrected release without rewriting its
+bytes. Transient offer ownership ends at the immutable query; every later query,
+meal, work reservation, action and deferred foundation still checks current state.

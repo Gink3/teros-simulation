@@ -425,3 +425,48 @@ fn archived_replay_rows_are_checked_after_integrity_verified_repacking() {
         );
     }
 }
+
+#[test]
+fn saved_fractional_receipts_preserve_bits_and_chronicle_tail_size() {
+    // Actual mature-world farming temperature: the default fast JSON parser
+    // rounded this to 20.64925, losing ten bytes from the archived receipt.
+    let temperature = 20.649250000000002_f64;
+    let mut w = world();
+    history::record(
+        &mut w,
+        "decision",
+        "work",
+        "town",
+        json!({"action_id":"a","decision":{"id":"a","actor_id":"p",
+            "actor_name":"Ada","group_id":"town","group_name":"Town",
+            "day":0,"action":"build","accepted":true,
+            "cofounding_context":{"frontier_farm":{"climate":{"temperature":temperature}}}}}),
+        0,
+        "weighted_choice",
+        json!([]),
+    );
+    history::record(
+        &mut w,
+        "development",
+        "shelter_completed",
+        "town",
+        json!({"action_id":"a"}),
+        0,
+        "history/1",
+        json!([]),
+    );
+    assert!(history::validate(&w["setting_history"], 0).is_empty());
+    let saved = serde_json::to_vec(&w).unwrap();
+    let reloaded: Value = serde_json::from_slice(&saved).unwrap();
+    assert_eq!(
+        w, reloaded,
+        "save/load must preserve fractional decision evidence"
+    );
+    assert!(history::validate(&reloaded["setting_history"], 0).is_empty());
+    assert_eq!(serde_json::to_vec(&reloaded).unwrap(), saved);
+    let block = codec::pack(&[json!({"temperature":temperature})]).unwrap();
+    assert_eq!(
+        codec::decode(&block, 1).unwrap(),
+        vec![json!({"temperature":temperature})]
+    );
+}
