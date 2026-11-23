@@ -160,6 +160,14 @@ aggregate all their callers. These scopes use the existing opt-in function flag;
 disabled calls retain the profiler's no-clock/no-row behavior. They do not change
 jobs, decisions, eligibility, resources or stored world data.
 
+Admission eligibility adds `admission_quote.*` counters under the same optional
+function profiler. Each evaluation records `attempts` and exactly one first
+unavailable reason or `available`; outcomes sum to attempts. Reasons distinguish
+travel/construction, pending/cooldown, local settlement knowledge, host/roster and
+food constraints. `admission_context.*` provides additional context and is not an
+outcome total. Counts include revalidation; they are not unique households,
+refusals, decisions or admissions. No counters are stored in world history.
+
 Times are **inclusive**: frontier choices contain option generation, history
 recording contains archive append, and these can nest inside other components.
 Rows aggregate all callers: options can run during choice and again during

@@ -107,19 +107,42 @@ fn avoid_refused_founding_host(state: &mut Value, household: &str, day: i64) {
     party["avoid_until"] = json!(day + 14);
 }
 
+// Counts describe quote evaluations, including revalidation, not decisions.
+fn unavailable_quote(reason: &'static str) -> Value {
+    crate::profiling::counts(|| [(reason, 1)]);
+    json!({})
+}
+
 pub fn quote(state: &Value, graph: &Value, party: &Value, day: i64) -> Value {
-    if !enabled(state, graph)
-        || party["status"] != "searching"
-        || nonempty(&party["travel"])
-        || i(&party["project"]["reserved_timber"]) > 0
-        || i(&party["project"]["labor"]) > 0
-        || nonempty(&pending(state, s(&party["id"])))
-        || ids(&state["admissions"]["records"]).len() >= RECORD_LIMIT
-        || day - party.get("admission_review_day").map(i).unwrap_or(-1000) < 7
-        || (state["frontier"]["founding_spacing"] == "local_claims_v1"
-            && party["avoid_chunk"] == party["chunk"] && i(&party["avoid_until"]) > day)
+    crate::profiling::counts(|| [("admission_quote.attempts", 1)]);
+    if !enabled(state, graph) {
+        return unavailable_quote("admission_quote.disabled");
+    }
+    if party["status"] != "searching" {
+        return unavailable_quote("admission_quote.not_searching");
+    }
+    if nonempty(&party["travel"]) {
+        return unavailable_quote("admission_quote.traveling");
+    }
+    if i(&party["project"]["reserved_timber"]) > 0 {
+        return unavailable_quote("admission_quote.reserved_construction");
+    }
+    if i(&party["project"]["labor"]) > 0 {
+        return unavailable_quote("admission_quote.started_construction");
+    }
+    if nonempty(&pending(state, s(&party["id"]))) {
+        return unavailable_quote("admission_quote.pending_request");
+    }
+    if ids(&state["admissions"]["records"]).len() >= RECORD_LIMIT {
+        return unavailable_quote("admission_quote.record_limit");
+    }
+    if day - party.get("admission_review_day").map(i).unwrap_or(-1000) < 7 {
+        return unavailable_quote("admission_quote.review_cooldown");
+    }
+    if state["frontier"]["founding_spacing"] == "local_claims_v1"
+        && party["avoid_chunk"] == party["chunk"] && i(&party["avoid_until"]) > day
     {
-        return json!({});
+        return unavailable_quote("admission_quote.avoiding_host");
     }
     let Some(town) = graph["sites"]
         .as_array()
@@ -127,28 +150,44 @@ pub fn quote(state: &Value, graph: &Value, party: &Value, day: i64) -> Value {
         .flatten()
         .find(|v| v["kind"] == "settlement" && same(&v["chunk"], &party["chunk"]))
     else {
-        return json!({});
+        return unavailable_quote("admission_quote.no_local_settlement");
     };
     let key = format!("{},{}", i(&party["chunk"][0]), i(&party["chunk"][1]));
-    if party["known"][&key]["ruin"]["id"] != town["id"]
-        || ["abandoned", "ruined"].contains(&s(&town["status"]))
+    if party["known"][&key]["ruin"]["id"] != town["id"] {
+        crate::profiling::counts(|| [(if i(&town["population"]) > 0
+            && !["abandoned", "ruined"].contains(&s(&town["status"])) {
+                "admission_context.unobserved_inhabited"
+            } else {
+                "admission_context.unobserved_inactive"
+            }, 1)]);
+        return unavailable_quote("admission_quote.unobserved_settlement");
+    }
+    if ["abandoned", "ruined"].contains(&s(&town["status"]))
         || i(&town["population"]) < 1
     {
-        return json!({});
+        return unavailable_quote("admission_quote.inactive_settlement");
     }
     let roster = guest_roster(state, party);
     let workers = adults(state, &roster, day, 16);
     let reps = hosts(state, s(&town["id"]), day);
-    if roster.is_empty()
-        || workers.is_empty()
-        || !nonempty(&reps)
-        || i(&town["food_reserve"]) + i(&party["food"])
-            < (i(&town["population"]) + roster.len() as i64) * 4
-    {
-        return json!({});
+    if roster.is_empty() {
+        return unavailable_quote("admission_quote.no_present_roster");
     }
+    if workers.is_empty() {
+        return unavailable_quote("admission_quote.no_adults");
+    }
+    if !nonempty(&reps) {
+        return unavailable_quote("admission_quote.no_host_representative");
+    }
+    if i(&town["food_reserve"]) + i(&party["food"])
+        < (i(&town["population"]) + roster.len() as i64) * 4
+    {
+        return unavailable_quote("admission_quote.insufficient_food_reserve");
+    }
+    crate::profiling::counts(|| [("admission_quote.available", 1)]);
     json!({"site":town["id"],"household":party["id"],"roster":roster,"adults":workers,"hosts":reps,"population":i(&town["population"]),"housing":i(&town["housing_capacity"]),"site_food":i(&town["food_reserve"]),"guest_food":i(&party["food"]),"day":day})
 }
+
 pub fn current(state: &Value, graph: &Value, row: &Value, day: i64) -> bool {
     if !["requested", "approved"].contains(&s(&row["status"])) || day > i(&row["expires"]) {
         return false;

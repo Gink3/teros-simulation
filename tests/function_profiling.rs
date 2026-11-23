@@ -107,6 +107,11 @@ fn optional_internal_timings_preserve_full_state_and_reject_invalid_flags() {
     let counters = p["functions"]["counters"].clone();
     assert_eq!(p["functions"]["counters_saturated"], false);
     let count = |name: &str| counters[name].as_u64().unwrap_or(0);
+    let quote_outcomes: u64 = counters.as_object().unwrap().iter()
+        .filter(|(name, _)| name.starts_with("admission_quote.") && name.as_str() != "admission_quote.attempts")
+        .map(|(_, value)| value.as_u64().unwrap()).sum();
+    assert!(count("admission_quote.attempts") > 0);
+    assert_eq!(count("admission_quote.attempts"), quote_outcomes);
     assert!(count("resident_decision.fresh_records") > 0);
     assert!(count("frontier_choice.evaluations") > 0);
     assert_eq!(
