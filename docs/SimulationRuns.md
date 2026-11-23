@@ -980,3 +980,34 @@ Disabled function diagnostics read no clocks and allocate no component/counter
 rows. Model labels and measurements remain outside the saved world. Actual CLI
 controls compare complete output bytes with diagnostics disabled/enabled and
 freshly validate both results. None of these additions establishes a speedup.
+
+## Prepared offers within one decision query
+
+Frontier choices retain the signed offers used to assemble their numeric options
+and reuse those same offers for speaker eligibility, crew and selected context.
+The prepared map lives only within an immutable option/choice call. Public numeric
+option queries still produce the same weights. Each subsequent query, preparation,
+execution or deferred founding rebuilds checks from its current world, including
+changed meals, stocks, fatigue, rosters and action claims. The selected farmer's
+private kit still gets its own offer rather than borrowing another worker's kit.
+No prepared authorization is serialized or shared across calls or worlds.
+
+This removes a repeated query; it does not weaken the registry's proof/resource
+validation or the actual action transactions. In the controlled signed-camp test,
+choice construction performs no extra registry read beyond numeric option assembly,
+returns the independently queried crew/context and leaves the entire input unchanged.
+A subsequent exhausted crew has no shared-work context, and a newly corrupted book
+is rejected rather than reusing earlier offers. Actual CLI partial-job, late-meal
+founding refusal, starvation, default-mode and source-backed reference cases remain
+part of the checks.
+
+A same-input 1,401-person three-day DEBUG control saves exactly the prior complete
+world bytes, SHA256
+`8bca7121f7fb87773be0f129f6951a572f12e4c7312c4d55261d12049dad3bc5`,
+and freshly validates. Stage job counts and all non-registry counters match.
+Registry reads decrease from 2,563 to 1,824; the repeated loaded-entry diagnostic may
+also decrease because it counts internal lookup work. Native totals are 214.936 and
+170.338 seconds, with simulation 197.451 and 153.287 seconds. These are single DEBUG
+observations under concurrent load; they establish reduced duplicate work and
+unchanged outputs, not release throughput or a general speedup. This candidate's
+own integrated gate and matched release acceptance remain required.
