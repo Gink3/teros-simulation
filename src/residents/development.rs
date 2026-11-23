@@ -2,8 +2,8 @@
 use super::{assets, integer, strv};
 use serde_json::{json, Value};
 
-const TIMBER: i64 = 4;
-const LABOR: i64 = 8;
+pub(crate) const TIMBER: i64 = 4;
+pub(crate) const LABOR: i64 = 8;
 const CAPACITY: i64 = 4;
 
 fn project(state: &Value, site: &str, household: &str) -> Value {
@@ -308,19 +308,13 @@ fn commit(world: &mut Value, proposal: &Value, physical: Option<&[String]>) -> R
         project["spent_uses"] = json!(integer(&project["spent_uses"], 0) + 1);
         project["last_day"] = json!(day);
         effects["construction_labor"] = json!(labor);
-        if integer(&project["labor"], 0) >= LABOR {
-            let site = &mut world["regional_graph"]["sites"][site_idx];
-            if !site["structures"].is_array() {
-                site["structures"] = json!([]);
-            }
-            let structure_index = site["structures"].as_array().unwrap().len();
-            site["structures"].as_array_mut().unwrap().push(json!({"id":format!("{sid}/shelter/{structure_index}"),"kind":"lean_to","capacity":CAPACITY,"labor":LABOR,"timber":TIMBER,"condition":75,"built_day":day,"builder_household":owner,"action_id":aid}));
-            site["housing_capacity"] = json!(integer(&site["housing_capacity"], 0) + CAPACITY);
-            project["completed"] = json!(integer(&project["completed"], 0) + 1);
-            project["built_timber"] = json!(integer(&project["built_timber"], 0) + TIMBER);
-            project["reserved_timber"] = json!(0);
-            project["labor"] = json!(0);
-        }
+        finish_project(
+            &mut world["regional_graph"]["sites"][site_idx],
+            &mut project,
+            &owner,
+            day,
+            &aid,
+        );
     }
     let after_housing = integer(
         &world["regional_graph"]["sites"][site_idx]["housing_capacity"],
@@ -348,6 +342,30 @@ fn commit(world: &mut Value, proposal: &Value, physical: Option<&[String]>) -> R
     );
     crate::actions::complete(world, &aid, receipt)?;
     Ok(())
+}
+
+// Host-funded materials stay with their project; incoming helpers only donate
+// labor. Both execution paths use the same completion threshold and structure.
+pub(crate) fn finish_project(
+    site: &mut Value,
+    project: &mut Value,
+    owner: &str,
+    day: i64,
+    action: &str,
+) {
+    if integer(&project["labor"], 0) >= LABOR {
+        let sid = strv(&site["id"]).to_owned();
+        if !site["structures"].is_array() {
+            site["structures"] = json!([]);
+        }
+        let structure_index = site["structures"].as_array().unwrap().len();
+        site["structures"].as_array_mut().unwrap().push(json!({"id":format!("{sid}/shelter/{structure_index}"),"kind":"lean_to","capacity":CAPACITY,"labor":LABOR,"timber":TIMBER,"condition":75,"built_day":day,"builder_household":owner,"action_id":action}));
+        site["housing_capacity"] = json!(integer(&site["housing_capacity"], 0) + CAPACITY);
+        project["completed"] = json!(integer(&project["completed"], 0) + 1);
+        project["built_timber"] = json!(integer(&project["built_timber"], 0) + TIMBER);
+        project["reserved_timber"] = json!(0);
+        project["labor"] = json!(0);
+    }
 }
 
 /// Complete registry identities for a single construction pass. Construction

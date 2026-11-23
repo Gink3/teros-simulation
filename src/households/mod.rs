@@ -1,5 +1,6 @@
 //! Household invitations and maintenance retain named consent, finite goods and labor.
 pub mod admissions;
+pub mod guest_housing;
 pub mod handover;
 pub mod office;
 pub mod seizure;

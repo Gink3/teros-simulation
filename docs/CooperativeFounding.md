@@ -114,6 +114,24 @@ does not grant entry, reserve beds or transfer town reserves: adult consent, hos
 approval, food and finished housing remain separate admission requirements.
 Legacy worlds without the cooperation marker retain survey-based discovery.
 
+New cooperative admission requests offer the explicit
+`housing_work: host_escrow_owned_tools_v1` term. Once every host accepts, a
+visiting household may choose `help_build` on a host's already funded shelter.
+Skilled adult helpers spend their own carried axe durability and reserve their
+actual workday. The host's four escrowed timber stay with the project; helpers
+cannot take depot tools, withdraw materials or start an unfunded shelter.
+Eight combined construction person-days finish four housing places through
+the same completion rule as resident builders. The finished building belongs to
+the host. Visitor labor is a contribution, with no automatic admission or refund.
+
+Helping is a weighted construction option alongside waiting and gathering.
+Hunger and fatigue still constrain choices. Expiry, departure, host absence,
+changed residents or withdrawn approval prevent further work. Completed work
+and remaining host escrow stay at the site; visitors keep their remaining tools.
+Each contribution retains its named decision and before/after project and tool
+receipts, including after an invitation closes or daily decisions are pruned.
+Existing invitations without these terms grant no construction permission.
+
 ## Founding household size
 
 New CLI settler worlds use `--founding-households=varied_v1`. The world seed

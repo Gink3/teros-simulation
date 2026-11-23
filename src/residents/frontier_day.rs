@@ -236,7 +236,7 @@ fn capable(state: &Value, workers: &[String], action: &str) -> Vec<String> {
     let skill = match action {
         "forage" => "foraging",
         "timber" => "woodcutting",
-        "build" => "building",
+        "build" | "help_build" => "building",
         _ => return workers.to_vec(),
     };
     workers
@@ -424,6 +424,11 @@ fn options_indexed(
             if integer(&party["food"], 0) >= population * 2 {
                 o["wait_admission"] = json!(25);
             }
+            if !capable(state, workers, "help_build").is_empty()
+                && crate::households::guest_housing::quote(state, graph, strv(&party["id"]), day).is_some()
+            {
+                o["help_build"] = json!(25);
+            }
             if crate::households::admissions::can_enter(state, graph, party, day) {
                 o["enter_settlement"] = json!(50);
             }
@@ -549,7 +554,7 @@ fn choose_indexed(
         let category = match option.as_str() {
             "explore" | "travel" | "survey" | "abandon" => "travel",
             "claim" => "settle",
-            "build" | "reassess" => "construction",
+            "build" | "help_build" | "reassess" => "construction",
             "timber" | "forage" => "work",
             "rest" => "wait",
             "claim_ruin" => "reuse",
@@ -1083,6 +1088,9 @@ fn execute(
         return Ok(crate::households::admissions::request(
             state, graph, id, &workers, day, action_id,
         ));
+    }
+    if action == "help_build" {
+        return Ok(crate::households::guest_housing::execute(state, graph, id, &workers, day, action_id));
     }
     if action == "enter_settlement" {
         return Ok(crate::households::admissions::enter(

@@ -250,7 +250,7 @@ fn votes(state: &mut Value, workers: &[String], action: &str) -> Value {
     }
     json!(result)
 }
-fn work(
+pub(super) fn work(
     state: &mut Value,
     household: &str,
     workers: &[String],
@@ -303,7 +303,10 @@ pub fn request(
     let sequence = i(&state["admissions"]["sequence"]) + 1;
     state["admissions"]["sequence"] = json!(sequence);
     let id = format!("admission/{sequence}");
-    let terms = json!({"expires":day+21,"beds":inputs["roster"].as_array().unwrap().len(),"food_days":4,"welcome_food_days":14,"owned_assets_only":true});
+    let mut terms = json!({"expires":day+21,"beds":inputs["roster"].as_array().unwrap().len(),"food_days":4,"welcome_food_days":14,"owned_assets_only":true});
+    if residents::communities::enabled(state) {
+        terms["housing_work"] = json!(super::guest_housing::TERMS);
+    }
     state["admissions"]["records"][&id] = json!({"id":id,"household":household,"site":inputs["site"],"roster":inputs["roster"],"adults":workers,"hosts":inputs["hosts"],"issued_day":day,"expires":day+21,"terms":terms,"status":if agreed{"requested"}else{"dissent"},"closed_day":if agreed{-1}else{day},"reason":if agreed{""}else{"an actual adult chose to stay outside"},"request":{"decision":state["decisions"][action],"votes":votes,"inputs":inputs,"terms":terms},"responses":{},"boarding":{},"entry":{},"ending":{}});
     state["frontier"]["parties"][household]["admission_review_day"] = json!(day);
     if agreed {

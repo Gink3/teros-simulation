@@ -6,7 +6,7 @@ use teros_simulation::{
     scheduler, util,
 };
 fn world(seed: i64, modern: bool, families: i64) -> Value {
-    let mut w=geography::generate(&json!({"seed":seed,"scope":"region","width":8,"height":8,"width-km":512,"biome":"forest","initialization":"settlers","settler-parties":families,"arrival-layout":"clustered","food-support":"catchment","founding-communities":if modern {"cooperative_v1"} else {"legacy"}})).unwrap();
+    let mut w=geography::generate(&json!({"seed":seed,"scope":"region","width":8,"height":8,"width-km":512,"biome":"forest","initialization":"settlers","settler-parties":families,"arrival-layout":"clustered","food-support":"catchment","founding-households":"fixed_four","founding-spacing":"legacy","founding-communities":if modern {"cooperative_v1"} else {"legacy"}})).unwrap();
     scheduler::initialize(&mut w).unwrap();
     w
 }
@@ -49,7 +49,7 @@ fn supplied_coarrivals_can_wait_for_real_construction_without_forcing_refusal_or
     w["society"]["frontier"]["parties"]["founders/1"] = peer;
 }
 #[test]
-fn real_default_household_choices_form_shared_towns_with_finite_housing_and_food() {
+fn fixed_four_coarrivals_choose_shared_towns_and_help_finish_real_housing() {
     let mut w = world(42, true, 16);
     for _ in 0..120 {
         scheduler::process_day(&mut w).unwrap();
@@ -90,7 +90,47 @@ fn real_default_household_choices_form_shared_towns_with_finite_housing_and_food
         admitted > 0,
         "larger communities require actual admissions, not invented residents"
     );
+    assert!(
+        sites.iter().any(|site| {
+            w["society"]["frontier"]["parties"]
+                .as_object()
+                .unwrap()
+                .values()
+                .filter(|party| {
+                    party["status"] == "established"
+                        && party["settlement_id"] == site["id"]
+                        && party["household_members"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|id| {
+                                let p = &w["society"]["people"][id.as_str().unwrap()];
+                                p["alive"] == true && p["location"] == site["id"]
+                            })
+                })
+                .count()
+                >= 2
+        }),
+        "shared communities require distinct present households"
+    );
+    let contributions: Vec<_> = w["society"]["admissions"]["records"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|r| r["housing_work"].as_array().into_iter().flatten())
+        .collect();
+    assert!(
+        !contributions.is_empty(),
+        "supplied visitors never chose construction help"
+    );
+    assert!(
+        contributions
+            .iter()
+            .any(|r| util::i(&r["housing_after"]) > util::i(&r["housing_before"])),
+        "guest work never finished a funded shelter"
+    );
 }
+
 #[test]
 fn explicit_upgrade_preserves_saved_people_property_history_and_does_not_invent_owners() {
     let mut w = world(42, false, 4);

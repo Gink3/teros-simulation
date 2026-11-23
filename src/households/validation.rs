@@ -189,15 +189,25 @@ pub fn validate(world: &Value) -> Vec<String> {
                 .filter(|id| issued - i(&state["people"][s(id)]["born_day"]) >= 16 * 365)
                 .map(|id| s(id).to_owned())
                 .collect();
+            let mut expected_terms = json!({"expires":issued+21,"beds":count,"food_days":4,"welcome_food_days":14,"owned_assets_only":true});
+            if r["terms"].get("housing_work").is_some() {
+                if !crate::residents::communities::enabled(state) || r["terms"]["housing_work"] != super::guest_housing::TERMS {
+                    return failure("Invalid guest housing authority");
+                }
+                expected_terms["housing_work"] = json!(super::guest_housing::TERMS);
+            }
             if !same(&json!(actual_adults), &r["adults"])
                 || !same(
                     &r["terms"],
-                    &json!({"expires":issued+21,"beds":count,"food_days":4,"welcome_food_days":14,"owned_assets_only":true}),
+                    &expected_terms,
                 )
             {
                 return failure("Admission altered authority or terms");
             }
             let request = &r["request"];
+            if !super::guest_housing::valid_record(state, r) {
+                return failure("Guest housing lost permission, named labor or finite resources");
+            }
             let d = &request["decision"];
             let action = s(&d["id"]);
             if !actions.insert(action)
