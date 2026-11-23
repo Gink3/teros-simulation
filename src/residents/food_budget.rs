@@ -7,7 +7,7 @@
 //! and execution must still recheck its ordinary authority and resource rules.
 use serde::Serialize;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Input {
     pub day: i64,
     pub observed_day: i64,

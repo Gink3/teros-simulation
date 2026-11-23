@@ -727,3 +727,22 @@ must establish local access, actual crew and competing demand. Any selected
 investment still needs its ordinary current tool, seed, season, ownership,
 consent and work checks. Forecasts describe conditional outcomes, not guaranteed
 future choices or an entry in a food/labor ledger.
+
+
+`residents::food_context` derives this input from actual society state and a
+current local patch observation. It uses authoritative household rosters, living
+presence, current foraging skills, the active food model's actual yield and
+held-service restrictions. Imminent pregnancies add demand after the reproductive
+stage; they do not add workers. Missing rosters and malformed observations cause
+explicit refusals instead of falling back to a whole-population guess. Observing
+stale stock does not refresh it or create food.
+
+A private index stores only current household/site locations for one frontier
+pass. Its observer rereads rosters, work claims and resources; moves, arrivals and
+new settlements require index updates. Foreign contexts and expired days are
+rejected. The public reference observer rebuilds its index on every call, so tests
+can compare both paths after actual state changes. Already processed neighbors'
+withdrawals are not deducted a second time today; future competition uses upper
+bounds. Another household's carried provisions never enter the budget. Occupied
+settlement habitat is refused here rather than assuming access to its reserves.
+These are query components, not an active policy or permission to execute work.
