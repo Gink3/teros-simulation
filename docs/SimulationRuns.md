@@ -1011,3 +1011,28 @@ also decrease because it counts internal lookup work. Native totals are 214.936 
 observations under concurrent load; they establish reduced duplicate work and
 unchanged outputs, not release throughput or a general speedup. This candidate's
 own integrated gate and matched release acceptance remain required.
+
+
+### Lossless fractional values at JSON boundaries
+
+`serde_json` enables `float_roundtrip` for ordinary, native-owner and compressed
+archive readers. Saved fractional evidence must reload to the same floating-point
+value. Otherwise a valid in-memory chronicle can fail its byte-count check after
+saving, even though every event and index entry is present. Do not repair this by
+recounting imported tails or relaxing archive validation.
+
+The actual 1,401-person checkpoint at day 100 advanced to day 103 with the pinned
+profiling baseline. Its 1,278 durable events consisted of 1,262 sealed rows and a
+16-row tail. The reader rounded a farmer's recorded climate temperature from
+`20.649250000000002` to `20.64925`; canonical tail size became 49,838 bytes instead
+of the recorded 49,848. The original output is retained unchanged under
+`build/shared-offer-worktree/build/offer-release-controls/mature-1401-before.json`.
+A focused history regression reproduces the default-parser failure and checks
+complete save/load equality, chronicle validation and compressed numeric rows.
+
+This parsing correction applies to all fractional inputs, including geography and
+historical evidence. Older executables may have rounded these inputs differently;
+whole-world equality against such executables must be measured, never presumed.
+For isolated optimization comparisons, both engines must use the same parsing
+semantics. Required full-gate, release and retained mature-world acceptance remain
+separate from the focused regression.
