@@ -1099,3 +1099,34 @@ at `mature200-recovery-analysis.json`, `inspect_mature_deaths.rs`, and
 [Resident recovery plans](ResidentRecoveryPlans.md) defines the separate
 card500 design for persistent intentions and current-choice consequence appraisal.
 It preserves this observed policy/version and its ongoing annual references.
+
+#### Rejected mature annual checkpoint
+
+The original-scale mature treatment subsequently stops at checkpoint validation
+after day300 with `Militia call militia-call/2 has no valid named authority decision`.
+It has executed 200 actual days from the original 1,401-person day100 input;
+the requested 265 remaining days through365 are **not complete**. Its pinned
+`bd7a5eb6...` executable and `f9b99fef...` runtime source are unchanged. The failed
+advance takes 4,153.20s and peaks at 505,068 KiB RSS. No day300 checkpoint or
+day365 output was accepted. The controller is terminal failed, not still live.
+
+The latest validated published checkpoint is day200, SHA-256
+`4df1403fa1e289ed43e07421d0fa9c6221302438b7023160a8472ae640899592`.
+An owner-aware Rust read using the same runtime source finds no militia calls at
+that boundary and no militia validation errors. The later error's cause has
+not yet been established; it is not evidence by itself of an expired decision
+ring, absent authority, bad food arithmetic, or an acceptable world.
+
+Card501 tracks first-invalid-state reproduction and correction; card498 depends
+on it. The diagnostic uses the complete native owner and original resident/job
+roster from that validated checkpoint, checks the militia domain after actual
+days, and captures an invalid export solely as a diagnostic. It cannot replace
+the required complete original horizon, waive the validator, or silently resume
+the old failed command as though it succeeded. The independent opening and
+mature-reference annuals retain their own handles and outcomes.
+
+Original failed result, logs and GNU time remain in
+`build/household-planning-traces-worktree/build/planning-trace-tests/original-mature-on/`.
+Read-only extraction and pinned-source diagnostic tools/evidence are under
+`build/militia-authority-investigation/`. A passing 514-case integrated gate and
+the earlier partial-resume proof do not establish this missing long-run acceptance.
