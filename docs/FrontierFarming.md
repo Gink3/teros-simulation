@@ -43,29 +43,58 @@ Both frontier and settled fields contribute to each farmer's existing kit/seed/
 production conservation checks. Historical native census rows remain owned and
 serialized by the complete `NativeDocument`.
 
-## Observed natural run
+## Observed natural runs
 
-An unmodified seed42 CLI forest region (8×8 chunks,512km,16 varied families,
-default local claims/social friction/atlas policy), with the two explicit optional
-models enabled, retained all90 initial residents through day240. Residents made
-nine local field allocations and harvested171 food while still camped. Elin
-Fernley founded Mosswood on day182 with11 existing residents,12 actual housing
-places and172 food. At day240 it had11 residents,condition100 and121 food. Its
-fields included the same frontier plot IDs, continuing under their original owners.
-The earlier V4-only day120 control had finished shelters but only18 food against
-the44-food founding requirement. The requirement, resident weights and declared
-starting supplies were not relaxed; actual crop production supplied provisions.
+Frozen source `f1a1f06` passes the integrated all-target no-fail-fast gate:
+460 tests across 67 targets, no failures or ignored tests, 764.77 seconds; all tracked
+source hashes remained unchanged. Three fixed normal CLI controls generated
+8×8 forest regions spanning 512 km with 16 varied families and the two explicit
+optional models. Default local claims, social friction and atlas policy stayed
+active. No actor weights, requirements or starting resources were changed.
 
-These are functional DEBUG controls, not release speed or universal survival
-claims. Multiple seeds, longer histories, large resident counts, food sharing,
-recruitment/estate handling and production-memory profiling still need acceptance.
-Controlled domain tests explicitly declare their starting habitat, kits and work;
-they do not substitute for natural resident choices. File/native comparisons
-start both paths at the same portable input boundary, retain every resulting
-simulation field and include the CLI export-envelope bookkeeping. The initial
-native test incorrectly compared an in-memory f64 with a decimal-parsed input;
-bounded diagnostics found one ULP of temperature difference in a prior decision.
-No resulting simulation output is rounded or excluded to make parity pass.
+| Seed | Starting people | Alive at 365 | New living children | Shared camps ever established | Shared towns founded | Food harvested while camped |
+|---:|---:|---:|---:|---:|---:|---:|
+|42|90|91|1|1|1|171|
+|43|93|93|0|0|0|0|
+|44|98|98|0|1|0|0|
+
+Seed42's Elin Fernley founds Mosswood on day 182 with 11 existing residents,
+12 constructed housing places and 172 food. At365 it has 11 residents, condition 100,
+148 food and growing status. Its fields preserve their frontier IDs and owners.
+The earlier V4-only day120 control had finished shelters but only 18 food against
+the 44-food founding requirement. Actual cultivated biomass supplied provisions;
+the founding requirement and actor weights were not relaxed. Seeds43/44 establish
+that proposal/camp activity does not guarantee a town. Zero frontier harvest is
+reported as zero rather than inferred from field allocations.
+
+All three annual outputs pass fresh-process native validation. Resuming each
+actual day 200 checkpoint for 165 days also validates and matches the complete
+uninterrupted decoded world, including independently verified compressed blocks.
+Full file hashes differ: a separate recursive type audit finds only 16/27/17
+pre-checkpoint wildlife option weights stored as whole floats versus integers
+(for example 18.0 versus 18). This follows existing import-boundary normalization;
+no other decoded value or type differs. No output is rounded, trimmed or excluded.
+Actual native partial-job tests separately compare the complete output with an
+independent ordinary reader starting from the same portable input boundary.
+
+An additional seed42 day365→366 diagnostic enables stage, function and validation
+profiling and compares with a separate unprofiled run. Complete output bytes match,
+the input remains unchanged and fresh validation passes. Its 366 prior census rows
+use 1,299,381 compressed payload bytes and zero plain fallback rows. Payload size
+excludes metadata, current census and allocator overhead; it is not process RSS.
+The DEBUG native 10.367 seconds comprise setup 5.697 (read 3.546/initial validation 2.151),
+simulation 0.706, final validation 1.780, write 2.109 and teardown 0.073. These one-run
+DEBUG diagnostics do not establish release throughput or large-population scaling.
+
+Artifacts are under ignored `build/cofounding-compat-worktree/build/`:
+`combined-gate/`, `multiseed-debug/seed-{42,43,44}/` (inputs, annual outputs,
+checkpoints, resume results and serialization type audits), and `history-profile/`.
+Release build, unchanged default-output controls at 1,000/10,000 residents and
+new-model release/debug controls are pending separately. These three small annual
+worlds do not prove century-scale stability, broad biomes or universal survival.
+Pre-founding sharing, recruitment, estate handling and larger new-model memory
+measurements remain open. Controlled domain fixtures explicitly declare habitat,
+kits and work; they do not substitute for natural resident choices.
 
 ## Durable event evidence
 

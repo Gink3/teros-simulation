@@ -153,17 +153,22 @@ the old four-person fixture setup and claim behavior. Both generation policies
 can be selected independently. Existing saved households retain their rosters.
 
 
-## Next implementation: voluntary shared founding before the first town
+## Voluntary shared founding before the first town
 
-This section is a proposed execution contract, not implemented behavior or an
-acceptance claim. Current main includes the visitor-construction and ready-entry
-changes above. Those address downstream admission, but do not allow multiple
-mobile households to establish a camp together. The historical fixed-four audit
-is not evidence for today's varied-family plus local-claims defaults. The actual
-combined-default seed42 replay kept all90 founders alive at day120 but failed
-shared-community acceptance; later visitor-work changes still have not established
-that acceptance. The isolated hosted-meals experiment also has no naturally
-selected paid work in its tested worlds and is not integrated.
+The contract below motivated the opt-in `cofounding_v4` implementation described
+later in this document. The original `cooperative_v1` path remains the default;
+it offers visitor construction and ready entry after an individual household
+founds a town. V4 instead lets mobile households propose, independently consent,
+camp, build and found together. [Frontier farming](FrontierFarming.md) can supply
+real household provisions before founding. Pre-founding food sharing, recruitment
+and estate recovery remain outside the implemented V4 permissions.
+
+The historical fixed-four audit is not evidence for the varied-family plus local-
+claims defaults. The original combined-default seed42 replay kept all90 founders
+alive at day120 but failed shared-community acceptance. The isolated hosted-meals
+experiment also has no naturally selected paid work in its tested worlds and is
+not integrated. Later annual V4/farming controls are recorded separately in
+[the current farming evidence](FrontierFarming.md#observed-natural-runs).
 
 The present coordination rule can increase waiting near another family's camp,
 while local claims prohibit a competing camp. The first family must therefore
@@ -519,15 +524,13 @@ owner's execution context without cloning the world or its plan; error returns
 restore those fields. Invalid or unsupported camp pointers fail before daily
 cursor, meal or decision mutations.
 
-This is partial integration, not a new runnable generation mode. The scheduler's
-explicit draft-execution guard remains. Resident proposal, ballot and initial
-camp offers, estate recovery and authorized pre-founding meal sharing still need
-integration. Native whole-owner parity for the daily frontier pass does not prove
-actual CLI partial-job/census compatibility or natural varied-family/local-claims
-acceptance. Existing `legacy` and `cooperative_v1` generation behavior stays intact.
-The predecessor atomic-foundation commit `2ff4de6` passed the full all-target gate:
-431 cases across 62 targets, no failures or ignored cases, 609.19 seconds with
-unchanged tracked source. That result does not cover this successor.
+At dispatcher commit `dccb1cf`, this was partial integration: proposal, ballot
+and initial camp offers still required a separate policy. The policy below now
+provides that runnable opt-in path. A standalone draft book without the explicit
+V4 policy remains guarded. Estate recovery and authorized pre-founding meal sharing
+still need implementation. Existing `legacy` and `cooperative_v1` generation stays
+intact. Historical predecessor gates describe only their pinned sources; current
+validation is recorded with the annual farming evidence.
 
 ### Opt-in resident proposal policy
 

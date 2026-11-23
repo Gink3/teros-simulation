@@ -38,7 +38,26 @@ New established/catchment CLI worlds use [physical opening catchments](docs/Esta
 old exports retain their saved baseline unless explicitly upgraded.
 
 New clustered settler worlds use [cooperative family founding](docs/CooperativeFounding.md);
-existing worlds can explicitly enable it at a completed-day boundary.
+existing worlds can explicitly enable it at a completed-day boundary. Experimental
+shared camps and [household-owned frontier fields](docs/FrontierFarming.md) are
+separate opt-in policies. To exercise the complete resident proposal, adult consent,
+finite construction, farming and town-founding path:
+
+```sh
+target/release/teros-simulation generate --seed=42 --scope=region \
+  --width=8 --height=8 --width-km=512 --biome=forest --settler-parties=16 \
+  --founding-communities=cofounding_v4 --frontier-farming=household_v1 \
+  --output=build/shared-camps.json
+target/release/teros-simulation advance --input=build/shared-camps.json \
+  --days=365 --output=build/shared-camps-year1.json
+target/release/teros-simulation validate --input=build/shared-camps-year1.json
+```
+
+Check `capabilities` for `cofounding_v4` and `frontier_farming_v1` before using
+these flags with an installed executable. A pending build does not update the
+workbench's selected binary. Default generation and explicit `cooperative_v1`
+requests retain their previous behavior. Residents may refuse cooperation or
+remain camped; no population target forces a town.
 
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
