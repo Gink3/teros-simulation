@@ -617,3 +617,34 @@ withdrawal is forced. A separate controlled signed transaction verifies actual
 withdrawal, owned refunds, preserved construction, ordinary meals, the original
 named actor/counter and complete native-owner reload. This evidence establishes
 exit availability, not recovery from the food/investment trap.
+
+
+### Local settlement facts under V4
+
+V4 private founding records the household performing the completed build as the
+new settlement's `owner_household`. The existing founding action and named roster
+supply that identity; no later resident lookup invents a historical deed. Loading
+an older site without this metadata leaves its ownership unknown. Refounding and
+shared foundations retain their separate ownership and charter transactions.
+
+A successful named local foraging action can observe an inhabited settlement in
+its current sector under either explicit V1 or V4 policy. The observation uses the
+existing dated sector knowledge and retention rules. Remote sectors, zero or
+refused gathering, and empty or ruined sites cannot create a town encounter. Food
+still comes from the actual permitted local stock. Learning where a town exists
+grants no beds, reserves, admission, tools or labor: adult and host decisions and
+current food/housing checks remain necessary.
+
+These two generic facts have an explicit mode-aware predicate. The V1
+`communities::enabled` predicate retains its original meaning and cohort-index
+requirements. V4 never installs that policy or upgrades old agreement signatures
+as a side effect of observing or founding a settlement. Scheduler entry still
+validates the requested V4 policy and required capabilities before mutation.
+
+The native CLI continuation fixture uses sixteen varied households and local
+claims so its thirty-day run exercises real private founding, rather than only
+saving a pre-founding world. It compares the complete native partial-job result
+with independent ordinary execution and continues an imported unknown-owner site
+without manufacturing its missing deed. Focused foraging cases separately test
+observation versus actual admission. This ownership/discovery routing does not
+solve household food planning or establish long-term settlement survival.
