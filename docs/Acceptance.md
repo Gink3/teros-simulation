@@ -6,8 +6,10 @@ in parallel; shared scheduler, household, history and launcher integration were
 completed in the parent task. This repository owns standalone generation and macro
 execution. Python owns the workbench, charts, inspection and process supervision.
 
-The [current planning/clock adoption](PlanningAdoption.md) identifies the placed
-engine and its acceptance. The timings below describe the historical port
+The [current recovery adoption](RecoveryAdoption.md) identifies the placed
+engine, opt-in policy, own 597-case/81-target gate and complete acceptance.
+The [earlier planning/clock adoption](PlanningAdoption.md) retains its provenance.
+The timings below describe the historical port
 baseline; later source fingerprints and experiments retain their own scope.
 
 Frozen fixtures retain the original GDScript results for verification. Historical

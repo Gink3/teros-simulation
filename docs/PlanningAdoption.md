@@ -1,5 +1,10 @@
 # Accepted food planning and history clocks
 
+The current placed engine additionally includes the explicitly opt-in
+[experimental recovery model](RecoveryAdoption.md). That record identifies its
+current executable/source hashes and complete acceptance; the earlier adoption
+records below retain their original provenance.
+
 The accepted food/work planning and militia/history-clock corrections are on
 `main`. The current placed engine also includes the separately accepted
 [history ownership port](HistoryOwnershipAdoption.md#accepted-core-release-and-installation).
@@ -58,10 +63,10 @@ reference, with nine births in each. Contributed farm food rises from 102,935 to
 the planning source; it is not a same-binary causal isolation or speed claim.
 Those outcomes remain the reference for the independent recovery experiment.
 
-Recovery planning and camp-observation performance changes continue in
-separately pinned worktrees and engines. They are not installed. History
-ownership is now accepted separately, as linked above. Their running full-scale experiments
-retain their original inputs, residents, jobs and horizons; changing the default
+Recovery planning is now accepted as an opt-in feature as linked above.
+Camp-observation and journal-streaming performance prototypes continue in
+separately pinned worktrees and engines; they are not installed. All original
+experiments retain their inputs, residents, jobs and horizons. Installing a newer
 engine does not change those pinned processes. No Python UI or Godot source is
 changed by this adoption.
 
@@ -70,5 +75,5 @@ logs are under `build/accepted-planning-clock-adoption/`. Package version alone
 is insufficient to identify a development engine: use the source digest from
 `capabilities` and the recorded full executable hash.
 
-The [history ownership acceptance](HistoryOwnershipAdoption.md) identifies the
-current placed artifact, its own completed gate and eight complete control pairs.
+The [history ownership acceptance](HistoryOwnershipAdoption.md) identifies that
+earlier artifact, its own completed gate and eight complete control pairs.

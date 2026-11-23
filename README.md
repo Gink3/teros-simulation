@@ -74,7 +74,9 @@ explicit generation options `--recovery-planning=recovery_planning_v1` and
 `advance --enable-recovery-planning=N` in a compatible food/work world. It has
 no default calibration or automatic upgrade; check capabilities on the selected
 binary. [The acceptance evidence](docs/RecoveryCalibration.md) records outcomes,
-remaining losses and the original opening review still required before adoption.
+remaining losses and both complete original annual reviews. The installed engine
+supports this opt-in model; [the adoption record](docs/RecoveryAdoption.md) gives
+its exact identity, checks and mixed survival results.
 
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with

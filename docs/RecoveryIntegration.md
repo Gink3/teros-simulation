@@ -37,7 +37,8 @@ required rest, uncertainty, exit rights and finite private work/tools/food remai
 part of the model. No survival guarantee or production default is introduced.
 
 Both original annual runs and their full read-only reviews now complete. This
-integration is not installed. Its own combined gate passes 597 cases across
+integration is now installed; see [the adoption record](RecoveryAdoption.md).
+Its own combined gate passes 597 cases across
 81 targets, zero failed or ignored, in 938.01s. Exact runtime/build identity
 checks permit explicit reuse of the existing normal release; no new release
 compilation is claimed. The final artifact reviewer freshly validates both
@@ -49,11 +50,12 @@ The opening result is 1,394 living versus 1,395 with planning alone; the separat
 mature continuation is 1,403 versus 1,397. All named deaths and both mixed
 outcomes remain in the calibration report. No production scale is selected.
 
-Before promotion, require the remaining exact-artifact preserved-mode controls,
-explicit limitations and placement checks. Preserve the previous engine and
-strict negative diagnostics. Update adoption documentation and the board only
-after those concrete checks succeed. No Python UI or Godot changes are part of
-this work.
+The five exact-artifact preserved-mode controls and their independent review
+now complete. Both whole annual worlds pass validation through the installed
+path; the old invalid day331 diagnostic remains rejected. The previous engine
+is retained. [The adoption record](RecoveryAdoption.md) identifies the artifact,
+placement checks and mixed survival results. No Python UI or Godot changes are
+part of this work.
 
 Two inherited blank EOF lines in the pinned recovery source/test fixture remain
 unchanged to preserve exact source identity. Whitespace checks report that
@@ -89,4 +91,5 @@ above. Targeted and full-gate logs are under this worktree's
 `build/recovery-main-tests/`; final whole-world review evidence is under the main
 repository's `build/recovery-main-final-review/`. The four fresh preserved-mode
 controls and explicitly reused exact-artifact original disabled month are under
-`build/recovery-main-preserved-controls/`; their running state is not acceptance.
+`build/recovery-main-preserved-controls/`; their completed independent review is
+recorded in the adoption record.
