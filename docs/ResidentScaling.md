@@ -2933,3 +2933,10 @@ fail before that correction; all4 development cases pass afterward0.07s (12.44s
 process), including finite four-day construction without adding beds or residents
 before completion/entry. This downstream fix alone does not resolve the replay's
 zero-request formation issue. The next full gate must cover both follow-ups.
+
+The reload recovery completes: an independent pre-batching native-owner process
+fully validates the mature repaired output in130.16s/1,100,556KiB peak RSS. The
+unprofiled default1000 command completes20.29s/389,152KiB and matches the complete
+profiled output hash. These are fresh owner/default results plus separately reused
+ordinary exact-byte evidence; the interrupted ordinary attempt remains OOM.
+See `build/cold-batch/native-reload-recovery/result.json` for the distinction.
