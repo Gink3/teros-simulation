@@ -34,6 +34,13 @@ pub fn enabled(state: &Value, graph: &Value) -> bool {
         && (!graph["day_work"].is_object() || n(&graph["day_work"]["version"], 0) >= 9)
 }
 
+// These actions are offered only after current agreement authority and workers
+// have been checked. Food urgency must not turn a voluntary pact into captivity;
+// retaining an offer neither creates permission nor raises its choice weight.
+fn is_agreement_exit(kind: &str) -> bool {
+    matches!(kind, "cofounding_withdraw" | "cofounding_cancel" | "cofounding_reconsider")
+}
+
 /// Apply need-first option multipliers without changing the speaker's named weights.
 pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value) -> Value {
     if n(&state["frontier"]["survival"]["version"], 0) < 2
@@ -57,7 +64,7 @@ pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value
         }
         if urgent {
             if let Some(m) = result.as_object_mut() {
-                m.retain(|k, _| k == "forage" || k == "rest" || k == "enter_settlement" || k == "frontier_farm_harvest");
+                m.retain(|k, _| is_agreement_exit(k) || k == "forage" || k == "rest" || k == "enter_settlement" || k == "frontier_farm_harvest");
             }
         }
     } else {
@@ -76,7 +83,7 @@ pub fn prioritize(state: &Value, party: &Value, population: i64, options: &Value
         if urgent {
             if let Some(m) = result.as_object_mut() {
                 m.retain(|k, _| {
-                    [
+                    is_agreement_exit(k) || [
                         "rest",
                         "frontier_farm_harvest",
                         "travel",
@@ -231,6 +238,25 @@ mod tests {
             .get("enter_settlement").is_none());
         let legacy = json!({"frontier":{"survival":{"version":1}}});
         assert_eq!(prioritize(&legacy,&hungry,4,&options), options);
+    }
+    #[test]
+    fn emergency_food_priority_preserves_only_already_offered_agreement_exit_rights() {
+        let state = json!({"frontier":{"survival":{"version":2}}});
+        let hungry = json!({"food":0,"hunger":1});
+        for forage in [false, true] {
+            let mut offered = json!({"rest":1,"cofounding_withdraw":2,
+                "cofounding_cancel":3,"cofounding_reconsider":4,"cofounding_build":5});
+            if forage { offered["forage"] = json!(3); }
+            let prioritized = prioritize(&state, &hungry, 4, &offered);
+            for right in ["cofounding_withdraw", "cofounding_cancel", "cofounding_reconsider"] {
+                assert_eq!(prioritized[right], offered[right], "survival urgency cannot revoke an offered right or force it with a weight boost");
+            }
+            assert!(prioritized.get("cofounding_build").is_none());
+            assert_eq!(prioritize(&state, &hungry, 4, &json!({"rest":1})), json!({"rest":1}),
+                "priority never creates an exit without a current authorized offer");
+            let legacy = json!({"frontier":{"survival":{"version":1}}});
+            assert_eq!(prioritize(&legacy, &hungry, 4, &offered), offered);
+        }
     }
     #[test]
     fn priority_preserves_only_urgent_frontier_survival_choices() {

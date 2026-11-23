@@ -592,3 +592,28 @@ preserves V4, including an actual partial-day save. It does not install the V1
 policy beside it. A lost/invalid V4 policy or unsupported standalone draft book
 still fails without mutation. Legacy worlds retain their completed-boundary V1
 conversion and explicit generation requests keep their requested version.
+
+### Food emergencies preserve voluntary exit
+
+Need-first survival retains any currently offered `cofounding_withdraw`,
+`cofounding_cancel` or `cofounding_reconsider` choice alongside immediate food
+choices. It neither creates an unavailable offer nor increases its weight. The
+ordinary named actor, signed terms, capable crew, labor reservation, real meal and
+stock revalidation still apply. Owned unspent escrow is returned only to present
+owners; completed shelters and already spent work remain recorded. Old worlds
+without these offers keep their existing survival choices.
+
+This corrects a conflict between the valid agreement offers and the subsequent
+hunger filter, which previously suppressed exit whenever local foraging existed.
+It does not provide extra food, a second worker-day, a relocation destination or
+a guarantee of camp development. The observed foraging/rest investment trap still
+requires real household food and labor planning.
+
+A paired DEBUG replay of the unchanged seed44 day365 save reaches day 395 and freshly
+validates in both engines. Among 60 decisions by the two camp households, the old
+filter offers withdrawal zero times and the corrected filter offers it 41 times.
+Both runs still choose 40 foraging and 20 rest actions and retain all 98 residents; no
+withdrawal is forced. A separate controlled signed transaction verifies actual
+withdrawal, owned refunds, preserved construction, ordinary meals, the original
+named actor/counter and complete native-owner reload. This evidence establishes
+exit availability, not recovery from the food/investment trap.

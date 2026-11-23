@@ -152,3 +152,53 @@ fn daily_supplies_move_only_owned_timber_once_and_keep_tool_durability() {
     }
     let before=w.clone();frontier_day::advance(&mut w,4).unwrap();assert_eq!(w,before);
 }
+
+#[test]
+fn a_hungry_named_signer_can_choose_withdrawal_and_preserve_owned_property_on_reload() {
+    let mut w=fixture(false);
+    w["society"]["frontier"]["parties"]["a"]["food"]=json!(0);
+    // Explicit transaction-test preferences, not a natural-world survival control.
+    for n in 0..2 {
+        w["society"]["people"][format!("a/{n}")]["weights"]=json!({"wait":1000,"work":0,"travel":0,"settle":0,"construction":0});
+    }
+    let initial_choice=choice(&w,"a");
+    assert!(initial_choice["weighted"].get("cofounding_withdraw").is_some(),
+        "a valid signed withdrawal must survive the actual urgent daily-choice filter");
+    // Pick a deterministic fixture counter at which this unchanged weighted
+    // choice selects withdrawal rather than rest; this grants no new authority.
+    let mut selected=None;
+    for counter in 0..64 {
+        for n in 0..2 {w["society"]["people"][format!("a/{n}")]["decision_counter"]=json!(counter);}
+        let d=choice(&w,"a");
+        if d["chosen"]=="cofounding_withdraw" {selected=Some(d);break;}
+    }
+    let selected=selected.expect("declared fixture has a seeded withdrawal opportunity");
+    let actor=selected["speaker"].as_str().unwrap().to_owned();
+    let counter=w["society"]["people"][&actor]["decision_counter"].as_i64().unwrap();
+    w["setting_history"]["snapshots"]=json!([{"day":0,"opaque":"prior"},{"day":8,"opaque":"latest"}]);
+    let input=serde_json::to_vec(&w).unwrap();
+    let mut ordinary:Value=serde_json::from_slice(&input).unwrap();
+    teros_simulation::util::canonicalize_in_place(&mut ordinary);
+    let mut owner=NativeDocument::read(input.as_slice()).unwrap();
+    frontier_day::advance(&mut ordinary,9).unwrap();
+    owner.with_world(|w|frontier_day::advance(w,9)).unwrap().unwrap();
+    assert_eq!(serde_json::to_value(&owner).unwrap(),ordinary);
+    let book=registry::load(&ordinary["society"],&ordinary["regional_graph"],9).unwrap();
+    let entry=&book.records["pact/1"];
+    let ending=entry.ending.as_ref().unwrap();
+    assert_eq!(ending.reason,registry::EndReason::Withdrawal);
+    assert_eq!(ending.evidence.decision["actor_id"],actor);
+    assert_eq!(ending.evidence.decision["actor_name"],ordinary["society"]["people"][&actor]["name"]);
+    assert_eq!(ending.evidence.decision["chosen"],"cofounding_withdraw");
+    assert_eq!(ordinary["society"]["people"][&actor]["decision_counter"],counter+1);
+    let camp=entry.camp.as_ref().unwrap();
+    assert_eq!(camp.release.as_ref().unwrap().refunds.iter().map(|r|r.quantity).sum::<i64>(),4,
+        "only the unspent escrow is returned; the completed shelter still owns its timber");
+    assert_eq!(camp.escrow().unwrap().values().sum::<i64>(),0);
+    assert_eq!(teros_simulation::residents::cofounding::construction::replay(camp,&entry.agreement.proposal,9).unwrap().finished.len(),1);
+    assert!(entry.foundation.is_none());assert!(book.commitments.is_empty());
+    for h in ["a","b"] {assert!(ordinary["society"]["frontier"]["parties"][h].get("cofounding_camp").is_none());}
+    assert_eq!(ordinary["society"]["frontier"]["parties"]["a"]["food"],0,"withdrawing grants no meal");
+    assert_eq!(ordinary["society"]["frontier"]["parties"]["a"]["hunger"],1);
+    let before=ordinary.clone();frontier_day::advance(&mut ordinary,9).unwrap();assert_eq!(ordinary,before);
+}
