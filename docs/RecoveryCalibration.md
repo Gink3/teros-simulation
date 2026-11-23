@@ -674,5 +674,101 @@ unchanged from the pinned original recovery annuals. Frozen inputs, old-source
 provenance, twelve new complete worlds/profiles, raw per-step validation/timing
 logs and the independent review are under
 `build/recovery-corrected-normal-matrix/`, particularly `manifest.json`,
-`result.json` and `acceptance-review.json`. The original opening annual remains
-pending; card 500 is not complete or installed by this recheck.
+`result.json` and `acceptance-review.json`. The original opening annual
+subsequently completed; its separate results follow.
+This normal recheck alone does not complete card 500 or install an engine.
+
+## Completed original opening year: mixed survival outcome
+
+The unchanged original day-zero input of 1,401 residents completes all 365 days
+with experimental recovery scale 16. No actors, jobs or original horizon were
+sampled or shortened. The mature day-100 continuation remains a separate case.
+
+| Opening-year result | Planning alone | Recovery 16 |
+|---|---:|---:|
+| Living residents |1,395|1,394|
+| Recorded residents |1,409|1,409|
+| Births |8|8|
+| Deaths |14|15|
+| Sites |151|149|
+| Farmer food contributed |195,313|199,041|
+| Harvested seeds |1,200|1,224|
+| Sown seeds |1,240|1,268|
+| Tool uses spent |2,502|2,531|
+
+More production does not establish better survival. Recovery is one resident
+worse in the opening year and six better in the separate mature continuation.
+Do not pool these different starting histories into a survival claim, select a
+production factor from this seed, or change the opt-in default on this evidence.
+
+Full resident-register comparison explicitly verifies that eight of the original
+fourteen victims are alive: Anwen Reedfield, Neri Greymere, Iona Rowanmere,
+Jory Hartdale, Cora Fernbrook, Alden Flintborne, Edric Clayshaw and Quinn Sedgeford.
+Six people die in both histories: Anwen Claymere, Tamsin Claymere 2,
+Petra Crowward, Sela Crowward 2, Iona Wolfward and Fen Wolfward. Nine different
+people die in the recovery history. These are register comparisons, not survival
+inferred from missing event rows.
+
+One immutable native inspection session matches all fifteen current deaths to
+retained root receipts and actual named population updates. It makes 21 requests
+in 8.07s without simulating or modifying the world. Eleven roots are frontier
+starvation and four are settlement famine; the following table preserves actual
+choice attribution where it exists. Meal numbers are consumed/needed.
+
+| Day | Person | Actual actor / choice | Meal | Root event |
+|---:|---|---|---|---:|
+|126|Una Rowanridge|Jory Barrowshaw / cofounding_withdraw|0/7|71216|
+|127|Iona Rowanridge|Elin Rowanridge / rest|0/6|71820|
+|305|Ada Greywick|Settlement famine; no character order recorded|See famine receipt|159108|
+|314|Iona Wolfward|Settlement famine; no character order recorded|See famine receipt|164140|
+|314|Quinn Barrowwick|Lena Barrowwick / forage|4/7|164183|
+|315|Orin Greywick|Lena Barrowwick / forage|4/6|164846|
+|316|Rowan Greywick|Lena Barrowwick / forage|4/5|165425|
+|317|Anwen Claymere|Settlement famine; no character order recorded|See famine receipt|165935|
+|321|Fen Wolfward|Orin Foxwick / forage|4/5|168159|
+|322|Sela Crowward 2|Sela Crowward / forage|4/7|168798|
+|323|Petra Crowward|Sela Crowward / forage|4/6|169475|
+|324|Tamsin Claymere 2|Sela Crowward / forage|4/5|170019|
+|361|Kael Hollowborne|Settlement famine; no character order recorded|See famine receipt|192241|
+|364|Bram Hollowborne|Sela Barrowford / forage|4/7|194031|
+|365|Rhea Hollowborne|Sela Barrowford / forage|4/6|194742|
+
+On day 126, Jory Barrowshaw chooses the protected withdrawal right despite a
+positive, much larger forage weight. On day 127, Elin Rowanridge has only
+mandatory rest available at fatigue six. These remain valid possible outcomes.
+The nine later frontier deaths follow actual forage choices yielding four food
+against household requirements of five to seven. Their observations retain a
+single-worker crew and `travel_in_progress` uncertainty. An increased penalty
+on optional rest does not resolve that demonstrated food-capacity problem.
+
+The four famine receipts attribute an affected community/process and explicitly
+record no character decision. Their following population updates were checked
+against the root cause, person ID/name and death day. This is an existing causal
+attribution limitation relevant to card 317, not permission to invent an order or
+label the deaths as combat. The corrected audit includes these four roots;
+the originally pinned audit missed them. Both reports are retained, with every
+other audit field equal.
+
+The complete saved world is 184,429,956 bytes, SHA-256
+`41b4a8d909e7ace8d61e13e86875908137b2383d54383c2042ce06826b22b148`.
+Original advance takes 9,597.23s, fresh validation 106.07s, original pinned audit
+137.06s, corrected audit 153.99s, whole-owner review 158.01s and full-register
+reading 54.18s. These concurrent measurements are coverage/profiling evidence,
+not an optimization comparison. The run remains attributed to core `009540bb`
+and release `77315010`, not the later integration artifact.
+
+Evidence under the main repository's ignored build directory:
+`recovery-original-annuals/opening/`,
+`recovery-mortality-audit/opening365-result.json`, and
+`recovery-opening-mortality/{result.json,requests.jsonl,responses.jsonl}`.
+The corrected audit source remains `b7b5c615`; original audit `5305f0dd` remains
+unchanged. All original worlds and reference outcomes are preserved.
+
+The separate main-based integration `766a0df` now passes its own all-target gate:
+597 cases across 81 targets, zero failed or ignored, 938.01s. Its exact pinned
+release `c164f4ba` freshly validates both complete annual worlds and preserves
+the invalid day-331 refusal. This verifies integration/whole-history integrity;
+it does not rerun those annual simulations or prove a survival improvement.
+Remaining release compatibility checks and installation are separate acceptance
+steps. No defaults, policy weights, executable placement or runtime code change
+as part of this evidence update.

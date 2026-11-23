@@ -36,13 +36,24 @@ world. A saved factor is immutable. Ordinary actor weights, zero preferences,
 required rest, uncertainty, exit rights and finite private work/tools/food remain
 part of the model. No survival guarantee or production default is introduced.
 
-At preparation time the original opening run and its full read-only review are
-still pending. This integration is not installed. Before promotion, require the
-combined gate, exact runtime/build identity and pinned artifact checks, complete
-annual reviews, explicit limitations and fresh validation of both entire original
-annual outputs on the placed artifact. Preserve the previous engine and strict
-negative diagnostics. Update adoption documentation and the board only after
-those concrete checks succeed. No Python UI or Godot changes are part of this work.
+Both original annual runs and their full read-only reviews now complete. This
+integration is not installed. Its own combined gate passes 597 cases across
+81 targets, zero failed or ignored, in 938.01s. Exact runtime/build identity
+checks permit explicit reuse of the existing normal release; no new release
+compilation is claimed. The final artifact reviewer freshly validates both
+entire annual outputs (mature 87.08s, opening 92.92s), inspects their complete
+summaries and preserves the invalid day-331 refusal (exit 1, 5.60s). Those are
+validation runs, not repeated annual simulations or performance comparisons.
+
+The opening result is 1,394 living versus 1,395 with planning alone; the separate
+mature continuation is 1,403 versus 1,397. All named deaths and both mixed
+outcomes remain in the calibration report. No production scale is selected.
+
+Before promotion, require the remaining exact-artifact preserved-mode controls,
+explicit limitations and placement checks. Preserve the previous engine and
+strict negative diagnostics. Update adoption documentation and the board only
+after those concrete checks succeed. No Python UI or Godot changes are part of
+this work.
 
 Two inherited blank EOF lines in the pinned recovery source/test fixture remain
 unchanged to preserve exact source identity. Whitespace checks report that
@@ -73,5 +84,9 @@ explicit broader-simulation limitation on card 317.
 The combined targeted run now passes 37 cases across seven targets, zero failed
 or ignored, 3:39.41 whole-command elapsed including a fresh build. The resulting
 debug capability digest and 115 runtime inputs match the release reference exactly.
-The full all-target gate and original opening review remain required. Targeted
-logs are under this worktree's `build/recovery-main-tests/`.
+The full all-target gate and original opening review are now complete as recorded
+above. Targeted and full-gate logs are under this worktree's
+`build/recovery-main-tests/`; final whole-world review evidence is under the main
+repository's `build/recovery-main-final-review/`. The four fresh preserved-mode
+controls and explicitly reused exact-artifact original disabled month are under
+`build/recovery-main-preserved-controls/`; their running state is not acceptance.
