@@ -237,3 +237,50 @@ logs, source/library/executable hashes, both full reports and read-only comparis
 are under `build/settlement-wild-access-tests/`, separate from the initial
 reader's evidence. No runtime policy, installed executable or actor decision
 changes; stored-food access and executable meal/crew feasibility remain pending.
+
+## Recorded forage labor
+
+`current_forage_labor` now observes the full source-selected adult, skilled crew
+from the authoritative household roster and current physical membership. It
+reuses `members_in_state` and `worker_available_in_state` for actual roster,
+location, labor-claim and held-service rules. Skill and age select the same forage
+candidates as current frontier execution. Duplicate/foreign roster entries and
+invalid ages/skills leave the observation unconfirmed.
+
+The reader retains the complete selected crew plus the unavailable subset. One
+claimed or held worker blocks that complete crew; it is never silently replaced
+with a smaller crew whose quoted work inherits the original crew's resources.
+Travel, fatigue requiring rest, empty skilled crews and future/invalid labor
+clocks remain separate blockers. Nothing reserves labor or appoints a speaker.
+
+This is explicitly a recorded-day observation. A completed-day save often has
+workers who already used that day's work slot. The reader does not advance a day,
+reset claims, anticipate a birthday, finish travel, reduce fatigue or claim that
+tomorrow's crew is available. Even when its recorded crew conditions are met,
+resource rights, real offered actions and an actual meal still require fresh
+checks at the execution boundary. No food yield or survival outcome is promised.
+
+Four additional tests cover physical absence/children/dead members, one claimed
+worker blocking the unchanged full crew and dated claims, actual militia held
+service versus travel/required rest, and invalid rosters/skills. Together with
+the earlier cases this is thirteen example tests, separate from the accepted
+runtime gate. The existing settlement food pass already calls named weighted
+`prepare_decision_with_physical_roster` through `food_work_with_roster`, caps
+production by actual accepted labor, records the decision and checks labor before
+food publication. The later aggregate displacement/loss process is the remaining
+agency boundary; this extension should reuse existing food-work decisions rather
+than replace them with a parallel collection mechanism.
+
+
+All thirteen focused tests pass with zero failed or ignored; invalid CLI arity
+still refuses explicitly. Both full native-owned annual reports complete, with
+all 1,403/1,394 living residents represented once and input hashes unchanged.
+An independent read-only comparison removes only the added labor field and
+checks every preceding observation against the retained resource-rule reports.
+Every selected crew is unique and sorted, unavailable workers remain a subset,
+and blockers agree with the recorded-condition result. Full-file debug reader
+wall times are 42.11s mature and 42.63s opening; these are not
+release performance comparisons. Build/library/source/executable identities,
+focused tests, CLI refusals, complete reports and comparison remain under
+`build/settlement-labor-access-tests/`. No new whole-runtime gate, policy
+activation, installed binary change or resolved meal safety is claimed.

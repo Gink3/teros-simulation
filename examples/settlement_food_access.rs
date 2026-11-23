@@ -1,7 +1,7 @@
 //! Current-stock diagnostic, never an access certificate or checkpoint validator.
 use serde_json::{json, Value};
 use sha2::Digest;
-use std::{collections::BTreeMap, fs::File};
+use std::{collections::{BTreeMap, BTreeSet}, fs::File};
 use teros_simulation::{native_document::NativeDocument, util::s};
 
 fn quantity(value: &Value, field: &str) -> Result<i64, String> {
@@ -40,6 +40,56 @@ fn wild_food_rule(world: &Value, household: &str) -> Value {
         "source":source,"recorded_source_stock":stock,"source_recorded_day":recorded_day,
         "wild_food_withdrawable_under_recorded_rule":amount,
         "scope":"Recorded wild-food resource permission only. No regrowth, withdrawal, crew, action offer, travel completion or meal is executed/certified; recheck actual action rights and stock at commit. Site food_reserve and other co-located sites are never added."})
+}
+/// Full source-selected crew, never a smaller replacement for blocked workers.
+fn forage_labor(world: &Value, household: &str) -> Value {
+    let state=&world["society"]; let graph=&world["regional_graph"];
+    let party=&state["frontier"]["parties"][household];
+    let unknown=|reason: &str| json!({"state":"unconfirmed","reason":reason});
+    if party["id"] != household { return unknown("missing_or_foreign_party"); }
+    if !["searching","camped"].contains(&s(&party["status"])) {
+        return json!({"state":"not_applicable","reason":"not_an_active_frontier_party"});
+    }
+    let Some(day)=graph["simulation_day"].as_i64().filter(|n| *n>=0) else { return unknown("invalid_day"); };
+    let Some(roster)=party["household_members"].as_array() else { return unknown("missing_roster"); };
+    let mut seen=BTreeSet::new();
+    for row in roster {
+        let Some(id)=row.as_str().filter(|s| !s.is_empty()) else { return unknown("invalid_roster"); };
+        let person=&state["people"][id];
+        if !seen.insert(id) || person["id"]!=id || person["household_id"]!=household || !person["alive"].is_boolean() {
+            return unknown("invalid_roster_person");
+        }
+    }
+    let members=teros_simulation::residents::members_in_state(state,household);
+    let mut crew=Vec::new();
+    for id in &members {
+        let person=&state["people"][id];
+        let Some(born)=person["born_day"].as_i64() else { return unknown("invalid_birth_day"); };
+        let Some(age)=day.checked_sub(born).filter(|n| *n>=0) else { return unknown("invalid_age"); };
+        let skill=match person["skills"].get("foraging") {
+            Some(v)=>match quantity(v,"foraging skill") { Ok(n)=>n,Err(_)=>return unknown("invalid_skill") },
+            None=>0,
+        };
+        if age>=16*365 && skill>=1 { crew.push(id.clone()); }
+    }
+    let unavailable:Vec<_>=crew.iter().filter(|id| !teros_simulation::residents::worker_available_in_state(
+        state,id,household,day,"frontier_forage")).cloned().collect();
+    let mut reasons=Vec::new();
+    if crew.is_empty() { reasons.push("no_skilled_adult_crew"); }
+    if !unavailable.is_empty() { reasons.push("complete_selected_crew_unavailable"); }
+    match party["travel"].as_object() {
+        Some(v)if v.is_empty()=>{},Some(_)=>reasons.push("travel_in_progress"),None=>reasons.push("unknown_travel"),
+    }
+    match quantity(&party["fatigue"],"fatigue") {
+        Ok(n)if n<6=>{},Ok(6)=>reasons.push("mandatory_rest"),_=>reasons.push("invalid_fatigue"),
+    }
+    if state["labor"].get("day").is_some_and(|v|v.as_i64().map_or(true,|n|n>day)) {
+        reasons.push("invalid_or_future_labor_clock");
+    }
+    json!({"state":"observed","day":day,"physical_member_ids":members,"selected_forage_crew":crew,
+        "unavailable_selected_workers":unavailable,"blocking_reasons":reasons,
+        "recorded_crew_conditions_met":reasons.is_empty(),
+        "scope":"Current recorded-day labor only, using members_in_state and worker_available_in_state. No smaller substitute crew, future-day reset, resource permission, action offer, work reservation or meal certificate."})
 }
 fn inspect(world: &Value) -> Result<Value, String> {
     let state = &world["society"];
@@ -84,6 +134,7 @@ fn inspect(world: &Value) -> Result<Value, String> {
         household_rows.push(json!({"household":id,"name":state["groups"][&id]["name"],
             "living_members":members,"physical_locations":locations,"frontier_party":party_observation,
             "current_wild_food_rule":wild_food_rule(world, &id),
+            "current_forage_labor":forage_labor(world, &id),
             "work_eligibility":"not evaluated: adult age is not available labor; travel, fatigue, current claims, rights and actual offered crews must be rechecked by the action"}));
     }
     let mut accounts = Vec::new();
@@ -257,5 +308,56 @@ mod tests {
         w["society"]["frontier"]["parties"]["h"]["status"]=json!("established");
         assert_eq!(wild_food_rule(&w,"h")["state"],"not_applicable");
         assert!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"].is_null());
+    }
+
+    fn labor_fixture() -> Value {
+        let mut w=wild_fixture();
+        w["society"]["frontier"]["parties"]["h"]["household_members"]=json!(["a","b","c","d"]);
+        w["society"]["frontier"]["parties"]["h"]["travel"]=json!({});
+        w["society"]["frontier"]["parties"]["h"]["fatigue"]=json!(0);
+        for id in ["a","b","c","d"] {
+            w["society"]["people"][id]["id"]=json!(id);
+            w["society"]["people"][id]["skills"]=json!({"foraging":1});
+        }
+        w["society"]["people"]["b"]["location"]=json!("h");w
+    }
+    #[test]
+    fn labor_excludes_children_dead_and_physically_absent_members() {
+        let mut w=labor_fixture();let r=forage_labor(&w,"h");
+        assert_eq!(r["selected_forage_crew"],json!(["a","b"]));
+        assert_eq!(r["physical_member_ids"],json!(["a","b","c"]));
+        assert_eq!(r["recorded_crew_conditions_met"],true);
+        w["society"]["people"]["b"]["location"]=json!("town");
+        assert_eq!(forage_labor(&w,"h")["selected_forage_crew"],json!(["a"]));
+    }
+    #[test]
+    fn one_claimed_worker_blocks_the_complete_crew_without_silently_shrinking_it() {
+        let mut w=labor_fixture();w["society"]["labor"]=json!({"day":10,"claims":{"a":{"action_id":"other"}}});
+        let before=w.clone();let r=forage_labor(&w,"h");
+        assert_eq!(r["selected_forage_crew"],json!(["a","b"]));
+        assert_eq!(r["unavailable_selected_workers"],json!(["a"]));
+        assert_eq!(r["recorded_crew_conditions_met"],false);assert_eq!(w,before);
+        w["society"]["labor"]["day"]=json!(9);
+        assert_eq!(forage_labor(&w,"h")["recorded_crew_conditions_met"],true);
+        w["society"]["labor"]["day"]=json!(11);
+        assert_eq!(forage_labor(&w,"h")["recorded_crew_conditions_met"],false);
+    }
+    #[test]
+    fn held_service_travel_and_required_rest_remain_independent_blockers() {
+        let mut w=labor_fixture();w["society"]["militia"]=json!({"assignments":{"b":"lease"},"records":{"lease":{"status":"enlisted"}}});
+        assert_eq!(forage_labor(&w,"h")["unavailable_selected_workers"],json!(["b"]));
+        w["society"]["militia"]=Value::Null;
+        w["society"]["frontier"]["parties"]["h"]["travel"]=json!({"remaining":1});
+        assert_eq!(forage_labor(&w,"h")["blocking_reasons"],json!(["travel_in_progress"]));
+        w["society"]["frontier"]["parties"]["h"]["travel"]=json!({});
+        w["society"]["frontier"]["parties"]["h"]["fatigue"]=json!(6);
+        assert_eq!(forage_labor(&w,"h")["blocking_reasons"],json!(["mandatory_rest"]));
+    }
+    #[test]
+    fn duplicate_rosters_and_invalid_skill_do_not_certify_a_crew() {
+        let mut w=labor_fixture();w["society"]["frontier"]["parties"]["h"]["household_members"]=json!(["a","a"]);
+        assert_eq!(forage_labor(&w,"h")["state"],"unconfirmed");
+        let mut w=labor_fixture();w["society"]["people"]["a"]["skills"]["foraging"]=json!(-1);
+        assert_eq!(forage_labor(&w,"h")["reason"],"invalid_skill");
     }
 }
