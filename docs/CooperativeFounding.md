@@ -151,3 +151,158 @@ the recorded opening census counts the actual named residents.
 Use `--founding-households=fixed_four --founding-spacing=legacy` to regenerate
 the old four-person fixture setup and claim behavior. Both generation policies
 can be selected independently. Existing saved households retain their rosters.
+
+
+## Next implementation: voluntary shared founding before the first town
+
+This section is a proposed execution contract, not implemented behavior or an
+acceptance claim. Current main includes the visitor-construction and ready-entry
+changes above. Those address downstream admission, but do not allow multiple
+mobile households to establish a camp together. The historical fixed-four audit
+is not evidence for today's varied-family plus local-claims defaults. The actual
+combined-default seed42 replay kept all90 founders alive at day120 but failed
+shared-community acceptance; later visitor-work changes still have not established
+that acceptance. The isolated hosted-meals experiment also has no naturally
+selected paid work in its tested worlds and is not integrated.
+
+The present coordination rule can increase waiting near another family's camp,
+while local claims prohibit a competing camp. The first family must therefore
+finish housing, found a town, approve an admission request and fund more housing
+before others can join. A hungry visitor can spend its available turns foraging
+through that entire window. More waiting preference, longer invitations, forced
+votes, or free beds would leave this missing shared-founding action unresolved.
+
+### Agreement and individual authority
+
+Add a versioned co-founding agreement between actual mobile households before
+any settlement exists. A declared co-arrival cohort is evidence of contact,
+not automatic consent or a biological relationship. Proposal candidates must be
+physically present in the same sector, have locally observed that site, have no
+conflicting active travel/project/admission commitment, and know the named other
+participants through local contact. Unknown distant households cannot be queried
+for their current stocks, opinions or willingness. An immutable proposal records
+its site, household and adult rosters, planned capacity, ownership, material and
+meal commitments, and terms. Every household's eligible adults independently
+choose acceptance or refusal using their named decision profiles and counters.
+Use the existing adult consent convention explicitly; do not silently substitute
+reproductive eligibility for construction or political adulthood.
+
+Persist proposal, response, active, withdrawn, abandoned and founded states.
+Activation requires unanimous current consent by the proposed adult rosters;
+arrival-group membership or a leader's choice cannot supply another person's
+vote. A changed roster, death, travel, ownership or material commitment requires
+revalidation before execution. Expected refusal/withdrawal is a model outcome;
+invalid persisted authority or a missing implementation is an execution error.
+One household cannot belong to two active founding projects. Stable IDs and
+sorted candidate ordering resolve ties; no order-dependent hidden RNG draws.
+
+Keep each person's household_id, parentage, assets and household record intact.
+The agreement is an additional association, not a synthetic replacement family.
+Do not mark participants as established, move their people into a not-yet-existing
+site, or report a town in census/map history when they merely agree or camp.
+
+### Finite shared work and survival
+
+Create the joint camp only through an accepted named action at the agreed site.
+Its one physical claim prevents duplicate camps/towns in that sector; other pact
+participants are collaborators under that claim, not competing claimants. Nearby
+nonparticipants retain the ordinary claim/refusal/exploration rules. Site viability
+uses the participants' locally observed evidence and existing physical catchment;
+an agreement neither creates resources nor grants control of neighboring land.
+
+Use the established additional-housing construction unit for new shared work:
+four timber and eight capable person-days produce four places. For a planned
+population N, reserve ceil(N/4) such structures, with actual pregnancy reservations
+included in the capacity check. Each structure has its own material escrow and
+progress. Unfunded work cannot start; unfinished labor produces no beds. A family
+of eight must not obtain eight new shared places from one four-timber project.
+Keep old saved standalone projects under their original quoted rules.
+
+Participants may choose gathering, supplying a specified owned material quantity,
+constructing a funded unit, resting, withdrawal, or other actually feasible
+activities. Shared construction is available to skilled workers from each signing
+household, consumes their own finite tools, and uses the existing shared workday
+claims. No person can forage and contribute a second full workday. Every supply
+and work receipt records the named decision, ownership and exact before/after
+stocks, tool uses, labor and capacity. Helpers cannot withdraw somebody else's
+materials merely because they share a camp.
+
+Meal sharing needs a separate explicit authorization in the same agreement.
+Record each household's maximum contribution and preserve its own current meal
+before lending a surplus; do not grant unlimited debit authority or count the same
+food in two budgets. A sharing action transfers real carried stock with paired
+ledgers. Only food already transferred, or a current enforceable authorization
+whose current stock is checked atomically, can appear in the recipient's support
+forecast. If an authorized transfer enables today's construction, settle it before
+the recipient's ordinary meal, then record the meal and real work in order.
+Insufficient stock must preserve hunger/refusal rather than create a meal.
+Food support, spoilage, fatigue, finite habitat and population limits remain active.
+
+A participant's withdrawal releases only its unspent committed property, by an
+explicit recorded transaction. Completed work and spent tools stay spent; history
+cannot be rewritten as though work never happened. Specify ownership of completed
+structures in the signed charter. Never return the same material twice on retries,
+reload, death, project abandonment or conflicting completion.
+
+### Founding transaction and continuing rights
+
+A named founding action rechecks the current signed rosters, physical presence,
+all completed housing, food support and expected births. It establishes exactly
+one site and transfers each household's real carried people and property once.
+The site's founder_ids must include the actual living founders; no count-derived
+or placeholder residents. Keep separately owned tools/material shares in the
+existing household asset system, with explicit paired transfer ledgers. Real
+housing, stock and population must agree with the current census after publication.
+
+A single owner_household field cannot represent every co-founder's rights.
+Record a founding charter with each household's authority over shared property
+and admission decisions; integrate that authority with development, food work,
+migration and host-response checks. Property ownership does not automatically
+make the project coordinator a monarch. Existing single-household/admitted-member
+rights remain compatible. No duplicate admission is required for an actual
+co-founder, and being listed as a co-founder must not grant rights after departure.
+
+### Compatibility, implementation order and proof
+
+Introduce an explicit new founding policy/capability. Saved cooperative_v1 and
+legacy worlds retain their previous choices, counters, project quotes and history.
+Activation on an existing world is allowed only at a completed-day boundary and
+must not retrofit old decisions or completed projects. Unsupported policy values
+must fail explicitly in generation, import and execution. New-world defaults can
+switch only after combined varied-family/local-claims acceptance passes; an
+opt-in demonstration alone does not satisfy the initial-community requirement.
+This work is Rust-only; no Python or Godot implementation is part of this change.
+
+Implement in these dependent slices, each with an independently reviewable commit:
+
+1. Agreement schema, named proposal/response execution, current-roster authority,
+   version activation and strict validation; refusal and saved partial work tests.
+2. Shared camp claim and finite structure escrows, cooperative worker/tool claims,
+   authorized food transfers, withdrawal and idempotent resource receipts.
+3. Atomic actual founding, co-founder asset/rights integration, complete census,
+   causal history and native document save/reload support.
+4. Unmodified new-world default controls with varied families and local claims
+   together, then scaled runtime and population-support observations.
+
+The acceptance matrix must exercise real available choices and naturally selected
+named actions, not only unit-level calls with manually inserted agreements:
+
+- No people, no eligible adults, refusal, unknown/distant peers, stale knowledge,
+  changed rosters, deaths, travel and incompatible commitments prevent formation.
+- At least two distinct real households voluntarily form an occupied settlement
+  in representative combined-default worlds; one eight-person family does not
+  count. Record opening headcount, surviving founders, children, shared housing,
+  actual agreement/work/founding decisions and any failure by seed.
+- Missing tools, wrong skills, exhausted durability, insufficient material/food,
+  competed catchments and reserved workdays prevent the corresponding action.
+  Boundaries include partial four-place structures and expected births.
+- Sum all named food/timber/tool transfers and actual labor; preserve finite habitat
+  and the initial import ledgers. Household ordering, duplicate retries and rejected
+  actions must not duplicate resources, people, rights or settlements.
+- Save before/after proposal, each vote, escrow, meal transfer, partial work,
+  withdrawal and founding. An independently reloaded native document continues
+  identically to uninterrupted execution, including historical rows and counters.
+- Compare complete profiling-enabled/disabled worlds. Run the integrated all-target
+  gate and measured release scenarios before changing generation defaults.
+
+Keep cards376/455 open until these execution and behavior requirements are proved.
