@@ -7,6 +7,40 @@ use teros_simulation::{native_document::NativeDocument, util::s};
 fn quantity(value: &Value, field: &str) -> Result<i64, String> {
     value.as_i64().filter(|n| *n >= 0).ok_or_else(|| format!("Missing/negative/noninteger {field}"))
 }
+/// Observe the existing resource-selection rule; never quote work or a meal.
+fn wild_food_rule(world: &Value, household: &str) -> Value {
+    let state = &world["society"]; let graph = &world["regional_graph"];
+    let party = &state["frontier"]["parties"][household];
+    let unknown = |reason: &str| json!({"state":"unconfirmed","reason":reason});
+    if party["id"] != household { return unknown("missing_or_foreign_party"); }
+    if !["searching", "camped"].contains(&s(&party["status"])) {
+        return json!({"state":"not_applicable","reason":"not_an_active_frontier_party"});
+    }
+    let Some(chunk) = party["chunk"].as_array().filter(|v| v.len() == 2) else {
+        return unknown("invalid_chunk");
+    };
+    let (Some(x), Some(y)) = (chunk[0].as_i64().filter(|n| *n >= 0), chunk[1].as_i64().filter(|n| *n >= 0)) else {
+        return unknown("invalid_chunk");
+    };
+    let key = format!("{x},{y}");
+    let patch = &state["frontier"]["patches"][&key];
+    let site = teros_simulation::residents::ruins::site_index(graph, &party["chunk"])
+        .map(|n| &graph["sites"][n]);
+    let (source, stock, recorded_day) = if let Some(site) = site {
+        if s(&site["id"]).is_empty() || quantity(&site["forage_stock"], "site forage").is_err() {
+            return unknown("invalid_selected_site_forage");
+        }
+        (s(&site["id"]).to_owned(), site["forage_stock"].clone(), site["forage_last_day"].clone())
+    } else {
+        if quantity(&patch["food"], "patch food").is_err() { return unknown("missing_or_invalid_patch_food"); }
+        (format!("habitat/{key}"), patch["food"].clone(), patch["last_day"].clone())
+    };
+    let amount = teros_simulation::residents::ruins::food_available(state, graph, party, patch);
+    json!({"state":"rule_observed","rule":"existing ruins::food_available",
+        "source":source,"recorded_source_stock":stock,"source_recorded_day":recorded_day,
+        "wild_food_withdrawable_under_recorded_rule":amount,
+        "scope":"Recorded wild-food resource permission only. No regrowth, withdrawal, crew, action offer, travel completion or meal is executed/certified; recheck actual action rights and stock at commit. Site food_reserve and other co-located sites are never added."})
+}
 fn inspect(world: &Value) -> Result<Value, String> {
     let state = &world["society"];
     let graph = &world["regional_graph"];
@@ -49,6 +83,7 @@ fn inspect(world: &Value) -> Result<Value, String> {
         } else { Value::Null };
         household_rows.push(json!({"household":id,"name":state["groups"][&id]["name"],
             "living_members":members,"physical_locations":locations,"frontier_party":party_observation,
+            "current_wild_food_rule":wild_food_rule(world, &id),
             "work_eligibility":"not evaluated: adult age is not available labor; travel, fatigue, current claims, rights and actual offered crews must be rechecked by the action"}));
     }
     let mut accounts = Vec::new();
@@ -151,5 +186,76 @@ mod tests {
         }
         let mut w=fixture();w["society"]["people"]["a"]["born_day"]=json!(11);
         assert!(inspect(&w).is_err());
+    }
+
+    fn wild_fixture() -> Value {
+        let mut w = fixture();
+        w["regional_graph"]["sites"] = json!([]);
+        w["society"]["frontier"]["survival"] = json!({"version":2,"wild_food_access":"common"});
+        w["society"]["frontier"]["parties"]["h"]["id"] = json!("h");
+        w["society"]["frontier"]["parties"]["h"]["status"] = json!("camped");
+        w["society"]["frontier"]["parties"]["h"]["chunk"] = json!([1,1]);
+        w["society"]["frontier"]["patches"]["1,1"] = json!({"food":30,"last_day":10});
+        w
+    }
+    fn town() -> Value {
+        json!({"id":"town","kind":"settlement","name":"Oak","chunk":[1,1],
+            "status":"stable","population":3,"forage_stock":7,"food_reserve":9999,
+            "wild_food_access":"common","forage_last_day":10})
+    }
+    #[test]
+    fn common_forage_matches_actual_withdrawal_without_crediting_the_granary() {
+        let mut w=wild_fixture();w["regional_graph"]["sites"]=json!([town()]);
+        let before=w.clone();let quote=wild_food_rule(&w,"h");
+        assert_eq!(quote["wild_food_withdrawable_under_recorded_rule"],7);assert_eq!(w,before);
+        let mut state=w["society"].clone();let mut graph=w["regional_graph"].clone();
+        let taken=teros_simulation::residents::ruins::take_food(&mut state,&mut graph,"h",10000);
+        assert_eq!(taken["quantity"],7);assert_eq!(graph["sites"][0]["food_reserve"],9999);
+        assert_eq!(state["frontier"]["patches"]["1,1"]["food"],30);
+    }
+    #[test]
+    fn private_first_site_blocks_patch_and_later_common_site_without_a_stale_permission() {
+        let mut w=wild_fixture();let mut first=town();first["wild_food_access"]=json!("private");
+        let mut second=town();second["id"]=json!("second");second["forage_stock"]=json!(9000);
+        w["regional_graph"]["sites"]=json!([first,second]);
+        assert_eq!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"],0);
+        w["regional_graph"]["sites"][0]["wild_food_access"]=json!("common");
+        assert_eq!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"],7);
+        w["regional_graph"]["sites"][0]["wild_food_access"]=json!("private");
+        assert_eq!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"],0);
+    }
+    #[test]
+    fn claimed_ruin_access_changes_when_an_owner_or_foreign_claim_returns() {
+        let mut w=wild_fixture();let mut site=town();
+        site["status"]=json!("ruined");site["population"]=json!(0);
+        site["wild_food_access"]=json!("private");site["frontier_claim"]=json!("h");
+        site["founder_ids"]=json!(["owner"]);
+        w["society"]["people"]["owner"]=json!({"alive":false,"location":"elsewhere"});
+        w["regional_graph"]["sites"]=json!([site]);w["regional_graph"]["groups"]=json!([]);
+        assert_eq!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"],7);
+        w["society"]["people"]["owner"]["alive"]=json!(true);
+        assert_eq!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"],0);
+        w["society"]["people"]["owner"]["alive"]=json!(false);
+        w["regional_graph"]["sites"][0]["frontier_claim"]=json!("other");
+        assert_eq!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"],0);
+    }
+    #[test]
+    fn unclaimed_habitat_quote_matches_actual_withdrawal_and_preserves_source_date() {
+        let w=wild_fixture();let quote=wild_food_rule(&w,"h");
+        assert_eq!(quote["source"],"habitat/1,1");assert_eq!(quote["source_recorded_day"],10);
+        assert_eq!(quote["wild_food_withdrawable_under_recorded_rule"],30);
+        let mut state=w["society"].clone();let mut graph=w["regional_graph"].clone();
+        let result=teros_simulation::residents::ruins::take_food(&mut state,&mut graph,"h",40);
+        assert_eq!(result["quantity"],30);assert_eq!(state["frontier"]["patches"]["1,1"]["food"],0);
+    }
+    #[test]
+    fn invalid_or_inactive_sources_never_become_zero_food_certificates() {
+        let mut w=wild_fixture();w["society"]["frontier"]["patches"]=json!({});
+        assert_eq!(wild_food_rule(&w,"h")["state"],"unconfirmed");
+        w["society"]["frontier"]["parties"]["h"]["chunk"]=json!([-1,1]);
+        assert_eq!(wild_food_rule(&w,"h")["reason"],"invalid_chunk");
+        w["society"]["frontier"]["parties"]["h"]["status"]=json!("established");
+        assert_eq!(wild_food_rule(&w,"h")["state"],"not_applicable");
+        assert!(wild_food_rule(&w,"h")["wild_food_withdrawable_under_recorded_rule"].is_null());
     }
 }

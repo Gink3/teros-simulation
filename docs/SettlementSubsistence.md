@@ -190,3 +190,50 @@ party record: its low carried-food number alone does not establish hunger or
 access to settlement stores. The report is an initial observation baseline;
 rights, actual meal feasibility, historical causal joins and policy execution
 remain unfinished under card 317.
+
+## Recorded wild-food permission
+
+The reader now adds `current_wild_food_rule` for each household, reusing the
+existing public `residents::ruins::food_available` function rather than a second
+copy of its access rules. This is the first resolved resource-permission boundary;
+it does not resolve stored-food withdrawal, work eligibility or meal safety.
+
+For a valid active searching/camped party, the rule uses the first settlement at
+its recorded chunk, exactly as execution does. An eligible ruined site or a site
+with common wild-food access exposes that site's finite `forage_stock`. A private
+occupied site can expose zero, even if the underlying habitat or a later
+co-located site has food. In the absence of a settlement it observes recorded
+patch food. Settlement `food_reserve` never enters this amount. Ruin eligibility
+retains actual owners, frontier claims, occupants and incoming-group constraints.
+
+The report distinguishes a successfully observed rule returning zero from an
+unconfirmed missing/invalid source and a nonapplicable established/dissolved
+party. It retains the source stock and its recorded date. It does not refresh
+habitat, forecast regrowth, appoint a crew, resolve travel or issue a withdrawal.
+A dated snapshot is not a reusable execution certificate. Every action must
+recheck its current stock, permissions and actual worker/meal boundary.
+
+Five additional tests exercise real public resource boundaries: common forage
+matches an actual withdrawal on a separate state copy while leaving the granary
+and underlying patch untouched; the first private site blocks patch/later-site
+fallback and a changed rule is freshly observed; ruin access changes when an
+owner or foreign claim returns; habitat observation matches actual depletion;
+and invalid/inactive sources cannot become zero-food permission certificates.
+Together with the four initial cases, these are nine distinct example tests,
+not a new full-runtime acceptance gate or a simulated survival improvement.
+Original baseline reports and the new reader's evidence remain separate.
+
+
+The nine-case check and both complete annual reports pass against the same
+unchanged debug kernel. Mature and opening current-state reads take 38.58s and
+43.89s; these are not release speed comparisons. All 1,403/1,394 living residents
+remain represented once, each world's complete input hash is unchanged, and an
+independent comparison verifies that removing only the new rule field leaves
+every initial observation exactly equal to the preserved first reader's output.
+All observed resource quantities are bounded by their selected source stock.
+The mature result has 121 observed active-party resource rules and 129 established
+households explicitly outside that rule's scope. The new compiler/test/usage
+logs, source/library/executable hashes, both full reports and read-only comparison
+are under `build/settlement-wild-access-tests/`, separate from the initial
+reader's evidence. No runtime policy, installed executable or actor decision
+changes; stored-food access and executable meal/crew feasibility remain pending.
