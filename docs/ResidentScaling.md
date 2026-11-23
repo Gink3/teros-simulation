@@ -3374,3 +3374,14 @@ rehashed checkpoint parity are retained under
 `build/registry-borrowed-decode-worktree/build/borrowed-registry-tests/` in
 `gate-r2-result.json`, `release-engine-r2`, and `original-mature-comparison-r2/`.
 The completed gate and comparison services are inactive with MainPID zero.
+
+
+### Subsequent accepted planning and clock source
+
+The accepted borrowed registry decoder remains in the subsequent
+[planning and clock release](PlanningAdoption.md), now on main and placed at the
+workbench's default Rust engine path. That report identifies its exact binary
+and source hashes, 523-case own gate and full original planning-year acceptance.
+The earlier391acc registry-only artifact remains preserved as historical measured
+evidence. Later recovery and performance candidates retain separate engines and
+acceptance; they have not been installed by this adoption.

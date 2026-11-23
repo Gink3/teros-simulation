@@ -94,6 +94,8 @@ controls alone would not prove those formerly malformed timestamps.
 
 This finishes card502's isolated correction and acceptance. Its code is already
 included in the separate66eea80 recovery integration candidate, whose own release
-controls and original full-year requirements remain independent. Main and the
-installed executable remain unchanged. Card501's original1401-person full265day
-rerun is still required for that separate blocker.
+controls and original full-year requirements remain independent. The accepted
+planning/clock artifact is now [placed for the workbench](PlanningAdoption.md).
+Card501's separate original1,401-person full265day rerun now completes and
+fresh-validates, including the actual day331 campaign-ending receipt; see
+[the completed original annual evidence](CooperativeFounding.md#completed-corrected-original-mature-annual).

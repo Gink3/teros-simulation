@@ -6,6 +6,10 @@ in parallel; shared scheduler, household, history and launcher integration were
 completed in the parent task. This repository owns standalone generation and macro
 execution. Python owns the workbench, charts, inspection and process supervision.
 
+The [current planning/clock adoption](PlanningAdoption.md) identifies the placed
+engine and its acceptance. The timings below describe the historical port
+baseline; later source fingerprints and experiments retain their own scope.
+
 Frozen fixtures retain the original GDScript results for verification. Historical
 Teros checkouts can regenerate those fixtures. Godot scene attachment, rendering, local
 physics and tactical play remain game-side behavior. A Godot GDExtension and

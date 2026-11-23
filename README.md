@@ -71,6 +71,9 @@ New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.
 
+The [accepted planning and clock release](docs/PlanningAdoption.md) records the
+installed engine identity, complete validation and current survival limitations.
+
 ## Utilities
 
 | Command | Purpose |

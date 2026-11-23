@@ -1240,3 +1240,83 @@ correction and actual transaction regressions are documented in
 and its pinned acceptance run remain unchanged.
 Own integrated gate, pinned normal release and original full100-to365 rerun
 remain required. Main and the installed executable remain unchanged.
+
+#### Completed corrected original mature annual
+
+The campaign-only correction `c9c8c93` now completes its own integrated gate:
+519 cases across 72 targets, zero failed or ignored, 815.07s. Its normal release
+build takes 578.39s. The 108-input core source fingerprint is
+`420b7224aea06bd7276dcb659e90a0fde603bb2c8ee764a1b3b426cf92e61a95`;
+pinned engine SHA-256:
+`22d1de3273df1c86eeeed5e654607e04b23f9ffd544e6bfe78479d503ef88258`.
+
+It imports the unchanged original 1,401-person day 100 input and executes all
+265 actual days through 365, including every resident, job and retained history.
+Advance takes 4,295.89s, fresh validation 12.00s, final inspection 4.11s, peak
+504,044KiB RSS. The controller is completed and inactive; its requested horizon,
+265 frontier/finish jobs, full counters and all exit statuses were checked.
+The 125,583,061-byte complete native export has SHA-256
+`b9e5deaf76e3b0c9e0b469fcfa9effb3688108015a621c894e1194c00a422fea`.
+Independent streaming checks confirm the engine and original input hashes.
+The separate owner-aware Rust review reads and hashes the entire saved world,
+and agrees with fresh CLI inspection: day365, 1,397 living residents, 149 sites.
+
+New checkpoints 200 and 300 exactly match the previously validated planning
+references, respectively `4df1403f...` and `5b87d3db...`. Actual retained event
+170196 ends campaign/1 at **28,598,400 seconds = day 331**, after Cora Foxdale dies.
+It retains the original day 280 campaign-start decision as cause:
+`decision/quiet_valley:level2/atlas/3d12e0d9e905/seed/42/campaign/campaign_start/person/founder/160/0/280`.
+The whole saved world passes unchanged strict authority and history checks.
+The earlier failed300 run and invalid331 diagnostic are still preserved as
+failed evidence; neither was silently repaired or accepted as a checkpoint.
+This completes the isolated card 501 blocker acceptance and supplies card 498's
+previously missing original mature horizon. It supersedes the earlier pending
+status statements, without changing those historical failures.
+
+The final full-year outcome review retains the policy's limitations:
+
+| Starting point / mode | Living at365 | Recorded people | Births after day0 | Dead records | Sites | Contributed farm food | Spent farm tool uses |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original day 100 / planning disabled |1,408|1,410|9|2|96|102,935|1,415|
+| Same original day 100 / planning enabled, scoped501 repairs |1,397|1,410|9|13|149|176,912|2,335|
+| Original day0 / planning enabled |1,395|1,409|8|14|151|195,313|2,502|
+
+The two mature runs use the same unchanged input and full 265-day horizon; the
+planning source additionally includes the documented militia/clock corrections.
+This is an honest policy/source outcome comparison, not a same-binary causal
+isolation or matched speed claim. The opening run has a different starting
+point and cannot substitute for either mature treatment. Both mature runs have
+nine births; their eleven-resident final difference corresponds to the net
+death-count difference. Twelve people die only in the mature planning run, one
+only in its disabled reference, and Neri Greymere dies in both. This is not a
+claim that every death has the same cause. The six earlier named recovery
+failures remain present. More total farm food does **not** establish improved
+survival, guaranteed future foraging, consent or a reason to force a choice.
+
+Read-only reports and full-year comparisons are under
+`build/original-annual-review/`, including `review_annual.rs`, the pinned reader,
+`reference-result.json`, all three owner reports, `full-year-comparison.json`
+and timings. The reader first reproduces the known day200 population 1,394 and
+farm contribution 94,024 from the identical 4DF checkpoint. Its build identity
+is the separately recorded combined 009540bb reader source; it neither executes
+rules nor substitutes for the writer's fresh validation. Native replay frames
+retain day0/100/110/120/130/200/300/365 populations, rather than projecting older
+counts from current residents or serializing the borrowed execution value.
+
+A further read-only recheck streams all thirteen complete baseline/treatment
+exports in the earlier eight-case release matrix, confirming their stored
+hashes, five preserved byte matches and saved job/counter comparisons. It also
+rehashes both original full-population partial-native continuations to the same
+`adee2476...` digest. The execution capture's original intermediate status is
+`execution_completed_comparison_pending`; the separate later acceptance record
+is completed, with both fresh validations and full-byte equality. These are
+rechecked artifacts, not additional simulated cases. The 514-case negative-audit
+and current 519-case integrated results, actual normal-seed conserved harvests,
+strict refusal/retention tests and original full-owner parity remain the other
+parts of card 498's scoped acceptance.
+
+The accepted planning/clock source is now available on main and in the
+[placed Rust engine](PlanningAdoption.md). The optional recovery model on card 500
+must independently complete its frozen original mature265day and opening365day
+experiments; the final negative planning outcomes above are their
+reference evidence, not a reason to redefine or shorten those experiments.
