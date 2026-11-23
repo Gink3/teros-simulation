@@ -18,8 +18,9 @@ are rejected, repeated activation is idempotent, and `=false` does not enable it
 
 ## Behavior and audit finding
 
-Founding families still consist of two adults and two children, and four households
-share each declared co-arrival group. They do not receive a prebuilt town, invented
+New CLI founding families consist of two adult parents and one to six children;
+fixed-four mode retains two children. Four households share each declared
+co-arrival group. They do not receive a prebuilt town, invented
 housing, historical relationships, or free construction supplies.
 
 The audit found that new frontier settlement records omitted `owner_household`,
@@ -35,6 +36,12 @@ to join disables this extra preference. Hunger still restores ordinary survival
 choices. Actual admission requests, independent adult/host decisions, waiting,
 construction, owned tools, timber, worker reservations and food gates remain in
 place. No household is inserted into a town by a population target.
+
+An approved household waiting at the host contributes its headcount to housing
+demand. Traveling, expired or changed households and invalid hosts do not. Resident
+workers still need owned tools, finite timber and actual construction labor; beds
+appear only when a shelter finishes. Approval and housing demand do not add people
+or bypass the separate admission entry transaction.
 
 Small established communities can also consider a fresh report of an adjacent,
 related co-arrival host with spare housing and adequate food. They do not read

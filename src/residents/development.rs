@@ -26,7 +26,7 @@ fn admissions_demand(state: &Value, graph: &Value, site: &str, day: i64) -> i64 
             .as_array()
             .and_then(|a| a.iter().find(|s| strv(&s["id"]) == site));
         if party["status"] != "searching"
-            || !party["travel"].as_object().is_some_and(|o| !o.is_empty())
+            || !party["travel"].as_object().is_some_and(|o| o.is_empty())
             || integer(&party["project"]["reserved_timber"], 0) > 0
             || integer(&party["project"]["labor"], 0) > 0
             || target.is_none()
@@ -408,6 +408,59 @@ mod tests {
             "dead":{"name":"Dara","alive":false,"location":"town","born_day":-7300}},
           "frontier":{"parties":{"family":{"id":"family","status":"established","settlement_id":"town","household_members":["a","b","child"]}}},
           "sites":{"town":{"name":"Town","timber":4,"standing_timber":100,"tools":{"axe":1},"tool_uses":20,"household_assets":{"family":{"axe":1,"tool_uses":20,"timber":4}}}},"decisions":{},"decision_order":[],"pending":{}}})
+    }
+
+    fn approved_guest_world() -> Value {
+        let mut w = world();
+        w["regional_graph"]["sites"][0]["housing_capacity"] = json!(8);
+        let guests: Vec<String> = (0..7).map(|n| format!("guest/{n}")).collect();
+        for (n, id) in guests.iter().enumerate() {
+            w["society"]["people"][id] = json!({"name":format!("Guest {n}"),"alive":true,"location":"guests","household_id":"guests","born_day":if n<2 {-7300} else {0}});
+        }
+        w["society"]["frontier"]["parties"]["guests"] = json!({"id":"guests","status":"searching","chunk":[0,0],"travel":{},"project":{"reserved_timber":0,"labor":0},"household_members":guests,"food":98});
+        w["society"]["admissions"] = json!({"records":{"request":{"id":"request","site":"town","household":"guests","status":"approved","issued_day":0,"expires":20,"roster":guests,"adults":["guest/0","guest/1"],"hosts":{"family":"a"}}}});
+        w
+    }
+
+    #[test]
+    fn approved_stationary_guests_drive_construction_without_free_beds_or_residents() {
+        let mut w = approved_guest_world();
+        let opening_people = w["society"]["people"].clone();
+        assert!(propose(&w["society"], &w["regional_graph"], "family", 1).is_some());
+        for day in 1..=4 {
+            w["regional_graph"]["simulation_day"] = json!(day-1);
+            advance(&mut w, day).unwrap();
+            if day == 1 {
+                assert_eq!(w["regional_graph"]["sites"][0]["housing_capacity"], 8);
+                assert_eq!(w["society"]["sites"]["town"]["development"]["projects"]["family"]["reserved_timber"], 4);
+            }
+        }
+        assert_eq!(w["regional_graph"]["sites"][0]["housing_capacity"], 12);
+        assert_eq!(w["regional_graph"]["sites"][0]["population"], 4);
+        assert_eq!(w["society"]["sites"]["town"]["household_assets"]["family"]["timber"], 0);
+        assert_eq!(w["society"]["sites"]["town"]["development"]["projects"]["family"]["labor_total"], 8);
+        assert_eq!(w["society"]["admissions"]["records"]["request"]["status"], "approved");
+        assert_eq!(w["society"]["people"].as_object().unwrap().len(), opening_people.as_object().unwrap().len());
+        for id in (0..7).map(|n| format!("guest/{n}")) {
+            assert_eq!(w["society"]["people"][&id], opening_people[&id]);
+        }
+    }
+
+    #[test]
+    fn moving_expired_and_changed_guests_do_not_create_housing_demand() {
+        for change in 0..7 {
+            let mut w = approved_guest_world();
+            match change {
+                0 => w["society"]["frontier"]["parties"]["guests"]["travel"] = json!({"target":[1,0],"remaining_days":2}),
+                1 => w["society"]["admissions"]["records"]["request"]["expires"] = json!(0),
+                2 => w["society"]["admissions"]["records"]["request"]["status"] = json!("requested"),
+                3 => w["society"]["people"]["guest/2"]["alive"] = json!(false),
+                4 => w["society"]["people"]["guest/0"]["location"] = json!("away"),
+                5 => w["society"]["people"]["a"]["alive"] = json!(false),
+                _ => w["society"]["frontier"]["parties"]["guests"]["travel"] = Value::Null,
+            }
+            assert!(propose(&w["society"], &w["regional_graph"], "family", 1).is_none(), "change {change}");
+        }
     }
 
     #[test]
