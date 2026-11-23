@@ -29,6 +29,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "food-support",
         "established-catchments",
         "founding-communities",
+        "founding-spacing",
         "social-friction",
     ];
     if let Some(obj) = options.as_object() {
@@ -98,6 +99,12 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if !["legacy","cooperative_v1"].contains(&communities.as_str())
         || (options.get("founding-communities").is_some() && initialization!="settlers") {
         return Err("Founding communities require settlers and legacy|cooperative_v1".into());
+    }
+    let spacing = option_s(options, "founding-spacing", "legacy");
+    if !["legacy", "local_claims_v1"].contains(&spacing.as_str())
+        || (options.get("founding-spacing").is_some() && initialization != "settlers")
+    {
+        return Err("Founding spacing requires settlers and legacy|local_claims_v1".into());
     }
     let friction=option_s(options,"social-friction","legacy");
     if !["legacy","neighbors_v1"].contains(&friction.as_str()) {return Err("Choose social-friction=legacy|neighbors_v1".into());}

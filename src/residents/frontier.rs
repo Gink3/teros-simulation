@@ -132,6 +132,9 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
         return Err("settler initialization found no non-ocean arrival land".into());
     }
     state["frontier"] = json!({"version":2,"parties":{},"patches":{},"pending_departures":{},"labor_claims":{"day":0,"people":{}}});
+    if settings["founding_spacing"] == "local_claims_v1" {
+        state["frontier"]["founding_spacing"] = settings["founding_spacing"].clone();
+    }
     super::organizations::initialize(state, 0);
     let layout = strv(&settings["arrival_layout"]);
     if !["clustered", "scattered"].contains(&layout) {

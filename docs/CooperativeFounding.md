@@ -77,3 +77,23 @@ remain under ignored `build/communities-audit/`.
 These observations do not guarantee that every co-arrival remains together, that
 all households are admitted, or that all communities grow sustainably. Residents
 can refuse, depart or die; capacity and resources continue to constrain outcomes.
+
+## Resolve nearby claims during founding
+
+New CLI openings use `--founding-spacing=local_claims_v1`. A camp or inhabited
+town in the current or immediately neighboring atlas sector reserves space
+against another founding claim. Diagonal neighbors count. Abandoned ruins and
+searching households alone do not reserve space. This is the minimum local
+clearance rule. It does not replace the food model's physical catchment accounting
+or prohibit established towns from coexisting.
+
+A searching household can move to a known host or join co-arrivals waiting at
+the same camp site. Actual admission still needs named adult consent, host
+approval, and real food and shelter. When households have no host opportunity,
+their existing exploration choice prefers a step farther from the nearest
+competing claim. An existing camp that encounters a competing claim can abandon
+its project through the current resource and labor rules. Founding choices retain
+the locally visible claim locations with their decision evidence.
+
+Use `--founding-spacing=legacy` for comparisons with the original rules.
+Saved worlds without the new policy keep their existing behavior.

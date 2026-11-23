@@ -9,13 +9,18 @@ use std::collections::{HashMap, HashSet};
 struct OccupationIndex {
     sites: HashMap<String, HashMap<String, usize>>,
     site_by_id: HashMap<String, (String, String)>,
+    inhabited: HashMap<String, HashSet<String>>,
+    track_local_claims: bool,
     camped: HashMap<String, HashSet<String>>,
     arrivals: HashMap<String, HashSet<String>>,
 }
 
 impl OccupationIndex {
     fn new(state: &Value, graph: &Value) -> Self {
-        let mut index = Self::default();
+        let mut index = Self {
+            track_local_claims: state["frontier"]["founding_spacing"] == "local_claims_v1",
+            ..Self::default()
+        };
         if let Some(sites) = graph["sites"].as_array() {
             for site in sites {
                 index.update_site(site);
@@ -32,6 +37,12 @@ impl OccupationIndex {
     fn update_site(&mut self, site: &Value) {
         let id = strv(&site["id"]).to_owned();
         if let Some((old_chunk, old_claim)) = self.site_by_id.remove(&id) {
+            if let Some(ids) = self.inhabited.get_mut(&old_chunk) {
+                ids.remove(&id);
+                if ids.is_empty() {
+                    self.inhabited.remove(&old_chunk);
+                }
+            }
             if let Some(claims) = self.sites.get_mut(&old_chunk) {
                 if let Some(count) = claims.get_mut(&old_claim) {
                     *count -= 1;
@@ -55,6 +66,9 @@ impl OccupationIndex {
             .or_default()
             .entry(claim.clone())
             .or_default() += 1;
+        if self.track_local_claims && inhabited(site) {
+            self.inhabited.entry(chunk.clone()).or_default().insert(id.clone());
+        }
         self.site_by_id.insert(id, (chunk, claim));
     }
 
@@ -114,6 +128,56 @@ impl OccupationIndex {
             .get(&chunk)
             .is_some_and(|parties| parties.iter().any(|id| id != self_id))
     }
+}
+
+fn inhabited(site: &Value) -> bool {
+    integer(&site["population"], 0) > 0
+        && !["abandoned", "ruined"].contains(&strv(&site["status"]))
+}
+
+/// The immediate atlas neighborhood is the minimum founding clearance. This
+/// does not query a rival's food stock or other information beyond the site of
+/// a locally visible camp or settlement.
+fn local_claims(
+    state: &Value,
+    graph: &Value,
+    occupation: Option<&OccupationIndex>,
+    party: &Value,
+) -> Vec<Value> {
+    if state["frontier"]["founding_spacing"] != "local_claims_v1" {
+        return vec![];
+    }
+    let x = integer(&party["chunk"][0], 0);
+    let y = integer(&party["chunk"][1], 0);
+    let party_id = strv(&party["id"]);
+    let mut claims = Vec::new();
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            let chunk = json!([x + dx, y + dy]);
+            let chunk_key = key(&chunk);
+            let (town, camp) = if let Some(index) = occupation {
+                (
+                    index.inhabited.contains_key(&chunk_key),
+                    index.camped.get(&chunk_key).is_some_and(|ids| ids.iter().any(|id| id != party_id)),
+                )
+            } else {
+                (
+                    crate::util::array(&graph["sites"]).iter().any(|site| {
+                        site["kind"] == "settlement" && site["chunk"] == chunk && inhabited(site)
+                    }),
+                    state["frontier"]["parties"].as_object().is_some_and(|parties| {
+                        parties.values().any(|other| {
+                            other["id"] != party_id && other["status"] == "camped" && other["chunk"] == chunk
+                        })
+                    }),
+                )
+            };
+            if town || camp {
+                claims.push(json!({"chunk":chunk,"inhabited":town,"camped":camp}));
+            }
+        }
+    }
+    claims
 }
 
 fn key(chunk: &Value) -> String {
@@ -287,7 +351,12 @@ fn options_indexed(
     if integer(&party["fatigue"], 0) < 6 && day - integer(&known[&at]["observed_day"], 0) >= 7 {
         o["survey"] = json!(3);
     }
+    let claims = local_claims(state, graph, occupation, party);
     if party["status"] == "camped" {
+        if !claims.is_empty() {
+            o["abandon"] = json!(60);
+            return Ok(o);
+        }
         if party.get("arrival_group").is_some()
             && is_occupied(state, graph, occupation, chunk, strv(&party["id"]))
         {
@@ -347,7 +416,7 @@ fn options_indexed(
         let pending = crate::households::admissions::pending(state, strv(&party["id"]));
         let quote = crate::households::admissions::quote(state, graph, party, day);
         if quote.as_object().is_some_and(|m| !m.is_empty()) {
-            o["seek_admission"] = json!(20);
+            o["seek_admission"] = json!(if claims.is_empty() { 20 } else { 100 });
         }
         if pending.as_object().is_some_and(|m| !m.is_empty())
             && crate::households::admissions::current(state, graph, &pending, day)
@@ -366,7 +435,7 @@ fn options_indexed(
             && *avoid == *chunk
             && integer(&party["last_day"], 0) < integer(&party["avoid_until"], 0)
     });
-    if !avoiding {
+    if !avoiding && claims.is_empty() {
         if known[&at]["viable"] == true
             && !is_occupied(state, graph, occupation, chunk, strv(&party["id"]))
         {
@@ -418,7 +487,9 @@ fn options_indexed(
             },
             |index| index.same_arrival_group(party),
         );
-        o["explore"] = json!(if same { 1 } else { 4 });
+        o["explore"] = json!(if !claims.is_empty() {
+            if o.get("seek_admission").is_some() { 4 } else { 20 }
+        } else if same { 1 } else { 4 });
     }
     super::communities::coordinate_options(state,graph,party,population,workers,&mut o);
     Ok(o)
@@ -637,6 +708,10 @@ fn advance_owned(
         state["people"][&speaker]["decision_counter"] =
             json!(integer(&state["people"][&speaker]["decision_counter"], 0) + 1);
         let mut decision = json!({"id":action_id,"day":day,"action":action,"accepted":true,"actor_id":speaker,"actor_name":state["people"][&speaker]["name"],"group_id":id,"group_name":party0["name"],"member_ids":choice["crew"],"options":choice["weighted"],"chosen":action,"reason":"known sites, food need, fatigue, tools and finite work inputs","known":party0["known"],"choice_rule":"sorted_string_actions_v1"});
+        let local = local_claims(state, graph, Some(&occupation), &party0);
+        if !local.is_empty() {
+            decision["local_founding_claims"] = json!(local);
+        }
         if survival_on {
             let mut observed_party = party0.clone();
             observed_party["last_day"] = json!(day);
@@ -1082,8 +1157,10 @@ fn execute(
         }
         "explore" => {
             let ns = neighbors(plan, &party["chunk"]);
+            let claims = local_claims(state, graph, occupation, &party);
             let mut target: Option<Value> = None;
             let mut best = f64::NEG_INFINITY;
+            let mut best_priority = -1;
             for candidate in ns {
                 let candidate_key = key(&candidate);
                 let known = &party["known"][&candidate_key];
@@ -1105,7 +1182,32 @@ fn execute(
                 {
                     score += 25.0;
                 }
-                if score > best {
+                let priority = if claims.is_empty() {
+                    0
+                } else {
+                    let fresh_target = party["visited"].get(&candidate_key).is_none();
+                    let known_host = fresh_target && crate::households::admissions::enabled(state, graph)
+                        && integer(&known["ruin"]["population"], 0) > 0
+                        && known["ruin"]["id"] != party["settlement_id"]
+                        && integer(&party["food"], 0) >= count * 4;
+                    let coarrival = fresh_target
+                        && super::communities::enabled(state)
+                        && party["arrival_group"].is_string()
+                        && integer(&party["food"], 0) >= count * 4
+                        && state["frontier"]["cooperation"]["cohorts"][strv(&party["arrival_group"])]
+                            .as_array().is_some_and(|ids| ids.iter().any(|id| {
+                                let peer = &state["frontier"]["parties"][strv(id)];
+                                peer["status"] == "camped" && peer["chunk"] == candidate
+                            }));
+                    let distance = claims.iter().map(|claim| {
+                        let dx = (integer(&candidate[0], 0) - integer(&claim["chunk"][0], 0)).abs();
+                        let dy = (integer(&candidate[1], 0) - integer(&claim["chunk"][1], 0)).abs();
+                        dx.max(dy)
+                    }).min().unwrap_or(0);
+                    if known_host || coarrival { 3 } else { distance }
+                };
+                if priority > best_priority || (priority == best_priority && score > best) {
+                    best_priority = priority;
                     best = score;
                     target = Some(candidate);
                 }
@@ -1256,6 +1358,50 @@ fn execute(
 #[cfg(test)]
 mod refusal_tests {
     use super::*;
+
+    #[test]
+    fn local_claims_gate_foundation_but_keep_outward_exploration() {
+        let plan = json!({"chunk_grid":[4,4],"chunks":vec![json!({"biomes":["woodland"]});16]});
+        let town = json!({"id":"town","kind":"settlement","chunk":[2,2],"status":"stable","population":4});
+        let graph = json!({"sites":[town]});
+        let mut party = json!({"id":"guest","status":"searching","chunk":[1,1],"known":{"1,1":{"viable":true,"observed_day":1}}});
+        let mut state = json!({"frontier":{"founding_spacing":"local_claims_v1"}});
+        let contested = options(&state,&plan,&graph,&party,&json!({}),4,&[],1).unwrap();
+        assert!(contested.get("claim").is_none());
+        assert_eq!(contested["explore"],20);
+        party["status"] = json!("camped");
+        let camped = options(&state,&plan,&graph,&party,&json!({}),4,&[],1).unwrap();
+        assert_eq!(camped["abandon"],60);
+        assert!(camped.get("build").is_none());
+        state["frontier"] = json!({});
+        party["status"] = json!("searching");
+        assert_eq!(options(&state,&plan,&graph,&party,&json!({}),4,&[],1).unwrap()["claim"],20);
+    }
+
+    #[test]
+    fn local_claims_exclude_self_and_ruins_and_match_the_daily_index() {
+        let household = json!({"id":"self","status":"camped","chunk":[5,5]});
+        let state = json!({"frontier":{"founding_spacing":"local_claims_v1","parties":{
+            "self":household,"peer":{"id":"peer","status":"camped","chunk":[6,6]},
+            "searcher":{"id":"searcher","status":"searching","chunk":[5,4]}
+        }}});
+        let graph = json!({"sites":[
+            {"id":"town","kind":"settlement","chunk":[4,5],"status":"stable","population":3},
+            {"id":"ruin","kind":"settlement","chunk":[4,4],"status":"ruined","population":0},
+            {"id":"distant","kind":"settlement","chunk":[7,5],"status":"stable","population":8}
+        ]});
+        let index = OccupationIndex::new(&state,&graph);
+        let expected = json!([
+            {"chunk":[4,5],"inhabited":true,"camped":false},
+            {"chunk":[6,6],"inhabited":false,"camped":true}
+        ]);
+        assert_eq!(json!(local_claims(&state,&graph,Some(&index),&household)),expected);
+        assert_eq!(json!(local_claims(&state,&graph,None,&household)),expected);
+        let mut legacy = state.clone();
+        legacy["frontier"].as_object_mut().unwrap().remove("founding_spacing");
+        assert!(local_claims(&legacy,&graph,None,&household).is_empty());
+    }
+
 
     #[test]
     fn a_valid_frontier_labor_refusal_is_a_receipt_not_a_stage_error() {

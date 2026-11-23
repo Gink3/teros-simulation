@@ -50,6 +50,13 @@ pub fn enable(world: &mut Value) -> Result<()> {
 
 pub fn errors(world: &Value) -> Vec<String> {
     let state = &world["society"];
+    let saved_spacing = state["frontier"].get("founding_spacing");
+    if (world["generation_settings"]["founding_spacing"] == "local_claims_v1")
+        != (saved_spacing == Some(&json!("local_claims_v1")))
+        || saved_spacing.is_some_and(|value| value != "local_claims_v1")
+    {
+        return vec!["Invalid local founding claim policy".into()];
+    }
     let row = &state["frontier"]["cooperation"];
     if !enabled(state) {
         return if world["generation_settings"]["founding_communities"] == "cooperative_v1" {
