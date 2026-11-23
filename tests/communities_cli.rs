@@ -43,6 +43,7 @@ fn cli_defaults_and_explicit_completed_day_conversion_preserve_imports() {
     );
     assert_eq!(w["generation_settings"]["founding_households"], "varied_v1");
     assert_eq!(w["generation_settings"]["founding_spacing"], "local_claims_v1");
+    assert_eq!(w["society"]["frontier"]["founding_spacing"], "local_claims_v1");
     let parties = w["society"]["frontier"]["parties"].as_object().unwrap();
     let mut total = 0;
     for party in parties.values() {
@@ -64,6 +65,9 @@ fn cli_defaults_and_explicit_completed_day_conversion_preserve_imports() {
         "--founding-spacing=legacy",
     ]);
     let before = fs::read(&legacy).unwrap();
+    let legacy_world: Value = serde_json::from_slice(&before).unwrap();
+    assert!(legacy_world["generation_settings"].get("founding_spacing").is_none());
+    assert!(legacy_world["society"]["frontier"].get("founding_spacing").is_none());
     let output = dir.join("upgraded.json");
     let result = Command::new(binary)
         .args([

@@ -130,6 +130,9 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     settings["food_support"] = json!(food);
     settings["settler_parties"] = json!(parties);
     if initialization == "settlers" {
+        if spacing == "local_claims_v1" {
+            settings["founding_spacing"] = json!(spacing);
+        }
         if households == "varied_v1" {
             settings["founding_households"] = json!(households);
             settings["family_composition"] = json!("two adult parents and one to six children");
