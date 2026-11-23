@@ -367,7 +367,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             "camp_scout_departed",
             &scout_id,
             json!({"action_id":action_id,"home_group":id,"person_id":actor,"person_name":world["society"]["people"][&actor]["name"],"packing":packing,"rations":RATIONS}),
-            day * crate::DAY,
+            day,
             &format!("decision/{action_id}"),
             chunk,
         );
@@ -604,7 +604,7 @@ pub fn complete_returns(world: &mut Value, day: i64) -> Result<(), String> {
             "camp_report_returned",
             &id,
             complete,
-            day * crate::DAY,
+            day,
             &format!(
                 "history/{}",
                 crate::util::i(&mission["camp_return_receipt"])
@@ -786,7 +786,7 @@ pub fn begin_return(
         "camp_return_pending",
         group_id,
         effect,
-        day * crate::DAY,
+        day,
         &format!("history/{travel_receipt}"),
         chunk,
     );

@@ -893,7 +893,7 @@ pub fn after_raid(
         "raid_observation",
         group_id,
         json!({"action_id":action,"report":report,"actor_name":actor_name}),
-        day * crate::DAY,
+        day,
         &format!("history/{}", crate::util::i(&result["receipt"])),
         chunk,
     );
@@ -970,7 +970,7 @@ pub fn finish(world: &mut Value, group_id: &str, day: i64) -> Result<(), String>
         &format!("bandit_plan_{phase}"),
         group_id,
         json!({"plan":world["society"]["bandit_plans"]["records"][&row_id],"outcome_location":group["location"]}),
-        day * crate::DAY,
+        day,
         &cause,
         json!([]),
     );

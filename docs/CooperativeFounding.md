@@ -1234,7 +1234,9 @@ a fresh build. This includes the two new clock cases, two authority-proof cases,
 one complete Godot campaign90-to120 comparison, and two existing conflict source
 fixtures. Artifacts: `build/campaign-clock-tests/`. A balanced direct-call audit
 records126 Rust history call boundaries. Five other seconds-valued callers in
-bandit plans/scouting remain unchanged and are tracked separately on card502
-for actual transaction regressions; no untested bulk replacement is included.
+bandit plans/scouting are tracked separately on card502. Their later isolated
+correction and actual transaction regressions are documented in
+[History clock boundaries](HistoryClockBoundaries.md); the campaign-only source
+and its pinned acceptance run remain unchanged.
 Own integrated gate, pinned normal release and original full100-to365 rerun
 remain required. Main and the installed executable remain unchanged.

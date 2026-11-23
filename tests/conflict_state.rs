@@ -269,6 +269,10 @@ fn camp_scout_return_waits_for_home_group_then_returns_food_and_report() {
         world["society"]["groups"][scout_id]["scouting"]["camp_return_day"],
         11
     );
+    let pending = world["setting_history"]["events"].as_array().unwrap().iter().find(|e|e["kind"]=="camp_return_pending").unwrap();
+    assert_eq!(pending["at"],11*teros_simulation::DAY);
+    assert_eq!(pending["cause"],"history/23");
+    assert!(teros_simulation::history::validate(&world["setting_history"],11*teros_simulation::DAY).is_empty());
     conflict::groups_finish(&mut world, 11).unwrap();
     assert_eq!(world["regional_graph"]["groups"][0]["population"], 3);
     assert_eq!(world["regional_graph"]["groups"][0]["provisions"], 10);
@@ -281,4 +285,15 @@ fn camp_scout_return_waits_for_home_group_then_returns_food_and_report() {
         world["society"]["people"]["resident/1"]["knowledge"]["settlement/old"]["learned_day"],
         11
     );
+    let row=world["setting_history"]["events"].as_array().unwrap().iter().find(|e|e["kind"]=="camp_report_returned").unwrap();
+    assert_eq!(row["at"],11*teros_simulation::DAY);assert_eq!(row["cause"],"history/23");
+    assert_eq!(row["data"]["person_name"],"Cai");
+    assert_eq!(world["regional_graph"]["groups"][0]["provision_batches"],json!({"camp/food":4,"old/food":6}));
+    assert_eq!(world["regional_graph"]["groups"][1]["provision_batches"],json!({}));
+    assert!(teros_simulation::history::validate(&world["setting_history"],11*teros_simulation::DAY).is_empty());
+    let bytes=serde_json::to_vec(&world).unwrap();
+    let mut owner=teros_simulation::native_document::NativeDocument::read(bytes.as_slice()).unwrap();
+    assert!(owner.with_world(|w|teros_simulation::history::validate(&w["setting_history"],11*teros_simulation::DAY)).unwrap().is_empty());
+    assert!(serde_json::to_value(&owner).unwrap()==world);
+
 }
