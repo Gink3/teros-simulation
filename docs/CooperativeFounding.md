@@ -951,4 +951,54 @@ comparison. Runtime source fingerprint (108 inputs) is
 A pre-retention natural day365 world also reload-validates without inventing
 archive rows (3.77 seconds). Logs, pinned executable and profiles are under
 `build/household-planning-traces-worktree/build/planning-trace-tests/`.
-The trace slice still requires its own full gate and pinned release acceptance.
+At this measurement point, the trace slice still required its own full gate and
+pinned release acceptance; the subsequent evidence is recorded below.
+
+
+#### Final-source release preservation and changed-mode controls
+
+The exact runtime source of `47d22ea` passes its complete all-target gate:
+513 cases across 70 targets, no failures or ignored cases, in 504.69 seconds.
+Its normal optimized release build passes in 393.35 seconds. Pinned engine
+SHA-256 is `bd7a5eb6138ebf456c2f45a6b12bc7a941b464c42eed13091a26829f34031951`;
+source fingerprint remains the 108-input `f9b99fef...` recorded above.
+
+The release matrix compares that candidate with the accepted `e095d976...`
+release on unchanged original inputs. All five preserved-mode cases match the
+complete saved bytes, all stage job counts and all function counters, including
+registry counters. Every output freshly validates and every input hash remains
+unchanged:
+
+| Preserved case | Actual continuation | Complete output SHA-256 |
+|---|---|---|
+| legacy1000 | 30 days | `39677c954a66144e3abfb2f820c2417cea502e251171b596b0bf826cc48bb0cc` |
+| cooperative-v1 | 120 days | `e0d4956a45bf8777549fb6a5970a04b33b09411fe766872c79d8cf812fc8ea14` |
+| v4-seed42-off | 365 days | `8430c6ac4481bd36bc301522fda2db0d180a724e13add42a73e6dbdda801c920` |
+| v4-seed43-off | 365 days | `449b94a83fc0cedc2383ac882dd0e173a8c5f7a5f8bc9ad1cf43ee62d2a7310c` |
+| v4-seed44-off | 365 days | `9ff5a01d24f33100d5af0a003e0fd9ad3f212a5aebc9af608809a53f666d7834` |
+
+The legacy case uses the original 92,186,175-byte checkpoint from the 1,000-person
+scenario, retaining all its older census. It is read/executed/validated by Rust,
+not materialized in Python. The explicit V1 case retains its original sixteen
+fixed-four families and 120-day horizon. V4 off-mode controls retain all residents
+of each sixteen-varied-family seed and the full 365-day horizon.
+
+The three corresponding release treatments explicitly enable planning at day
+zero on those same unchanged V4 inputs. Their population, sites, cumulative
+farmer food/tool ledgers and six/six/eight budgeted-sowing harvests reproduce the
+earlier development table exactly, now with the final trace source, optimized
+release execution, fresh output validation and durable new-format records.
+The twenty distinct linked harvests total 10,848 food; that remains distinct from
+the net change in world production. Changed-mode saved bytes are intentionally
+different. All phase/RSS measurements, complete outputs, source guards, hashes,
+named evidence and analysis are under
+`build/household-planning-traces-worktree/build/planning-trace-tests/release-matrix/`.
+
+These checks do not complete original-scale acceptance. The same pinned release
+runs the original unmodified 1,401-person opening over all 365 days separately.
+An additional matched pair imports the original day100 checkpoint and runs every
+remaining day through day365 with planning off/on (265 days each). It preserves
+the entire earlier history and does not replace or shorten the day-zero annual.
+The live/terminal state of those runs and remaining adoption work belongs to
+card498 on the Teros board. No installed-engine change follows from this smaller
+release matrix alone.
