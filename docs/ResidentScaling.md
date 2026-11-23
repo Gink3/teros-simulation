@@ -2753,3 +2753,47 @@ but show no convincing speed benefit on the measured1k input; they were not
 promoted. A separate masked-JSON/exact-float-bits format experiment is private and
 not part of the frozen engine or production source. No historical validation rule,
 model activity or resident count was reduced to obtain these results.
+
+
+Follow-up storage experiments (production unchanged)
+--------------------------------------------------
+
+The masked-JSON/exact-float-bits experiment now passes11 standalone tests in0.81s.
+Besides source-world and exact finite-number round trips, these reject malformed
+float counts, absent/excess placeholders, nonfinite bit patterns, duplicate or
+unordered keys, trailing JSON, invalid Unicode and gzip CRC corruption with a
+recomputed compressed checksum. These tests exercise an isolated prototype, not
+Rust model execution or the complete integrated gate.
+
+Three alternating-order1k/day200 load/export pairs retain identical normalized
+whole-world hashes, output byte counts, all1000 resident records and201 census
+rows. Median measured loading/packing is6.455s for the existing binary format and
+5.695s for masked JSON; export/verification/digest is4.842s and4.488s. One binary
+export outlier takes14.442s. The existing annual run and compiler activity share
+the host, so these observations do not establish an isolated throughput gain.
+
+On actual10k/day240, the complete-document prototype takes135.20s with the
+existing binary format and121.03s with masked JSON. Peak RSS is1,036,944KiB and
+1,021,688KiB. Export itself is56.366s and57.142s; loading/packing is77.708s and
+63.126s. Compressed prior rows occupy89,982,398B and69,989,895B. All complete-world
+normalized bytes match; this is document storage only, with no simulation or
+world validation. Reports are `build/cold-json/{expanded-result.json,
+repeat/result.json}`. The new format remains private and is not promoted: most
+of its observed benefit is in packing, while changing the format and decoder
+would add compatibility work.
+
+A separate unchanged-binary-format experiment reconstructs from a bounded raw
+row buffer with a single whole-row checksum. Its9 standalone storage/document
+tests pass0.77s. Initial alternating1k pairs show no benefit (12.44/11.74s binary,
+12.81/12.98s buffered); mature comparisons remain pending in
+`build/cold-slice/measure/result.json`. Another private experiment batches packing
+checksum writes without changing the format or streaming policy, with measurements
+queued after the decoder experiment. Neither is production code. Measure CPU time
+as well as elapsed time in these follow-ups, and finish matched native acceptance
+before attributing any prototype benefit to simulation throughput.
+
+The fresh frozen de3859c annual run also publishes a day30 checkpoint whose
+complete bytes match the ordinary engine prefix: SHA256
+`7f211566b32d2f71cbef42e05ab4efeab6bd766e760f57f40857ed24f5cbda98`.
+This is a verified prefix, not full365-day acceptance or coverage of newer
+founding changes.
