@@ -334,3 +334,79 @@ These checks are the current development checkpoint, not the required all-target
 gate, natural aid execution, full native aid acceptance or release comparison.
 The earlier immutable binding gate covers its older source only. No feature
 installation, survival improvement or completed card506 is claimed.
+
+## Independent acceptance and conserved transfer (development branch)
+
+`offers::accept` now implements a controlled recipient transaction. The named
+recipient's actual current choice must be present both in the decision roster
+and in its separately published same-day `decision/food_aid_accept` event, after
+the offer opened. It must independently choose acceptance with positive weight
+and bind the exact opening ID, terms, original recipient contact and before-meal
+record. These APIs do not choose the action or draw randomness. Full natural
+weighted-option generation is still outstanding.
+
+The transaction reloads the authoritative receipt-backed book and rechecks the
+current original rosters, living actors, location, travel, deadline, carried
+food, retained buffer and speaker availability. It captures the recipient's
+actual post-meal state before any incoming food. Declined/changed choices,
+changed actors or dependents, insufficient stock, expired terms and conflicting
+labor/action leases refuse before any claim, publication or physical mutation.
+Ordinary intervening donor spending is allowed only while the exact offer can
+still be fulfilled with its retained-food buffer.
+
+Successful acceptance spends one current recipient action and shared labor
+claim, adds one party labor unit and the ordinary bounded frontier fatigue
+increment. It spends no second donor action. After successful durable receipt
+publication, donor debit, recipient credit and incoming/outgoing counters commit
+under the same exclusive world borrow with no subsequent fallible operation.
+Internal history-writer errors can leave an execution error and spent claims;
+no rollback or resumed execution is promised for those faults, and they never
+publish a successful book or move physical food.
+
+A transfer receipt retains the opening and independent recipient-decision IDs,
+both named choices through their source receipts, exact current balances,
+post-meal witness, spent work and before/after transfer totals. Cold replay
+matches the independent archived recipient decision, consumes each offer only
+once and verifies both households' current aid counters against reconstructed
+totals. Counters are separate `aid_received_food` and `aid_given_food` fields;
+legacy transferred-food meanings are preserved. A duplicate cannot credit food
+again. An expired or otherwise failed offer never refunds or creates food.
+
+The recipient's earlier consumption ledger, hunger and proportional support are
+not repaired by incoming stock. A controlled test also invokes the real private
+frontier `consume_meal` on the next day: the received stock funds that later
+meal while its earlier zero-support receipt remains unchanged. Earlier fixture
+meals still model the source debit equations and use the public support observer;
+this test does not claim a naturally selected scheduler aid run.
+
+This extends an unreleased development schema, not a load-time upgrade of a
+released aid model. Scheduler/CLI activation remains explicitly disabled. The
+future activation baseline and complete food-account equation, donor revocation,
+private pass-scoped replay/opportunity indexes, real weighted choices and full
+feature acceptance remain required. Replayed aid totals alone are not proof
+against arbitrary unrelated inventory edits or all other food flows. No new food
+endowment, production calibration, survival improvement or installed feature is
+claimed.
+
+Validation for this current source is recorded at
+`build/food-aid-transfer-tests/final/result.json`. The focused `food_aid` profile
+passes 45 cases, zero failed/ignored, 0.37s execution and 63.22s with compilation.
+The complete library profile passes 265 cases, zero failed/ignored, 31.79s
+execution / 31.85s whole command. Selected integrations pass
+`household_planning` (9 cases, 0.81s), `recovery_active_native` (1 case, 9.48s)
+and `recovery_journal` (12 cases, 1.40s), zero failed/ignored; whole command
+71.85s with compilation. The focused cases are included in the library total,
+not additional independent cases. Source hashes, exact patch/module and logs
+are retained under `source-parent/`; hashes still match the checked files.
+The existing `leadership.rs:250` unused-mut warning is unchanged.
+
+Two earlier failed runs remain under `first/` and `current/`. The first reader
+incorrectly demanded a second decision-proof copy from archive evidence. The
+next version bound the independent recipient event but still used the offer as
+the acceptance's causal parent, so that decision event was not retained. The
+successful version points the causal parent at the independently published
+recipient decision; its separate opening ID remains strictly bound to the active
+offer during replay. Earlier failed/intermediate runs are not added to passing
+counts. No actual new weighted choice, activation, full native aid run, current
+all-target/release or original-population annual acceptance is claimed by these
+controlled tests and selected regressions. Card506 remains In Progress.

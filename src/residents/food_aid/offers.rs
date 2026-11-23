@@ -1,4 +1,4 @@
-//! Receipt-replayed active offers. No food transfer, recipient acceptance or
+//! Receipt-replayed offers and independently accepted finite transfers. No
 //! scheduler/activation integration. Public operations validate history and book
 //! from scratch; a private pass-scoped session is still needed before scaling.
 use super::{Terms,MODEL,evidence::{self,OfferEvidence},meal::{BeforeMeal,PostMeal}};
@@ -6,9 +6,12 @@ use crate::util::{array,s,i,canonical};
 use serde::{Serialize,Deserialize};
 use serde_json::{json,Value};
 use std::collections::BTreeMap;
+#[path="transactions.rs"]
+mod transactions;
+pub use transactions::{accept,Transfer,Totals};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, Overflow }
+pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, Overflow, Decision, Meal, Work, Action(String), Refused(super::Refusal) }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Opening { pub evidence:OfferEvidence,pub meal:PostMeal }
@@ -36,11 +39,13 @@ pub struct Active { pub journal_id:i64,pub opening:Opening }
 pub struct Book {
     pub version:u32,pub world:String,pub started_day:i64,
     pub active:BTreeMap<String,Active>,pub last_offer_day:BTreeMap<String,i64>,
+    pub transfers:BTreeMap<String,Totals>,
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="facts",rename_all="snake_case",deny_unknown_fields)]
 enum Change {
     Open(Opening),
+    Accept(Transfer),
     Expire {donor:String,offer_action:String,opening_journal:i64,day:i64,author_id:String,author_name:String},
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
@@ -73,6 +78,14 @@ fn decode(row:&Value)->Result<Envelope,Error> {
                 || row["cause"]!=format!("history/{}",i(&open.evidence.receipt["id"]))
                 || row["data"]["action_id"]!=open.evidence.decision["id"] {return Err(Error::Proof);}
         }
+        Change::Accept(t)=>{
+            t.check()?;
+            if e.world!=t.terms.world || row["kind"]!="food_aid_accepted" || row["subject"]!=t.terms.recipient
+                || row["at"].as_i64()!=t.balances.day.checked_mul(crate::DAY)
+                || i(&row["id"])<=t.decision_receipt || row["cause"]!=format!("history/{}",t.decision_receipt)
+                || row["data"]["action_id"]!=t.decision["id"]
+                || row["data"]["attribution"]!=json!({"actor_id":t.decision["actor_id"],"actor_name":t.decision["actor_name"],"group_id":t.decision["group_id"],"group_name":t.decision["group_name"]}) {return Err(Error::Proof);}
+        }
         Change::Expire{donor,offer_action,opening_journal,day,author_id,author_name}=>{
             if donor.is_empty()||offer_action.is_empty()||*opening_journal<=0||*day<1||author_id.is_empty()||author_name.is_empty()
                 || row["kind"]!="food_aid_expired"||row["subject"]!=*donor||row["at"].as_i64()!=day.checked_mul(crate::DAY)
@@ -89,7 +102,7 @@ impl Book {
     /// Empty typed book only; not a policy activation or a resource grant.
     pub fn new(world:&str,started_day:i64)->Result<Self,Error> {
         if world.is_empty()||started_day<0{return Err(Error::Book);}
-        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new()})
+        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new()})
     }
     fn apply(&mut self,row:&Value)->Result<(),Error> {
         let e=decode(row)?;if e.world!=self.world{return Err(Error::Book);}
@@ -102,6 +115,7 @@ impl Book {
                 self.last_offer_day.insert(t.donor.clone(),t.offered_day);
                 self.active.insert(t.donor.clone(),Active{journal_id:i(&row["id"]),opening:open});
             }
+            Change::Accept(t)=>{self.consume(&t)?;}
             Change::Expire{donor,offer_action,opening_journal,day,author_id,author_name}=>{
                 let active=self.active.get(&donor).ok_or(Error::Unknown)?;let t=&active.opening.evidence.terms;
                 if active.opening.evidence.decision["id"]!=offer_action || active.journal_id!=opening_journal
@@ -115,15 +129,17 @@ impl Book {
 }
 // Check the independent durable work receipt and its archived decision, rather
 // than trusting an internally consistent copy embedded in a later opening.
-fn check_source(history:&Value,open:&Opening)->Result<(),Error> {
-    let id=i(&open.evidence.receipt["id"]);let archive=&history["chronicle"];
-    let index=&archive["index"][id.to_string()];let blocks=array(&archive["blocks"]);
+fn durable_row(history:&Value,id:i64)->Result<Value,Error> {
+    let archive=&history["chronicle"];let index=&archive["index"][id.to_string()];let blocks=array(&archive["blocks"]);
     if !crate::util::whole(index,0,blocks.len()as i64){return Err(Error::Proof);}
     let position=i(index)as usize;
     let rows=if position<blocks.len(){crate::codec::decode(&blocks[position],64).map_err(|_|Error::History)?}
         else{array(&archive["tail"]).to_vec()};
     let mut matches=rows.into_iter().filter(|r|i(&r["id"])==id);
-    let mut source=matches.next().ok_or(Error::Proof)?;if matches.next().is_some(){return Err(Error::Proof);}
+    let source=matches.next().ok_or(Error::Proof)?;if matches.next().is_some(){return Err(Error::Proof);}Ok(source)
+}
+fn check_source(history:&Value,open:&Opening)->Result<(),Error> {
+    let mut source=durable_row(history,i(&open.evidence.receipt["id"]))?;
     let action=s(&open.evidence.decision["id"]);
     if canonical(&source["data"]["archive_evidence"]["decisions"][action])!=canonical(&open.evidence.decision){return Err(Error::Proof);}
     source["data"].as_object_mut().ok_or(Error::Proof)?.remove("archive_evidence");
@@ -147,14 +163,17 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
     let mut expected=Book::new(&book.world,book.started_day)?;
     crate::residents::recovery_intention::journal::visit_replay_rows(&world["setting_history"],|row|{
         if row["data"].get("household_food_aid").is_some(){
-            if let Change::Open(open)=decode(row).map_err(|e|format!("{e:?}"))?.change {
-                check_source(&world["setting_history"],&open).map_err(|e|format!("{e:?}"))?;
+            match decode(row).map_err(|e|format!("{e:?}"))?.change {
+                Change::Open(open)=>check_source(&world["setting_history"],&open).map_err(|e|format!("{e:?}"))?,
+                Change::Accept(t)=>transactions::check_source(&world["setting_history"],&t).map_err(|e|format!("{e:?}"))?,
+                _=>{}
             }
             expected.apply(row).map_err(|e|format!("{e:?}"))?;
         }
         Ok(())
     }).map_err(|_|Error::History)?;
     if expected!=book{return Err(Error::Book);}
+    transactions::check_counters(world,&book)?;
     Ok(book)
 }
 pub fn publish_open(world:&mut Value,terms:&Terms,action:&str)->Result<i64,Error> {
@@ -209,6 +228,10 @@ pub(crate) mod tests {
         crate::actions::complete_action(&mut w["regional_graph"],&action,id);(w,terms,action)
     }
     fn day(w:&mut Value,day:i64){w["regional_graph"]["simulation_day"]=json!(day-1);w["regional_graph"]["day_work"]["day"]=json!(day);}
+    pub(crate) fn accepted_fixture()->Value {
+        let(mut world,terms,action)=super::transactions::tests::prepared();
+        accept(&mut world,&terms.donor,&action,10).unwrap();world
+    }
     #[test]fn publishes_named_active_offer_without_moving_food_and_replays_it() {
         let(mut w,t,a)=fixture();let food=w["society"]["frontier"]["parties"].clone();let id=publish_open(&mut w,&t,&a).unwrap();
         assert!(id>0);let book=load(&w,10).unwrap();assert_eq!(book.active["donor"].journal_id,id);assert_eq!(book.last_offer_day["donor"],10);
