@@ -2784,16 +2784,82 @@ would add compatibility work.
 
 A separate unchanged-binary-format experiment reconstructs from a bounded raw
 row buffer with a single whole-row checksum. Its9 standalone storage/document
-tests pass0.77s. Initial alternating1k pairs show no benefit (12.44/11.74s binary,
-12.81/12.98s buffered); mature comparisons remain pending in
-`build/cold-slice/measure/result.json`. Another private experiment batches packing
-checksum writes without changing the format or streaming policy, with measurements
-queued after the decoder experiment. Neither is production code. Measure CPU time
-as well as elapsed time in these follow-ups, and finish matched native acceptance
-before attributing any prototype benefit to simulation throughput.
+tests pass0.77s. Alternating1k pairs show no benefit (12.44/11.74s binary,
+12.81/12.98s buffered). The mature10k pair takes102.15s binary and116.81s buffered;
+CPU time is101.54s and103.03s, with peak RSS1,036,896KiB and1,043,524KiB. Complete
+normalized bytes match, but there is no useful speed benefit and more temporary
+memory. This experiment is not promoted. Evidence is
+`build/cold-slice/{test-result.json,measure/result.json}`.
+
+The subsequent checksum-batching experiment keeps the existing binary format and
+streaming policy: a bounded64KiB buffer combines small tag/length writes before
+Encoder hashes and compresses them. The existing size/depth fallback and complete
+read verification remain unchanged. Its9 standalone storage/document tests pass
+0.61s. Two alternating1k pairs take9.70/9.66s binary and9.05/9.23s batched, with
+user CPU9.35/9.22s and8.74/8.91s. All full-world hashes/bytes, retained identities,
+census rows and compressed sizes match. The mature10k result is103.93s binary
+versus101.69s batched; CPU time is102.91s versus100.53s, while loading/packing is
+55.648s versus55.507s. This mature pair is too close to establish a packing speed
+benefit. These measurements share the host with the annual run and other work.
+They cover document loading/export, not model execution or full validation.
+
+The checksum-batching change is undergoing integrated validation. Frozen repaired source3fe0d5c1 /95 build inputs runs the
+full gate and release build under
+`teros-cold-batch-checks-repaired-20261122.service`. The first gate stops at
+`cli_boundary`: two tests replace output by fixed index8, which newer founding
+options shifted onto a flag. The preceding release rejects the same malformed
+arguments before I/O. Commit8fadfe3 repairs only these test operands by locating
+`--output`; all18 CLI boundary tests then pass in10.29s (10.50s process). The
+failed gate remains recorded. The next gate reaches `communities_cli` and finds
+an independent invalid parent-age default generation; after repairing ages, that
+case also exposes the missing saved founding-spacing policy. Commits86f1dce and
+3a31fe0 fix these generation defects without changing biological validation or
+legacy fixed-four exports. The8 frontier checks,1 default CLI case and6 community
+cases pass; complete legacy opening bytes match the preceding release. The newest
+full gate uses `--no-fail-fast` to collect all target failures before another
+repair. Neither previous failed gate is counted as a pass.
+
+The preceding release binary was verified against exact HEAD source31afd018 and
+pinned. The matched native controls advance existing legacy/fixed-four saves;
+the newer generation-only repairs are inactive on these entry points. Do not
+extend their timing/parity claim to new varied-family generation. The separately tracked acceptance service waits for successful gates,
+then compares actual1k and mature10k full worlds/checkpoints, every function call,
+stage job and activity counter, storage accounting and ordinary uncached reload
+validation under the same8GiB guard. A default1k command is also checked. Results
+are pending in
+`build/cold-batch/{checks-repaired/result.json,native-acceptance-repaired/result.json}`;
+prototype evidence is in `build/cold-batch/{test-result.json,measure/result.json}`.
+Do not attribute a native throughput gain before those checks complete.
 
 The fresh frozen de3859c annual run also publishes a day30 checkpoint whose
 complete bytes match the ordinary engine prefix: SHA256
 `7f211566b32d2f71cbef42e05ab4efeab6bd766e760f57f40857ed24f5cbda98`.
 This is a verified prefix, not full365-day acceptance or coverage of newer
 founding changes.
+
+The fresh day60 checkpoint also matches the ordinary prefix exactly: SHA256
+`99e236895592446c7a0fac007705dda5a0cbe96c3647326b8fefe3db81875916`.
+Full-year acceptance remains pending on the pinned de3859c executable.
+
+A read-only summary of the day80 checkpoint, using that pinned annual engine,
+reports9,999 living residents and1,166 sites. Inspection completes in12.77s with
+663,636KiB peak RSS under a separate3GiB inspection guard. This is a saved-state
+summary, not an additional full validation or a completed year; provenance and
+checkpoint hash are in `build/cold-owner/fresh10000-year/inspect80-result.json`.
+
+The fresh day90 checkpoint matches the ordinary prefix exactly as well: SHA256
+`8278c6e83cd08fd404b3653d96709a549b720f15766b05b88a81b309791a05fd`.
+
+Combined new-default acceptance is queued separately after the native timing
+controls, so it cannot compete with their measurements. It uses the repaired
+release for16 seeded families and120 ordinary days with varied family sizes,
+cooperative founding and local claims all selected through the default CLI.
+Opening checks cover exact named headcount, scaled food and biological ancestry;
+closing checks cover surviving people, a shared inhabited settlement, finite
+housing and an independent fresh-process full validation. There is no forced
+admission or altered resource/decision rule. The older annual save and existing
+fixed-four community replay do not establish this combination's behavior.
+Results are pending in `build/founding-default-acceptance/serial/result.json`
+under `teros-founding-default-serial-acceptance-20261122.service`. Its first
+waiting controller was intentionally rescheduled before any Rust execution;
+that audit is preserved in the parent result, not labeled a model failure.

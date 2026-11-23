@@ -36,16 +36,22 @@ impl PackedSnapshot {
     /// Encoding streams directly into gzip instead of allocating raw JSON or a
     /// second uncompressed binary buffer. No model field is interpreted.
     pub fn try_pack(value: &Value) -> Option<Self> {
-        let mut writer = Encoder {
-            gzip: BufWriter::with_capacity(
-                64 * 1024,
-                GzEncoder::new(Vec::new(), Compression::fast()),
-            ),
-            hash: Sha256::new(),
-            bytes: 0,
-        };
+        // Batch the many tag/length writes before hashing. The outer buffer is
+        // bounded; Encoder still enforces the same raw-row budget on flush.
+        let mut writer = BufWriter::with_capacity(
+            64 * 1024,
+            Encoder {
+                gzip: BufWriter::with_capacity(
+                    64 * 1024,
+                    GzEncoder::new(Vec::new(), Compression::fast()),
+                ),
+                hash: Sha256::new(),
+                bytes: 0,
+            },
+        );
         writer.write_all(MAGIC).ok()?;
         encode(&mut writer, value, 0).ok()?;
+        let writer = writer.into_inner().ok()?;
         let raw_bytes = writer.bytes;
         let raw_sha = writer.hash.finalize().into();
         let compressed = writer.gzip.into_inner().ok()?.finish().ok()?;
@@ -127,14 +133,14 @@ impl Write for Encoder {
         self.gzip.flush()
     }
 }
-fn length(out: &mut Encoder, n: usize) -> io::Result<()> {
+fn length(out: &mut impl Write, n: usize) -> io::Result<()> {
     out.write_all(&(n as u64).to_le_bytes())
 }
-fn string(out: &mut Encoder, text: &str) -> io::Result<()> {
+fn string(out: &mut impl Write, text: &str) -> io::Result<()> {
     length(out, text.len())?;
     out.write_all(text.as_bytes())
 }
-fn encode(out: &mut Encoder, value: &Value, depth: usize) -> io::Result<()> {
+fn encode(out: &mut impl Write, value: &Value, depth: usize) -> io::Result<()> {
     if depth > MAX_DEPTH {
         return Err(invalid("plain fallback: nesting"));
     }
