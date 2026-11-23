@@ -496,3 +496,35 @@ households must not be skipped before their daily meal. Food-sharing authorizati
 estate recovery, rich census/cold-storage compatibility, actual versioned offers
 and unmodified varied-family/local-claims acceptance remain required before default
 activation. The full regression gate and release/scaling results are separate.
+
+### Shared-camp daily execution (experimental successor)
+
+The `resident-cofounding-dispatch` successor connects already signed V4 camps to
+`frontier_day::choose` and `advance`. Current character weights determine whether
+a household supplies its owned timber, builds, withdraws, reconsiders a changed
+agreement, or attempts founding. The selected named speaker must belong to the
+actual eligible crew. Construction crews fit the remaining person-days of the
+current unit; owned axes, durability, material receipts and labor claims remain
+authoritative. Ordinary finite foraging, timber gathering, fatigue recovery and
+need-first survival remain available. Fellow signers are not rival camp claims.
+
+Founding reserves the selecting household's action lease and work immediately,
+but commits only after every household's daily action and meal in the uninterrupted
+frontier job. It uses the original named decision without another random draw.
+Current provisions, rosters, ownership, completed housing and support are checked
+again at commit. A later meal, death or withdrawal can produce an ordinary retained
+refusal. A completed shared town cannot cause later families to skip their meal.
+The detached society, graph and plan move temporarily through the complete native
+owner's execution context without cloning the world or its plan; error returns
+restore those fields. Invalid or unsupported camp pointers fail before daily
+cursor, meal or decision mutations.
+
+This is partial integration, not a new runnable generation mode. The scheduler's
+explicit draft-execution guard remains. Resident proposal, ballot and initial
+camp offers, estate recovery and authorized pre-founding meal sharing still need
+integration. Native whole-owner parity for the daily frontier pass does not prove
+actual CLI partial-job/census compatibility or natural varied-family/local-claims
+acceptance. Existing `legacy` and `cooperative_v1` generation behavior stays intact.
+The predecessor atomic-foundation commit `2ff4de6` passed the full all-target gate:
+431 cases across 62 targets, no failures or ignored cases, 609.19 seconds with
+unchanged tracked source. That result does not cover this successor.
