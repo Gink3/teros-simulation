@@ -2940,3 +2940,47 @@ unprofiled default1000 command completes20.29s/389,152KiB and matches the comple
 profiled output hash. These are fresh owner/default results plus separately reused
 ordinary exact-byte evidence; the interrupted ordinary attempt remains OOM.
 See `build/cold-batch/native-reload-recovery/result.json` for the distinction.
+
+
+## Food topology indexing: matched mature-world controls
+
+Rust commit `4bdf62a` (parent `253428d`) shares address-only site, household,
+road, scout and physical-resident indexes during one uninterrupted food phase.
+Current eligibility, stock, life state, knowledge freshness and road condition
+remain live. Public individual food jobs retain the independent scan path;
+indexes do not survive job/save/day boundaries. The complete all-target gate
+passed 370 cases across 57 targets, zero failed/ignored, in 680.02 seconds.
+Release compilation passed in 460.52 seconds with unchanged source hashes.
+
+Matched release controls advanced mature 1,000-person day200 and 10,000-person
+day240 inputs by one day, all models enabled, an unchanged 8 GiB address-space
+limit, and function/caller/stage/validation profiling enabled. Both sizes produced
+identical complete world bytes, stage job counts and work counters. Inputs stayed
+unchanged. Fresh parent-executable processes independently validated both outputs
+(8.89 and 97.03 seconds respectively).
+
+| Initial population | Parent whole process | Indexed whole process | Parent/indexed peak RSS (KiB) |
+| --- | ---: | ---: | ---: |
+| 1,000 | 16.71 s | 14.82 s | 390564 / 390080 |
+| 10,000 | 204.86 s | 196.76 s | 1161052 / 1160432 |
+
+In the 10,000-person pair, inclusive settlement-food processing fell from
+10.8763 to 1.3353 seconds; simulation from 46.5270 to 38.9704 seconds. These are
+single paired observations on a shared host, not statistical speed guarantees.
+The full process improved only about four percent: input/initial validation
+(setup: 96.47 / 94.97 seconds), final validation (29.02 / 29.75 seconds), and
+serialization (32.11 / 32.48 seconds) remain substantial costs. The food-stage
+ratio must not be presented as whole-application speedup.
+
+Frozen parent executable SHA256:
+`b5ed921627c4f06941640a4491a78842a883de62d6dc70798491c1beb504f86f`.
+Indexed executable SHA256:
+`b1fbae3a6da132ebd8da9e5a49729224a94236c52b6ce9f6e86a7d59d07cb791`.
+Complete output hashes: 1,000-person
+`fe5e6a48795fa13b92aec4f42b5ad459e3d0525bb46bfd32e6a9dcb9e76a0deb`;
+10,000-person
+`ec149a88c19c8436a6c9c2fcd709a43c92304f725b66170953e42e77e068e57f`.
+Raw measurements, commands, provenance and reload logs are retained under ignored
+`build/food-topology-worktree/build/food-topology-controls/`. This narrow parity
+result does not establish annual acceptance, default shared founding, or normal
+profiling-disabled multi-day throughput.
