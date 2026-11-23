@@ -669,6 +669,8 @@ fn choose_indexed(
     let mut choice = json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted});
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
     if let Some(mut review) = food_review {
+        review["format_version"] = json!(1);
+        review["selection"] = json!({"seed":seed,"counter":integer(&actor["decision_counter"],0)});
         // Keep full local facts only for the selected restored investment.
         // Refused/unchosen reviews retain compact, named decision diagnostics.
         if review["reviewed"][&chosen].get("retained_weight").is_none() {

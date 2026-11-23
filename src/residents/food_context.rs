@@ -2,7 +2,7 @@
 //! work assignment, resource withdrawal or persisted authorization happens here.
 use super::{food_budget, worker_available_in_state};
 use crate::util::s;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -43,13 +43,15 @@ impl Error {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Competitor {
     pub household: String,
     pub possible_withdrawals: [i64; 3],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Facts {
     pub household: String,
     pub current_members: Vec<String>,

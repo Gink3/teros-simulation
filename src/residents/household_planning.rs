@@ -1,6 +1,7 @@
 //! Explicit food/work planning for existing, physically offered camp investments.
 //! A quote only changes choice weights. Ordinary execution still establishes
 //! ownership, consent, resources and actual worker-day claims independently.
+pub mod trace;
 use super::{food_context::{self, LocalIndex}, cofounding::daily::Offer};
 use crate::util::{i, s, whole};
 use serde_json::{json, Value};
@@ -128,7 +129,21 @@ pub fn capability_errors(world: &Value) -> Vec<String> {
     vec![]
 }
 
-fn investment(kind: &str) -> bool {
+/// Validate retained planning records only in the active policy's known stores.
+/// This cold check never scans every person for each deciding household.
+pub fn errors(world: &Value) -> Vec<String> {
+    let bad=capability_errors(world);
+    if !bad.is_empty() || !enabled(&world["society"]) { return bad; }
+    let _scope=crate::validation_profile::scope("household_planning.validate_retained");
+    let state=&world["society"];
+    for value in [&state["decisions"], &state["frontier"]["cofounding_drafts"],
+        &state["frontier"]["farming"], &state["sites"]] {
+        if let Some(error)=trace::tree_error_at(value,i(&world["regional_graph"]["simulation_day"]),Some(i(&state["seed"]))) { return vec![error]; }
+    }
+    vec![]
+}
+
+pub(super) fn investment(kind: &str) -> bool {
     matches!(kind, "frontier_farm_prepare" | "frontier_farm_sow"
         | "frontier_farm_tend" | "cofounding_build")
 }

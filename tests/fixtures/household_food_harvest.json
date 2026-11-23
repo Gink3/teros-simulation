@@ -1,0 +1,449 @@
+{
+  "current_farmer_kit": {
+    "food_contributed": 781,
+    "harvested_seeds": 8,
+    "hoe": 1,
+    "opening_seeds": 8,
+    "opening_uses": 80,
+    "seeds": 8,
+    "source": "declared initial farmer kit",
+    "sown_seeds": 8,
+    "spent_uses": 13,
+    "uses": 67,
+    "version": 1
+  },
+  "current_plot": {
+    "biomass": 0,
+    "cycle": 1,
+    "grown_biomass": 497,
+    "harvest_count": 1,
+    "harvested_food": 493,
+    "harvested_seeds": 4,
+    "id": "frontier-field/0/1/0",
+    "labor": 2,
+    "last_event_day": 188,
+    "last_tend_day": 167,
+    "lost_seeds": 0,
+    "mature_day": 186,
+    "owner": "person/founder/14/1",
+    "phase": "ready",
+    "potential": 662,
+    "seed_escrow": 0,
+    "sowing_action": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/96",
+    "sowing_event": 3330,
+    "sown_day": 96,
+    "sown_total": 4,
+    "spoiled_biomass": 0,
+    "tending_total": 3,
+    "tends": 3
+  },
+  "harvest_receipt": {
+    "action": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/188",
+    "biomass": 497,
+    "carried_after": 493,
+    "carried_before": 0,
+    "day": 188,
+    "decision": {
+      "accepted": true,
+      "action": "frontier_farm_harvest",
+      "actor_id": "person/founder/14/1",
+      "actor_name": "Vera Mossley",
+      "choice_rule": "frontier_farming_v1",
+      "chosen": "frontier_farm_harvest",
+      "cofounding_context": {
+        "frontier_farm": {
+          "allocation": null,
+          "chunk": [
+            0,
+            1
+          ],
+          "climate": {
+            "latitude": 43.125,
+            "moisture": 0.77135,
+            "suitable": true,
+            "temperature": 13.969800000000001
+          },
+          "crop_kind": "farm_harvest",
+          "day": 188,
+          "household": "founders/14",
+          "kind": "frontier_farm_harvest",
+          "kit": {
+            "food_contributed": 0,
+            "harvested_seeds": 0,
+            "hoe": 1,
+            "opening_seeds": 8,
+            "opening_uses": 80,
+            "seeds": 0,
+            "source": "declared initial farmer kit",
+            "sown_seeds": 8,
+            "spent_uses": 11,
+            "uses": 69,
+            "version": 1
+          },
+          "owner": "person/founder/14/1",
+          "parcel": "0,1",
+          "plot": {
+            "biomass": 497,
+            "cycle": 1,
+            "grown_biomass": 497,
+            "harvest_count": 0,
+            "harvested_food": 0,
+            "harvested_seeds": 0,
+            "id": "frontier-field/0/1/0",
+            "labor": 2,
+            "last_event_day": 186,
+            "last_tend_day": 167,
+            "lost_seeds": 0,
+            "mature_day": 186,
+            "owner": "person/founder/14/1",
+            "phase": "ripe",
+            "potential": 662,
+            "seed_escrow": 4,
+            "sowing_action": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/96",
+            "sowing_event": 3330,
+            "sown_day": 96,
+            "sown_total": 4,
+            "spoiled_biomass": 0,
+            "tending_total": 3,
+            "tends": 3
+          }
+        }
+      },
+      "day": 188,
+      "frontier_needs": {
+        "access": "unsettled habitat",
+        "accessible_wild_food": 620,
+        "carried_food": 0,
+        "day": 188,
+        "fatigue": 4,
+        "meal_due": 6,
+        "people": 6,
+        "planning_food": 0,
+        "source": "habitat/0,1",
+        "underfed_days": 1,
+        "version": 1,
+        "work_before_meal": true
+      },
+      "group_id": "founders/14",
+      "group_name": "Hazelbrook household",
+      "id": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/188",
+      "member_ids": [
+        "person/founder/14/1"
+      ],
+      "options": {
+        "forage": 34920,
+        "frontier_farm_harvest": 23280,
+        "rest": 400
+      },
+      "reason": "known sites, food need, fatigue, tools and finite work inputs"
+    },
+    "household": "founders/14",
+    "ledger_after": 493,
+    "ledger_before": 0,
+    "owner": "person/founder/14/1",
+    "plot": "frontier-field/0/1/0",
+    "quantity": 493,
+    "work": {
+      "kind": "frontier_farm_harvest",
+      "location": "founders/14",
+      "workers": [
+        "person/founder/14/1"
+      ]
+    }
+  },
+  "provenance": {
+    "days": 365,
+    "output_sha256": "1257d13bedf8134a53bd4d7860fa79190b49d61d2eaa20fb741dbbad5bcc1197",
+    "scope": "Evidence excerpt from actual natural16-varied-household full365-day simulation; this is not a sampled simulation world or a substitute for original1401-person annual acceptance.",
+    "seed": 42,
+    "source_build": {
+      "profile": "debug",
+      "rustc": "rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)",
+      "source_file_count": 107,
+      "source_fingerprint_version": 1,
+      "source_sha256": "4f47ab738496de0537b008cc5858bee9450b36e86a08eb75cf9bd1fac45693d8",
+      "target": "x86_64-unknown-linux-gnu"
+    },
+    "world": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42",
+    "initial_input_sha256": "4311418c4562978701dab47245a2a95df01d2a3a19574060623aa94256c77165",
+    "engine_sha256": "dc950367c0723950c2706dd84d19526a5248175dc96b61bfc82b2c37d4f2dc4f"
+  },
+  "recovery": {
+    "checkpoint_sha256": "5c3478c4e544cede4b7363b33ed4f61867ae21c11b77a3c808787b83a3f94e9c",
+    "forage_decision": {
+      "accepted": true,
+      "action": "forage",
+      "actor_id": "person/founder/14/0",
+      "actor_name": "Kael Hazelbrook",
+      "choice_rule": "sorted_string_actions_v1",
+      "chosen": "forage",
+      "day": 98,
+      "frontier_needs": {
+        "access": "unsettled habitat",
+        "accessible_wild_food": 620,
+        "carried_food": 0,
+        "day": 98,
+        "fatigue": 4,
+        "meal_due": 6,
+        "people": 6,
+        "planning_food": 0,
+        "source": "habitat/0,1",
+        "underfed_days": 2,
+        "version": 1,
+        "work_before_meal": true
+      },
+      "group_id": "founders/14",
+      "group_name": "Hazelbrook household",
+      "id": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/98",
+      "member_ids": [
+        "person/founder/14/0",
+        "person/founder/14/1"
+      ],
+      "options": {
+        "forage": 31680,
+        "rest": 340
+      },
+      "reason": "known sites, food need, fatigue, tools and finite work inputs"
+    },
+    "forage_effects": [
+      {
+        "at": 8467200,
+        "cause": "decision/quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/98",
+        "data": {
+          "action_id": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/98",
+          "attribution": {
+            "actor_id": "person/founder/14/0",
+            "actor_name": "Kael Hazelbrook",
+            "group_id": "founders/14",
+            "group_name": "Hazelbrook household"
+          },
+          "chronicle": true,
+          "decision_id": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/98",
+          "effects": {
+            "food": 8,
+            "labor": 2,
+            "outcome": "forage",
+            "source": "habitat/0,1"
+          },
+          "named_references": {},
+          "subject_name": "Hazelbrook household"
+        },
+        "domain": "frontier",
+        "id": 3394,
+        "kind": "forage",
+        "location": [
+          0,
+          1
+        ],
+        "subject": "founders/14"
+      }
+    ],
+    "rest_decision": {
+      "accepted": true,
+      "action": "rest",
+      "actor_id": "person/founder/14/0",
+      "actor_name": "Kael Hazelbrook",
+      "choice_rule": "sorted_string_actions_v1",
+      "chosen": "rest",
+      "day": 97,
+      "frontier_needs": {
+        "access": "unsettled habitat",
+        "accessible_wild_food": 620,
+        "carried_food": 0,
+        "day": 97,
+        "fatigue": 6,
+        "meal_due": 6,
+        "people": 6,
+        "planning_food": 0,
+        "source": "habitat/0,1",
+        "underfed_days": 1,
+        "version": 1,
+        "work_before_meal": false
+      },
+      "group_id": "founders/14",
+      "group_name": "Hazelbrook household",
+      "id": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/97",
+      "member_ids": [
+        "person/founder/14/0",
+        "person/founder/14/1"
+      ],
+      "options": {
+        "rest": 340
+      },
+      "reason": "known sites, food need, fatigue, tools and finite work inputs"
+    }
+  },
+  "sowing_decision": {
+    "accepted": true,
+    "action": "frontier_farm_sow",
+    "actor_id": "person/founder/14/1",
+    "actor_name": "Vera Mossley",
+    "choice_rule": "frontier_farming_v1",
+    "chosen": "frontier_farm_sow",
+    "cofounding_context": {
+      "frontier_farm": {
+        "allocation": null,
+        "chunk": [
+          0,
+          1
+        ],
+        "climate": {
+          "latitude": 43.125,
+          "moisture": 0.77135,
+          "suitable": true,
+          "temperature": 13.969800000000001
+        },
+        "crop_kind": "farm_sow",
+        "day": 96,
+        "household": "founders/14",
+        "kind": "frontier_farm_sow",
+        "kit": {
+          "food_contributed": 0,
+          "harvested_seeds": 0,
+          "hoe": 1,
+          "opening_seeds": 8,
+          "opening_uses": 80,
+          "seeds": 8,
+          "source": "declared initial farmer kit",
+          "sown_seeds": 0,
+          "spent_uses": 4,
+          "uses": 76,
+          "version": 1
+        },
+        "owner": "person/founder/14/1",
+        "parcel": "0,1",
+        "plot": {
+          "biomass": 0,
+          "cycle": 0,
+          "grown_biomass": 0,
+          "harvest_count": 0,
+          "harvested_food": 0,
+          "harvested_seeds": 0,
+          "id": "frontier-field/0/1/0",
+          "labor": 2,
+          "last_event_day": 9,
+          "last_tend_day": -1,
+          "lost_seeds": 0,
+          "mature_day": -1,
+          "owner": "person/founder/14/1",
+          "phase": "ready",
+          "potential": 0,
+          "seed_escrow": 0,
+          "sown_day": -1,
+          "sown_total": 0,
+          "spoiled_biomass": 0,
+          "tending_total": 0,
+          "tends": 0
+        }
+      }
+    },
+    "day": 96,
+    "food_planning": {
+      "facts": {
+        "competitors": [],
+        "current_members": [
+          "person/founder/14/0",
+          "person/founder/14/1",
+          "person/founder/14/2",
+          "person/founder/14/3",
+          "person/founder/14/4",
+          "person/founder/14/5"
+        ],
+        "household": "founders/14",
+        "input": {
+          "carried_food": 2,
+          "day": 96,
+          "fatigue": 5,
+          "habitat_capacity": 620,
+          "habitat_food": 620,
+          "habitat_renewal": 31,
+          "meal_demand": [
+            6,
+            6,
+            6
+          ],
+          "observed_day": 96,
+          "other_withdrawals": [
+            0,
+            0,
+            0
+          ],
+          "own_foraging_capacity": 8,
+          "underfed_days": 0
+        },
+        "recovery_foragers": [
+          "person/founder/14/0",
+          "person/founder/14/1"
+        ]
+      },
+      "forecast": {
+        "habitat_after_gather": 612,
+        "habitat_before_gather": 620,
+        "mandatory_rests": 1,
+        "meals": [
+          {
+            "activity": "investment",
+            "closing_food": 0,
+            "consumed": 2,
+            "day": 96,
+            "needed": 6,
+            "opening_food": 2,
+            "underfed_days": 1
+          },
+          {
+            "activity": "rest",
+            "closing_food": 0,
+            "consumed": 0,
+            "day": 97,
+            "needed": 6,
+            "opening_food": 0,
+            "underfed_days": 2
+          },
+          {
+            "activity": "forage",
+            "closing_food": 2,
+            "consumed": 6,
+            "day": 98,
+            "needed": 6,
+            "opening_food": 8,
+            "underfed_days": 0
+          }
+        ],
+        "projected_gather": 8,
+        "recovery_day": 98
+      },
+      "model": "food_work_v1",
+      "reviewed": {
+        "frontier_farm_sow": {
+          "retained_weight": 240
+        }
+      }
+    },
+    "frontier_needs": {
+      "access": "unsettled habitat",
+      "accessible_wild_food": 620,
+      "carried_food": 2,
+      "day": 96,
+      "fatigue": 5,
+      "meal_due": 6,
+      "people": 6,
+      "planning_food": 0,
+      "source": "habitat/0,1",
+      "underfed_days": 0,
+      "version": 1,
+      "work_before_meal": false
+    },
+    "group_id": "founders/14",
+    "group_name": "Hazelbrook household",
+    "id": "quiet_valley:level2/atlas/a857ffbc52e3/seed/42/frontier/founders/14/day/96",
+    "member_ids": [
+      "person/founder/14/1"
+    ],
+    "options": {
+      "forage": 34920,
+      "frontier_farm_sow": 23280,
+      "rest": 400
+    },
+    "reason": "known sites, food need, fatigue, tools and finite work inputs"
+  }
+}

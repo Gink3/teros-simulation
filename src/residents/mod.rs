@@ -2055,7 +2055,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     errors.extend(neighborhoods::errors(world));
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));
-    errors.extend(household_planning::capability_errors(world));
+    errors.extend(household_planning::errors(world));
     errors.extend(contested::work_errors(world));
     errors.extend(migration::pending_errors(state, &world["regional_graph"]));
     errors.extend(politics::errors(

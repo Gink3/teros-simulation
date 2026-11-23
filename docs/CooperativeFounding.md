@@ -871,3 +871,84 @@ Pinned engine, complete input/output provenance, profiles and test logs are unde
 `build/household-planning-controls-worktree/build/planning-controls-tests/`.
 Combined all-target/release acceptance, plan-trace auditing, conserved harvest and
 matched original-horizon outcomes remain required before installed adoption.
+
+#### Retained and auditable planning records
+
+New planning reviews carry `format_version=1` and the actual pre-decision
+selection seed/counter. Cold validation replays the recorded sorted weighted
+choice without consuming an action or changing counters. Selected investment
+quotes independently reproduce their food forecast and agree with the original
+meal observation, household, recovery crew and conservative competitor totals.
+Unknown fields, future-food credits, changed meals, foreign crew, altered
+weights/draws and future dates are rejected; current proof stores also reject
+a recorded seed different from the current world. Validation covers current decisions, shared-camp/farming/settlement proof stores,
+and quotes embedded in portable or compressed historical events.
+
+Planning decisions and their attributed outcomes now receive the explicit
+`data.household_planning` retention marker. This makes preparation, tending,
+refusal and recovery records survive both daily rings in the existing compressed
+chronicle. Archive evidence retains the named decision. Marker classification
+applies only to newly emitted events. Earlier experimental unmarked ring entries
+remain readable without retroactively requiring nonexistent archive rows. Older
+quotes without selection metadata retain their arithmetic checks; missing
+historical counters remain unknown and are never manufactured on import.
+
+The checks are read-only. A quote remains neither an action lease nor permission
+to spend food, tools, seed, housing or labor. Existing work execution establishes
+those rights and resources independently. Optional validation profiling reports
+`household_planning.validate_retained` and
+`household_planning.validate_quote`; these are cold checks, not a full population
+scan for each household's decision.
+
+Development checks pass 217 distinct cases across five targets: 184 library,
+13 history, nine policy, four native CLI and seven trace cases. The first216
+pass in 141.70 seconds including compilation; the seven trace cases (six
+repeated plus one new real-data reference) pass in 1.70 seconds with a warm build.
+Coverage includes ring eviction, real compressed blocks, checksum-valid logical
+corruption, complete native-owner continuation retaining older census, legacy
+unindexed-ring imports and current schema/draw/meal/crew refusals.
+
+`tests/fixtures/household_food_harvest.json` is a small evidence excerpt from an
+actual unsampled sixteen-family, 365-day development run, not a simulation world
+or a replacement for full execution. Vera Mossley sows on day96 with two carried
+food, six mouths and fatigue five. The recorded forecast budgets one mandatory
+rest; actual decisions rest on day97 and forage eight food on day98 before the
+third short meal. On day188 her same plot produces 497 biomass: four seed and
+493 food reach the recorded harvest/household ledger, with actual named work.
+Her tool ledger retains 80 opening uses, 13 spent and 67 remaining. The fixture
+preserves original build/input/output/checkpoint provenance and tests continued
+readability of that observed earlier trace format.
+
+Three full-year development comparisons use the same pinned `c092f24` debug
+engine and an unchanged seed-specific initial input for each off/on pair. All
+six outputs freshly validate. No actors, jobs or days are sampled or skipped,
+and no food, tools or preferred choices are granted:
+
+| Seed | Living off/on | Sites off/on | Crop food off/on | Tool uses off/on | Known budgeted harvests / food |
+|---|---|---|---|---|---|
+| 42 | 91 / 91 | 6 / 7 | 6,371 / 9,038 | 89 / 119 | 6 / 2,606 |
+| 43 | 93 / 93 | 6 / 8 | 8,490 / 10,489 | 101 / 125 | 6 / 3,409 |
+| 44 | 98 / 98 | 5 / 5 | 2,791 / 7,624 | 44 / 96 | 8 / 4,833 |
+
+The final column joins distinct actual harvests to earlier named budgeted sowing
+records on the same plot/owner. It is not the net change in world production.
+Older preparation/tending/refusal records can have aged out in this pre-retention
+build, so retained-plan counts are not complete lifetime totals. The experiment
+establishes natural conserved harvests, not universal survival, release speed or
+the original 1,401-person annual acceptance. Complete worlds, profiles, hashes,
+receipts and analysis remain under `build/household-planning-natural/`.
+
+
+The final trace slice also advances the actual unchanged 1,401-person checkpoint
+at day100 through all three original diagnostic days, explicitly enabling the
+policy at that boundary. The new format/retention records pass owner-aware final
+validation and a separate fresh CLI reload (14.57 seconds). The debug profiled
+command takes 140.17 seconds and peaks at 466,816 KiB RSS; final validation
+measures 396 quote checks taking 0.019 seconds inside its 6.409-second total.
+These are component measurements, not independent test cases or a release-speed
+comparison. Runtime source fingerprint (108 inputs) is
+`f9b99fef046551a29aa2d840047b7ad26be7c4b4152aaf36746f40e77b0277da`.
+A pre-retention natural day365 world also reload-validates without inventing
+archive rows (3.77 seconds). Logs, pinned executable and profiles are under
+`build/household-planning-traces-worktree/build/planning-trace-tests/`.
+The trace slice still requires its own full gate and pinned release acceptance.

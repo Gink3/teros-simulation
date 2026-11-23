@@ -5,9 +5,10 @@
 //! deducted before ours. No other household's carried food, crop yield, tool or
 //! labor promise enters this budget. World adapters must establish those inputs
 //! and execution must still recheck its ordinary authority and resource rules.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Input {
     pub day: i64,
     pub observed_day: i64,
@@ -28,7 +29,7 @@ pub struct Input {
     pub other_withdrawals: [i64; 3],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Activity {
     Investment,
@@ -36,7 +37,8 @@ pub enum Activity {
     Forage,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Meal {
     pub day: i64,
     pub activity: Activity,
@@ -47,7 +49,8 @@ pub struct Meal {
     pub underfed_days: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Forecast {
     pub recovery_day: i64,
     pub mandatory_rests: u8,

@@ -10,6 +10,11 @@ pub fn empty(first: i64, at: i64) -> Value {
     json!({"version":1,"first_sequence":first,"started_at":at,"through_sequence":first-1,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0})
 }
 pub fn major(row: &Value) -> bool {
+    // Only newly emitted records carry this marker. Older experimental ring
+    // entries must not retroactively acquire a mandatory archive index.
+    if row["data"]["household_planning"] == crate::residents::household_planning::MODEL {
+        return true;
+    }
     let domain = s(&row["domain"]);
     let kind = s(&row["kind"]);
     match domain {
