@@ -1040,3 +1040,54 @@ maximum fatigue. The frontier-farming target passes all ten cases in 1.92 second
 after 1 minute 54 seconds compilation (the retained log is authoritative over the
 commit body's approximate compilation figure). Its fresh integrated gate is
 tracked separately; this addition changes no runtime source or pinned engine.
+
+#### Interim original-scale recovery limitation
+
+The matched mature imports have both published day200 from the same original
+day100 checkpoint, retaining every resident and all one hundred actual days.
+Both intermediate exports freshly validate with the final pinned release. This
+is an interim observation; their required day365 outcomes remain separate.
+
+| Day200 measure | Planning off | Planning on |
+|---|---:|---:|
+| Living / recorded people | 1,400 / 1,401 | 1,394 / 1,401 |
+| Sites | 77 | 77 |
+| Farmer food contributed | 84,876 | 94,024 |
+| Farmer tool uses spent | 1,326 | 2,075 |
+| Physical plots | 252 | 360 |
+
+Twelve distinct harvests in the treatment link to earlier budgeted sowings and
+total 8,389 food. That is neither the net production difference nor evidence of
+improved survival. Comparing actual dead-person IDs finds one shared death,
+Neri Greymere, and six additional treatment deaths. Each additional death follows
+a retained investment quote that forecast recovery foraging on the fatal day:
+
+| Victim | Investment day / action | Forecast recovery day | Actual recovery actor / choice |
+|---|---|---:|---|
+| Neri Stoneshaw 2 | 102 / prepare | 103 | Orin Yewford / rest |
+| Alden Thornwick | 104 / sow | 105 | Gareth Thornwick / rest |
+| Sela Flintward | 105 / prepare | 107 | Jory Flintward / rest |
+| Edric Clayshaw | 130 / tend | 132 | Kael Clayshaw / rest |
+| Quinn Sedgeford | 162 / tend | 164 | Bram Sedgeford 2 / rest |
+| Jory Hartdale | 163 / prepare | 165 | Wren Hartdale / rest |
+
+The recovery decisions retain positive offered foraging weights (27,720–34,920)
+and smaller positive rest weights (100–360). Each actor nevertheless draws rest
+with zero carried food and two prior underfed days; the actual meal receipt
+records the third short meal and death. Four quotes include one mandatory rest
+before that forecast recovery day; two forecast next-day recovery. The named
+future action was never reserved or committed by the quote, and the recovery
+speaker can differ from the investing speaker. These are observed future-choice
+failures, not proof of missing habitat food or incorrect quote arithmetic.
+The current policy therefore establishes **conditionally affordable investment**,
+not reliable recovery behavior or better population survival. Further resident
+planning work must address that distinction without inventing food, forcing
+sowing/founding, or silently changing existing policy versions.
+
+Checkpoint hashes are `a7c7f8b68c1669b498ace7bcfb01f1ae2624605e931ca96f020913f65945ead6`
+(off) and `4df1403fa1e289ed43e07421d0fa9c6221302438b7023160a8472ae640899592`
+(on). Rust owner-aware extractors read the full worlds; Python combines only their
+small reports. Full actor/quote/death receipts and provenance are retained in
+`build/household-planning-traces-worktree/build/planning-trace-tests/`
+at `mature200-recovery-analysis.json`, `inspect_mature_deaths.rs`, and
+`original-mature-{off,on}/checkpoint200-{analysis,deaths,validate}.*`.
