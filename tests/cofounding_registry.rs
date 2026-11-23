@@ -1,9 +1,41 @@
 use serde_json::{json, Value};
+use serde::Deserialize;
 use teros_simulation::residents::cofounding::registry::{self,EndReason,Status};
 
 #[path="common/cofounding.rs"]
 mod shared;
 use shared::*;
+
+#[test]
+fn borrowed_registry_decoding_matches_owned_reference_without_mutating_storage() {
+    let (mut w,ids)=fixture();registry::initialize_drafts(&mut w).unwrap();
+    let p=proposal(&w,"pact/1","a",&ids,1);register(&mut w,&p,1);respond(&mut w,&p,"a",2);
+    let stored=w["society"]["frontier"]["cofounding_drafts"].clone();
+    for variant in 0..11 {
+        let mut candidate=stored.clone();
+        match variant {
+            0=>{},
+            1=>candidate["unknown"]=json!(true),
+            2=>{candidate.as_object_mut().unwrap().remove("world");},
+            3=>candidate["records"]=json!([]),
+            4=>candidate["seed"]=json!(42.0),
+            5=>candidate["seed"]=json!(42.5),
+            6=>candidate["version"]=json!(1.0),
+            7=>candidate["started_day"]=json!(0.5),
+            8=>candidate["records"]["pact/1"]["opening"]["unknown"]=json!(true),
+            9=>candidate["records"]["pact/1"]["agreement"]["responses"]["a"]["votes"]=json!(null),
+            _=>candidate=Value::Null,
+        }
+        let before=candidate.clone();
+        let owned=serde_json::from_value::<registry::Registry>(candidate.clone());
+        let borrowed=registry::Registry::deserialize(&candidate);
+        assert_eq!(borrowed.as_ref().map_err(ToString::to_string),owned.as_ref().map_err(ToString::to_string),"codec variant {variant}");
+        assert_eq!(candidate,before);
+        if variant==0 {assert_eq!(borrowed.unwrap(),registry::load(&w["society"],&w["regional_graph"],2).unwrap());}
+        else {assert!(borrowed.is_err(),"malformed fixture {variant} must remain refused");}
+    }
+    assert_eq!(w["society"]["frontier"]["cofounding_drafts"],stored);
+}
 
 #[test]
 fn unanswered_invitations_do_not_claim_a_household_but_real_consent_does() {
