@@ -104,7 +104,15 @@ pub fn opening_household_size(seed: i64, household: &str, varied: bool) -> usize
 fn opening_birth_days(size: usize) -> Vec<i64> {
     let mut ages = [8, 5, 11, 3, 13, 1][..size - 2].to_vec();
     ages.sort_unstable_by(|left, right| right.cmp(left));
-    [28, 30].into_iter().chain(ages).map(|age| -age * 365).collect()
+    // Larger families can include an eleven- or thirteen-year-old. Keep both
+    // biological parents adult at every child's birth without changing the
+    // legacy fixed-four ages or the declared children's age distribution.
+    let mother_age = 28.max(ages[0] + 18);
+    [mother_age, mother_age + 2]
+        .into_iter()
+        .chain(ages)
+        .map(|age| -age * 365)
+        .collect()
 }
 
 pub fn initialize(world: &mut Value) -> Result<(), String> {
@@ -317,7 +325,13 @@ mod tests {
             seen.insert(size);
             assert_eq!(size, opening_household_size(42, &id, true));
             let born = opening_birth_days(size);
-            assert_eq!(&born[..2], &[-28 * 365, -30 * 365]);
+            assert!(born[0] <= -28 * 365);
+            assert_eq!(born[1], born[0] - 2 * 365);
+            for child in &born[2..] {
+                for parent in &born[..2] {
+                    assert!(child - parent >= 18 * 365);
+                }
+            }
             assert_eq!(born.len(), size);
             assert!(born[2..].iter().all(|&day| day > -16 * 365 && day < 0));
             assert!(born[2..].windows(2).all(|pair| pair[0] < pair[1]));
