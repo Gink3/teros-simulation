@@ -318,13 +318,12 @@ pub fn initialize_drafts(world: &mut Value) -> Result<(), String> {
 
 pub fn load(state: &Value, graph: &Value, through_day: i64) -> Result<Registry, String> {
     let _profile_scope = crate::profiling::scope("cofounding.registry.load");
-    let stored = {
-        let _scope = crate::profiling::scope("cofounding.registry.copy");
-        state["frontier"][STORAGE].clone()
-    };
     let book: Registry = {
         let _scope = crate::profiling::scope("cofounding.registry.decode");
-        serde_json::from_value(stored)
+        // Decode owned typed records directly from the borrowed source. Every
+        // load still validates current authority/resources below; no parsed
+        // registry or validity result survives this call.
+        Registry::deserialize(&state["frontier"][STORAGE])
             .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))?
     };
     crate::profiling::counts(|| [("cofounding.registry.records_examined", book.records.len() as u64)]);

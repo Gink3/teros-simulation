@@ -3261,3 +3261,48 @@ worlds, checkpoints and all runtime/validation/RSS profiles remain under
 `build/household-planning-baseline/`. Inspect the large output through the complete
 native owner; do not materialize the whole export in Python or serialize a
 borrowed execution Value that omits older census rows.
+
+### Borrowed founding-registry decoding
+
+The accepted annual profile above identifies a specific remaining cost:
+
+| Inclusive component | Calls | Seconds |
+| --- | ---: | ---: |
+| Registry load | 81,977 | 4,348.681 |
+| Stored JSON copy within load | 81,977 | 1,519.074 |
+| Typed decode within load | 81,977 | 1,421.270 |
+| Validation within load | 81,977 | 1,407.682 |
+
+These are overlapping nested measurements from the same complete original
+1,401-person annual, not separate additions to total runtime. The next isolated
+change deserializes the typed owned `Registry` directly from an immutable
+borrow of its stored JSON, removing the temporary full JSON-tree clone. It
+still decodes owned records and performs all existing schema, world/day,
+ballot, commitment, camp-resource and foundation checks on every load. There
+is no parsed-registry cache, persisted validity flag, or permission to reuse
+older observations. Publication and NativeDocument ownership stay unchanged.
+
+The previous owned `serde_json::from_value` decoder remains an independent
+test reference for a real registered/partially consented pact and malformed
+schema/numeric/nested proof inputs. Existing authority and native continuation
+tests cover later ballots, exclusive commitments, camps and foundations.
+The change removes the `cofounding.registry.copy` profiling scope deliberately;
+load/decode/validation and records-examined counts should otherwise remain
+unchanged on a matched execution. Removing that measured cost does not yet
+establish an overall speedup, lower RSS, or annual/planetary performance.
+
+Production card499 tracks targeted and integrated gates, a normal optimized
+release, and unchanged-original-input before/after release comparisons with
+complete saved bytes, all scheduler jobs, fresh validation, source/build hashes
+and phase/RSS measurements. The accepted engine remains installed until those
+checks pass. Baseline profiling evidence is retained in
+`build/registry-decode-investigation/baseline-costs.json`; isolated candidate
+artifacts belong under `build/registry-borrowed-decode-worktree/build/`.
+This optimization is independent of the optional household-planning candidate
+and cannot change its still-running annual evidence or recovery-choice limits.
+
+Initial targeted validation passes all 63 cases across registry, camp,
+foundation, construction and consent targets (2m34.60s including fresh build,
+3.73s summed test execution, zero failed/ignored). This includes direct
+owned/borrowed strict-codec equivalence; it does not replace the integrated
+gate or real-world release measurements tracked on card499.
