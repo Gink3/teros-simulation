@@ -484,22 +484,34 @@ fn advance_settlements_selected(
         return Err("stale_frontier".into());
     }
     let selection_profile = crate::profiling::scope("food_support.select_sites");
-    let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["sites"])
-        .iter()
-        // Single-site scheduler jobs must not allocate/sort all other IDs.
-        // Filtering first preserves full-pass order and duplicate-ID behavior.
-        .filter(|v| s(&v["kind"]) == "settlement"
-            && selected.map_or(true, |id| s(&v["id"]) == id))
-        .map(|v| s(&v["id"]).to_owned())
-        .collect();
-    ids.sort();
+    let ids = if let Some(index) = index {
+        index.selected_sites(&world["regional_graph"], selected)
+    } else {
+        let mut ids: Vec<String> = crate::util::array(&world["regional_graph"]["sites"])
+            .iter()
+            // Single-site scheduler jobs must not allocate/sort all other IDs.
+            // Filtering first preserves full-pass order and duplicate-ID behavior.
+            .filter(|v| {
+                s(&v["kind"]) == "settlement" && selected.map_or(true, |id| s(&v["id"]) == id)
+            })
+            .map(|v| s(&v["id"]).to_owned())
+            .collect();
+        ids.sort();
+        ids
+    };
     drop(selection_profile);
     for id in ids {
         let lookup_profile = crate::profiling::scope("food_support.site_lookup");
-        let ix = crate::util::array(&world["regional_graph"]["sites"])
-            .iter()
-            .position(|v| s(&v["id"]) == id)
-            .ok_or("missing_site")?;
+        let ix = if let Some(index) = index {
+            index
+                .site_index(&world["regional_graph"], &id)
+                .ok_or("missing_site")?
+        } else {
+            crate::util::array(&world["regional_graph"]["sites"])
+                .iter()
+                .position(|v| s(&v["id"]) == id)
+                .ok_or("missing_site")?
+        };
         let site = world["regional_graph"]["sites"][ix].clone();
         drop(lookup_profile);
         let mut harvest = harvest(
@@ -518,7 +530,13 @@ fn advance_settlements_selected(
         if !crate::economy::farming::snapshot(&world["society"], &id).is_empty() {
             harvest["reserve_days"] = json!(180);
         }
-        if needs_contacts(&world["society"], &world["regional_graph"], &id, day) {
+        let contacts = if let Some(index) = index {
+            let _profile = crate::profiling::scope("food_support.needs_contacts");
+            index.needs_contacts(&world["society"], &world["regional_graph"], &id, day)
+        } else {
+            needs_contacts(&world["society"], &world["regional_graph"], &id, day)
+        };
+        if contacts {
             harvest["reserve_days"] = json!(i(&harvest["reserve_days"]).max(8));
         }
         // An uninterrupted scheduler food pass may share complete addresses:
@@ -535,20 +553,8 @@ fn advance_settlements_selected(
         } else {
             None
         };
-        prepare_food_with_roster(
-            &mut world["society"],
-            &site,
-            day,
-            &mut harvest,
-            physical,
-        );
-        crate::residents::food_work_with_roster(
-            world,
-            &id,
-            day,
-            &mut harvest,
-            physical,
-        )?;
+        prepare_food_with_roster(&mut world["society"], &site, day, &mut harvest, physical);
+        crate::residents::food_work_with_roster(world, &id, day, &mut harvest, physical)?;
         let food_action_profile = crate::profiling::scope("food_support.food_action");
         let proposal = propose_settlement_food_day(
             &site,
@@ -1665,6 +1671,48 @@ mod tests {
             evidence_for_roster(&state, &site, 0, 0, 0, &roster)["adults"],
             0
         );
+    }
+
+    #[test]
+    fn indexed_contact_queries_read_live_flags_roads_reports_and_freshness() {
+        let mut state = json!({"frontier":{"parties":{"f":{"connections_enabled":true,"status":"established","settlement_id":"home"}}},"people":{
+                "reporter":{"alive":true,"location":"home","knowledge":{}}}});
+        let mut graph = json!({"groups":[{"kind":"scout","source":"home","status":"dissolved"}],
+                "roads":[{"from":"home","to":"neighbor","condition":100},{"from":"neighbor","to":"home","condition":0}],
+                "sites":[{"id":"home","kind":"settlement"},{"id":"neighbor","kind":"settlement"}]});
+        let index = super::super::food_rosters::FoodResidentIndex::default();
+        let check = |state: &Value, graph: &Value, day: i64| {
+            for home in ["home", "neighbor", "missing", ""] {
+                assert_eq!(
+                    index.needs_contacts(state, graph, home, day),
+                    needs_contacts(state, graph, home, day),
+                    "{home}/{day}"
+                );
+            }
+        };
+        check(&state, &graph, 12);
+        state["people"]["reporter"]["knowledge"]["neighbor"] =
+            json!({"site_id":"neighbor","observed_day":10});
+        for day in [9, 10, 40, 41] {
+            check(&state, &graph, day);
+        }
+        state["people"]["reporter"]["alive"] = json!(false);
+        check(&state, &graph, 12);
+        graph["groups"][0]["status"] = json!("traveling");
+        check(&state, &graph, 12);
+        graph["groups"][0]["status"] = json!("dissolved");
+        graph["roads"][0]["condition"] = json!(0);
+        check(&state, &graph, 12);
+        graph["roads"][1]["condition"] = json!(100);
+        check(&state, &graph, 12);
+        graph["sites"][1]["kind"] = json!("ruin");
+        check(&state, &graph, 12);
+        graph["sites"][1]["kind"] = json!("settlement");
+        state["frontier"]["parties"]["f"]["connections_enabled"] = json!(false);
+        check(&state, &graph, 12);
+        state["frontier"]["parties"]["f"]["connections_enabled"] = json!(true);
+        state["frontier"]["parties"]["f"]["status"] = json!("searching");
+        check(&state, &graph, 12);
     }
 
     #[test]

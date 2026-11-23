@@ -71,6 +71,16 @@ fn uninterrupted_food_pass_matches_every_public_job_without_changing_activity() 
             assert_eq!(fast, reference, "{food} complete state differs");
             assert_eq!(measured["counters"], ordinary["counters"]);
             assert_eq!(stages["subsistence"].0, towns);
+            assert_eq!(calls(&measured, "food_support.index_topology"), 1);
+            assert_eq!(
+                calls(&measured, "food_support.index_household_addresses"),
+                1
+            );
+            assert_eq!(calls(&ordinary, "food_support.index_topology"), 0);
+            assert_eq!(
+                calls(&ordinary, "food_support.index_household_addresses"),
+                0
+            );
             if food == "catchment" {
                 assert_eq!(calls(&measured, "food_support.index_resident_locations"), 1);
                 assert_eq!(
@@ -81,7 +91,12 @@ fn uninterrupted_food_pass_matches_every_public_job_without_changing_activity() 
                 assert_eq!(calls(&ordinary, "residents.physical_members"), towns);
                 assert_eq!(calls(&ordinary, "food_support.index_resident_locations"), 0);
             } else {
-                assert_eq!(calls(&measured, "food_support.index_resident_locations"), 0);
+                // Legacy food work does not use physical worker rosters, but
+                // contact queries may share the same complete address index.
+                assert_eq!(
+                    calls(&measured, "food_support.index_resident_locations"),
+                    u64::from(calls(&measured, "food_support.indexed_contact_members") > 0)
+                );
                 assert_eq!(calls(&measured, "food_support.indexed_physical_members"), 0);
             }
         }

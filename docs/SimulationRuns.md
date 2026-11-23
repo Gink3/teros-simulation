@@ -287,13 +287,22 @@ candidate index is saved or shared across scheduler jobs.
 Food profiles distinguish `food_support.index_resident_locations` (one lazy
 address-index construction for an uninterrupted food pass) and
 `food_support.indexed_physical_members` (complete identities read for each food
-job). An uninterrupted `process_day` shares addresses only while executing its
+job). `food_support.index_topology` builds site, group-source and road-endpoint
+addresses once; `food_support.index_household_addresses` indexes household homes.
+`food_support.indexed_contact_members` queries reports held by the complete local
+resident roster, retaining the original freshness and registry-ID tie rules.
+An uninterrupted `process_day` shares these addresses only during its
 food stage, then drops them before stages that move or create residents. A direct
 complete-food-pass call has the same scope. Public individual `process_job` and
 settlement-food calls still build fresh `residents.physical_members` rosters;
 there is no index retained across external job calls, saves, reloads or days.
 Current life, household authority, labor, skills, stocks and food facts are read
-on each operation. Disabled food support does not construct an address index.
+on each operation. Contact checks likewise read current connection flags, scout
+status, road condition, target kind and resident knowledge. Food jobs leave IDs,
+collection layout, settlement types and home/road endpoints fixed. The indexes
+store addresses rather than cached eligibility or decisions. Legacy food work
+does not query indexed worker rosters, but its contact checks can still initialize
+the shared resident address index when a report query is needed.
 These inclusive timing rows are diagnostic, not additional model activity.
 
 `ruins.site_lookup` measures exact current-chunk settlement queries, including
