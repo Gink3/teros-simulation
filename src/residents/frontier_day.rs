@@ -138,6 +138,12 @@ fn inhabited(site: &Value) -> bool {
 /// The immediate atlas neighborhood is the minimum founding clearance. This
 /// does not query a rival's food stock or other information beyond the site of
 /// a locally visible camp or settlement.
+fn competing_camp(state: &Value, party: &Value, other: &str) -> bool {
+    if other == strv(&party["id"]) { return false; }
+    let own = party["cofounding_camp"].as_str();
+    own.is_none() || state["frontier"]["parties"][other]["cofounding_camp"].as_str() != own
+}
+
 fn local_claims(
     state: &Value,
     graph: &Value,
@@ -149,7 +155,6 @@ fn local_claims(
     }
     let x = integer(&party["chunk"][0], 0);
     let y = integer(&party["chunk"][1], 0);
-    let party_id = strv(&party["id"]);
     let mut claims = Vec::new();
     for dy in -1..=1 {
         for dx in -1..=1 {
@@ -158,7 +163,7 @@ fn local_claims(
             let (town, camp) = if let Some(index) = occupation {
                 (
                     index.inhabited.contains_key(&chunk_key),
-                    index.camped.get(&chunk_key).is_some_and(|ids| ids.iter().any(|id| id != party_id)),
+                    index.camped.get(&chunk_key).is_some_and(|ids| ids.iter().any(|id| competing_camp(state, party, id))),
                 )
             } else {
                 (
@@ -167,7 +172,7 @@ fn local_claims(
                     }),
                     state["frontier"]["parties"].as_object().is_some_and(|parties| {
                         parties.values().any(|other| {
-                            other["id"] != party_id && other["status"] == "camped" && other["chunk"] == chunk
+                            competing_camp(state, party, strv(&other["id"])) && other["status"] == "camped" && other["chunk"] == chunk
                         })
                     }),
                 )
@@ -306,6 +311,16 @@ pub fn options(
 }
 
 fn options_indexed(
+    state: &Value, plan: &Value, graph: &Value, party: &Value, patch: &Value,
+    population: i64, workers: &[String], day: i64, occupation: Option<&OccupationIndex>,
+) -> Result<Value, String> {
+    let mut result = base_options_indexed(state, plan, graph, party, patch, population, workers, day, occupation)?;
+    super::cofounding::policy::coordinate_options(state, graph, party, workers, day, &mut result)?;
+    for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,workers,day)? {result[&kind]=json!(offer.weight);}
+    Ok(result)
+}
+
+fn base_options_indexed(
     state: &Value,
     plan: &Value,
     graph: &Value,
@@ -337,6 +352,22 @@ fn options_indexed(
     }
     if integer(&party["fatigue"], 0) >= 4 {
         o["rest"] = json!(20);
+    }
+    if super::cofounding::daily::has_camp(party) {
+        let offers = super::cofounding::daily::offers(state, graph, party, workers, day)?;
+        for (kind, offer) in offers { o[&kind] = json!(offer.weight); }
+        // Gathering is still personal, finite and uses the ordinary tool rules.
+        // No individual shelter or rival-claim abandonment applies to this pact.
+        if integer(&party["fatigue"], 0) < 6
+            && integer(&party["tools"]["axe"], 0) > 0 && integer(&party["tool_uses"], 0) > 0
+            && integer(&patch["timber"], 0) > 0 && !capable(state, workers, "timber").is_empty()
+        {
+            let book = super::cofounding::registry::load(state, graph, day)?;
+            let entry = &book.records[strv(&party["cofounding_camp"])];
+            let delivered: i64 = entry.camp.as_ref().unwrap().deposits.iter().map(|d| d.quantity).sum();
+            if delivered + integer(&party["timber"], 0) < entry.agreement.proposal.timber { o["timber"] = json!(20); }
+        }
+        return Ok(o);
     }
     if party["travel"].as_object().is_some_and(|x| !x.is_empty()) {
         if integer(&party["fatigue"], 0) < 6 {
@@ -530,18 +561,23 @@ fn choose_indexed(
     if adults.is_empty() {
         return Err("frontier choice requires an adult".into());
     }
-    let opts = survival::prioritize(
-        state,
-        party,
-        population,
-        &options_indexed(
-            state, plan, graph, party, patch, population, adults, day, occupation,
-        )?,
-    );
     let seed = integer(&state["seed"], 0);
     let pid = strv(&party["id"]);
-    let speaker =
-        adults[crate::geography::roll(seed, pid, &format!("speaker/{day}"), adults.len())].clone();
+    let speaker = adults[crate::geography::roll(seed,pid,&format!("speaker/{day}"),adults.len())].clone();
+    let mut raw = options_indexed(state,plan,graph,party,patch,population,adults,day,occupation)?;
+    raw.as_object_mut().unwrap().retain(|kind,_|!kind.starts_with("frontier_farm_"));
+    let mut camp_offers=super::cofounding::daily::resident_offers(state,graph,party,adults,day)?;
+    // The actual selected farmer performs the work, rather than appointing
+    // another household member to spend that person's private kit.
+    for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,&[speaker.clone()],day)? {
+        raw[&kind]=json!(offer.weight);camp_offers.insert(kind,offer);
+    }
+    let mut opts=survival::prioritize(state,party,population,&raw);
+    // Every selected action must be performed by its named speaker. A speaker
+    // without the skill/consent age cannot appoint an unrelated proxy crew.
+    for (kind, offer) in &camp_offers {
+        if !offer.crew.contains(&speaker) { opts.as_object_mut().unwrap().remove(kind); }
+    }
     let actor = &state["people"][&speaker];
     let mut weighted = Map::new();
     let mut total = 0i64;
@@ -554,12 +590,16 @@ fn choose_indexed(
         let category = match option.as_str() {
             "explore" | "travel" | "survey" | "abandon" => "travel",
             "claim" => "settle",
-            "build" | "help_build" | "reassess" => "construction",
+            "build" | "help_build" | "reassess" | "cofounding_build" => "construction",
             "timber" | "forage" => "work",
             "rest" => "wait",
             "claim_ruin" => "reuse",
             "seek_admission" | "enter_settlement" => "settlement_join",
-            "wait_admission" => "wait",
+            "wait_admission" | "cofounding_withdraw" => "wait",
+            "cofounding_found" | "cofounding_camp" | "cofounding_propose" => "settle",
+            "cofounding_consent" => "settlement_join",
+            "cofounding_cancel" => "wait",
+            "cofounding_reconsider" => "travel",
             _ => "work",
         };
         let fallback = if ["reuse", "settlement_join"].contains(&category) {
@@ -589,7 +629,7 @@ fn choose_indexed(
             }
         }
     }
-    let crew = capable(state, adults, &chosen);
+    let crew = camp_offers.get(&chosen).map_or_else(|| capable(state, adults, &chosen), |offer| offer.crew.clone());
     crate::profiling::counts(|| {
         [
             ("frontier_choice.evaluations", 1),
@@ -609,7 +649,10 @@ fn choose_indexed(
             ),
         ]
     });
-    Ok(json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted}))
+    let mut choice = json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted});
+    if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
+    super::cofounding::policy::select_invitees(&mut choice, state, day)?;
+    Ok(choice)
 
 }
 
@@ -619,10 +662,13 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     if !world["society"]["frontier"]["parties"].is_object() {
         return Ok(());
     }
-    let plan = world["regional_plan"].take();
+    let farming_errors=crate::economy::frontier_farming::capability_errors(world);
+    if !farming_errors.is_empty(){return Err(farming_errors.join("; "));}
+    super::cofounding::daily::validate_camps(&world["society"], &world["regional_graph"], day)?;
+    let mut plan = world["regional_plan"].take();
     let mut state = world["society"].take();
     let mut graph = world["regional_graph"].take();
-    let result = advance_owned(world, &mut state, &plan, &mut graph, day);
+    let result = advance_owned(world, &mut state, &mut plan, &mut graph, day);
     world["society"] = state;
     world["regional_graph"] = graph;
     world["regional_plan"] = plan;
@@ -632,7 +678,7 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
 fn advance_owned(
     history_world: &mut Value,
     state: &mut Value,
-    plan: &Value,
+    plan: &mut Value,
     graph: &mut Value,
     day: i64,
 ) -> Result<(), String> {
@@ -643,6 +689,7 @@ fn advance_owned(
         .unwrap_or_default();
     ids.sort();
     let mut occupation = OccupationIndex::new(state, graph);
+    let mut pending_foundations = Vec::new();
     for id in ids {
         let party0 = state["frontier"]["parties"][&id].clone();
         if integer(&party0["last_day"], 0) >= day
@@ -713,6 +760,15 @@ fn advance_owned(
         state["people"][&speaker]["decision_counter"] =
             json!(integer(&state["people"][&speaker]["decision_counter"], 0) + 1);
         let mut decision = json!({"id":action_id,"day":day,"action":action,"accepted":true,"actor_id":speaker,"actor_name":state["people"][&speaker]["name"],"group_id":id,"group_name":party0["name"],"member_ids":choice["crew"],"options":choice["weighted"],"chosen":action,"reason":"known sites, food need, fatigue, tools and finite work inputs","known":party0["known"],"choice_rule":"sorted_string_actions_v1"});
+        if let Some(context) = choice.get("cofounding_context") {
+            decision["cofounding_context"] = context.clone();
+            decision["choice_rule"] = json!(if context.get("frontier_farm").is_some(){"frontier_farming_v1"}else{"shared_camp_actions_v4"});
+            if action == "cofounding_consent" {
+                let counters: Map<String,Value> = choice["crew"].as_array().unwrap().iter()
+                    .map(|id| (strv(id).to_owned(), state["people"][strv(id)]["decision_counter"].clone())).collect();
+                decision["cofounding_context"]["counters"] = json!(counters);
+            }
+        }
         let local = local_claims(state, graph, Some(&occupation), &party0);
         if !local.is_empty() {
             decision["local_founding_claims"] = json!(local);
@@ -727,7 +783,7 @@ fn advance_owned(
                 &patch,
                 roster.len() as i64,
                 roster.len() as i64,
-                action == "forage",
+                ["forage","frontier_farm_harvest"].contains(&action.as_str()),
             );
         }
         super::remember_decision(state, &decision, graph);
@@ -750,7 +806,7 @@ fn advance_owned(
             std::mem::swap(&mut history_world["society"], state);
         }
         let mut empty_after_meal = false;
-        if survival_on && action != "forage" {
+        if survival_on && !["forage","frontier_farm_harvest"].contains(&action.as_str()) {
             consume_meal(
                 history_world,
                 state,
@@ -762,8 +818,30 @@ fn advance_owned(
             );
             empty_after_meal = members(state, &id).is_empty();
         }
+        if action == "cofounding_found" {
+            // This entire frontier pass is one uninterrupted persisted job.
+            // Retain the selected actor/action and revalidate at its end, after
+            // every other household has foraged/eaten/acted. No new actor vote
+            // or random draw is manufactured at commit.
+            if empty_after_meal { state["frontier"]["parties"][&id]["status"] = json!("dissolved"); }
+            let refusal = with_cofounding_world(history_world, state, plan, graph,
+                |world| super::cofounding::daily::prepare(world, &action_id, day))?;
+            if let Some(effects) = refusal {
+                record_effect(history_world, state, graph, &id, &action_id, &effects, day,
+                    &action_cause, &chunk)?;
+            } else {
+                pending_foundations.push((id.clone(), action_id, chunk));
+            }
+            continue;
+        }
         let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
-        let effects = execute(
+        let effects = if action.starts_with("frontier_farm_") {
+            with_cofounding_world(history_world,state,plan,graph,
+                |world|crate::economy::frontier_farming::execute(world,&action_id,day))?
+        } else if action.starts_with("cofounding_") {
+            with_cofounding_world(history_world, state, plan, graph,
+                |world| super::cofounding::daily::execute(world, &action_id, day))?
+        } else { execute(
             state,
             plan,
             graph,
@@ -774,8 +852,8 @@ fn advance_owned(
             day,
             &action_id,
             Some(&occupation),
-        )?;
-        if survival_on && action == "forage" {
+        )? };
+        if survival_on && ["forage","frontier_farm_harvest"].contains(&action.as_str()) {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
@@ -787,7 +865,7 @@ fn advance_owned(
                 day,
                 &action_cause,
                 &post_chunk,
-            );
+            )?;
             consume_meal(
                 history_world,
                 state,
@@ -810,7 +888,11 @@ fn advance_owned(
                 day,
                 &action_cause,
                 &post_chunk,
-            );
+            )?;
+        }
+        if crate::economy::frontier_farming::enabled(state) {
+            with_cofounding_world(history_world,state,plan,graph,
+                |world|crate::economy::frontier_farming::adopt(world,&action_id,day))?;
         }
         // Source finishes the selected action after a starvation death, then
         // releases a ruin claim and retires the party if the morning roster
@@ -829,7 +911,12 @@ fn advance_owned(
             }
             state["frontier"]["parties"][&id]["status"] = json!("dissolved");
         }
-        occupation.update_party(&id, &party0, &state["frontier"]["parties"][&id]);
+        if action.starts_with("cofounding_") {
+            // Release can change every member household, not just the speaker.
+            occupation = OccupationIndex::new(state, graph);
+        } else {
+            occupation.update_party(&id, &party0, &state["frontier"]["parties"][&id]);
+        }
         if let Some(sites) = graph["sites"].as_array() {
             for site in sites.iter().skip(previous_site_count) {
                 occupation.update_site(site);
@@ -850,7 +937,30 @@ fn advance_owned(
             }
         }
     }
+    for (id, action_id, chunk) in pending_foundations {
+        let effects = with_cofounding_world(history_world, state, plan, graph,
+            |world| super::cofounding::daily::execute_reserved(world, &action_id, day))?;
+        record_effect(history_world, state, graph, &id, &action_id, &effects, day,
+            &format!("decision/{action_id}"), &chunk)?;
+        if crate::economy::frontier_farming::enabled(state) {
+            with_cofounding_world(history_world,state,plan,graph,
+                |world|crate::economy::frontier_farming::adopt(world,&action_id,day))?;
+        }
+    }
     Ok(())
+}
+
+fn with_cofounding_world<T>(world: &mut Value, state: &mut Value, plan: &mut Value, graph: &mut Value,
+    run: impl FnOnce(&mut Value) -> Result<T, String>) -> Result<T, String>
+{
+    std::mem::swap(&mut world["society"], state);
+    std::mem::swap(&mut world["regional_graph"], graph);
+    std::mem::swap(&mut world["regional_plan"], plan);
+    let result = run(world);
+    std::mem::swap(&mut world["regional_plan"], plan);
+    std::mem::swap(&mut world["regional_graph"], graph);
+    std::mem::swap(&mut world["society"], state);
+    result
 }
 
 fn record_effect(
@@ -863,11 +973,22 @@ fn record_effect(
     day: i64,
     cause: &str,
     chunk: &Value,
-) {
+) -> Result<(),String> {
     let _profile_scope = crate::profiling::scope("frontier.record_effect");
     std::mem::swap(&mut world["society"], state);
     std::mem::swap(&mut world["regional_graph"], graph);
-    let receipt = crate::history::record(
+    let receipt = if ["frontier_farm_sow","frontier_farm_harvest"].contains(&strv(&effects["outcome"])) {
+        let result=crate::economy::frontier_farming::record_crop_effect(world,subject,action_id,effects,day,cause,chunk);
+        // Restore the detached execution fields on every error as well.
+        match result {
+            Ok(receipt)=>receipt,
+            Err(e)=>{
+                std::mem::swap(&mut world["regional_graph"], graph);
+                std::mem::swap(&mut world["society"], state);
+                return Err(e);
+            }
+        }
+    } else { crate::history::record(
         world,
         "frontier",
         strv(&effects["outcome"]),
@@ -876,10 +997,11 @@ fn record_effect(
         day,
         cause,
         chunk.clone(),
-    );
+    ) };
     crate::actions::complete_action(&mut world["regional_graph"], action_id, receipt);
     std::mem::swap(&mut world["regional_graph"], graph);
     std::mem::swap(&mut world["society"], state);
+    Ok(())
 }
 
 fn consume_meal(

@@ -306,3 +306,286 @@ named actions, not only unit-level calls with manually inserted agreements:
   gate and measured release scenarios before changing generation defaults.
 
 Keep cards376/455 open until these execution and behavior requirements are proved.
+
+
+### Experimental consent kernel
+
+The isolated `resident-cofounding` branch adds `residents::cofounding` as the
+first implementation slice. A local proposal snapshots distinct living household
+rosters, adult consent authority, observed viable land and expected births.
+Its capacity quote uses four places per four timber/eight person-days. Typed
+JSON records reject unknown fields; independent checks replay every saved ballot
+from its recorded profile, seed, action and counter.
+
+Each response requires the exact proposal in a named decision and actual reserved
+work claims for that household's adults. Preconditions are checked before any
+ballot counter changes. A duplicate or replayed action cannot consume more draws;
+one adult's refusal prevents complete consent. Response records retain names,
+weighted draws, the decision and compact work evidence after daily logs rotate.
+Twelve focused tests cover these rules, stale knowledge/rosters/claims, finite
+capacity quotes, failure atomicity, tampering and partial JSON continuation.
+
+This is a consent kernel, not a generation mode or a full world executor.
+The scheduler does not yet offer these actions. A world-owned agreement registry
+must enforce exclusivity and publish causal proposal/response history before
+activation. Shared camp claims, owned material and meal escrows, construction,
+withdrawal, atomic founding, co-founder rights and native CLI partial-job tests
+remain required. No family is moved or given resources by this kernel; complete
+consent alone must never be treated as a completed settlement.
+
+
+### Experimental world-owned draft registry
+
+The `resident-cofounding-registry` branch extends the consent kernel with
+`society.frontier.cofounding_drafts`. It is draft storage, not a generation mode.
+The world/seed-bound typed registry retains proposal openings, every household's
+ballots and named endings. Only actual accepted household ballots create exclusive
+commitments; an unanswered invitation reserves nobody. A subsequent refusal
+releases prior signers as a consequence of that named response. Signed withdrawal,
+proposer cancellation and reconsideration of a stale plan require their own current
+named work decisions. Staleness alone creates no history event or automatic merger.
+
+The persisted commitment index must match the accepted, still-open records exactly.
+Validation checks unique action IDs, conserved worker days, monotonic ballot
+counters across old and new pacts, day bounds, world identity, terms and retained
+proofs. Corrupt or foreign storage is rejected rather than replaced. Initialization
+requires a completed-day boundary. Draft APIs publish through the ordinary named
+history path and serialize only their registry field; NativeDocument owners retain
+all prior census rows. A direct owner roundtrip test compares complete ordinary and
+native exports, including opaque older observations and the continued draft ballot.
+This is not a complete native scheduler job/save acceptance test.
+
+The current 25 focused cases span consent and registry behavior, including refusal,
+exclusivity, withdrawal, tampering and partial continuation. The generation API
+rejects the unsupported draft policy. Actual scheduler offers, production policy
+activation and shared camp/material/meal/founding/rights transactions remain absent.
+Draft methods must not be reused as post-construction withdrawal transactions:
+those will need the active project's explicit property and escrow rules. Likewise,
+pre-signature Proposal::current checks searching households; a future active camp
+needs phase-specific authority checks, not continued use of that draft predicate.
+
+
+Until the shared-camp executor exists, both one-job and whole-day advancement
+explicitly refuse any world carrying cofounding_drafts, before mutating its
+cursor, counters or stocks. Drafts can be inspected and round-tripped; they cannot
+silently fall back to the legacy frontier executor. Resident validation also
+checks stored registries against the actual completed/partial-day boundary.
+Ordinary worlds without draft storage keep the existing execution path.
+
+
+### Experimental shared camp and owned timber escrow
+
+The successor `resident-cofounding-camp` branch introduces explicit
+cofounding_owned_camp_v2 charter terms. Existing v1 signatures remain valid for
+their old draft purpose and cannot authorize a camp. The signed version survives
+current-fact reconstruction; it is never silently upgraded or downgraded.
+
+After every household's actual adult consent, a named establishment action can
+claim one shared camp while retaining all original households and people. It
+charges actual reserved service labor and fatigue; no town, beds, food or tools
+appear. Active-camp presence checks are separate from pre-signature searching
+eligibility. Material delivery requires an explicit named quantity, owned carried
+timber, current authority and work claims. It moves stock into owner-tagged escrow
+up to the real signed project budget, with paired stock/ledger receipts. The
+registry validates those receipts against household supply/return ledgers.
+
+The old draft-only ending API refuses active camps. A named camp release returns
+unspent material to owners still physically at the camp. Absent owners' stock
+remains there as their owned estate; it is not teleported, deleted, or transferred
+to another family. Spent service labor remains spent. Replay and repeated ending
+cannot supply or refund twice. Changed offers/work authority are normal refusal
+outcomes; corrupt registries/ledgers remain errors.
+
+Thirty-six focused cases across consent, registry and camp targets pass, including
+complete native-owner roundtrip preservation of older observations, escrow and
+release evidence. These fixtures explicitly declare finite starting timber and
+invoke chosen actions; they are not unmodified-world formation or survival tests.
+The full gate remains separate. Shared construction/tool spending, estate pickup,
+food-sharing authorization, actual founding/co-founder rights, scheduler offers
+and production activation remain absent. The execution guard stays in place.
+
+
+### Experimental shared shelter construction
+
+The `resident-cofounding-construction` successor requires explicit
+cofounding_owned_shelters_v3 terms to spend jointly committed timber. V1 draft
+and V2 camp signatures keep their original permissions. Completed shelters are
+jointly owned by the signing households; individual material sources and actual
+household person-day contributions remain attributed in each stable shelter record.
+This is temporary camp housing, not automatic settlement founding or admission.
+
+Each four-place shelter reserves exactly four real escrowed timber and requires
+eight claimed capable person-days. Funding takes a stable ordered set of owners
+and stays fixed while that unit is worked, including when more stock arrives.
+An action must fit the remaining person-days; surplus workers cannot create extra
+credit. Workers need building skill, their household's usable axe and a free work
+claim. Each accepted work action spends one of that household's tool uses, records
+all claimed labor, and charges fatigue. V3 delegates physical work to capable
+members aged16 or over while political consent remains18; younger children cannot
+supply labor. No neighboring household's tools are borrowed implicitly.
+
+Typed ordered receipts reconstruct progress and capacity without a persisted
+validity/progress flag. Interleaved deliveries and work retain their actual order.
+The eighth person-day consumes the unit's four reserved timber once, records paired
+owner spending ledgers and creates four places. Partial units create no capacity.
+Upon release, unfinished reserved timber remains refundable under the existing
+camp rules; spent tools and labor remain spent. Finished structures and their joint
+ownership survive release and cannot be refunded as loose timber. Separate prefixes
+cross-check construction tool, material and person-day costs against household
+ledgers. Builders' historical birth dates are checked against their actual records.
+
+The current50 focused cases across four targets include exact inputs and completion
+costs, more than one shelter, interleaved deliveries, younger/adolescent helpers,
+stale orders, exhausted tools, skills, overstaffed completion, repeat actions,
+partial cancellation, tampering, standalone replay checks and complete NativeDocument
+reload while partial work finishes identically. They use declared finite fixture
+capital and explicitly selected actions, not natural-world or full native scheduler
+acceptance. Full all-target regression and release/default-world acceptance remain
+separate. Food sharing, estate recovery, actual founding/co-founder town rights and
+policy/scheduler activation remain required. The unfinished-execution guard remains.
+
+
+### Experimental atomic community founding
+
+The `resident-cofounding-foundation` successor adds explicit
+cofounding_community_v4 terms for founding and depositing current carried food into
+a communal town reserve. V1/V2/V3 agreements keep their prior permissions. The
+preflight requires all planned shelters complete, actual present households,
+unchanged adult consent rosters, reserved births, four days of carried provisions,
+current finite habitat and sustainable support from actual willing workers. A
+child becoming an adult before founding requires renewed consent. Existing sites,
+competing claims and stale banks prevent the transaction. Founding imports are
+initial capital, never inferred recurring trade production.
+
+One named founding action creates a standard themed/named settlement using the
+already built stable shelter IDs. The actual founders move with their existing
+identity, household, genealogy and profiles. Each family's axes, remaining tool
+uses and loose timber move once into a separate household account in the shared
+depot; actual carried food becomes the reserve. Existing household treasuries move
+through the owner-preserving commerce path without pooling or minting coins. The
+physical habitat bank transfers once and closes; no constructor-generated forage
+stock is retained. Paired transfer ledgers and retained before/after evidence
+conserve every supported input.
+
+Current frontier capital supports axes, tool uses, timber and food. Unsupported
+tool shapes fail explicitly before mutation; they are never silently dropped.
+Settlement ownership has no single-household ruler. A retained founding charter
+grants current resident rights to each actual co-founder, using the same worker,
+development and host interfaces as admitted residents without creating fictional
+admission events. A household that leaves no longer receives resident permission.
+Owned accounts cannot overdraw the shared depot or another family's balance.
+Historical founding deeds survive later residence/ownership changes.
+
+The current61 focused cases across five targets include exact people/capital and
+habitat transfers, continued support evidence, co-founder/outsider permissions,
+current adult consent, capital replay, old permissions, missing housing/provisions,
+competing claims, invalid tool schemas, treasury ownership, and complete native
+owner save/reload performing identical founding while preserving older rows.
+Both parity paths start at the same normalized portable-input boundary; outputs
+are compared in full without post-execution normalization. The first comparison
+incorrectly mixed an in-memory generator value with a file-normalized one; bounded
+first-difference diagnostics identified 256.0 versus256 in plan metadata.
+
+These remain controlled kernel fixtures, not actual native scheduler or natural
+world-generation acceptance. The execution guard remains until policy and dispatch
+are implemented. In particular, the household loop must account for EVERY member
+household's daily survival before committing a group founding. Deferring the
+selected named commitment until the end of the uninterrupted frontier job can
+preserve meal order and the selecting character's authority; newly established
+households must not be skipped before their daily meal. Food-sharing authorization,
+estate recovery, rich census/cold-storage compatibility, actual versioned offers
+and unmodified varied-family/local-claims acceptance remain required before default
+activation. The full regression gate and release/scaling results are separate.
+
+### Shared-camp daily execution (experimental successor)
+
+The `resident-cofounding-dispatch` successor connects already signed V4 camps to
+`frontier_day::choose` and `advance`. Current character weights determine whether
+a household supplies its owned timber, builds, withdraws, reconsiders a changed
+agreement, or attempts founding. The selected named speaker must belong to the
+actual eligible crew. Construction crews fit the remaining person-days of the
+current unit; owned axes, durability, material receipts and labor claims remain
+authoritative. Ordinary finite foraging, timber gathering, fatigue recovery and
+need-first survival remain available. Fellow signers are not rival camp claims.
+
+Founding reserves the selecting household's action lease and work immediately,
+but commits only after every household's daily action and meal in the uninterrupted
+frontier job. It uses the original named decision without another random draw.
+Current provisions, rosters, ownership, completed housing and support are checked
+again at commit. A later meal, death or withdrawal can produce an ordinary retained
+refusal. A completed shared town cannot cause later families to skip their meal.
+The detached society, graph and plan move temporarily through the complete native
+owner's execution context without cloning the world or its plan; error returns
+restore those fields. Invalid or unsupported camp pointers fail before daily
+cursor, meal or decision mutations.
+
+This is partial integration, not a new runnable generation mode. The scheduler's
+explicit draft-execution guard remains. Resident proposal, ballot and initial
+camp offers, estate recovery and authorized pre-founding meal sharing still need
+integration. Native whole-owner parity for the daily frontier pass does not prove
+actual CLI partial-job/census compatibility or natural varied-family/local-claims
+acceptance. Existing `legacy` and `cooperative_v1` generation behavior stays intact.
+The predecessor atomic-foundation commit `2ff4de6` passed the full all-target gate:
+431 cases across 62 targets, no failures or ignored cases, 609.19 seconds with
+unchanged tracked source. That result does not cover this successor.
+
+### Opt-in resident proposal policy
+
+The `resident-cofounding-policy` successor adds `--founding-communities=cofounding_v4`
+to Rust generation. This is experimental and does not replace the CLI's existing
+`cooperative_v1` default or activate imported worlds automatically. It requires
+finite catchment food support and the resident-scaled action/decision budget.
+Completed-boundary activation records an explicit version/day, installs the draft
+book and preserves people and capital. Missing policy, unknown versions, unsupported
+terms or lost capabilities fail before a scheduler job changes state. Draft storage
+without this policy remains guarded. Existing V1/V2/V3 signatures are not upgraded.
+
+Physically present co-arrivals with fresh local observations can consider a pact.
+The selected named character chooses whom to invite: the recorded `local_coalitions_v1`
+rule initially gives each possible group size equal weight and samples actual
+candidates with seeded, purpose-specific draws in that daily decision slot. It
+retains the full candidate proposal, selected members and counter. Independent
+replay checks the selected roster, quote and draws; registration also checks the
+actor's actual selection counter. Every invited household still needs independent
+votes from ALL of its current adult members. Invitations alone reserve nobody.
+Actual consent reserves the household against simultaneous promises; independent
+claims cannot spend that promise while it is active. Withdrawal, cancellation,
+stale reconsideration, travel, ordinary work and survival remain possible.
+
+A refusal closes that particular pact and releases accepted commitments. The
+14-day refusal memory tracks the actual refusing households, allowing other willing
+families to propose a different coalition. An earlier implementation incorrectly
+excluded every invitee after one family's refusal. A second limitation always
+invited all available families, rather than letting the actor choose a coalition.
+Both original failed natural runs are retained for comparison under `build/`.
+Negotiation and ballots reserve actual named work; successful discussions charge
+real person-days and fatigue. Camp establishment updates all participating parties;
+subsequent supplies, construction and deferred founding use the existing conserved
+transactions. Consent counters are captured AFTER the daily speaker-choice draw;
+the ballot consumes each adult's next vote draw exactly once.
+
+The unchanged seed42, 16-varied-family, local-claims forest control reaches nine
+proposals, thirteen household responses and one shared camp by day120, retaining
+all90 initial residents. That camp completes shelters but has not accumulated the
+required four-day provisions to found its shared town. This is evidence of actual
+proposal/consent/camp execution, not acceptance of the complete settlement-survival
+contract. Pre-founding authorized food sharing, later recruitment/estate handling,
+multiple-seed and longer/scaled survival controls remain outstanding. Do not relax
+food, work, consent or capacity requirements merely to turn that control green.
+
+New tests exercise actual partial scheduler jobs, complete native-owner save/reload
+and newly captured census data against the independent ordinary path. A separate
+CLI test generates with this explicit option, saves after fifteen jobs, advances
+thirty days, validates in a fresh process and compares the entire result with the
+ordinary reference. The reference includes `advance`'s `simulated_through_day`
+export-envelope update; simulation fields are neither normalized afterward nor
+excluded. The prior dispatcher commit `dccb1cf` passed its full gate:440 cases
+across63 targets, no failures or ignored cases,612.39seconds, unchanged source.
+That result does not validate this policy successor.
+
+Existing clients may send `--enable-cooperative-founding` whenever the old V1
+marker is absent. On an explicitly active V4 world that request validates and
+preserves V4, including an actual partial-day save. It does not install the V1
+policy beside it. A lost/invalid V4 policy or unsupported standalone draft book
+still fails without mutation. Legacy worlds retain their completed-boundary V1
+conversion and explicit generation requests keep their requested version.

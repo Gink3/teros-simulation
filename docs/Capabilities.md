@@ -90,3 +90,18 @@ location/directory-order independence and exclusion of documentation/artifacts.
 [cycle profiling](SimulationRuns.md#detailed-validation-profiling). It is an
 independent diagnostic protocol and does not enable a world model or alter
 saved-state format versions.
+
+The experimental `cofounding_v4` feature identifies the explicit generation option
+`--founding-communities=cofounding_v4`: named local invitations, independent adult
+ballots, shared camps, conserved work and deferred founding. It requires catchment
+food support and resident-scaled action retention. It neither changes existing
+worlds/defaults nor claims that every camp can provision a sustainable town.
+Standalone draft books without the policy remain non-executable; older signed terms
+do not gain new permissions. See [cooperative founding](CooperativeFounding.md) for
+current natural-run limits and the remaining survival work.
+
+`frontier_farming_v1` identifies `--frontier-farming=household_v1`: personal seed,
+hoe and labor at physical camps, the established crop calendar, owned harvest
+receipts and same-location incorporation into a real town. It is separately
+opt-in and does not grant shared-pantry rights or create additional starting tools.
+See [household-owned camp farming](FrontierFarming.md).

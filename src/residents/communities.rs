@@ -30,6 +30,16 @@ pub fn enabled(state: &Value) -> bool {
 }
 
 pub fn enable(world: &mut Value) -> Result<()> {
+    // Older clients request cooperation whenever the V1 marker is absent.
+    // An explicitly active V4 world already supplies that behavior, including
+    // on a saved partial day. Validate it without installing a second policy.
+    if super::cofounding::policy::enabled(&world["society"])
+        || world["generation_settings"]["founding_communities"]==super::cofounding::policy::MODEL {
+        let mut bad=super::cofounding::policy::errors(world);
+        bad.extend(super::cofounding::registry::errors(world));
+        return if bad.is_empty(){Ok(())}else{Err(bad.join("; "))};
+    }
+    super::cofounding::registry::ensure_execution_available(world)?;
     if world["regional_graph"].get("day_work").is_some() {
         return Err("Enable cooperative founding only at a completed-day boundary".into());
     }

@@ -26,7 +26,10 @@ pub fn major(row: &Value) -> bool {
         ]
         .contains(&kind),
         "commerce" => kind != "residence_review",
-        "farming" => ["farm_sow", "farm_harvest", "crop_matured", "crop_spoiled"].contains(&kind),
+        "farming" => ["farm_sow", "farm_harvest", "crop_matured", "crop_spoiled", "frontier_fields_adopted"].contains(&kind),
+        "action" => ["cofounding_proposed", "cofounding_consent", "cofounding_refused", "cofounding_ended",
+            "cofounding_camp_established", "cofounding_timber_supplied", "cofounding_camp_released",
+            "cofounding_shelter_completed", "cofounding_shelter_work", "cofounding_settlement_founded"].contains(&kind),
         "politics" => [
             "association_founded",
             "membership_joined",

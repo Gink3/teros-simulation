@@ -29,6 +29,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "food-support",
         "established-catchments",
         "founding-communities",
+        "frontier-farming",
         "founding-spacing",
         "founding-households",
         "social-friction",
@@ -97,10 +98,13 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if !["legacy","habitat_v1"].contains(&catchments.as_str()) || (options.get("established-catchments").is_some() && initialization!="established")
         || (catchments=="habitat_v1" && food!="catchment") { return Err("Established catchments require initialization=established, food-support=catchment and legacy|habitat_v1".into()); }
     let communities = option_s(options,"founding-communities","legacy");
-    if !["legacy","cooperative_v1"].contains(&communities.as_str())
+    if !["legacy","cooperative_v1","cofounding_v4"].contains(&communities.as_str())
         || (options.get("founding-communities").is_some() && initialization!="settlers") {
-        return Err("Founding communities require settlers and legacy|cooperative_v1".into());
+        return Err("Founding communities require settlers and legacy|cooperative_v1|cofounding_v4".into());
     }
+    if communities=="cofounding_v4" && food!="catchment" {return Err("Cofounding V4 requires food-support=catchment".into());}
+    let frontier_farming=option_s(options,"frontier-farming","legacy");
+    if !["legacy","household_v1"].contains(&frontier_farming.as_str()) || (frontier_farming=="household_v1" && (initialization!="settlers" || food!="catchment")){return Err("Frontier farming requires settlers, catchment support and legacy|household_v1".into());}
     let households = option_s(options, "founding-households", "fixed_four");
     if !["fixed_four", "varied_v1"].contains(&households.as_str())
         || (options.get("founding-households").is_some() && initialization != "settlers")
@@ -140,6 +144,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
             settings["family_composition"] = json!("two adult parents and two children");
         }
     }
+    if frontier_farming=="household_v1" {settings["frontier_farming"]=json!(frontier_farming);}
     settings["initial_residents"] = json!(0);
     if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}
     if options.get("founding-communities").is_some() { settings["founding_communities"] = json!(communities); }

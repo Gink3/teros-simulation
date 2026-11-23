@@ -7,6 +7,7 @@ pub(crate) use workers::available_workers_from_roster;
 pub(crate) use workers::{members_from_physical_roster, physical_members};
 pub mod assets;
 pub mod communities;
+pub mod cofounding;
 pub mod neighborhoods;
 pub mod contested;
 pub mod development;
@@ -558,7 +559,7 @@ pub fn reserve_labor_in_state(
 }
 
 pub fn admitted(state: &Value, site: &str, household: &str) -> bool {
-    state["admissions"]["records"]
+    cofounding::foundation::resident_rights(state,site,household) || state["admissions"]["records"]
         .as_object()
         .into_iter()
         .flat_map(|m| m.values())
@@ -2005,7 +2006,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     let Some(people) = state.get("people").and_then(Value::as_object) else {
         return vec!["society.people must be an object".into()];
     };
-    let mut errors = vec![];
+    let mut errors = cofounding::registry::errors(world);
     let mut counts = std::collections::BTreeMap::<String, i64>::new();
     for (id, p) in people {
         if strv(&p["id"]) != id || !p["alive"].is_boolean() || !p["weights"].is_object() {
@@ -2047,6 +2048,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         }
     }
     errors.extend(communities::errors(world));
+    errors.extend(cofounding::policy::errors(world));
     errors.extend(neighborhoods::errors(world));
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));

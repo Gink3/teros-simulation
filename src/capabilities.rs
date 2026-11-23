@@ -20,7 +20,7 @@ pub fn report() -> Value {
         "inspection_session": {"format_version":1,"transport":"json_lines_stdio","max_request_bytes":crate::inspection_session::MAX_REQUEST_BYTES,"operations":["summary","workload","decision","event","reload","close"],"snapshot_semantics":"immutable_until_successful_reload"},
         "execution": {"standalone_rust": true, "persisted_partial_day_resume": true},
         "optional_features": ["learned_values_v2", "social_learning_v1", "value_salience_v1",
-            "upbringing_v1", "cultural_backgrounds_v1", "latent_magic_v1", "established_catchments_v1", "cooperative_founding_v1", "neighbors_v1", "atlas_capacity_v1"],
+            "upbringing_v1", "cultural_backgrounds_v1", "latent_magic_v1", "established_catchments_v1", "cooperative_founding_v1", "cofounding_v4", "frontier_farming_v1", "neighbors_v1", "atlas_capacity_v1"],
         "magic": {"latent_potential": true, "awakening": false, "spell_casting": false},
         "compatibility": {"validate_each_world": true, "all_godot_exports_supported": false}
     })

@@ -1,11 +1,11 @@
 //! Resident-owned crop plots, tools, seed and harvest ledgers.
 use serde_json::{json, Value};
-const SEED: i64 = 4;
-const PREPARATION: i64 = 2;
-const GROW_DAYS: i64 = 90;
-const TEND_DAYS: i64 = 14;
-const TENDS: i64 = 4;
-const RIPE_DAYS: i64 = 30;
+pub(crate) const SEED: i64 = 4;
+pub(crate) const PREPARATION: i64 = 2;
+pub(crate) const GROW_DAYS: i64 = 90;
+pub(crate) const TEND_DAYS: i64 = 14;
+pub(crate) const TENDS: i64 = 4;
+pub(crate) const RIPE_DAYS: i64 = 30;
 fn i(v: &Value) -> i64 {
     crate::util::i(v)
 }
@@ -21,9 +21,12 @@ pub fn plots<'a>(state: &'a Value, site: &str) -> &'a [Value] {
     crate::util::array(&state["sites"][site]["farming"]["plots"])
 }
 pub fn profile(plan: &Value, site: &Value) -> Value {
+    profile_at(plan,&site["chunk"],&site["elevation"],&site["biomes"])
+}
+pub(crate) fn profile_at(plan:&Value,chunk:&Value,elevation:&Value,biomes:&Value)->Value {
     let cols = i(&plan["chunk_grid"][0]) * 2;
-    let x = i(&site["chunk"][0]);
-    let y = i(&site["chunk"][1]);
+    let x = i(&chunk[0]);
+    let y = i(&chunk[1]);
     let mut moisture = 0.0;
     let mut temp = 0.0;
     let mut latitude = 0.0;
@@ -39,12 +42,12 @@ pub fn profile(plan: &Value, site: &Value) -> Value {
             latitude += c.get("latitude").and_then(Value::as_f64).unwrap_or(30.0) / 4.0;
         }
     }
-    let forbidden = crate::util::array(&site["biomes"])
+    let forbidden = crate::util::array(biomes)
         .iter()
         .any(|b| ["ocean", "ice", "mountains", "desert", "tundra"].contains(&s(b)));
-    json!({"suitable":moisture>=0.3&&moisture<=0.85&&temp>=8.0&&temp<=30.0&&site.get("elevation").and_then(Value::as_f64).unwrap_or(0.5)<0.72&&!forbidden,"moisture":moisture,"temperature":temp,"latitude":latitude})
+    json!({"suitable":moisture>=0.3&&moisture<=0.85&&temp>=8.0&&temp<=30.0&&elevation.as_f64().unwrap_or(0.5)<0.72&&!forbidden,"moisture":moisture,"temperature":temp,"latitude":latitude})
 }
-fn in_season(day: i64, c: &Value) -> bool {
+pub(crate) fn in_season(day: i64, c: &Value) -> bool {
     if c["latitude"].as_f64().unwrap_or(0.0).abs() < 15.0
         && c["temperature"].as_f64().unwrap_or(0.0) >= 22.0
     {
@@ -59,7 +62,7 @@ fn in_season(day: i64, c: &Value) -> bool {
     .rem_euclid(365);
     (90..150).contains(&shifted)
 }
-fn empty_plot(owner: &str, id: &str) -> Value {
+pub(crate) fn empty_plot(owner: &str, id: &str) -> Value {
     json!({"id":id,"owner":owner,"phase":"preparing","labor":0,"cycle":0,"sown_day":-1,"mature_day":-1,"last_tend_day":-1,"tends":0,"tending_total":0,"harvest_count":0,"potential":0,"biomass":0,"grown_biomass":0,"seed_escrow":0,"sown_total":0,"harvested_food":0,"harvested_seeds":0,"lost_seeds":0,"spoiled_biomass":0,"last_event_day":0})
 }
 pub fn propose(state: &Value, graph: &Value, plan: &Value, person_id: &str, day: i64) -> Value {
@@ -249,73 +252,14 @@ fn commit_with_index(
         .iter()
         .position(|r| s(&r["id"]) == site_id)
         .ok_or("missing_site")?;
-    let mut effects = json!({"plot":plot_id,"person_id":owner,"food":0,"seed":0,"tool_uses":1});
     let seed_value = i(&world["regional_graph"]["seed"]);
     let mut kit = world["society"]["people"][&owner]["farming"].take();
-    let mut harvest_food = 0;
-    {
-        let plot = &mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index];
-        kit["uses"] = json!(i(&kit["uses"]) - 1);
-        kit["spent_uses"] = json!(i(&kit["spent_uses"]) + 1);
-        match kind.as_str() {
-            "farm_prepare" => {
-                plot["labor"] = json!(i(&plot["labor"]) + 1);
-                if i(&plot["labor"]) >= PREPARATION {
-                    plot["phase"] = json!("ready");
-                }
-            }
-            "farm_sow" => {
-                kit["seeds"] = json!(i(&kit["seeds"]) - SEED);
-                kit["sown_seeds"] = json!(i(&kit["sown_seeds"]) + SEED);
-                plot["seed_escrow"] = json!(SEED);
-                plot["sown_total"] = json!(i(&plot["sown_total"]) + SEED);
-                plot["cycle"] = json!(i(&plot["cycle"]) + 1);
-                plot["sown_day"] = json!(day);
-                plot["mature_day"] = json!(day + GROW_DAYS);
-                plot["last_tend_day"] = json!(day);
-                plot["tends"] = json!(0);
-                plot["biomass"] = json!(0);
-                plot["phase"] = json!("growing");
-                let moisture = p["expected"]["climate"]["moisture"].as_f64().unwrap_or(0.0);
-                let weather = 0.7
-                    + crate::geography::roll(
-                        seed_value,
-                        &plot_id,
-                        &format!("crop/{}", i(&plot["cycle"])),
-                        61,
-                    ) as f64
-                        / 100.0;
-                plot["potential"] =
-                    json!(SEED
-                        .max((600.0 * (moisture / 0.55).clamp(0.5, 1.2) * weather).round() as i64));
-                effects["seed"] = json!(-SEED);
-            }
-            "farm_tend" => {
-                plot["tends"] = json!(i(&plot["tends"]) + 1);
-                plot["tending_total"] = json!(i(&plot["tending_total"]) + 1);
-                plot["last_tend_day"] = json!(day);
-            }
-            "farm_harvest" => {
-                let food = i(&plot["biomass"]) - SEED;
-                kit["seeds"] = json!(i(&kit["seeds"]) + SEED);
-                kit["harvested_seeds"] = json!(i(&kit["harvested_seeds"]) + SEED);
-                kit["food_contributed"] = json!(i(&kit["food_contributed"]) + food);
-                plot["harvested_food"] = json!(i(&plot["harvested_food"]) + food);
-                plot["harvested_seeds"] = json!(i(&plot["harvested_seeds"]) + SEED);
-                plot["seed_escrow"] = json!(0);
-                plot["biomass"] = json!(0);
-                plot["phase"] = json!("ready");
-                plot["harvest_count"] = json!(i(&plot["harvest_count"]) + 1);
-                harvest_food = food;
-                effects["food"] = json!(food);
-                effects["seed"] = json!(SEED);
-            }
-            _ => return Err("invalid_proposal".into()),
-        }
-        plot["last_event_day"] = json!(day);
-        effects["phase"] = plot["phase"].clone();
-        effects["cycle"] = plot["cycle"].clone();
-    }
+    let effects = work_crop(&mut kit,&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index],&kind,day,seed_value,&p["expected"]["climate"],&owner)?;
+    let harvest_food=i(&effects["food"]);
+    let new_field_model=super::frontier_farming::enabled(&world["society"]);
+    let plot=&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index];
+    let retain_sowing=kind=="farm_sow" && (new_field_model || plot.get("sowing_action").is_some());
+    if retain_sowing {plot["sowing_action"]=json!(id);}
     world["society"]["people"][&owner]["farming"] = kit;
     if harvest_food > 0 {
         let site = &mut world["regional_graph"]["sites"][graph_site_index];
@@ -357,8 +301,75 @@ fn commit_with_index(
         "resident_food_production",
         world["regional_graph"]["sites"][graph_site_index]["chunk"].clone(),
     );
+    if retain_sowing {
+        if receipt<=0{return Err("farming:history_publication_failed".into());}
+        world["society"]["sites"][&site_id]["farming"]["plots"][plot_index]["sowing_event"]=json!(receipt);
+    }
     crate::actions::complete(world, &id, receipt)?;
     Ok(json!({"committed":true,"receipt":receipt,"food":effects["food"]}))
+}
+
+pub(crate) fn work_crop(kit:&mut Value,plot:&mut Value,kind:&str,day:i64,seed_value:i64,climate:&Value,owner:&str)->Result<Value,String> {
+    let plot_id=s(&plot["id"]).to_owned();let owner=owner.to_owned();
+    let mut effects=json!({"plot":plot_id,"person_id":owner,"food":0,"seed":0,"tool_uses":1});
+    kit["uses"] = json!(i(&kit["uses"]) - 1);
+    kit["spent_uses"] = json!(i(&kit["spent_uses"]) + 1);
+    match kind {
+        "farm_prepare" => {
+            plot["labor"] = json!(i(&plot["labor"]) + 1);
+            if i(&plot["labor"]) >= PREPARATION {
+                plot["phase"] = json!("ready");
+            }
+        }
+        "farm_sow" => {
+            kit["seeds"] = json!(i(&kit["seeds"]) - SEED);
+            kit["sown_seeds"] = json!(i(&kit["sown_seeds"]) + SEED);
+            plot["seed_escrow"] = json!(SEED);
+            plot["sown_total"] = json!(i(&plot["sown_total"]) + SEED);
+            plot["cycle"] = json!(i(&plot["cycle"]) + 1);
+            plot["sown_day"] = json!(day);
+            plot["mature_day"] = json!(day + GROW_DAYS);
+            plot["last_tend_day"] = json!(day);
+            plot["tends"] = json!(0);
+            plot["biomass"] = json!(0);
+            plot["phase"] = json!("growing");
+            let moisture = climate["moisture"].as_f64().unwrap_or(0.0);
+            let weather = 0.7
+                + crate::geography::roll(
+                    seed_value,
+                    &plot_id,
+                    &format!("crop/{}", i(&plot["cycle"])),
+                    61,
+                ) as f64
+                    / 100.0;
+            plot["potential"] =
+                json!(SEED
+                    .max((600.0 * (moisture / 0.55).clamp(0.5, 1.2) * weather).round() as i64));
+            effects["seed"] = json!(-SEED);
+        }
+        "farm_tend" => {
+            plot["tends"] = json!(i(&plot["tends"]) + 1);
+            plot["tending_total"] = json!(i(&plot["tending_total"]) + 1);
+            plot["last_tend_day"] = json!(day);
+        }
+        "farm_harvest" => {
+            let food = i(&plot["biomass"]) - SEED;
+            kit["seeds"] = json!(i(&kit["seeds"]) + SEED);
+            kit["harvested_seeds"] = json!(i(&kit["harvested_seeds"]) + SEED);
+            kit["food_contributed"] = json!(i(&kit["food_contributed"]) + food);
+            plot["harvested_food"] = json!(i(&plot["harvested_food"]) + food);
+            plot["harvested_seeds"] = json!(i(&plot["harvested_seeds"]) + SEED);
+            plot["seed_escrow"] = json!(0);
+            plot["biomass"] = json!(0);
+            plot["phase"] = json!("ready");
+            plot["harvest_count"] = json!(i(&plot["harvest_count"]) + 1);
+            effects["food"] = json!(food);
+            effects["seed"] = json!(SEED);
+        }
+        _ => return Err("invalid_proposal".into()),
+    }
+    plot["last_event_day"]=json!(day);effects["phase"]=plot["phase"].clone();effects["cycle"]=plot["cycle"].clone();
+    Ok(effects)
 }
 
 pub fn run_work_stage(world: &mut Value, day: i64) -> Result<(), String> {
@@ -387,6 +398,32 @@ pub fn run_work_stage(world: &mut Value, day: i64) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn grow_crop(p:&mut Value,day:i64)->Option<(&'static str,Value)> {
+    let mut kind = "";
+    if s(&p["phase"]) == "growing" && day >= i(&p["mature_day"]) {
+        p["biomass"] = json!((i(&p["potential"]) as f64 * i(&p["tends"]) as f64
+            / TENDS as f64)
+            .round() as i64);
+        p["phase"] = json!("ripe");
+        p["grown_biomass"] = json!(i(&p["grown_biomass"]) + i(&p["biomass"]));
+        kind = "crop_matured";
+    } else if s(&p["phase"]) == "ripe" && day > i(&p["mature_day"]) + RIPE_DAYS {
+        p["spoiled_biomass"] = json!(i(&p["spoiled_biomass"]) + i(&p["biomass"]));
+        p["lost_seeds"] = json!(i(&p["lost_seeds"]) + i(&p["seed_escrow"]));
+        p["seed_escrow"] = json!(0);
+        p["biomass"] = json!(0);
+        p["phase"] = json!("ready");
+        kind = "crop_spoiled";
+    }
+    if kind.is_empty(){None}else{
+        p["last_event_day"]=json!(day);
+        let mut data=json!({"plot":p["id"],"owner":p["owner"],"biomass":p["biomass"],"tends":p["tends"],"source":"seasonal photosynthesis using soil, climate, seed and tending","sink":if kind=="crop_spoiled"{"unharvested crop decay"}else{"standing crop biomass"}});
+        if let Some(action)=p.get("sowing_action"){data["action_id"]=action.clone();}
+        if let Some(event)=p.get("sowing_event"){data["sowing_event"]=event.clone();}
+        Some((kind,data))
+    }
+}
+
 pub fn grow(world: &mut Value, day: i64) {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return;
@@ -401,31 +438,14 @@ pub fn grow(world: &mut Value, day: i64) {
         {
             if let Some(rows) = farm["plots"].as_array_mut() {
                 for p in rows {
-                    let mut kind = "";
-                    if s(&p["phase"]) == "growing" && day >= i(&p["mature_day"]) {
-                        p["biomass"] = json!((i(&p["potential"]) as f64 * i(&p["tends"]) as f64
-                            / TENDS as f64)
-                            .round() as i64);
-                        p["phase"] = json!("ripe");
-                        p["grown_biomass"] = json!(i(&p["grown_biomass"]) + i(&p["biomass"]));
-                        kind = "crop_matured";
-                    } else if s(&p["phase"]) == "ripe" && day > i(&p["mature_day"]) + RIPE_DAYS {
-                        p["spoiled_biomass"] = json!(i(&p["spoiled_biomass"]) + i(&p["biomass"]));
-                        p["lost_seeds"] = json!(i(&p["lost_seeds"]) + i(&p["seed_escrow"]));
-                        p["seed_escrow"] = json!(0);
-                        p["biomass"] = json!(0);
-                        p["phase"] = json!("ready");
-                        kind = "crop_spoiled";
-                    }
-                    if !kind.is_empty() {
-                        p["last_event_day"] = json!(day);
-                        events.push((kind.to_owned(),site_id.clone(),json!({"plot":p["id"],"owner":p["owner"],"biomass":p["biomass"],"tends":p["tends"],"source":"seasonal photosynthesis using soil, climate, seed and tending","sink":if kind=="crop_spoiled"{"unharvested crop decay"}else{"standing crop biomass"}})));
-                    }
+                    if let Some((kind,data))=grow_crop(p,day){events.push((kind.to_owned(),site_id.clone(),data));}
                 }
             }
         }
     }
     for (kind, site, data) in events {
+        let cause=data["sowing_event"].as_i64().filter(|id|*id>0).map(|id|format!("history/{id}"))
+            .or_else(||data["action_id"].as_str().map(|a|format!("decision/{a}"))).unwrap_or_else(||"crop_growth".into());
         crate::history::record(
             world,
             "farming",
@@ -433,7 +453,7 @@ pub fn grow(world: &mut Value, day: i64) {
             &site,
             data,
             day,
-            "crop_growth",
+            &cause,
             json!([]),
         );
     }
@@ -481,6 +501,111 @@ pub fn snapshot_errors(fields: &Value, day: i64) -> Vec<String> {
         }
     }
     vec![]
+}
+
+pub(crate) fn accumulate_plot(p:&Value,day:i64,ids:&mut std::collections::BTreeSet<String>,totals:&mut std::collections::BTreeMap<String,[i64;4]>)->Result<(),String> {
+    let fields = [
+        "id",
+        "owner",
+        "phase",
+        "labor",
+        "cycle",
+        "sown_day",
+        "mature_day",
+        "last_tend_day",
+        "tends",
+        "tending_total",
+        "harvest_count",
+        "potential",
+        "biomass",
+        "grown_biomass",
+        "seed_escrow",
+        "sown_total",
+        "harvested_food",
+        "harvested_seeds",
+        "lost_seeds",
+        "spoiled_biomass",
+        "last_event_day",
+    ];
+    if !p.is_object()
+        || fields.iter().any(|k| p.get(k).is_none())
+        || !p["id"].is_string()
+        || !p["owner"].is_string()
+        || !totals.contains_key(s(&p["owner"]))
+        || !["preparing", "ready", "growing", "ripe"].contains(&s(&p["phase"]))
+        || !ids.insert(s(&p["id"]).to_owned())
+    {
+        return Err("Invalid owned field".into());
+    }
+    for key in [
+        "labor",
+        "cycle",
+        "tends",
+        "tending_total",
+        "harvest_count",
+        "potential",
+        "biomass",
+        "grown_biomass",
+        "seed_escrow",
+        "sown_total",
+        "harvested_food",
+        "harvested_seeds",
+        "lost_seeds",
+        "spoiled_biomass",
+        "last_event_day",
+    ] {
+        if !crate::util::whole(&p[key], 0, 100_000_000) {
+            return Err("Invalid field quantity".into());
+        }
+    }
+    if i(&p["labor"]) > PREPARATION
+        || i(&p["tends"]) > TENDS
+        || i(&p["biomass"]) > i(&p["potential"])
+        || i(&p["last_event_day"]) > day
+        || ![0, SEED].contains(&i(&p["seed_escrow"]))
+        || i(&p["sown_total"]) != i(&p["cycle"]) * SEED
+        || i(&p["sown_total"])
+            != i(&p["harvested_seeds"]) + i(&p["lost_seeds"]) + i(&p["seed_escrow"])
+    {
+        return Err("Field seed/work is not conserved".into());
+    }
+    let phase = s(&p["phase"]);
+    if (phase == "preparing" && (i(&p["labor"]) >= PREPARATION || i(&p["cycle"]) != 0))
+        || (phase != "preparing" && i(&p["labor"]) != PREPARATION)
+        || (["growing", "ripe"].contains(&phase)
+            && (i(&p["seed_escrow"]) != SEED
+                || !crate::util::whole(&p["sown_day"], 0, day)
+                || i(&p["mature_day"]) != i(&p["sown_day"]) + GROW_DAYS))
+        || (["ready", "preparing"].contains(&phase)
+            && (i(&p["seed_escrow"]) != 0 || i(&p["biomass"]) != 0))
+    {
+        return Err("Invalid field phase".into());
+    }
+    if i(&p["potential"]) > 936
+        || i(&p["grown_biomass"])
+            != i(&p["harvested_food"])
+                + i(&p["harvested_seeds"])
+                + i(&p["spoiled_biomass"])
+                + i(&p["biomass"])
+        || i(&p["harvested_seeds"]) != i(&p["harvest_count"]) * SEED
+    {
+        return Err("Field biomass is not conserved".into());
+    }
+    if (phase == "growing" && i(&p["mature_day"]) <= day)
+        || (phase == "ripe"
+            && (i(&p["mature_day"]) > day || day > i(&p["mature_day"]) + RIPE_DAYS))
+    {
+        return Err("Crop lifecycle is overdue".into());
+    }
+    let sum = totals.get_mut(s(&p["owner"])).unwrap();
+    sum[0] += i(&p["sown_total"]);
+    sum[1] += i(&p["harvested_seeds"]);
+    sum[2] += i(&p["harvested_food"]);
+    sum[3] += i(&p["labor"])
+        + i(&p["cycle"])
+        + i(&p["tending_total"])
+        + i(&p["harvest_count"]);
+    Ok(())
 }
 
 pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
@@ -543,108 +668,13 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
                 return vec!["Invalid settlement fields".into()];
             }
             for p in crate::util::array(&f["plots"]) {
-                let fields = [
-                    "id",
-                    "owner",
-                    "phase",
-                    "labor",
-                    "cycle",
-                    "sown_day",
-                    "mature_day",
-                    "last_tend_day",
-                    "tends",
-                    "tending_total",
-                    "harvest_count",
-                    "potential",
-                    "biomass",
-                    "grown_biomass",
-                    "seed_escrow",
-                    "sown_total",
-                    "harvested_food",
-                    "harvested_seeds",
-                    "lost_seeds",
-                    "spoiled_biomass",
-                    "last_event_day",
-                ];
-                if !p.is_object()
-                    || fields.iter().any(|k| p.get(k).is_none())
-                    || !p["id"].is_string()
-                    || !p["owner"].is_string()
-                    || !totals.contains_key(s(&p["owner"]))
-                    || !["preparing", "ready", "growing", "ripe"].contains(&s(&p["phase"]))
-                    || !ids.insert(s(&p["id"]).to_owned())
-                {
-                    return vec!["Invalid owned field".into()];
-                }
-                for key in [
-                    "labor",
-                    "cycle",
-                    "tends",
-                    "tending_total",
-                    "harvest_count",
-                    "potential",
-                    "biomass",
-                    "grown_biomass",
-                    "seed_escrow",
-                    "sown_total",
-                    "harvested_food",
-                    "harvested_seeds",
-                    "lost_seeds",
-                    "spoiled_biomass",
-                    "last_event_day",
-                ] {
-                    if !crate::util::whole(&p[key], 0, 100_000_000) {
-                        return vec!["Invalid field quantity".into()];
-                    }
-                }
-                if i(&p["labor"]) > PREPARATION
-                    || i(&p["tends"]) > TENDS
-                    || i(&p["biomass"]) > i(&p["potential"])
-                    || i(&p["last_event_day"]) > day
-                    || ![0, SEED].contains(&i(&p["seed_escrow"]))
-                    || i(&p["sown_total"]) != i(&p["cycle"]) * SEED
-                    || i(&p["sown_total"])
-                        != i(&p["harvested_seeds"]) + i(&p["lost_seeds"]) + i(&p["seed_escrow"])
-                {
-                    return vec!["Field seed/work is not conserved".into()];
-                }
-                let phase = s(&p["phase"]);
-                if (phase == "preparing" && (i(&p["labor"]) >= PREPARATION || i(&p["cycle"]) != 0))
-                    || (phase != "preparing" && i(&p["labor"]) != PREPARATION)
-                    || (["growing", "ripe"].contains(&phase)
-                        && (i(&p["seed_escrow"]) != SEED
-                            || !crate::util::whole(&p["sown_day"], 0, day)
-                            || i(&p["mature_day"]) != i(&p["sown_day"]) + GROW_DAYS))
-                    || (["ready", "preparing"].contains(&phase)
-                        && (i(&p["seed_escrow"]) != 0 || i(&p["biomass"]) != 0))
-                {
-                    return vec!["Invalid field phase".into()];
-                }
-                if i(&p["potential"]) > 936
-                    || i(&p["grown_biomass"])
-                        != i(&p["harvested_food"])
-                            + i(&p["harvested_seeds"])
-                            + i(&p["spoiled_biomass"])
-                            + i(&p["biomass"])
-                    || i(&p["harvested_seeds"]) != i(&p["harvest_count"]) * SEED
-                {
-                    return vec!["Field biomass is not conserved".into()];
-                }
-                if (phase == "growing" && i(&p["mature_day"]) <= day)
-                    || (phase == "ripe"
-                        && (i(&p["mature_day"]) > day || day > i(&p["mature_day"]) + RIPE_DAYS))
-                {
-                    return vec!["Crop lifecycle is overdue".into()];
-                }
-                let sum = totals.get_mut(s(&p["owner"])).unwrap();
-                sum[0] += i(&p["sown_total"]);
-                sum[1] += i(&p["harvested_seeds"]);
-                sum[2] += i(&p["harvested_food"]);
-                sum[3] += i(&p["labor"])
-                    + i(&p["cycle"])
-                    + i(&p["tending_total"])
-                    + i(&p["harvest_count"]);
+                if let Err(e)=accumulate_plot(p,day,&mut ids,&mut totals){return vec![e];}
             }
+        }
+    }
+    for parcel in state["frontier"]["farming"]["parcels"].as_object().into_iter().flat_map(|o|o.values()) {
+        for p in crate::util::array(&parcel["plots"]) {
+            if let Err(e)=accumulate_plot(p,day,&mut ids,&mut totals){return vec![e];}
         }
     }
     for (id, t) in totals {
