@@ -220,3 +220,49 @@ additional independent cases. The earlier immutable462 all-target gate remains
 its own source's check; it does not cover this new evidence module. A current
 combined gate and all actual publication/transfer/replay/choice/activation/full
 population requirements remain pending. No installed binary or policy changes.
+
+## Explicit nonforage meal boundary
+
+`food_aid::meal` adds strict `BeforeMeal` and `PostMeal` records. The first
+observes the current physical named roster, carried food, consumed-food ledger,
+hunger, fatigue and each prior support record before the acting household eats.
+It requires the actual pending frontier phase/day and supported survival2
+`chosen_foraging_before_meal` plus reproduction1 rules. This observes facts only;
+it does not advance a meal or create an action.
+
+Post-meal capture must find the acting household's actual recorded aid decision,
+canonical household/day action ID, named adult and unchanged one-person crew,
+with the identical before-meal record in its context. Captured survival-priority
+facts must agree with that record and describe nonforage timing. Current physical
+food must equal opening food minus the actual population-bounded meal; the
+consumed-food ledger, hunger and unchanged fatigue must agree too. Every support
+record must match the existing public observer's proportional accumulation,
+rounding, cause and meal location. A fractional earlier meal can make daily
+support full without making this meal's physical consumption full.
+
+An unchanged premeal roster cannot certify the third-short-meal boundary, where
+the ordinary source kills a member. New dependents, departed/dead people, changed
+actors, unsupported models, wrong clocks, forged support or an unspent meal debit
+refuse. Later incoming food cannot retroactively rewrite this witness: a new
+capture after the stock change fails, while the retained earlier arithmetic
+still describes its original boundary. The transfer adapter must capture before
+its own physical effect and preserve actual meal order.
+
+Seven additional contract cases plus the preceding eighteen pass, zero failed
+or ignored. Final build takes 2.55s and execution 0.026s against the unchanged
+accepted kernel's public helpers. Tests cover full food/ledger/support agreement,
+missing physical debit, zero consumption before later stock, accumulated support
+versus real quantity, changed roster/actor/model/phase, forged support/fatigue or
+authority flags, and the death boundary. These fixtures declare the new aid
+choice and model the private `consume_meal` debit equations; the public
+reproduction observer writes the support rows. They are not a natural scheduler
+aid run, an actual gift or whole-runtime acceptance.
+
+Source/library/module hashes and final twenty-five-case results are under
+`build/food-aid-meal-tests/final2/`; earlier checks are retained separately and
+not added to the independent case count. These witnesses do not prove current
+consent, an active offer book, archive existence or transfer authority. The
+actual offer book, independent recipient transaction, durable replay and
+scheduler/CLI integration still have to join all of those facts. The earlier
+immutable462 gate covers that earlier source only, not this new module. No
+policy, inventory, installed binary or Python/Godot behavior changes here.

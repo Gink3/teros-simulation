@@ -8,6 +8,8 @@ use crate::{residents::{members_in_state, worker_available_in_state}, util::s};
 use std::collections::BTreeSet;
 #[path = "food_aid/evidence.rs"]
 pub mod evidence;
+#[path = "food_aid/meal.rs"]
+pub mod meal;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal { Frame, Household, Roster, Actor, Locality, Travel, Rest, Labor, Terms, Expired, Food, Overflow }
