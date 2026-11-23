@@ -79,7 +79,8 @@ impl PostMeal {
         if self.decision_id!=format!("{}/frontier/{}/day/{}",self.before.world,self.before.household,self.before.day)
             || !self.before.members.iter().any(|m|m.id==self.actor_id&&m.name==self.actor_name
                 &&self.before.day.checked_sub(m.born_day).is_some_and(|n|n>=16*365)){return Err(Error::Decision);}
-        if (self.consumed,self.closing_food,self.closing_consumed_ledger,self.closing_hunger,self.support.clone())!=expected{return Err(Error::Observation);}
+        if (self.consumed,self.closing_food,self.closing_consumed_ledger,self.closing_hunger)!=(expected.0,expected.1,expected.2,expected.3)
+            || crate::util::canonical(&json!(self.support))!=crate::util::canonical(&json!(expected.4)){return Err(Error::Observation);}
         Ok(())
     }
     /// Capture immediately after the source meal and before any aid effect.
@@ -93,7 +94,7 @@ impl PostMeal {
         if d["id"]!=action || d["day"]!=before.day || d["accepted"]!=true || d["group_id"]!=before.household
             || !["food_aid_offer","food_aid_accept","food_aid_revoke"].contains(&s(&d["chosen"]))
             || d["action"]!=d["chosen"] || d["member_ids"]!=json!([d["actor_id"]])
-            || d["food_aid_context"]["before_meal"]!=json!(before){return Err(Error::Decision);}
+            || crate::util::canonical(&d["food_aid_context"]["before_meal"])!=crate::util::canonical(&json!(before)){return Err(Error::Decision);}
         let priority=&d["survival_priority"];let population=i64::try_from(before.members.len()).map_err(|_|Error::Overflow)?;
         if !crate::residents::survival::decision_errors(priority).is_empty() || priority["day"]!=before.day
             || priority["people"]!=population || priority["meal_due"]!=population || priority["carried_food"]!=before.carried_food
@@ -103,16 +104,16 @@ impl PostMeal {
         if h.fatigue!=before.fatigue{return Err(Error::Observation);}
         let p=&state["frontier"]["parties"][&before.household];
         if p["last_day"]!=before.day || p["ledger"]["consumed_food"]!=ledger || p["hunger"]!=hunger{return Err(Error::Ledger);}
-        for(id,food)in &support {if state["people"][id]["reproductive"]["food"]!=*food{return Err(Error::Support);}}
+        for(id,food)in &support {if crate::util::canonical(&state["people"][id]["reproductive"]["food"])!=crate::util::canonical(food){return Err(Error::Support);}}
         let out=Self{before:before.clone(),decision_id:action.into(),actor_id:s(&d["actor_id"]).into(),actor_name:s(&d["actor_name"]).into(),
             consumed,closing_food:closing,closing_consumed_ledger:ledger,closing_hunger:hunger,support};out.check_retained()?;Ok(out)
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    fn fixture()->(Value,Value,BeforeMeal,Value) {
+    pub(crate) fn fixture()->(Value,Value,BeforeMeal,Value) {
         let(mut state,mut graph)=super::super::tests::fixture();state["reproduction"]=json!({"version":1});
         state["frontier"]["survival"]=json!({"version":2,"meal_order":"chosen_foraging_before_meal","wild_food_access":"common"});graph["day_work"]["version"]=json!(15);
         state["frontier"]["parties"]["donor"]["ledger"]=json!({"consumed_food":5});state["frontier"]["parties"]["donor"]["hunger"]=json!(0);
@@ -125,7 +126,7 @@ mod tests {
     // Declared meal-boundary fixture. Physical debits model consume_meal's
     // equations; the public reproduction observer writes actual support rows.
     // This is NOT a source-generated aid choice or a complete scheduler test.
-    fn apply(state:&mut Value,graph:&Value,b:&BeforeMeal,d:&Value) {
+    pub(crate) fn apply(state:&mut Value,graph:&Value,b:&BeforeMeal,d:&Value) {
         let n=b.members.len()as i64;let eaten=b.carried_food.min(n);
         state["frontier"]["parties"][&b.household]["food"]=json!(b.carried_food-eaten);
         state["frontier"]["parties"][&b.household]["ledger"]["consumed_food"]=json!(b.consumed_ledger+eaten);

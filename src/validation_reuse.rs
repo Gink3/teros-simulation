@@ -162,6 +162,22 @@ pub(crate) fn candidate(block: &Value, world: Option<&str>) -> Option<Key> {
     serde_json::to_writer(&mut writer, block).expect("JSON values serialize");
     Some(writer.0.finalize().into())
 }
+/// A sealed event block is proved under the exact optional food-aid declaration.
+/// Removing or changing that declaration must never reuse the old proof. Legacy
+/// histories retain their original key and block eligibility rules.
+pub(crate) fn event_candidate(block: &Value, recovery: Option<&str>, aid: Option<&Value>) -> Option<Key> {
+    let key = candidate(block, recovery)?;
+    match aid {
+        None => Some(key),
+        Some(declaration) => {
+            let mut writer = HashWriter(Sha256::new());
+            writer.0.update(b"teros-food-aid-event-proof-v1");
+            writer.0.update(key);
+            serde_json::to_writer(&mut writer, declaration).expect("JSON values serialize");
+            Some(writer.0.finalize().into())
+        }
+    }
+}
 pub(crate) fn integer(v: &Value) -> Option<i64> {
     v.as_i64().filter(|n| (-SAFE..=SAFE).contains(n))
 }
@@ -441,6 +457,33 @@ mod tests {
         let mut cache = Cache::default();
         assert!(cached(&mut cache, history, now).is_empty());
         assert_eq!(cached(&mut cache, history, 0), errors(history, 0));
+    }
+    #[test]
+    fn archived_aid_proofs_recheck_removed_and_changed_declarations() {
+        let (mut world, terms, action) = crate::residents::food_aid::offers::tests::fixture();
+        crate::residents::food_aid::offers::publish_open(&mut world, &terms, &action).unwrap();
+        let rows = chronicle::rows(&world["setting_history"]).unwrap();
+        let history = &mut world["setting_history"];
+        history["chronicle"]["blocks"] = json!([codec::pack(&rows).unwrap()]);
+        history["chronicle"]["tail"] = json!([]);
+        history["chronicle"]["tail_bytes"] = json!(0);
+        for row in rows { history["chronicle"]["index"][i(&row["id"]).to_string()] = json!(0); }
+        history["events"] = json!([]);
+        let now = 10 * crate::DAY;
+        for altered in [None, Some(json!({"version":1,"world":"world","started_day":10})),
+            Some(json!({"version":1,"world":"foreign","started_day":9}))] {
+            let mut cache = Cache::default();
+            assert!(cached(&mut cache, history, now).is_empty());
+            assert_eq!(cache.events.len(), 1);
+            assert!(cached(&mut cache, history, now).is_empty());
+            let mut changed = history.clone();
+            if let Some(header) = altered { changed["food_aid_model"] = header; }
+            else { changed.as_object_mut().unwrap().remove("food_aid_model"); }
+            let expected = errors(&changed, now);
+            assert!(!expected.is_empty());
+            assert_eq!(cached(&mut cache, &changed, now), expected);
+            assert!(cache.events.is_empty());
+        }
     }
     #[test]
     fn activation_bounds_inactive_state_nested_sessions_and_unwinding() {

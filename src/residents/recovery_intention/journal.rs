@@ -275,7 +275,7 @@ fn ordered_blocks(history: &Value) -> Option<Vec<usize>> {
     Some(order.into_iter().map(|range| range.2).collect())
 }
 
-fn visit_replay_rows(history: &Value, mut visit: impl FnMut(&Value) -> Result<(), String>) -> Result<(), String> {
+pub(crate) fn visit_replay_rows(history: &Value, mut visit: impl FnMut(&Value) -> Result<(), String>) -> Result<(), String> {
     let Some(order) = ordered_blocks(history) else {
         for row in crate::chronicle::rows(history)? { visit(&row)?; }
         return Ok(());

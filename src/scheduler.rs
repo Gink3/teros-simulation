@@ -31,6 +31,7 @@ pub const STAGES: [&str; 27] = [
     "finish",
 ];
 pub fn initialize(world: &mut Value) -> Result<()> {
+    residents::food_aid::ensure_execution_available(world)?;
     let new_residents = !world["society"]["people"].is_object();
     let new_recovery = residents::recovery_planning::preflight_initialization(world, new_residents)?;
     let new_household_planning = residents::household_planning::preflight_initialization(world, new_residents)?;
@@ -544,6 +545,7 @@ fn process_job_with_indices(
     food_index: Option<&economy::food_rosters::FoodResidentIndex>,
     association_index: Option<&residents::association_rosters::AssociationResidentIndex>,
 ) -> Result<Option<Value>> {
+    residents::food_aid::ensure_execution_available(world)?;
     let recovery_errors = residents::recovery_planning::capability_errors(world);
     if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = residents::household_planning::capability_errors(world);

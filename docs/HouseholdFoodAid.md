@@ -275,3 +275,62 @@ inside the real crate, beyond the focused bridge tests. One existing
 unrelated code is changed for it. Raw compiler and GNU-time logs are under
 `build/food-aid-current-check/`. This is a compile check, not a current-source
 all-target test gate, a complete aid policy or an installed feature.
+
+## Receipt-backed offer lifecycle (development branch)
+
+The food-aid branch is now based on the accepted streaming core through merge
+`6bc7b6d`. The new `food_aid::offers` component publishes an opening only after
+capturing the actual current named choice, spent labor, completed ordinary work
+receipt and post-meal witness. One active offer per donor and its last opening
+day prevent duplicate publication or resurrecting an expired offer. Publication
+moves no food and reserves no inventory. Expiry derives from the original named
+author, opening receipt and deadline; it spends no new character action and
+creates no refund.
+
+The saved book is rebuilt from marked durable receipts and compared with the
+stored book. Every opening is also checked against the independently archived
+ordinary work receipt and its retained decision. An internally consistent copy
+inside a forged book and opening cannot substitute for that source. The loader
+requires a valid complete history before using the bounded replay visitor. A
+compressed archive remains readable after the recent ring is cleared, including
+legacy floating-point archive indices. Support records compare canonical numeric
+meaning so codec conversion of whole-valued floats preserves their meaning.
+
+New marked events require an explicit matching history declaration and occur
+after its starting day. Existing unmarked event names keep their old meaning.
+Sealed-event validation proofs include the exact optional aid declaration;
+removing or changing it cannot reuse a proof established under another header.
+Checks cover that case with archived events and an empty recent ring.
+
+Expected refusals occur before publication. A history-writer execution failure
+returns an error without publishing a successful book entry; this does not
+promise rollback of an internal history-writer failure. A world carrying a
+recorded execution error cannot be used for further offer operations. The
+scheduler explicitly refuses staged aid state before changing jobs or resources:
+execution, activation and recipient transfers are not integrated yet.
+
+These standalone operations replay complete history on each call and read the
+indexed parent block for each opening. This bounds decoded memory on eligible
+archives but is not an acceptable repeated hot-path cost. A private pass-scoped
+session and local opportunity index must precede scheduler integration. No
+caller-supplied permission cache or cross-day proof will replace fresh balances,
+rosters, work and consent checks. Recipient acceptance/physical transfers,
+revocation, transfer ledgers, real weighted choices, activation and whole-feature
+acceptance remain outstanding. Main and the installed binary are unchanged.
+
+Current-source validation is recorded in
+`build/food-aid-offer-tests/current/result.json`, with source hashes, exact logs,
+GNU-time reports and the source patch. The complete library profile passes
+254 cases, zero failed/ignored, 31.61s execution and 93.48s including compilation.
+This includes 34 food-aid cases and the additional archived-declaration reuse
+case. The selected integration profile passes `household_planning` (9 cases,
+0.80s), `recovery_active_native` (1 case, 9.71s) and `recovery_journal` (12 cases,
+1.39s), zero failed/ignored, 71.26s including compilation. Source hashes match
+the checked files. The unchanged `leadership.rs:250` unused-mut warning remains.
+An earlier library run (253 cases, before the independent-source check) and
+focused intermediate runs are preserved separately and not added to these counts.
+
+These checks are the current development checkpoint, not the required all-target
+gate, natural aid execution, full native aid acceptance or release comparison.
+The earlier immutable binding gate covers its older source only. No feature
+installation, survival improvement or completed card506 is claimed.
