@@ -2898,3 +2898,38 @@ The separate frozen de3859c year run reaches a byte-identical ordinary day120
 prefix, SHA256
 `7244b2db144b837b3927b3646c0c5dc7b589d3a96bf44db04185f71d7f18d5b7`.
 Full365-day acceptance remains pending and excludes the newer repaired source.
+
+The mature repaired native pair subsequently matches full world/checkpoint bytes,
+all calls/jobs/activity and storage accounting at10k/day240→241. Baseline/batched
+processes take333.72/324.85s and peak1,160,652/1,160,520KiB RSS; output SHA256 is
+`1cf1b89b0891f74fd848148e61a75dfaaa2546ff5150ee11a3055a429246163d`.
+This shared-host pair does not establish a broad throughput gain. The separate
+ordinary-loader validation then suffers a journal-confirmed OOM kill, including
+its controller, before recording a terminal result. Its old running manifest is
+stale: see `native-acceptance-repaired/interruption-audit.json` and the preserved
+unit journal. It is not a model failure or a fresh ordinary-validation pass.
+
+The same complete output bytes already passed earlier ordinary validation
+(61.92s,7,880,492KiB peak), and that reference is rehashed. A separate recovery
+uses a fresh pre-batching native-owner full reload plus the omitted default1k
+command under the original8GiB guard. This avoids repeating the large ordinary
+allocation while retaining complete model/history validation. Reused ordinary
+proof and fresh owner reload must remain separately labeled. Recovery results
+are in `build/cold-batch/native-reload-recovery/result.json`.
+
+Combined default behavior acceptance fails despite generation and120-day advance
+both exiting0: all90 founders remain alive, but six sites include only four
+inhabited towns of3–5 people and no admission requests. This is not acceptance
+for shared-community formation. The follow-up must count distinct established
+households too, because a single8-person household is not a shared community.
+See `build/founding-default-acceptance/serial/failure-analysis.json`.
+
+Follow-up food-stage probes are committed as1e92644. Four focused profiling/index
+cases across2 targets pass29.71s including compilation and preserve complete
+exports/activity. The older355-test gate applies only to3fe0d5c1; broader tests
+and mature diagnostic measurement remain pending. Commit477d77c separately fixes
+an inverted travel predicate in approved admission housing demand. Two regressions
+fail before that correction; all4 development cases pass afterward0.07s (12.44s
+process), including finite four-day construction without adding beds or residents
+before completion/entry. This downstream fix alone does not resolve the replay's
+zero-request formation issue. The next full gate must cover both follow-ups.
