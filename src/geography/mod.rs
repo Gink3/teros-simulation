@@ -31,6 +31,8 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "founding-communities",
         "frontier-farming",
         "household-planning",
+        "recovery-planning",
+        "recovery-danger-scale",
         "founding-spacing",
         "founding-households",
         "social-friction",
@@ -114,6 +116,18 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         || (household_planning != "legacy" && (initialization != "settlers" || food != "catchment"
             || communities != "cofounding_v4" || frontier_farming != "household_v1"))
     { return Err("Household planning requires settlers, catchment support, cofounding_v4, household_v1 farming and legacy|food_work_v1".into()); }
+    let recovery_model=options.get("recovery-planning").map_or(Some("legacy"),Value::as_str)
+        .ok_or("Choose recovery-planning=legacy|recovery_planning_v1")?;
+    let recovery=match recovery_model {
+        "legacy"=>{if options.get("recovery-danger-scale").is_some(){return Err("Recovery scale requires explicit recovery_planning_v1".into());}None},
+        crate::residents::recovery_planning::MODEL=>{
+            if household_planning!=crate::residents::household_planning::MODEL{return Err("Recovery planning requires food_work_v1".into());}
+            let value=options.get("recovery-danger-scale").ok_or("Choose an explicit recovery-danger-scale=16|64|256")?;
+            let factor=value.as_i64().or_else(||value.as_str().and_then(|s|s.parse().ok())).ok_or("Recovery danger scale must be an integer")?;
+            Some(crate::residents::recovery_planning::requested(factor)?)
+        },
+        _=>return Err("Choose recovery-planning=legacy|recovery_planning_v1".into()),
+    };
     let households = option_s(options, "founding-households", "fixed_four");
     if !["fixed_four", "varied_v1"].contains(&households.as_str())
         || (options.get("founding-households").is_some() && initialization != "settlers")
@@ -155,6 +169,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     }
     if frontier_farming=="household_v1" {settings["frontier_farming"]=json!(frontier_farming);}
     if household_planning != "legacy" { settings["household_planning"] = json!(household_planning); }
+    if let Some(recovery)=recovery { settings["recovery_planning"] = recovery; }
     settings["initial_residents"] = json!(0);
     if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}
     if options.get("founding-communities").is_some() { settings["founding_communities"] = json!(communities); }

@@ -29,6 +29,11 @@ pub mod survival;
 pub mod food_budget;
 pub mod food_context;
 pub mod household_planning;
+pub mod recovery_appraisal;
+pub mod recovery_context;
+pub mod recovery_review;
+pub mod recovery_intention;
+pub mod recovery_planning;
 
 /// Read the named society model from a world export.
 fn society(world: &Value) -> Option<&Value> {

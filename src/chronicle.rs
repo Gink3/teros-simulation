@@ -10,6 +10,12 @@ pub fn empty(first: i64, at: i64) -> Value {
     json!({"version":1,"first_sequence":first,"started_at":at,"through_sequence":first-1,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0})
 }
 pub fn major(row: &Value) -> bool {
+    if row["data"]["recovery_choice"] == crate::residents::recovery_review::MODEL {
+        return true;
+    }
+    if row["data"]["recovery_planning"] == crate::residents::recovery_review::MODEL {
+        return true;
+    }
     // Only newly emitted records carry this marker. Older experimental ring
     // entries must not retroactively acquire a mandatory archive index.
     if row["data"]["household_planning"] == crate::residents::household_planning::MODEL {
@@ -309,6 +315,11 @@ pub fn rows(history: &Value) -> Result<Vec<Value>> {
 }
 
 pub fn validate(history: &Value, now: i64) -> Vec<String> {
+    let recovery = history.get("recovery_model");
+    if recovery.is_some_and(|v| v != crate::residents::recovery_review::MODEL) {
+        return vec!["Unsupported recovery history model".into()];
+    }
+    let context = recovery.map(|_| crate::residents::recovery_review::MODEL);
     let a = &history["chronicle"];
     if a.is_null() {
         return vec![];
@@ -339,7 +350,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
     let mut tail_bytes = 0;
     for block_index in 0..=array(&a["blocks"]).len() {
         let candidate = if block_index < array(&a["blocks"]).len() {
-            crate::validation_reuse::candidate(&a["blocks"][block_index], None)
+            crate::validation_reuse::candidate(&a["blocks"][block_index], context)
         } else {
             None
         };
@@ -371,6 +382,9 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
             }
         };
         for row in entries {
+            if (crate::residents::recovery_intention::journal::marked(&row)
+                || crate::residents::recovery_planning::trace::marked(&row)) && recovery.is_none()
+            { return vec!["Recovery event without history declaration".into()]; }
             let id = i(&row["id"]);
             if !crate::history::valid_event(&row, now, i(&history["sequence"]))
                 || !seen.insert(id)

@@ -1,0 +1,82 @@
+{
+  "provenance": {
+    "input_sha256": "803eaa29aec8e23aa0624593caf8999ed7b9e7cbd6ec8a2d69dda5e9fbfd6d43",
+    "input_bytes": 130081143,
+    "simulation_source_sha256": "009540bbd084575c69939a52d2680ede563ae02354d6a238d36819124639665b",
+    "day": 300,
+    "scope": "Exact indexed retained receipts and selected registry fields from the complete original mature recovery checkpoint; no reconstructed decision or named authority."
+  },
+  "person": {
+    "id": "person/founder/171/0",
+    "name": "Rowan Juniperborne",
+    "alive": false,
+    "died_day": 300,
+    "location": "settlement/32/21"
+  },
+  "events": [
+    {
+      "at": 25920000,
+      "cause": "history/153867",
+      "data": {
+        "action_id": "quiet_valley:level2/atlas/3d12e0d9e905/seed/42/regional/famine-death/settlement/32/21/day/300",
+        "archive_evidence": {
+          "decisions": {},
+          "role": "major",
+          "unresolved": []
+        },
+        "attribution": {
+          "group_id": "settlement/32/21",
+          "group_name": "Rowanhollow 7",
+          "role": "affected community or process; no character decision recorded"
+        },
+        "chronicle": false,
+        "named_references": {},
+        "names": [
+          "Rowan Juniperborne"
+        ],
+        "people": [
+          "person/founder/171/0"
+        ],
+        "process": "famine_death",
+        "subject_name": "Rowanhollow 7"
+      },
+      "domain": "population",
+      "id": 153868,
+      "kind": "people_changed",
+      "location": [],
+      "subject": "settlement/32/21"
+    },
+    {
+      "at": 25920000,
+      "cause": "regional_action/quiet_valley:level2/atlas/3d12e0d9e905/seed/42/regional/settlement-condition/settlement/32/21/day/300",
+      "data": {
+        "action_id": "quiet_valley:level2/atlas/3d12e0d9e905/seed/42/regional/famine-death/settlement/32/21/day/300",
+        "archive_evidence": {
+          "decisions": {},
+          "role": "major",
+          "unresolved": []
+        },
+        "attribution": {
+          "group_id": "settlement/32/21",
+          "group_name": "Rowanhollow 7",
+          "role": "affected community or process; no character decision recorded"
+        },
+        "chronicle": false,
+        "named_references": {
+          "source": "Rowanhollow 7"
+        },
+        "population_after": 7,
+        "population_before": 8,
+        "quantity": 1,
+        "sink": "death",
+        "source": "settlement/32/21",
+        "subject_name": "Rowanhollow 7"
+      },
+      "domain": "settlement",
+      "id": 153867,
+      "kind": "famine_death",
+      "location": [],
+      "subject": "settlement/32/21"
+    }
+  ]
+}

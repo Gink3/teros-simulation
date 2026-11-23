@@ -67,7 +67,7 @@ impl Facts {
     }
 }
 
-fn integer(value: &Value) -> Option<i64> {
+pub(super) fn integer(value: &Value) -> Option<i64> {
     value.as_i64().or_else(|| {
         let f = value.as_f64()?;
         (f.is_finite() && f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_991.0)
@@ -84,7 +84,7 @@ fn sector(value: &Value) -> Option<Sector> {
     Some((nonnegative(&row[0])?, nonnegative(&row[1])?))
 }
 
-fn frame(state: &Value, graph: &Value, day: i64) -> Result<(), Error> {
+pub(super) fn frame(state: &Value, graph: &Value, day: i64) -> Result<(), Error> {
     if s(&state["world"]).is_empty() || state["world"] != graph["world"] {
         return Err(Error::WorldMismatch);
     }
@@ -201,7 +201,7 @@ impl LocalIndex {
     }
 }
 
-fn members(state: &Value, household: &str) -> Result<Vec<String>, Error> {
+pub(super) fn members(state: &Value, household: &str) -> Result<Vec<String>, Error> {
     let roster = state["frontier"]["parties"][household]["household_members"]
         .as_array().ok_or(Error::InvalidRoster)?;
     let mut seen = BTreeSet::new();
@@ -221,7 +221,7 @@ fn members(state: &Value, household: &str) -> Result<Vec<String>, Error> {
     Ok(result)
 }
 
-fn foragers(state: &Value, roster: &[String], day: i64) -> Result<Vec<String>, Error> {
+pub(super) fn foragers(state: &Value, roster: &[String], day: i64) -> Result<Vec<String>, Error> {
     let mut result = Vec::new();
     for id in roster {
         let person = &state["people"][id];

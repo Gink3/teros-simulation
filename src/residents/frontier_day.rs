@@ -557,7 +557,7 @@ pub fn choose(
     day: i64,
 ) -> Result<Value, String> {
     choose_indexed(
-        state, plan, graph, party, patch, population, adults, day, None, None,
+        state, plan, graph, party, patch, population, adults, day, None, None, None,
     )
 }
 
@@ -572,6 +572,7 @@ fn choose_indexed(
     day: i64,
     occupation: Option<&OccupationIndex>,
     food_index: Option<&super::food_context::LocalIndex>,
+    recovery: Option<&super::recovery_planning::Session>,
 ) -> Result<Value, String> {
     let _profile_scope = crate::profiling::scope("frontier.choose");
     if adults.is_empty() {
@@ -629,6 +630,14 @@ fn choose_indexed(
         total += weight;
         weighted.insert(option, json!(weight));
     }
+    let recovery_review = if super::recovery_planning::enabled(state) {
+        super::recovery_planning::prepare_choice(state,plan,graph,pid,&speaker,day,
+            &Value::Object(weighted.clone()),recovery)?
+    } else { None };
+    if let Some((review,_)) = &recovery_review {
+        weighted = review.appraisal.actions.iter().map(|(k,a)|(k.clone(),json!(a.adjusted_weight))).collect();
+        total = review.appraisal.adjusted_total;
+    }
     let mut chosen = "rest".to_owned();
     if total > 0 {
         let counter = integer(&actor["decision_counter"], 0);
@@ -667,6 +676,12 @@ fn choose_indexed(
         ]
     });
     let mut choice = json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted});
+    if let Some((review,hint)) = recovery_review {
+        choice["recovery_policy"] = json!({"version":1,"enabled_day":state["frontier"]["recovery_planning"]["enabled_day"],
+            "danger_scale":review.appraisal.danger_scale});
+        choice["recovery_review"] = serde_json::to_value(review).map_err(|e|e.to_string())?;
+        if let Some(hint) = hint { choice["recovery_intention"] = hint; }
+    }
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
     if let Some(mut review) = food_review {
         review["format_version"] = json!(1);
@@ -687,6 +702,8 @@ fn choose_indexed(
 /// Advance the mobile founding households for one source scheduler day.
 /// Each household has its own finite patch, stores, labor, and action receipt.
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    let recovery_errors = super::recovery_planning::capability_errors(world);
+    if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = super::household_planning::capability_errors(world);
     if !planning_errors.is_empty() { return Err(planning_errors.join("; ")); }
     if !world["society"]["frontier"]["parties"].is_object() {
@@ -711,6 +728,16 @@ fn advance_owned(
     plan: &mut Value,
     graph: &mut Value,
     day: i64,
+) -> Result<(), String> {
+    let mut recovery = super::recovery_planning::Session::load(state)?;
+    let result = advance_parties(history_world,state,plan,graph,day,&mut recovery);
+    if let Some(session) = recovery { session.store(state)?; }
+    result
+}
+
+fn advance_parties(
+    history_world: &mut Value, state: &mut Value, plan: &mut Value, graph: &mut Value,
+    day: i64, recovery: &mut Option<super::recovery_planning::Session>,
 ) -> Result<(), String> {
     let _profile_scope = crate::profiling::scope("frontier.advance");
     let mut ids: Vec<String> = state["frontier"]["parties"]
@@ -790,6 +817,7 @@ fn advance_owned(
             day,
             Some(&occupation),
             food_index.as_ref(),
+            recovery.as_ref(),
         )?;
         let action_id = format!("{}/frontier/{}/day/{day}", strv(&graph["world"]), id);
         let speaker = strv(&choice["speaker"]).to_owned();
@@ -808,6 +836,9 @@ fn advance_owned(
         }
         if let Some(review) = choice.get("food_planning") {
             decision["food_planning"] = review.clone();
+        }
+        for field in ["recovery_review","recovery_intention","recovery_policy"] {
+            if let Some(value) = choice.get(field) { decision[field] = value.clone(); }
         }
         let local = local_claims(state, graph, Some(&occupation), &party0);
         if !local.is_empty() {
@@ -846,6 +877,9 @@ fn advance_owned(
             std::mem::swap(&mut history_world["society"], state);
         }
         let mut empty_after_meal = false;
+        if let Some(session) = recovery.as_mut() {
+            with_cofounding_world(history_world,state,plan,graph,|w|session.before_action(w,&decision))?;
+        }
         if survival_on && !["forage","frontier_farm_harvest"].contains(&action.as_str()) {
             consume_meal(
                 history_world,
@@ -938,6 +972,9 @@ fn advance_owned(
                 &action_cause,
                 &post_chunk,
             )?;
+        }
+        if let Some(session) = recovery.as_mut() {
+            with_cofounding_world(history_world,state,plan,graph,|w|session.after_action(w,&decision,&effects))?;
         }
         if crate::economy::frontier_farming::enabled(state) {
             with_cofounding_world(history_world,state,plan,graph,

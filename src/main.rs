@@ -154,7 +154,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-household-planning] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -253,6 +253,8 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "founding-communities",
             "frontier-farming",
             "household-planning",
+            "recovery-planning",
+            "recovery-danger-scale",
             "founding-spacing",
             "founding-households",
             "social-friction",
@@ -420,6 +422,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "enable-food-support",
             "enable-cooperative-founding",
             "enable-household-planning",
+            "enable-recovery-planning",
             "enable-social-friction",
             "enable-atlas-capacity",
             "enable-scalable-actions",
@@ -558,6 +561,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         if value != "true" { return Err("Use --enable-household-planning without a value, or =true".into()); }
         teros_simulation::residents::household_planning::enable(&mut world)?;
     }
+    if let Some(value)=opts.get("enable-recovery-planning") {
+        let scale=value.parse::<i64>().map_err(|_|"Choose --enable-recovery-planning=16|64|256")?;
+        teros_simulation::residents::recovery_planning::enable(&mut world,scale)?;
+    }
     if let Some(value)=opts.get("enable-social-friction") {
         if value!="true" {return Err("Use --enable-social-friction without a value, or =true".into());}
         teros_simulation::residents::neighborhoods::enable(&mut world)?;
@@ -652,6 +659,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "food_support":state["food_support"]["version"]});
         if teros_simulation::residents::household_planning::enabled(state) {
             models["household_planning"] = json!(teros_simulation::residents::household_planning::MODEL);
+        }
+        if teros_simulation::residents::recovery_planning::enabled(state) {
+            models["recovery_planning"]=json!({"model":teros_simulation::residents::recovery_planning::MODEL,
+                "danger_scale":state["frontier"]["recovery_planning"]["danger_scale"]});
         }
         models
     } else {Value::Null};

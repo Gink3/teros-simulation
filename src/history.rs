@@ -73,6 +73,9 @@ fn decorate(state: &Value, subject: &str, mut data: Value) -> Value {
             && (decision["accepted"] == true || data.get("decision").is_some())
     );
     if decision.is_object() {
+        if decision.get("recovery_review").is_some() {
+            data["recovery_choice"] = json!(crate::residents::recovery_review::MODEL);
+        }
         if decision.get("food_planning").is_some() {
             data["household_planning"] = json!(crate::residents::household_planning::MODEL);
         }
@@ -465,6 +468,8 @@ pub fn valid_event(row: &Value, now: i64, sequence: i64) -> bool {
         && location_ok
         && row["data"].is_object()
         && crate::residents::household_planning::trace::event_valid(row)
+        && crate::residents::recovery_intention::journal::event_valid(row)
+        && crate::residents::recovery_planning::trace::event_valid(row)
 }
 /// Standalone charts support the configured founder roster, rather than the
 /// reference engine's historical fixed 528-group census ceiling.

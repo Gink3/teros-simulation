@@ -16,11 +16,11 @@ pub fn report() -> Value {
         },
         "commands": ["generate", "advance", "step", "validate", "inspect", "inspect-session", "benchmark", "probe", "capabilities"],
         "world_export": {"kind": "teros_setting_export", "format_version": 1},
-        "protocols": {"periodic_checkpoints":1,"cycle_profiling":1,"workload_inspection":1,"decision_inspection":1,"event_inspection":1,"inspection_session":1,"benchmark_workload":1,"stage_profiling":1,"function_profiling":1,"function_callers":1,"validation_profiling":1,"atlas_capacity":1,"cooperative_founding":1,"social_friction":1,"household_planning":1},
+        "protocols": {"periodic_checkpoints":1,"cycle_profiling":1,"workload_inspection":1,"decision_inspection":1,"event_inspection":1,"inspection_session":1,"benchmark_workload":1,"stage_profiling":1,"function_profiling":1,"function_callers":1,"validation_profiling":1,"atlas_capacity":1,"cooperative_founding":1,"social_friction":1,"household_planning":1,"recovery_planning":1},
         "inspection_session": {"format_version":1,"transport":"json_lines_stdio","max_request_bytes":crate::inspection_session::MAX_REQUEST_BYTES,"operations":["summary","workload","decision","event","reload","close"],"snapshot_semantics":"immutable_until_successful_reload"},
         "execution": {"standalone_rust": true, "persisted_partial_day_resume": true},
         "optional_features": ["learned_values_v2", "social_learning_v1", "value_salience_v1",
-            "upbringing_v1", "cultural_backgrounds_v1", "latent_magic_v1", "established_catchments_v1", "cooperative_founding_v1", "cofounding_v4", "frontier_farming_v1", "household_planning_v1", "neighbors_v1", "atlas_capacity_v1"],
+            "upbringing_v1", "cultural_backgrounds_v1", "latent_magic_v1", "established_catchments_v1", "cooperative_founding_v1", "cofounding_v4", "frontier_farming_v1", "household_planning_v1", "recovery_planning_v1", "neighbors_v1", "atlas_capacity_v1"],
         "magic": {"latent_potential": true, "awakening": false, "spell_casting": false},
         "compatibility": {"validate_each_world": true, "all_godot_exports_supported": false}
     })

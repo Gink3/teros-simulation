@@ -67,6 +67,15 @@ in `capabilities` before requesting it. The [food/work policy](docs/CooperativeF
 retains actual owned food, tools, seeds and worker-day limits; loading does not
 activate it or repair missing saved declarations.
 
+A separate experimental [food-recovery policy](docs/ResidentRecoveryPlans.md#experimental-execution-integration)
+adds named current-risk reviews and receipt-backed household intentions. It requires
+explicit generation options `--recovery-planning=recovery_planning_v1` and
+`--recovery-danger-scale=16|64|256`, or completed-boundary activation with
+`advance --enable-recovery-planning=N` in a compatible food/work world. It has
+no default calibration or automatic upgrade; check capabilities on the selected
+binary. [The acceptance evidence](docs/RecoveryCalibration.md) records outcomes,
+remaining losses and the original opening review still required before adoption.
+
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.

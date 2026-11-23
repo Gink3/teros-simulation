@@ -32,6 +32,7 @@ pub const STAGES: [&str; 27] = [
 ];
 pub fn initialize(world: &mut Value) -> Result<()> {
     let new_residents = !world["society"]["people"].is_object();
+    let new_recovery = residents::recovery_planning::preflight_initialization(world, new_residents)?;
     let new_household_planning = residents::household_planning::preflight_initialization(world, new_residents)?;
     geography::initialize(world)?;
     residents::initialize(world)?;
@@ -41,6 +42,7 @@ pub fn initialize(world: &mut Value) -> Result<()> {
         residents::cofounding::policy::enable(world)?;
     }
     if new_household_planning { residents::household_planning::initialize_generated(world)?; }
+    if new_recovery { residents::recovery_planning::initialize_generated(world)?; }
     Ok(())
 }
 fn validate_state(world: &Value, day: i64) -> Vec<String> {
@@ -106,6 +108,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         let _scope = crate::validation_profile::scope("geography.validate");
         errors.extend(geography::validate(world));
     }
+    errors.extend(residents::recovery_planning::errors(world));
     errors.extend(validate_state(
         world,
         i(&world["regional_graph"]["simulation_day"]),
@@ -154,6 +157,9 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
     }
     errors.extend(validate_state(world, observed));
     world["regional_graph"]["simulation_day"] = previous;
+    // Recovery replay checks the real saved completed/pending clocks. The
+    // temporary observed-day calendar above is only for ordinary state receipts.
+    errors.extend(residents::recovery_planning::errors(world));
     if world.get("regional_wildlife").is_some() {
         let _scope = crate::validation_profile::scope("geography.wildlife.errors");
         errors.extend(geography::wildlife::errors(
@@ -538,6 +544,8 @@ fn process_job_with_indices(
     food_index: Option<&economy::food_rosters::FoodResidentIndex>,
     association_index: Option<&residents::association_rosters::AssociationResidentIndex>,
 ) -> Result<Option<Value>> {
+    let recovery_errors = residents::recovery_planning::capability_errors(world);
+    if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = residents::household_planning::capability_errors(world);
     if !planning_errors.is_empty() { return Err(planning_errors.join("; ")); }
     residents::cofounding::registry::ensure_execution_available(world)?;
