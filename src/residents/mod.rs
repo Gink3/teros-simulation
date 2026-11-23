@@ -28,6 +28,7 @@ pub mod ruins;
 pub mod survival;
 pub mod food_budget;
 pub mod food_context;
+pub mod household_planning;
 
 /// Read the named society model from a world export.
 fn society(world: &Value) -> Option<&Value> {
@@ -2054,6 +2055,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     errors.extend(neighborhoods::errors(world));
     errors.extend(reproduction::validate(state, &world["regional_graph"]));
     errors.extend(survival::errors(state, &world["regional_graph"]));
+    errors.extend(household_planning::capability_errors(world));
     errors.extend(contested::work_errors(world));
     errors.extend(migration::pending_errors(state, &world["regional_graph"]));
     errors.extend(politics::errors(

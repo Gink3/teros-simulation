@@ -557,7 +557,7 @@ pub fn choose(
     day: i64,
 ) -> Result<Value, String> {
     choose_indexed(
-        state, plan, graph, party, patch, population, adults, day, None,
+        state, plan, graph, party, patch, population, adults, day, None, None,
     )
 }
 
@@ -571,6 +571,7 @@ fn choose_indexed(
     adults: &[String],
     day: i64,
     occupation: Option<&OccupationIndex>,
+    food_index: Option<&super::food_context::LocalIndex>,
 ) -> Result<Value, String> {
     let _profile_scope = crate::profiling::scope("frontier.choose");
     if adults.is_empty() {
@@ -587,6 +588,8 @@ fn choose_indexed(
         raw[&kind]=json!(offer.weight);camp_offers.insert(kind,offer);
     }
     let mut opts=survival::prioritize(state,party,population,&raw);
+    let food_review = super::household_planning::retain_investments(
+        state, graph, pid, &speaker, day, &raw, &mut opts, &camp_offers, food_index)?;
     // Every selected action must be performed by its named speaker. A speaker
     // without the skill/consent age cannot appoint an unrelated proxy crew.
     for (kind, offer) in &camp_offers {
@@ -665,6 +668,15 @@ fn choose_indexed(
     });
     let mut choice = json!({"speaker":speaker,"chosen":chosen,"crew":crew,"weighted":weighted});
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
+    if let Some(mut review) = food_review {
+        // Keep full local facts only for the selected restored investment.
+        // Refused/unchosen reviews retain compact, named decision diagnostics.
+        if review["reviewed"][&chosen].get("retained_weight").is_none() {
+            review.as_object_mut().unwrap().remove("facts");
+            review.as_object_mut().unwrap().remove("forecast");
+        }
+        choice["food_planning"] = review;
+    }
     super::cofounding::policy::select_invitees(&mut choice, state, day)?;
     Ok(choice)
 
@@ -673,6 +685,8 @@ fn choose_indexed(
 /// Advance the mobile founding households for one source scheduler day.
 /// Each household has its own finite patch, stores, labor, and action receipt.
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    let planning_errors = super::household_planning::capability_errors(world);
+    if !planning_errors.is_empty() { return Err(planning_errors.join("; ")); }
     if !world["society"]["frontier"]["parties"].is_object() {
         return Ok(());
     }
@@ -703,6 +717,9 @@ fn advance_owned(
         .unwrap_or_default();
     ids.sort();
     let mut occupation = OccupationIndex::new(state, graph);
+    let mut food_index = if super::household_planning::enabled(state) {
+        Some(super::food_context::LocalIndex::new(state, graph, day).map_err(|e| e.code().to_owned())?)
+    } else { None };
     let mut pending_foundations = Vec::new();
     for id in ids {
         let party0 = state["frontier"]["parties"][&id].clone();
@@ -716,6 +733,9 @@ fn advance_owned(
         if roster.is_empty() {
             state["frontier"]["parties"][&id]["status"] = json!("dissolved");
             occupation.update_party(&id, &party0, &state["frontier"]["parties"][&id]);
+            if let Some(index) = &mut food_index {
+                index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
+            }
             continue;
         }
         let adults: Vec<String> = roster
@@ -767,6 +787,7 @@ fn advance_owned(
             &adults,
             day,
             Some(&occupation),
+            food_index.as_ref(),
         )?;
         let action_id = format!("{}/frontier/{}/day/{day}", strv(&graph["world"]), id);
         let speaker = strv(&choice["speaker"]).to_owned();
@@ -782,6 +803,9 @@ fn advance_owned(
                     .map(|id| (strv(id).to_owned(), state["people"][strv(id)]["decision_counter"].clone())).collect();
                 decision["cofounding_context"]["counters"] = json!(counters);
             }
+        }
+        if let Some(review) = choice.get("food_planning") {
+            decision["food_planning"] = review.clone();
         }
         let local = local_claims(state, graph, Some(&occupation), &party0);
         if !local.is_empty() {
@@ -837,7 +861,12 @@ fn advance_owned(
             // Retain the selected actor/action and revalidate at its end, after
             // every other household has foraged/eaten/acted. No new actor vote
             // or random draw is manufactured at commit.
-            if empty_after_meal { state["frontier"]["parties"][&id]["status"] = json!("dissolved"); }
+            if empty_after_meal {
+                state["frontier"]["parties"][&id]["status"] = json!("dissolved");
+                if let Some(index) = &mut food_index {
+                    index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
+                }
+            }
             let refusal = with_cofounding_world(history_world, state, plan, graph,
                 |world| super::cofounding::daily::prepare(world, &action_id, day))?;
             if let Some(effects) = refusal {
@@ -849,7 +878,11 @@ fn advance_owned(
             continue;
         }
         let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
-        let effects = if action.starts_with("frontier_farm_") {
+        let planning_refusal = food_index.as_ref().and_then(|index|
+            super::household_planning::execution_refusal(state, graph, &decision, day, index));
+        let effects = if let Some(reason) = planning_refusal {
+            json!({"outcome":"household_investment_unavailable","reason":reason,"labor":0})
+        } else if action.starts_with("frontier_farm_") {
             with_cofounding_world(history_world,state,plan,graph,
                 |world|crate::economy::frontier_farming::execute(world,&action_id,day))?
         } else if action.starts_with("cofounding_") {
@@ -928,12 +961,22 @@ fn advance_owned(
         if action.starts_with("cofounding_") {
             // Release can change every member household, not just the speaker.
             occupation = OccupationIndex::new(state, graph);
+            if food_index.is_some() {
+                food_index = Some(super::food_context::LocalIndex::new(state, graph, day)
+                    .map_err(|e| e.code().to_owned())?);
+            }
         } else {
             occupation.update_party(&id, &party0, &state["frontier"]["parties"][&id]);
+            if let Some(index) = &mut food_index {
+                index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
+            }
         }
         if let Some(sites) = graph["sites"].as_array() {
             for site in sites.iter().skip(previous_site_count) {
                 occupation.update_site(site);
+                if let Some(index) = &mut food_index {
+                    index.update_site(site).map_err(|e| e.code().to_owned())?;
+                }
             }
         }
         let effect_site = strv(&effects["site_id"]);
@@ -948,6 +991,9 @@ fn advance_owned(
                 .and_then(|sites| sites.iter().find(|site| strv(&site["id"]) == affected_site))
             {
                 occupation.update_site(site);
+                if let Some(index) = &mut food_index {
+                    index.update_site(site).map_err(|e| e.code().to_owned())?;
+                }
             }
         }
     }

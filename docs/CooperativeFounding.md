@@ -746,3 +746,67 @@ withdrawals are not deducted a second time today; future competition uses upper
 bounds. Another household's carried provisions never enter the budget. Occupied
 settlement habitat is refused here rather than assuming access to its reserves.
 These are query components, not an active policy or permission to execute work.
+
+
+### Explicit household food/work policy (development branch)
+
+`residents::household_planning` connects the forecast to frontier choice and
+execution. Its explicit `food_work_v1` marker is installed only by an authorized
+completed-boundary `enable` operation. It requires the existing V4 policy,
+household farming, catchment food support, need-first survival and resident action
+budget. An already enabled valid policy can resume a partial day. A missing or
+unsupported declared policy fails before scheduler mutation; activation cannot
+repair a lost marker or reinterpret signed agreements. The current library entry
+point requires survival to have initialized (normally after day one); generation
+and CLI controls are still pending. Loading alone never enables it.
+
+After preparing ordinary offers for the actual selected speaker, the policy can
+retain `frontier_farm_prepare`, `frontier_farm_sow`, `frontier_farm_tend` and
+`cofounding_build` when urgency removed them and a conditional food budget passes.
+The original offer must contain that speaker in its crew. Farming retains the
+same twelve-fold urgency multiplier as forage; shared construction retains its
+ordinary offer weight. The actor's existing preference, counter and sorted
+weighted draw remain authoritative. The policy never forces an investment or
+removes an existing healthy action, voluntary exit or admission alternative.
+Private founding completion/refounding changes food custody and is not yet
+covered by this camp-foraging projection.
+
+One local location index is maintained alongside the existing frontier
+occupation index. Choice records retain compact reviewed-action/refusal data;
+only a selected restored investment retains full local facts and its forecast.
+The ordinary meal is paid first. Before investment, the policy rereads local
+facts and compares the actual post-meal state with the quoted meal, refusing
+changed inputs without spending work. Existing execution still independently
+checks current ownership, tool/seed/season inputs, consent and worker claims.
+The forecast never becomes a food or labor ledger entry.
+
+This branch is not yet accepted for the installed engine. Targeted checks cover
+activation, fail-before-mutation, ordinary/native partial continuation retaining
+day-zero census, affordable and unsafe offers, actual speaker membership, shared
+construction, and post-meal invalidation. The first actual original 1,401-person
+checkpoint diagnostic completes day101 with five real field preparations and
+three sowings, each using the selected resident's normal labor claim. It retains
+525 real scheduler jobs and passes complete owner-aware final validation. This
+is a debug diagnostic of work execution, not release throughput, proof of the
+next recovery meal, a conserved harvest, or long-run population acceptance.
+Full gate, release controls, CLI/generation activation, recovery/harvest and
+matched original-horizon runs remain required under card498.
+
+
+The next real scheduler day (102) also completes for the full original world:
+all eight investing households independently choose forage, gather eight food
+each and pay their full six-to-eight-person meal. Each resets hunger from two
+to zero, with no forced choice, food grant or skipped job. The diagnostic retains
+573 scheduler jobs and complete owner-aware validation. This establishes those
+eight immediate recovery paths; it does not establish eventual harvest or
+original-horizon population outcomes. Draft diagnostic source/build identities,
+inputs, output worlds, named receipts and summaries are retained under
+`build/household-planning-worktree/build/planning-policy-tests/`.
+
+Targeted validation passes 219 distinct cases across seven targets in 143.66
+seconds including compilation. The strict activation/scheduler/direct-frontier
+entry and whole-native continuation target (four cases, included in those219)
+passes again after final metadata and entrypoint guards in 36.38 seconds. A
+separate fresh CLI reload validates the exported day101 world in 18.95 seconds.
+The full all-target gate and pinned release controls remain acceptance work;
+these targeted checks are not a replacement for either.

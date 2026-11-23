@@ -536,6 +536,8 @@ fn process_job_with_indices(
     food_index: Option<&economy::food_rosters::FoodResidentIndex>,
     association_index: Option<&residents::association_rosters::AssociationResidentIndex>,
 ) -> Result<Option<Value>> {
+    let planning_errors = residents::household_planning::capability_errors(world);
+    if !planning_errors.is_empty() { return Err(planning_errors.join("; ")); }
     residents::cofounding::registry::ensure_execution_available(world)?;
     let farming_errors=economy::frontier_farming::capability_errors(world);
     if !farming_errors.is_empty(){return Err(farming_errors.join("; "));}
