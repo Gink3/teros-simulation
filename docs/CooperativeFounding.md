@@ -306,3 +306,29 @@ named actions, not only unit-level calls with manually inserted agreements:
   gate and measured release scenarios before changing generation defaults.
 
 Keep cards376/455 open until these execution and behavior requirements are proved.
+
+
+### Experimental consent kernel
+
+The isolated `resident-cofounding` branch adds `residents::cofounding` as the
+first implementation slice. A local proposal snapshots distinct living household
+rosters, adult consent authority, observed viable land and expected births.
+Its capacity quote uses four places per four timber/eight person-days. Typed
+JSON records reject unknown fields; independent checks replay every saved ballot
+from its recorded profile, seed, action and counter.
+
+Each response requires the exact proposal in a named decision and actual reserved
+work claims for that household's adults. Preconditions are checked before any
+ballot counter changes. A duplicate or replayed action cannot consume more draws;
+one adult's refusal prevents complete consent. Response records retain names,
+weighted draws, the decision and compact work evidence after daily logs rotate.
+Twelve focused tests cover these rules, stale knowledge/rosters/claims, finite
+capacity quotes, failure atomicity, tampering and partial JSON continuation.
+
+This is a consent kernel, not a generation mode or a full world executor.
+The scheduler does not yet offer these actions. A world-owned agreement registry
+must enforce exclusivity and publish causal proposal/response history before
+activation. Shared camp claims, owned material and meal escrows, construction,
+withdrawal, atomic founding, co-founder rights and native CLI partial-job tests
+remain required. No family is moved or given resources by this kernel; complete
+consent alone must never be treated as a completed settlement.

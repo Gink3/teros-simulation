@@ -7,6 +7,7 @@ pub(crate) use workers::available_workers_from_roster;
 pub(crate) use workers::{members_from_physical_roster, physical_members};
 pub mod assets;
 pub mod communities;
+pub mod cofounding;
 pub mod neighborhoods;
 pub mod contested;
 pub mod development;
