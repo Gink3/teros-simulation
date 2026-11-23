@@ -7,6 +7,7 @@ use crate::util::{array, i, s};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+pub mod registry;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
 const ADULT_DAYS: i64 = 18 * 365;

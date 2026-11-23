@@ -332,3 +332,34 @@ activation. Shared camp claims, owned material and meal escrows, construction,
 withdrawal, atomic founding, co-founder rights and native CLI partial-job tests
 remain required. No family is moved or given resources by this kernel; complete
 consent alone must never be treated as a completed settlement.
+
+
+### Experimental world-owned draft registry
+
+The `resident-cofounding-registry` branch extends the consent kernel with
+`society.frontier.cofounding_drafts`. It is draft storage, not a generation mode.
+The world/seed-bound typed registry retains proposal openings, every household's
+ballots and named endings. Only actual accepted household ballots create exclusive
+commitments; an unanswered invitation reserves nobody. A subsequent refusal
+releases prior signers as a consequence of that named response. Signed withdrawal,
+proposer cancellation and reconsideration of a stale plan require their own current
+named work decisions. Staleness alone creates no history event or automatic merger.
+
+The persisted commitment index must match the accepted, still-open records exactly.
+Validation checks unique action IDs, conserved worker days, monotonic ballot
+counters across old and new pacts, day bounds, world identity, terms and retained
+proofs. Corrupt or foreign storage is rejected rather than replaced. Initialization
+requires a completed-day boundary. Draft APIs publish through the ordinary named
+history path and serialize only their registry field; NativeDocument owners retain
+all prior census rows. A direct owner roundtrip test compares complete ordinary and
+native exports, including opaque older observations and the continued draft ballot.
+This is not a complete native scheduler job/save acceptance test.
+
+The current 24 focused cases span consent and registry behavior, including refusal,
+exclusivity, withdrawal, tampering and partial continuation. The generation API
+rejects the unsupported draft policy. Actual scheduler offers, production policy
+activation and shared camp/material/meal/founding/rights transactions remain absent.
+Draft methods must not be reused as post-construction withdrawal transactions:
+those will need the active project's explicit property and escrow rules. Likewise,
+pre-signature Proposal::current checks searching households; a future active camp
+needs phase-specific authority checks, not continued use of that draft predicate.
