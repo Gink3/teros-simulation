@@ -266,3 +266,12 @@ actual offer book, independent recipient transaction, durable replay and
 scheduler/CLI integration still have to join all of those facts. The earlier
 immutable462 gate covers that earlier source only, not this new module. No
 policy, inventory, installed binary or Python/Godot behavior changes here.
+
+The current integrated library at `f790b3a` also passes
+`cargo check --locked --lib -j1` with dev debug info/incremental disabled:
+49.01s whole command. This compiles the new terms, evidence and meal modules
+inside the real crate, beyond the focused bridge tests. One existing
+`unused_mut` warning remains in unchanged `residents/leadership.rs:250`; no
+unrelated code is changed for it. Raw compiler and GNU-time logs are under
+`build/food-aid-current-check/`. This is a compile check, not a current-source
+all-target test gate, a complete aid policy or an installed feature.
