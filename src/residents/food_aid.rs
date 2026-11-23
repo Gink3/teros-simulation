@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use crate::{residents::{members_in_state, worker_available_in_state}, util::s};
 use std::collections::BTreeSet;
+#[path = "food_aid/evidence.rs"]
+pub mod evidence;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal { Frame, Household, Roster, Actor, Locality, Travel, Rest, Labor, Terms, Expired, Food, Overflow }
@@ -96,15 +98,19 @@ impl Terms {
         }
         Ok(())
     }
+    fn current_households(&self,state:&Value,graph:&Value,day:i64)->Result<(Household,Household),Refusal> {
+        self.check_shape()?;frame(state,graph,day)?;
+        if self.world!=s(&state["world"]) {return Err(Refusal::Frame);}
+        if day<self.offered_day || day>self.expires_day {return Err(Refusal::Expired);}
+        let donor=household(state,graph,&self.donor,day)?;let recipient=household(state,graph,&self.recipient,day)?;
+        if donor.chunk!=self.chunk || recipient.chunk!=self.chunk {return Err(Refusal::Locality);}
+        if donor.members!=self.donor_members || recipient.members!=self.recipient_members {return Err(Refusal::Roster);}
+        Ok((donor,recipient))
+    }
     /// Current prospective facts only. Does not prove publication, consent,
     /// expiry/revocation book status, previous meals or either actual decision.
     pub fn recheck(&self, state: &Value, graph: &Value, actor: &str, day: i64) -> Result<Balances, Refusal> {
-        self.check_shape()?; frame(state,graph,day)?;
-        if self.world!=s(&state["world"]) { return Err(Refusal::Frame); }
-        if day<self.offered_day || day>self.expires_day { return Err(Refusal::Expired); }
-        let donor=household(state,graph,&self.donor,day)?; let recipient=household(state,graph,&self.recipient,day)?;
-        if donor.chunk!=self.chunk || recipient.chunk!=self.chunk { return Err(Refusal::Locality); }
-        if donor.members!=self.donor_members || recipient.members!=self.recipient_members { return Err(Refusal::Roster); }
+        let (donor,recipient)=self.current_households(state,graph,day)?;
         if !self.recipient_contacts.iter().any(|id|id==actor) { return Err(Refusal::Actor); }
         speaker(state,&recipient,&self.recipient,actor,day)?;
         balances(self,&donor,&recipient,day)
@@ -128,7 +134,7 @@ pub fn draft(state: &Value, graph: &Value, donor: &str, recipient: &str, author:
 #[cfg(test)]
 mod tests {
     use super::*; use serde_json::json;
-    fn fixture()->(Value,Value) {
+    pub(super) fn fixture()->(Value,Value) {
         let mut s=json!({"world":"world","people":{},"frontier":{"parties":{}},"labor":{"day":10,"claims":{}}});
         for h in ["donor","recipient"] {
             let ids=vec![format!("{h}/adult"),format!("{h}/child")];

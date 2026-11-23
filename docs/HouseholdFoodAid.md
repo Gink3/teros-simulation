@@ -174,3 +174,47 @@ Library/module hashes and build/test timings/logs are under this worktree's
 `build/food-aid-tests/`. Own full-source gate, executed transactions, durable
 consent/replay, real weighted choices, activation and full-scale acceptance
 remain required. The policy remains unimplemented and uninstalled as a whole.
+
+## Immediate published-offer evidence
+
+`food_aid::evidence` now captures an already recorded donor choice, its actual
+spent labor entry/claim and the completed current action receipt. It requires the
+same named author/group, exact serialized terms, selected author-only crew,
+positive offered choice weight, declared choice/action, actual day/phase/world
+and current rosters/finite balances. The donor's already spent offer work is not
+mistaken for an available new work slot or charged a second time.
+
+The receipt must be a valid current published `frontier/food_aid_offered` event,
+indexed by a positive completed action lease, within the actual history sequence.
+Its cause/action ID and captured actor/group attribution must match the recorded
+choice. Exact effects say one labor unit and zero transferred food; hidden food
+movement, changed terms, missing decisions, wrong claims and uncompleted receipts
+refuse. Current capture is read-only and never publishes or modifies an offer.
+
+A strict serialized `OfferEvidence` retains these specific records. Its
+`check_retained` checks static shape/attribution/arithmetic bindings only. It does
+not prove archive existence, a current active/nonrevoked book entry, the actual
+random draw, communication/knowledge, the preceding meal, independent recipient
+consent or permission to transfer anything. Historical evidence is not recomputed
+from today's roster. A future transfer adapter still needs the real post-meal
+boundary and both actual decisions plus a fresh current authoritative book.
+
+Eight added contract cases and the prior ten binding cases pass: successful
+read-only capture/serialization, absent/declined/other choice, unspent/wrong work,
+missing/uncompleted/unpublished/out-of-sequence receipts, substituted terms or
+hidden transfer, changed living author, actor/cause/attribution tampering and
+unknown serialized authority flags/old clocks. The positive fixture declares a
+new aid choice; it does NOT claim a naturally produced scheduler or weighted aid
+run. Real public APIs remember it, spend labor, claim an action lease, publish
+and complete its receipt. The feature has no scheduler options or activation yet.
+
+Final eighteen-case results are under
+`build/food-aid-evidence-tests/final4/`, with both source/module and linked public
+kernel-library hashes. Build takes 1.64s; test execution 0.013s; zero failed or
+ignored. Earlier standalone module-path and fixture-borrow compiler failures are
+retained under the parent test directory; their fixes do not change production
+behavior. Intermediate passing checks are retained separately, not counted as
+additional independent cases. The earlier immutable462 all-target gate remains
+its own source's check; it does not cover this new evidence module. A current
+combined gate and all actual publication/transfer/replay/choice/activation/full
+population requirements remain pending. No installed binary or policy changes.
