@@ -371,3 +371,35 @@ cursor, counters or stocks. Drafts can be inspected and round-tripped; they cann
 silently fall back to the legacy frontier executor. Resident validation also
 checks stored registries against the actual completed/partial-day boundary.
 Ordinary worlds without draft storage keep the existing execution path.
+
+
+### Experimental shared camp and owned timber escrow
+
+The successor `resident-cofounding-camp` branch introduces explicit
+cofounding_owned_camp_v2 charter terms. Existing v1 signatures remain valid for
+their old draft purpose and cannot authorize a camp. The signed version survives
+current-fact reconstruction; it is never silently upgraded or downgraded.
+
+After every household's actual adult consent, a named establishment action can
+claim one shared camp while retaining all original households and people. It
+charges actual reserved service labor and fatigue; no town, beds, food or tools
+appear. Active-camp presence checks are separate from pre-signature searching
+eligibility. Material delivery requires an explicit named quantity, owned carried
+timber, current authority and work claims. It moves stock into owner-tagged escrow
+up to the real signed project budget, with paired stock/ledger receipts. The
+registry validates those receipts against household supply/return ledgers.
+
+The old draft-only ending API refuses active camps. A named camp release returns
+unspent material to owners still physically at the camp. Absent owners' stock
+remains there as their owned estate; it is not teleported, deleted, or transferred
+to another family. Spent service labor remains spent. Replay and repeated ending
+cannot supply or refund twice. Changed offers/work authority are normal refusal
+outcomes; corrupt registries/ledgers remain errors.
+
+Thirty-six focused cases across consent, registry and camp targets pass, including
+complete native-owner roundtrip preservation of older observations, escrow and
+release evidence. These fixtures explicitly declare finite starting timber and
+invoke chosen actions; they are not unmodified-world formation or survival tests.
+The full gate remains separate. Shared construction/tool spending, estate pickup,
+food-sharing authorization, actual founding/co-founder rights, scheduler offers
+and production activation remain absent. The execution guard stays in place.

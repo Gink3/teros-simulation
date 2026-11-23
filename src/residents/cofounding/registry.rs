@@ -34,6 +34,8 @@ pub struct Entry {
     pub agreement: Agreement,
     pub opening: Evidence,
     pub ending: Option<Ending>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub camp: Option<super::camp::Camp>,
 }
 
 impl Entry {
@@ -77,7 +79,7 @@ fn compact(mut decision: Value) -> Value {
     decision
 }
 
-fn proof_valid(proof: &Evidence, proposal: &Proposal, kind: &str) -> bool {
+pub(super) fn proof_valid(proof: &Evidence, proposal: &Proposal, kind: &str) -> bool {
     let decision = &proof.decision;
     let action = s(&decision["id"]);
     let household = s(&decision["group_id"]);
@@ -97,7 +99,7 @@ fn proof_valid(proof: &Evidence, proposal: &Proposal, kind: &str) -> bool {
         && workers.iter().any(|id| *id == decision["actor_id"])
 }
 
-fn current_proof(state: &Value, graph: &Value, proposal: &Proposal,
+pub(super) fn current_proof(state: &Value, graph: &Value, proposal: &Proposal,
     kind: &str, action: &str, day: i64) -> Result<Evidence, String>
 {
     let decision = &state["decisions"][action];
@@ -123,7 +125,7 @@ impl Registry {
         Ok(Self { version:1, world:world.into(), seed, started_day, records:BTreeMap::new(), commitments:BTreeMap::new() })
     }
 
-    fn matches(&self, state: &Value, graph: &Value) -> bool {
+    pub(super) fn matches(&self, state: &Value, graph: &Value) -> bool {
         state["world"] == self.world && graph["world"] == self.world && i(&state["seed"]) == self.seed
     }
 
@@ -168,6 +170,16 @@ impl Registry {
                 }
                 last_day = last_day.max(response.day);
             }
+            if let Some(camp) = &entry.camp {
+                if !camp.valid(entry,through_day) || camp.started.day < last_day { return false; }
+                for proof in camp.proofs() {
+                    if !actions.insert(s(&proof.decision["id"]))
+                        || array(&proof.work["workers"]).iter()
+                            .any(|person| !workdays.insert((s(person),proof.day)))
+                    { return false; }
+                    last_day=last_day.max(proof.day);
+                }
+            }
             if let Some(ending) = &entry.ending {
                 if entry.agreement.responses.values().any(|r| r.votes.iter().any(|v| !v.accepts)) { return false; }
                 let proof = &ending.evidence;
@@ -207,14 +219,15 @@ impl Registry {
         let opening = current_proof(state,graph,&proposal,"cofounding_propose",action,day)?;
         if opening.decision["group_id"] != proposal.proposer { return fail("not_proposer"); }
         if self.action_used(action) { return fail("action_replayed"); }
-        self.records.insert(proposal.id.clone(),Entry { agreement:Agreement::new(proposal), opening, ending:None });
+        self.records.insert(proposal.id.clone(),Entry { agreement:Agreement::new(proposal), opening, ending:None, camp:None });
         Ok(())
     }
 
-    fn action_used(&self, action: &str) -> bool {
+    pub(super) fn action_used(&self, action: &str) -> bool {
         self.records.values().any(|entry| entry.opening.decision["id"] == action
             || entry.agreement.responses.values().any(|r| r.decision["id"] == action)
-            || entry.ending.as_ref().is_some_and(|end| end.evidence.decision["id"] == action))
+            || entry.ending.as_ref().is_some_and(|end| end.evidence.decision["id"] == action)
+            || entry.camp.as_ref().is_some_and(|camp| camp.proofs().iter().any(|p| p.decision["id"] == action)))
     }
 
     pub fn respond(&mut self, state: &mut Value, graph: &Value, id: &str,
@@ -243,6 +256,7 @@ impl Registry {
         if self.action_used(action) { return fail("action_replayed"); }
         let entry = self.records.get(id).ok_or("cofounding_registry:missing_proposal")?;
         if !entry.open() { return fail("closed_proposal"); }
+        if entry.camp.is_some() { return fail("active_camp_requires_property_release"); }
         let kind = match reason {
             EndReason::Withdrawal => "cofounding_withdraw",
             EndReason::Cancelled => "cofounding_cancel",
@@ -287,6 +301,8 @@ pub fn load(state: &Value, graph: &Value, through_day: i64) -> Result<Registry, 
     let book: Registry = serde_json::from_value(state["frontier"][STORAGE].clone())
         .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))?;
     if !book.matches(state,graph) || !book.valid(through_day) { return fail("invalid_registry"); }
+    let resource_errors=super::camp::resource_errors(state,&book);
+    if !resource_errors.is_empty(){return Err(resource_errors.join("; "));}
     Ok(book)
 }
 
@@ -306,14 +322,14 @@ pub fn ensure_execution_available(world: &Value) -> Result<(), String> {
     Ok(())
 }
 
-fn ready(world: &Value, day: i64) -> Result<Registry, String> {
+pub(super) fn ready(world: &Value, day: i64) -> Result<Registry, String> {
     if !world["setting_history"].is_object() || i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return fail("missing_execution_context");
     }
     load(&world["society"],&world["regional_graph"],day)
 }
 
-fn publish(world: &mut Value, book: Registry, id: &str, action: &str,
+pub(super) fn publish(world: &mut Value, book: Registry, id: &str, action: &str,
     kind: &str, day: i64, detail: Value) -> Result<Value, String>
 {
     let entry = &book.records[id];

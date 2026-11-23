@@ -8,8 +8,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 pub mod registry;
+pub mod camp;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
+pub const CAMP_TERMS: &str = "cofounding_owned_camp_v2";
 const ADULT_DAYS: i64 = 18 * 365;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,7 +112,7 @@ fn local_household(state: &Value, id: &str, day: i64) -> Result<Household, Strin
 impl Proposal {
     pub fn valid(&self) -> bool {
         if self.id.is_empty() || self.issued_day < 0 || self.arrival_group.is_empty()
-            || self.chunk.iter().any(|n| *n < 0) || self.terms != TERMS
+            || self.chunk.iter().any(|n| *n < 0) || ![TERMS,CAMP_TERMS].contains(&self.terms.as_str())
             || self.households.len() < 2 || !self.households.contains_key(&self.proposer)
         { return false; }
         let mut people = BTreeSet::new();
@@ -202,7 +204,7 @@ impl Proposal {
         if day < self.issued_day || !self.valid() { return false; }
         let ids: Vec<_> = self.households.keys().cloned().collect();
         Self::local(state, graph, &self.id, &self.proposer, &ids, day)
-            .is_ok_and(|mut current| { current.issued_day = self.issued_day; current == *self })
+            .is_ok_and(|mut current| { current.issued_day = self.issued_day; current.terms = self.terms.clone(); current == *self })
     }
 }
 
