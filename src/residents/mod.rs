@@ -26,6 +26,7 @@ pub mod magic;
 pub mod reproduction;
 pub mod ruins;
 pub mod survival;
+pub mod food_budget;
 
 /// Read the named society model from a world export.
 fn society(world: &Value) -> Option<&Value> {

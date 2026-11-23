@@ -701,3 +701,29 @@ shared towns. Food/work planning remains distinct from ownership and discovery.
 
 Pinned engines, source guards, worlds and logs are under
 `build/v4-local-facts-worktree/build/{local-facts-acceptance,local-facts-release-controls}`.
+
+
+### Bounded household food-budget forecast
+
+`residents::food_budget` is a pure query component for one existing investment
+whose fatigue cost is one. Its input uses actual owned carried food BEFORE the
+current meal, rather than the post-meal planning copy used by frontier urgency.
+It checks today's meal and, if fatigue reaches six, the ordinary rest before
+foraging. Every short meal is evaluated in order; later gathered food cannot pay
+an earlier meal or reverse the third consecutive underfed day.
+
+The earliest possible recovery meal is one or two days ahead. Projected gathering
+is bounded by capable workers, the current observed local stock, capped renewal
+and other households' possible withdrawals. The demand schedule can include
+imminent births and cannot shrink by assuming deaths. Crop yield, private stock
+belonging to other households and unsigned promises supply no spendable food.
+A successful forecast requires a full recovery meal before a predicted fatal
+shortage. Stale observations, unavailable foragers, fatigue, depletion and numeric
+overflow return explicit refusal reasons.
+
+This arithmetic component does not activate a saved-world policy, choose an
+actor, schedule another resident's work or authorize an action. A world adapter
+must establish local access, actual crew and competing demand. Any selected
+investment still needs its ordinary current tool, seed, season, ownership,
+consent and work checks. Forecasts describe conditional outcomes, not guaranteed
+future choices or an entry in a food/labor ledger.
