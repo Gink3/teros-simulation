@@ -70,18 +70,38 @@ fn abandoned_ripe_fields_spoil_at_the_same_physical_location() {
 }
 #[test]
 fn missing_tools_skills_seed_and_claimed_workers_never_create_free_fields() {
-    for variant in 0..5 {
+    for variant in 0..7 {
         let mut w=world();w["regional_graph"]["simulation_day"]=json!(3);
         match variant {
             0=>w["society"]["people"]["b/0"]["farming"]["hoe"]=json!(0),
             1=>w["society"]["people"]["b/0"]["farming"]["uses"]=json!(0),
             2=>w["society"]["people"]["b/0"]["farming"]["seeds"]=json!(0),
             3=>w["society"]["people"]["b/0"]["skills"]["farming"]=json!(0),
-            _=>{w["society"]["labor"]=json!({"day":4,"claims":{"b/0":"another_action"},"actions":{}});},
+            4=>{w["society"]["labor"]=json!({"day":4,"claims":{"b/0":"another_action"},"actions":{}});},
+            5=>w["society"]["people"]["b/0"]["alive"]=json!(false),
+            _=>w["society"]["frontier"]["parties"]["b"]["fatigue"]=json!(6),
         }
         assert!(fields::propose(&w["society"],&w["regional_plan"],&w["regional_graph"],"b","b/0",4).unwrap().is_none());
         assert!(w["society"]["frontier"]["farming"]["parcels"].as_object().unwrap().is_empty());
     }
+}
+#[test]
+fn camp_sowing_respects_season_and_cannot_borrow_another_residents_private_kit() {
+    let mut w=world();
+    work(&mut w,4,"frontier_farm_prepare");
+    work(&mut w,5,"frontier_farm_prepare");
+    w["regional_graph"]["simulation_day"]=json!(89);
+    let before=w.clone();
+    let open=fields::propose(&w["society"],&w["regional_plan"],&w["regional_graph"],"b","b/0",90).unwrap().unwrap();
+    assert_eq!(open["kind"],"frontier_farm_sow");
+    // Another living adult in the same household does not own this kit/plot.
+    assert!(fields::propose(&w["society"],&w["regional_plan"],&w["regional_graph"],"b","b/1",90).unwrap().is_none());
+    assert_eq!(w,before,"proposal inspection must not spend seed, tools or labor");
+    w["regional_graph"]["simulation_day"]=json!(149);
+    let before=w.clone();
+    let closed=fields::propose(&w["society"],&w["regional_plan"],&w["regional_graph"],"b","b/0",150).unwrap();
+    assert!(closed.as_ref().map_or(true,|offer|offer["kind"]!="frontier_farm_sow"));
+    assert_eq!(w,before,"closed seasons must not spend or grant resources");
 }
 #[test]
 fn stale_kit_wrong_actor_and_duplicate_action_do_not_spend_resources_twice() {
