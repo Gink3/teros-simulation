@@ -3317,3 +3317,60 @@ failed gate and its halted release-comparison record remain preserved under
 `build/borrowed-registry-tests/attempt-ea70ced/` in the isolated worktree.
 A fresh integrated gate and normal release are still required; this is a test
 contract correction and changes no runtime source fingerprint.
+
+The corrected `19c7865` slice passes its full 468-case/67-target gate with zero
+failed/ignored cases in 677.28s and its normal release build in 569.34s. Pinned
+release SHA-256 is `391acc241e470035198747f7dee92d6c27fb098fec826e2e80d4f97e0fb5e89e`;
+104-input source fingerprint is
+`e5970f0993961ab630d9d8cbcaae4a393ac3e0c9d967a0c20f115c1c99069d04`.
+
+The original immutable 1,401-person checkpoint100
+(`d74f9d05217adb93bb82d70b31ea42b089062fa4ce850181c2a2cbf816bdd496`)
+then runs thirty complete actual days on independently pinned accepted and
+candidate releases, without sampling actors or jobs. Both freshly validate,
+end at 1,400 living residents/67 sites, and preserve all stage-job counts,
+function counters and remaining function-component call counts. Exactly 7,246
+redundant copy-component calls disappear; all 7,246 load/decode/validation calls
+remain. The input hash is unchanged. All three complete checkpoint files match:
+
+| Day | Complete saved bytes | SHA-256 |
+|---|---:|---|
+| 110 | 57,622,826 | `29b30c7f6f79de3273fbb7f0c9160b012033a3716eee7f7e27d711b7f77e3246` |
+| 120 | 59,251,261 | `f310e3c486361a698b1c70a025d8888db9d33061f18f400ac14ae3a2239be161` |
+| 130 | 44,649,020 | `79a27b96e40d7ad2d9f8b92ebc87dc1f32cd000291eddd6384d1ac63f2fb19a5` |
+
+The last checkpoint and complete final export have the same hash in both runs.
+This compares the complete native owner, including older census, not a borrowed
+execution tree. Per-component counters and complete byte equality remain
+separate from elapsed-time observations:
+
+| Observed measurement | Accepted | Candidate |
+|---|---:|---:|
+| Native total seconds | 595.408 | 526.926 |
+| Simulation seconds | 574.368 | 506.704 |
+| Setup seconds | 3.587 | 3.380 |
+| Checkpoint validation seconds | 7.814 | 7.316 |
+| Checkpoint writes seconds | 5.139 | 4.861 |
+| Final validation seconds | 2.627 | 2.498 |
+| Final serialization/write seconds | 1.605 | 1.879 |
+| Teardown seconds | 0.260 | 0.280 |
+| Registry load seconds, inclusive | 397.120 | 358.612 |
+| Registry copy seconds, within load | 120.532 | absent |
+| Registry decode seconds, within load | 128.432 | 225.487 |
+| Registry validation seconds, within load | 148.104 | 133.080 |
+| Peak RSS KiB | 485,796 | 488,664 |
+
+Borrowed decoding still allocates owned records and nested evidence, so some
+work moves into the decode measurement. Removing the copy scope does not remove
+its entire former elapsed time from the program. This one pair ran amid changing
+concurrent development/simulation load; it is not a statistical, quiet-run or
+annual speedup claim, and there is no measured RSS reduction. The broader
+100/1,000/10,000-resident matrix and original annual outcomes remain separate.
+No physics, militia authority check, survival policy or resource rule changes.
+
+The complete corrected gate, pinned release, source guards, matched outputs,
+fresh validations, function/caller and phase/RSS profiles, and separately
+rehashed checkpoint parity are retained under
+`build/registry-borrowed-decode-worktree/build/borrowed-registry-tests/` in
+`gate-r2-result.json`, `release-engine-r2`, and `original-mature-comparison-r2/`.
+The completed gate and comparison services are inactive with MainPID zero.
