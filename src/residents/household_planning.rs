@@ -26,6 +26,16 @@ pub fn enable(world: &mut Value) -> Result<(), String> {
     if world["regional_graph"].get("day_work").is_some() {
         return Err(failure("partial_day_activation"));
     }
+    // On an unopened day-zero world this is the same need-first rule that
+    // normal day one would install. Only this explicit request installs it now;
+    // no older survival version or lost active declaration is repaired.
+    if world["regional_graph"]["simulation_day"] == 0
+        && world["society"]["frontier"].get("survival").is_none()
+    { return install_initial_survival(world); }
+    install(world)
+}
+
+fn install(world: &mut Value) -> Result<(), String> {
     if !dependencies(world) { return Err(failure("requires_v4_farming_and_survival")); }
     let mut bad = super::cofounding::policy::errors(world);
     bad.extend(crate::economy::frontier_farming::capability_errors(world));
@@ -35,6 +45,55 @@ pub fn enable(world: &mut Value) -> Result<(), String> {
     world["society"]["frontier"]["household_planning"] = json!({
         "version":1,"enabled_day":world["regional_graph"]["simulation_day"]});
     world["generation_settings"]["household_planning"] = json!(MODEL);
+    Ok(())
+}
+
+/// The scheduler calls this before initialization can create any residents.
+/// A declared new-world policy is permitted only on the untouched generation
+/// envelope, never on a saved world's missing population or lost model marker.
+pub(crate) fn preflight_initialization(world: &Value, new_residents: bool) -> Result<bool, String> {
+    let declared = world["generation_settings"].get("household_planning");
+    if declared.is_none() && !enabled(&world["society"]) { return Ok(false); }
+    if !new_residents {
+        let bad = capability_errors(world);
+        return if bad.is_empty() { Ok(false) } else { Err(bad.join("; ")) };
+    }
+    let settings = &world["generation_settings"];
+    let pristine = declared == Some(&json!(MODEL))
+        && world["kind"] == "teros_setting_export"
+        && world["initialization"] == "settlers"
+        && world["society"].as_object().is_some_and(|row| row.is_empty())
+        && world["regional_graph"]["simulation_day"] == 0
+        && world["regional_graph"].get("day_work").is_none()
+        && world["regional_graph"]["sites"].as_array().is_some_and(|rows| rows.is_empty())
+        && world["setting_history"] == crate::history::empty(s(&world["regional_graph"]["world"]))
+        && settings["founding_communities"] == super::cofounding::policy::MODEL
+        && settings["frontier_farming"] == crate::economy::frontier_farming::MODEL
+        && settings["food_support"] == "catchment";
+    if !pristine { return Err(failure("requires_pristine_generation_envelope")); }
+    Ok(true)
+}
+
+/// Called only after the pristine-envelope preflight and initial resident,
+/// farming and V4 creation. This does not run when an existing save is loaded.
+pub(crate) fn initialize_generated(world: &mut Value) -> Result<(), String> {
+    if world["generation_settings"]["household_planning"] != MODEL
+        || enabled(&world["society"])
+    { return Err(failure("invalid_initial_policy_boundary")); }
+    install_initial_survival(world)
+}
+
+fn install_initial_survival(world: &mut Value) -> Result<(), String> {
+    if world["regional_graph"]["simulation_day"] != 0
+        || world["regional_graph"].get("day_work").is_some()
+        || !world["society"]["frontier"].is_object()
+        || world["society"]["frontier"].get("survival").is_some()
+    { return Err(failure("invalid_initial_policy_boundary")); }
+    super::survival::initialize(&mut world["society"], 0, true);
+    if let Err(error) = install(world) {
+        world["society"]["frontier"].as_object_mut().unwrap().remove("survival");
+        return Err(error);
+    }
     Ok(())
 }
 

@@ -30,6 +30,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "established-catchments",
         "founding-communities",
         "frontier-farming",
+        "household-planning",
         "founding-spacing",
         "founding-households",
         "social-friction",
@@ -105,6 +106,14 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if communities=="cofounding_v4" && food!="catchment" {return Err("Cofounding V4 requires food-support=catchment".into());}
     let frontier_farming=option_s(options,"frontier-farming","legacy");
     if !["legacy","household_v1"].contains(&frontier_farming.as_str()) || (frontier_farming=="household_v1" && (initialization!="settlers" || food!="catchment")){return Err("Frontier farming requires settlers, catchment support and legacy|household_v1".into());}
+    let household_planning = match options.get("household-planning") {
+        None => "legacy",
+        Some(value) => value.as_str().ok_or("Choose household-planning=legacy|food_work_v1")?,
+    };
+    if !["legacy", crate::residents::household_planning::MODEL].contains(&household_planning)
+        || (household_planning != "legacy" && (initialization != "settlers" || food != "catchment"
+            || communities != "cofounding_v4" || frontier_farming != "household_v1"))
+    { return Err("Household planning requires settlers, catchment support, cofounding_v4, household_v1 farming and legacy|food_work_v1".into()); }
     let households = option_s(options, "founding-households", "fixed_four");
     if !["fixed_four", "varied_v1"].contains(&households.as_str())
         || (options.get("founding-households").is_some() && initialization != "settlers")
@@ -145,6 +154,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         }
     }
     if frontier_farming=="household_v1" {settings["frontier_farming"]=json!(frontier_farming);}
+    if household_planning != "legacy" { settings["household_planning"] = json!(household_planning); }
     settings["initial_residents"] = json!(0);
     if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}
     if options.get("founding-communities").is_some() { settings["founding_communities"] = json!(communities); }

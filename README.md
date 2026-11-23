@@ -59,6 +59,14 @@ workbench's selected binary. Default generation and explicit `cooperative_v1`
 requests retain their previous behavior. Residents may refuse cooperation or
 remain camped; no population target forces a town.
 
+For experimental food-budgeted camp investments, add
+`--household-planning=food_work_v1` to the explicit V4/farming generation command.
+Compatible existing worlds can activate it with `advance --enable-household-planning`
+at a completed-day boundary, including day zero. Discover `household_planning_v1`
+in `capabilities` before requesting it. The [food/work policy](docs/CooperativeFounding.md#generation-and-cli-controls)
+retains actual owned food, tools, seeds and worker-day limits; loading does not
+activate it or repair missing saved declarations.
+
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.

@@ -154,7 +154,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-household-planning] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -252,6 +252,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "established-catchments",
             "founding-communities",
             "frontier-farming",
+            "household-planning",
             "founding-spacing",
             "founding-households",
             "social-friction",
@@ -418,6 +419,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "checkpoint-interval",
             "enable-food-support",
             "enable-cooperative-founding",
+            "enable-household-planning",
             "enable-social-friction",
             "enable-atlas-capacity",
             "enable-scalable-actions",
@@ -552,6 +554,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         if value != "true" { return Err("Use --enable-cooperative-founding without a value, or =true".into()); }
         teros_simulation::residents::communities::enable(&mut world)?;
     }
+    if let Some(value) = opts.get("enable-household-planning") {
+        if value != "true" { return Err("Use --enable-household-planning without a value, or =true".into()); }
+        teros_simulation::residents::household_planning::enable(&mut world)?;
+    }
     if let Some(value)=opts.get("enable-social-friction") {
         if value!="true" {return Err("Use --enable-social-friction without a value, or =true".into());}
         teros_simulation::residents::neighborhoods::enable(&mut world)?;
@@ -641,9 +647,13 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         let farming = if teros_simulation::economy::frontier_farming::enabled(state) {
             teros_simulation::economy::frontier_farming::MODEL
         } else { "legacy" };
-        json!({"cooperative_founding":cooperative_v1,"founding_communities":founding,
+        let mut models = json!({"cooperative_founding":cooperative_v1,"founding_communities":founding,
             "frontier_farming":farming,"neighborhood_friction":state.get("neighborhoods").is_some(),
-            "food_support":state["food_support"]["version"]})
+            "food_support":state["food_support"]["version"]});
+        if teros_simulation::residents::household_planning::enabled(state) {
+            models["household_planning"] = json!(teros_simulation::residents::household_planning::MODEL);
+        }
+        models
     } else {Value::Null};
     let reuse_report = if opts.contains_key("profile-output") { validator.report() } else { Value::Null };
     let profile_data=if opts.contains_key("profile-output") {json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":0.0,"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":0.0}})} else {Value::Null};

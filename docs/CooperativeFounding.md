@@ -751,14 +751,15 @@ These are query components, not an active policy or permission to execute work.
 ### Explicit household food/work policy (development branch)
 
 `residents::household_planning` connects the forecast to frontier choice and
-execution. Its explicit `food_work_v1` marker is installed only by an authorized
-completed-boundary `enable` operation. It requires the existing V4 policy,
+execution. Its explicit `food_work_v1` marker is installed only by an explicit
+new-world request or authorized completed-boundary `enable` operation. It requires the existing V4 policy,
 household farming, catchment food support, need-first survival and resident action
 budget. An already enabled valid policy can resume a partial day. A missing or
 unsupported declared policy fails before scheduler mutation; activation cannot
-repair a lost marker or reinterpret signed agreements. The current library entry
-point requires survival to have initialized (normally after day one); generation
-and CLI controls are still pending. Loading alone never enables it.
+repair a lost marker or reinterpret signed agreements. A day-zero request may
+install the same need-first survival rule that day one normally installs, without
+rebuilding any residents or spending capital. Older saved survival versions are
+not upgraded. Loading alone never enables it.
 
 After preparing ordinary offers for the actual selected speaker, the policy can
 retain `frontier_farm_prepare`, `frontier_farm_sow`, `frontier_farm_tend` and
@@ -789,8 +790,8 @@ three sowings, each using the selected resident's normal labor claim. It retains
 525 real scheduler jobs and passes complete owner-aware final validation. This
 is a debug diagnostic of work execution, not release throughput, proof of the
 next recovery meal, a conserved harvest, or long-run population acceptance.
-Full gate, release controls, CLI/generation activation, recovery/harvest and
-matched original-horizon runs remain required under card498.
+Full gate, release controls, recovery/harvest and matched original-horizon runs
+remain required under card498.
 
 
 The next real scheduler day (102) also completes for the full original world:
@@ -810,3 +811,63 @@ passes again after final metadata and entrypoint guards in 36.38 seconds. A
 separate fresh CLI reload validates the exported day101 world in 18.95 seconds.
 The full all-target gate and pinned release controls remain acceptance work;
 these targeted checks are not a replacement for either.
+
+
+#### Generation and CLI controls
+
+A new world can request the policy with
+`generate --household-planning=food_work_v1`. This requires explicit
+`--founding-communities=cofounding_v4`, `--frontier-farming=household_v1`,
+settler initialization and catchment food support. Omission or explicit
+`--household-planning=legacy` preserves the complete default output and adds no
+planning declaration. The new-world initializer accepts only a pristine day-zero
+export with an empty society, no sites/work cursor and empty history. A saved
+world with lost residents or a lost policy cannot masquerade as new generation.
+
+Existing compatible worlds can use `advance --enable-household-planning` (or
+`=true`) at a completed-day boundary, including day zero. Activation preserves
+all existing residents, resources, names, rights and history. If day-zero survival
+is absent, the explicit operation installs the ordinary need-first rule; a failed
+activation removes that tentative metadata. An older existing survival version
+is refused. An already active valid policy may repeat the flag while resuming a
+partial day; initial activation during a partial day is refused. Invalid flags or
+missing declared policies publish no repaired output and preserve input bytes.
+
+For a new experimental world:
+
+```sh
+target/release/teros-simulation generate --seed=42 --scope=region \
+  --width=8 --height=8 --width-km=512 --biome=forest --settler-parties=16 \
+  --founding-communities=cofounding_v4 --frontier-farming=household_v1 \
+  --household-planning=food_work_v1 --output=build/planning-initial.json
+target/release/teros-simulation advance --input=build/planning-initial.json \
+  --days=365 --output=build/planning-year1.json
+```
+
+Clients discover `household_planning_v1` and `protocols.household_planning=1`
+through `capabilities`. Pipeline profiles add `models.household_planning` only
+when active, and existing optional function profiling measures
+`household_food.observe` and `household_food.retain_investments`. No profiling or
+planning mode is enabled by default. These controls do not make a population or
+harvest target inevitable; ordinary named decisions and resource limits remain.
+
+The control slice passes thirteen activation/generation/native CLI cases across
+two targets in 7.84 seconds with a warm build, plus thirty-four existing
+capability, CLI boundary, V1/V4 founding, frontier farming and geography-reference
+cases across six targets in 112.77 seconds including compilation. These are
+forty-seven distinct cases, not totals obtained by adding repeated runs. The
+preceding kernel commit `2b71546` separately passes its full 496-case, 68-target
+gate in 738.02 seconds; that gate does not cover these later controls.
+
+The new command also enables planning at day zero on the unchanged original
+1,401-resident annual input (SHA-256 `fb17238f8af12e63a4ada0a0c758d049bdbd278192002754bd806d2471651690`).
+Its first full day retains 1,401 living residents and passes fresh CLI validation.
+The debug profiling diagnostic takes 14.43 seconds including read, initial/final
+validation, simulation, serialization and teardown, with peak RSS 291,412 KiB.
+Simulation accounts for 1.12 seconds; this single debug day is neither a release
+throughput measurement nor the required original 365-day comparison. Source
+fingerprint (107 inputs) is `4f47ab738496de0537b008cc5858bee9450b36e86a08eb75cf9bd1fac45693d8`.
+Pinned engine, complete input/output provenance, profiles and test logs are under
+`build/household-planning-controls-worktree/build/planning-controls-tests/`.
+Combined all-target/release acceptance, plan-trace auditing, conserved harvest and
+matched original-horizon outcomes remain required before installed adoption.

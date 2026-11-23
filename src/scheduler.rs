@@ -32,6 +32,7 @@ pub const STAGES: [&str; 27] = [
 ];
 pub fn initialize(world: &mut Value) -> Result<()> {
     let new_residents = !world["society"]["people"].is_object();
+    let new_household_planning = residents::household_planning::preflight_initialization(world, new_residents)?;
     geography::initialize(world)?;
     residents::initialize(world)?;
     economy::initialize(world)?;
@@ -39,6 +40,7 @@ pub fn initialize(world: &mut Value) -> Result<()> {
     if new_residents && world["generation_settings"]["founding_communities"]==residents::cofounding::policy::MODEL {
         residents::cofounding::policy::enable(world)?;
     }
+    if new_household_planning { residents::household_planning::initialize_generated(world)?; }
     Ok(())
 }
 fn validate_state(world: &Value, day: i64) -> Vec<String> {
