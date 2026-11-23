@@ -25,9 +25,9 @@ target/release/teros-simulation advance --input=build/world.json \
 ```
 
 The workbench selects `../teros-simulation/target/release/teros-simulation` through
-its backend launcher. `TEROS_SIMULATION_BIN` selects another executable. Explicit
-backend selection never silently falls back to another implementation. The source
-runner is available for compatibility audits with `TEROS_SIMULATION_BACKEND=reference`.
+its backend launcher. `TEROS_SIMULATION_BIN` selects another Rust executable.
+See [reference reproduction](docs/Acceptance.md#reproduce) for historical Godot
+comparisons.
 
 New worlds use a [resident-scaled action budget](docs/action-budgets.md). Imported
 worlds retain their saved policy; imports without one keep the legacy limit.
