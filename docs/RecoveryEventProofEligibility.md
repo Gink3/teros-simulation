@@ -3,9 +3,9 @@
 Candidate runtime `4c036ee` restores sealed event-block proof eligibility when a
 world declares the supported recovery model. It is Rust-only, separate from
 experimental food sharing, and **not installed on main**. Accepted main remains
-`ac92b12`. Current acceptance: **18/20 positive pairs independently pass**;
-the two original saved-year publication/reload cases and invalid-history matrix
-remain pending on Teros card508.
+`ac92b12`. Current acceptance: **19/20 positive pairs independently pass**;
+the original opening saved-year publication/reload case and invalid-history
+matrix remain pending on Teros card508.
 
 ## Change and invariants
 
@@ -110,8 +110,8 @@ not establish the performance or acceptance of the pending larger cases.
 
 The original active month is now complete; its evidence is below.
 
-1. Finish the original mature365 and original opening365 saved worlds; the
-   legacy1000 day200 case is complete below. For each, compare one full following
+1. Finish the original opening365 saved world; the legacy1000 day200 and
+   original mature365 cases are complete below. Compare one full following
    day through accepted reference,
    candidate ordinary publication and candidate reused terminal publication.
    Fresh-validate every output; compare every checkpoint and all activity, then
@@ -245,3 +245,41 @@ reviewer SHA256 is `caa5c706d4b4ca56c2aaeed85fdc9789a5d70fa8607dda0b01519823acb4
 (SHA256`5bd9960f59bbe91754d26d110619618c9baaa7839c6dbe5e8e64bca4337d82bc`).
 The default full mode refuses incomplete20-case results and must pass alongside
 `review_completed.py` before adoption. No simulation is rerun for this review.
+
+## Completed original mature saved-year publication and reload
+
+Independent review now verifies19/20 positive pairs. The complete original mature
+world starts at day365 with1403 living/1410 recorded people and148 sites.
+Reference, ordinary candidate and terminal-reuse candidate each execute the full
+following day/all actual jobs, retain identical complete outputs/checkpoints and
+all model activity, and independently pass fresh full validation. Terminal reuse
+retains full checkpoint validation and verifies actual receipt bytes/digest with
+separate checkpoint/final files; only its duplicated final validation is absent.
+
+All three complete published documents then undergo another actual native day
+with their matched engine. Fresh validation passes on each resumed output and
+all three complete resumed outputs match. All prior owned census rows survive.
+
+| Mature trial | Whole advance s | Initial validation s | Checkpoint validation s | Final validation s | Simulation s | Peak RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| reference | 224.85 | 65.18 | 66.11 | 66.62 | 13.45 | 500620 |
+| off | 133.82 | 48.24 | 28.78 | 29.03 | 14.54 | 502268 |
+| on | 102.86 | 49.49 | 27.51 | 0.00 | 13.57 | 502452 |
+
+Keep the slightly higher candidate simulation times and RSS alongside lower
+boundary-validation costs. Candidate event proofs are1758 versus0 in reference,
+replay proofs230 in each; header payload1350800 versus14640 bytes excludes
+allocator/map/Arc overhead. The `on` result combines event eligibility with the
+already accepted453 publication optimization. These concurrent observations do
+not establish isolated effects or a universal speed/memory improvement.
+
+Shared complete published SHA256:
+`99c4bade7713b1ee12e471a1d61297aa94d29def11897689dfe5016f3ea12103`.
+Shared further reload-day SHA256:
+`610ba2ae7ac4081d1ac5850109b93acc6b1902110d7039d7a43c660f0e6b15f0`.
+Frozen review: `build/core-event-proof-release/mature-publication-complete-review.json`
+(SHA256`fb7eae84644160dab16ade2e098e23d96a6e4990d45c02dfe05d35c000e68bd6`),
+raw snapshot `mature-publication-complete-result.json`
+(SHA256`c28d4d9207ddc7aaeca3c540d0d400dd6ff5205569859655861d54b0737a54ee`).
+The original opening365 triple/reloads and invalid331 refusal matrix remain
+mandatory. No main installation or food-aid annual acceptance is implied.
