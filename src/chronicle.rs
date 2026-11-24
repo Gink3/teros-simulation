@@ -350,7 +350,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
     let mut tail_bytes = 0;
     for block_index in 0..=array(&a["blocks"]).len() {
         let candidate = if block_index < array(&a["blocks"]).len() {
-            crate::validation_reuse::candidate(&a["blocks"][block_index], context)
+            crate::validation_reuse::event_candidate(&a["blocks"][block_index], context)
         } else {
             None
         };

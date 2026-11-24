@@ -162,6 +162,21 @@ pub(crate) fn candidate(block: &Value, world: Option<&str>) -> Option<Key> {
     serde_json::to_writer(&mut writer, block).expect("JSON values serialize");
     Some(writer.0.finalize().into())
 }
+/// Event codec shape is independent of its optional recovery declaration.
+/// A replay world selects `days` metadata; recovery is semantic key context.
+/// Keep no-recovery keys unchanged and retain full fallback for extensions.
+pub(crate) fn event_candidate(block: &Value, recovery: Option<&str>) -> Option<Key> {
+    let key = candidate(block, None)?;
+    if let Some(model) = recovery {
+        let mut writer = HashWriter(Sha256::new());
+        writer.0.update(b"teros-recovery-event-proof-v1");
+        writer.0.update(key);
+        serde_json::to_writer(&mut writer, model).expect("JSON strings serialize");
+        Some(writer.0.finalize().into())
+    } else {
+        Some(key)
+    }
+}
 pub(crate) fn integer(v: &Value) -> Option<i64> {
     v.as_i64().filter(|n| (-SAFE..=SAFE).contains(n))
 }
@@ -246,6 +261,20 @@ mod tests {
         if days.is_some() {
             block["days"] = json!(rows.iter().map(|r| r["day"].clone()).collect::<Vec<_>>());
         }
+    }
+    #[test]
+    fn declared_recovery_keeps_ordinary_event_blocks_eligible() {
+        let world = fixture();
+        let mut history = world["setting_history"].clone();
+        history["recovery_model"] = json!(crate::residents::recovery_review::MODEL);
+        let now = i(&world["regional_graph"]["simulation_day"]) * crate::DAY;
+        assert!(errors(&history, now).is_empty());
+        let mut cache = Cache::default();
+        assert!(cached(&mut cache, &history, now).is_empty());
+        assert!(!cache.events.is_empty(), "Supported recovery must keep five-field event proofs eligible");
+        let count = cache.events.len();
+        assert!(cached(&mut cache, &history, now).is_empty());
+        assert_eq!(cache.events.len(), count);
     }
     #[test]
     fn sealed_proofs_preserve_corruption_errors_and_current_frontiers() {
