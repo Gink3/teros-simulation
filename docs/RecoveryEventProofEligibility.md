@@ -33,8 +33,10 @@ choices, before corrupting its existing authoritative `food_reserve`.
 
 Focused native integration: **2 passed, 0 failed**, 89.39 seconds. The original
 red eligibility regression failed as expected before the fix and passed afterward
-(1 case, 1.12 seconds). The full current all-target gate is running; this is not
-release acceptance. Failed attempts and the frozen complete source manifest remain
+(1 case, 1.12 seconds). The current all-target no-fail-fast gate now passes **619 cases across84 targets
+(83 nonempty), zero failed or ignored**, in1019.77 seconds including compilation.
+Raw test-result rows and the complete236-file frozen manifest were independently
+rechecked; this is not release acceptance. Failed attempts and the frozen complete source manifest remain
 available in the ignored evidence directory.
 
 Release acceptance remains pending. It requires the complete all-target gate,
@@ -69,3 +71,12 @@ It refuses incomplete runs. Its frozen input registry SHA256 is
 `3eb19fdb151c13cefd1e71296e80bcf2f8fb7537a8c18f1bda7485792cfdad38`.
 Only Rust reads the simulation documents; the reviewer parses bounded derived
 reports and streams file hashes. All evidence paths are ignored build artifacts.
+
+
+The accepted-core gate result SHA256 is
+`05a9e86601f5dd7dc855b06668700fbe41c831c8b94024b0ee067e7d1ee30b80`.
+Raw logs and the independent source review are in
+`build/core-event-proof-tests/`. The normal release verification is rebuilding
+from the frozen tested sources; only its resulting pinned engine may enter the
+prepared release comparisons. No candidate is installed on main. Full20-case
+release acceptance and the separate original food-aid annuals remain pending.
