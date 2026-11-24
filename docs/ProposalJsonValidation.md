@@ -105,3 +105,59 @@ complete256-file source and failed CLI data are preserved; only its profiling
 contract changed,with two targeted cases and unchanged executable bytes verified.
 All other annual/census engines remain unchanged and running. No code/runtime
 installation,source-rule change,smaller input/horizon or performance claim.
+
+
+## Candidate-only diagnostic preflight
+
+The actual c79207e release library completes a read-only probe on the full original
+completed opening day365 world (105 registry entries). This checks the helper and
+candidate operation before the pinned-parent comparison; it is not release
+acceptance or evidence of a relative allocation/speed/memory improvement.
+
+With function profiling disabled,100 complete static Registry::valid calls request
+281406600 gross bytes in2593300 allocations and375000 successful reallocations.
+Deallocated263124200B plus replaced old realloc layouts18282400B exactly reconcile
+those requests; final live requested layouts are zero. Peak requested temporary
+layouts after allocator operations are162283B. Those counts exclude pre-existing
+world/book data,allocator overhead and transient realloc overlap.
+
+A separate instrumented single static check records1106 expected-data comparisons,
+106 constructions and1000 reuses,zero foreign constructions,with balanced complete
+caller accounting. Every one of the105 proposal representations is separately
+constructed/measured/dropped; the maximum requested heap for one expected JSON is
+7519B plus32B inline Value (manager/allocator overhead excluded). This is a bound
+observed across this input's proposals,not a fixed ceiling for other worlds.
+
+Known96-byte retained allocation/realloc/free/Rc calibration passes. Actual full
+owner and typed registry digests match both before/after and the prior source-bound
+read-only input observations: owner
+`1add79218fa71c66ad4532efac78b22324ce926d96a319a3a9e7f443168bbf41`,
+book `d055d8ddf8ae61150b8b080e04e6ce2bd573e21e2ed1f41f9ec14d3cf4fea461`.
+No simulation day or current-world resource check is substituted: the public
+current loader runs outside the static allocation window.
+
+`build/proposal-allocation-preflight/` preserves source runner,static binary,
+complete report,time/logs and independent review. Reader compile72.245s,
+whole probe36.088s,measured static loop1.934s and whole helper RSS491504KiB include
+diagnostic/concurrent-load effects; they are not engine costs or causal results.
+Review SHA256 is
+`d079a90964d3d33dc9ac7fc18ba4c7cf76fefc429d6b1fc040aa38944d33e2db`;
+helper source is
+`86c7c1bb2e1ade79b15c7268eec115ed63c6570a5920a60c9a216ddd583bfc8f`,
+binary `4412aff2d27043aa834ccd5e05028e23b91a0685b3534e1704acacd500e50c99`.
+All library/source/input/build/inventory identities match. The actual library
+reports128 source inputs/corea37e21ed. No runtime source or live gate changes.
+
+## Additional checkpoint headroom
+
+To retain full pending matrices after free space fell to roughly17GiB,removed
+only two old completed debug caches (food-topology and guest-housing). Both old
+gates are completed without failures/ignored cases,trees clean,original recorded
+source hashes unchanged,and no process/compiler/debug executable uses them.
+Tracked source,gate/release/static artifacts match before/after. Live caches,
+raw build evidence/worlds/checkpoints,release dependencies and foreign worktrees
+remain intact. Removed8685 files totaling12199666023 logical bytes; logical file
+sizes are not a unique-block/net-space claim. Observed free space is roughly27GiB.
+Root `build/older-large-debug-cache-maintenance-20261124.json` SHA256 is
+`13bcf093f964c63e8330353501312cddcb3643c62eefe6215447afd428de4da3`.
+Installedc4fcbe14 remains unchanged; no input/horizon reduction or run restart.
