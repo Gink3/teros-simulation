@@ -114,3 +114,34 @@ unchanged. Retained evidence: `build/core-event-proof-release/first-two-control-
 The review SHA256 is
 `80c7e1d28b2875ca624febfbfa9ea0a7841efb2baaca17f1b5a5079ae0519f47`.
 All original food-aid horizons remain separate and unchanged; main is not updated.
+
+
+Subsequent partial review now verifies **5/20** complete positive pairs, including
+the original1,401-person day100+30 control with all original actors. Both engines
+end at day130 with1400 living residents and67 sites; the same death and complete
+history are preserved. Whole saved outputs, every checkpoint, all summaries,
+actual jobs and model counters match the accepted reference and preserved output
+hashes. Fresh full validation passes on both outputs. This supersedes the earlier
+two-case pending count; the original20-case contract remains unchanged.
+
+| Complete control | Reference advance s | Candidate advance s | Reference/candidate peak RSS KiB |
+| --- | --- | --- | --- |
+| control-legacy1000 | 65.90 | 66.96 | 410980/410824 |
+| control-cooperative-v1 | 2.83 | 2.85 | 64916/64824 |
+| control-v4-seed42-off | 35.86 | 38.06 | 71040/70896 |
+| control-v4-seed42-on | 39.00 | 39.37 | 72604/72608 |
+| control-original1401-off | 518.07 | 521.53 | 446524/446120 |
+
+Retain the slightly slower default-mode observations. These concurrent whole
+command measurements do not establish a causal regression or a recovery-mode
+speedup. In the original-population control, simulation itself takes504.37/508.41s;
+checkpoint validation3.11/2.92s and final validation2.99/2.73s are separately
+accounted. Remaining recovery controls, original active R16 month, complete
+saved-year publication/reload cases and invalid-history checks are still pending.
+The independent food-aid annuals remain mandatory and unchanged.
+
+Frozen evidence: `build/core-event-proof-release/first-five-control-review.json`
+(SHA256`6a35e93ebe4e0cde7ec493a22c44ab1d21d8f0c1a31e2b931fb439ff8f2b315e`)
+and `first-five-control-result.json` (SHA256`dc2ad877939dd795b1ba3df1e02c69925b191a58b5f08f330021a936a62919a9`).
+The partial reviewer remains separate from the unchanged strict final reviewer.
+This evidence does not authorize installation; main remainsac92b12.
