@@ -186,9 +186,24 @@ fn shared_camp_profiles_identify_active_models_and_registry_cost_without_changin
                 "borrowed decoding must not perform or report a stored JSON copy");
             assert!(!p["functions"]["callers"]["edges"].as_array().unwrap().iter()
                 .any(|edge|edge["callee"]=="cofounding.registry.copy"));
-            for name in ["cofounding.registry.decode","cofounding.registry.validate"] {
-                assert_eq!(p["functions"]["components"][name]["calls"],load);
-                assert!(p["functions"]["components"][name]["seconds"].as_f64().unwrap()>=0.0);
+            let functions=&p["functions"];let counters=&functions["counters"];
+            let decode=functions["components"]["cofounding.registry.decode"]["calls"].as_u64().unwrap();
+            let hits=counters["cofounding.registry.scoped_hits"].as_u64().unwrap();
+            let stores=counters["cofounding.registry.scoped_stores"].as_u64().unwrap();
+            // Every read still validates. Only immutable parsed DATA can avoid
+            // another decode, and every such read must be accounted as a hit.
+            assert_eq!(functions["components"]["cofounding.registry.validate"]["calls"],load);
+            assert_eq!(decode+hits,load);
+            assert!(decode>0 && hits>0 && stores>0 && stores<=decode);
+            assert!(counters["cofounding.registry.scoped_reused_records"].as_u64().unwrap()>0);
+            let callers=&functions["callers"];
+            assert_eq!(functions["counters_saturated"],false);
+            assert_eq!(callers["dropped_edge_observations"],0);
+            assert_eq!(callers["unfinished_scopes"],0);
+            for (name,calls) in [("cofounding.registry.load",load),("cofounding.registry.decode",decode),("cofounding.registry.validate",load)] {
+                assert_eq!(callers["edges"].as_array().unwrap().iter().filter(|e|e["callee"]==name)
+                    .map(|e|e["calls"].as_u64().unwrap()).sum::<u64>(),calls);
+                assert!(functions["components"][name]["seconds"].as_f64().unwrap()>=0.0);
             }
             assert!(p["functions"]["counters"]["cofounding.registry.records_examined"].as_u64().unwrap()>0);
         } else {

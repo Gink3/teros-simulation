@@ -4,12 +4,11 @@ Teros card511 follows435/510. This is an isolated Rust candidate based on510
 source runtimeaf0a5c2 (documentation parented7ffe2). It does not alter the frozen
 510 source,engines,inputs or comparisons;510 acceptance gates promotion.
 
-Parent510 subsequently finishes its first gate with one stale profiling assertion
-failure. Corrected test-only parente6ccb3e preserves the runtime bytes and repeats
-the complete gate under a separate epoch. This candidate's current original gate
-continues unchanged; it inherits the same assertion and must finish/preserve its
-outcome before the proven test-contract correction is applied. No source edit is
-made during this live gate and no release comparison has started here.
+Current status: the first complete gate finishes775 passed/one failed on the
+same inherited decode==load profiling assertion. The original257-file source,
+failed CLI data and all results are preserved. A test-only repair now repeats
+the complete gate under a new epoch; runtime implementation remainsc79207e.
+Parent510's corrected epoch remains required before matched release comparisons.
 
 The measured remaining static registry path allocates885023200 gross requested
 bytes per100 full checks of the original day365105-record book. Source-bound
@@ -161,3 +160,35 @@ sizes are not a unique-block/net-space claim. Observed free space is roughly27Gi
 Root `build/older-large-debug-cache-maintenance-20261124.json` SHA256 is
 `13bcf093f964c63e8330353501312cddcb3643c62eefe6215447afd428de4da3`.
 Installedc4fcbe14 remains unchanged; no input/horizon reduction or run restart.
+
+
+## Corrected proposal telemetry test epoch
+
+The first complete all-target gate finishes775 passed,one failed,zero ignored
+across92 targets in3124.623s. The sole failing test is the inherited assumption
+that every registry load decodes. Actual load29,decode16,hits13,validate29 and
+complete measured/unmeasured files agree; the original first-run source and five
+failed CLI files remain under `build/proposal-json-profile-tests/` in
+`original-source/` and `original-failure/`. All old gate/build/probe handles were
+terminal before any test change. Failure receipt SHA256 is
+`ceb4e49ee6ac160e1c04391667cd4a739a4b803331691fe2612300cbbdaad213`.
+
+Only `tests/function_profiling.rs` changes,using the already verified parent
+contract: each read validates,decode+hits==load,positive fresh decode/nonempty
+reuse/stores and exact complete caller accounting. Existing disabled-profiling,
+models,input/full-state/fresh-validation checks remain. Both profiling cases
+pass5.65s execution/9.272s including compilation. Normal locked release cache
+verification passes0.436s with exactly unchanged executable bytes; runtime
+src/data/Cargo/build inputs and all preflight libraries/helper remain identical.
+The preflight's original inventory is verified against its preserved source
+archive,not silently treated as the current test epoch. Binding receipt is
+`test-epoch-preflight-binding.json`,SHA256
+2eabaf668740cee42fa91bddd13931fe1785d1e900e6fffbfcf6dda36160c307.
+
+Corrected257-file manifest SHA256 is
+`f4300dfe61048fc9c2da50c985a3d7285930eec3f77ffa4cbb697762f456752c`.
+Fresh full gate/build artifacts use `build/proposal-json-profile-tests/` and
+`build/proposal-json-profile-release/`. The complete all-target gate reruns all
+original cases; targeted success is not full acceptance. The complete inherited
+release/profiling/allocation scope remains unchanged and parent-gated. No old
+failed result/source/protocol overwrite,actor/day/rule change or installation.
