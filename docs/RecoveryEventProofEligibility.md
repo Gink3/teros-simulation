@@ -3,9 +3,9 @@
 Candidate runtime `4c036ee` restores sealed event-block proof eligibility when a
 world declares the supported recovery model. It is Rust-only, separate from
 experimental food sharing, and **not installed on main**. Accepted main remains
-`ac92b12`. Current acceptance: **16/20 positive pairs independently pass**;
-the original active recovery month, three saved-world publication/reload cases
-and invalid-history matrix remain pending on Teros card508.
+`ac92b12`. Current acceptance: **17/20 positive pairs independently pass**;
+the three saved-world publication/reload cases and invalid-history matrix
+remain pending on Teros card508.
 
 ## Change and invariants
 
@@ -108,16 +108,16 @@ not establish the performance or acceptance of the pending larger cases.
 
 ## Remaining acceptance
 
-1. Complete the original1401-resident day100+30 active H1+R16 month, with
-   checkpoints every10 days and matched full outputs/jobs/activity.
-2. For all three complete saved worlds (legacy1000 day200, original mature365,
+The original active month is now complete; its evidence is below.
+
+1. For all three complete saved worlds (legacy1000 day200, original mature365,
    original opening365), compare one full following day through accepted reference,
    candidate ordinary publication and candidate reused terminal publication.
    Fresh-validate every output; compare every checkpoint and all activity, then
    perform a further actual native reload day on all three sides and compare again.
-3. Preserve invalid day331 refusal on reference/off/on, existing output bytes
+2. Preserve invalid day331 refusal on reference/off/on, existing output bytes
    and absence of newly published checkpoint directories.
-4. Independently review every raw result, full source/build identity, whole output,
+3. Independently review every raw result, full source/build identity, whole output,
    actual jobs/counters, phases, publication provenance, reloads, RSS and refusal.
    Do not install before complete scoped acceptance. Separate full original
    food-aid annuals remain mandatory for their own feature adoption.
@@ -153,3 +153,37 @@ final reviewer and its frozen registry remain unchanged.
 | Release provenance review | `d002cb8047fb9b06e32afa2c2558609964a14cd05c52663b1de8f7af4af9f1c9` |
 | Complete16-control review | `04d095452f1726a8a3b41b11cf091d8ea1b42ce3593f225dfa3e994f94d83c9d` |
 | Frozen16-control runner snapshot | `0c3001dee7f8ecd0cafbc433bbb5af8fa575b6e1934ead4906e2673c91c210d9` |
+
+## Completed original active R16 month
+
+Independent review now verifies17/20 positive pairs. The original1401-resident
+input advances all30 days from100→130 with active H1+R16 and10-day checkpoints.
+Both engines end1399 living/65 sites, preserving complete output/history,
+every checkpoint, all actual jobs/model counters and successful fresh validation.
+
+| Original active-month measure | Reference | Candidate |
+| --- | --- | --- |
+| Whole advance s | 463.82 | 447.68 |
+| Simulation s | 401.68 | 405.96 |
+| Three checkpoint validations s | 35.73 | 22.87 |
+| Final validation s | 16.02 | 8.54 |
+| Checkpoint decoded blocks | 1942 | 967 |
+| Final decoded blocks | 939 | 313 |
+| Current records examined at checkpoints | 4203 | 4203 |
+| Current records examined at final | 1401 | 1401 |
+| Final event proofs | 22 | 335 |
+| Header payload bytes | 25312 | 246128 |
+| Peak process RSS KiB | 602512 | 602212 |
+
+Keep the slightly slower simulation observation despite the lower overall and
+boundary-validation costs. This concurrent single comparison does not establish
+isolated statistical benefit; header payload excludes allocator/map/Arc overhead.
+No model/survival rule changed and no resident/job sampling occurred.
+
+Frozen review: `build/core-event-proof-release/active-month-complete-review.json`
+(SHA256`c21ce818d8bcd0a6df28cabb098b673a612cb109d79e0892cd3d155816507c50`),
+raw snapshot `active-month-complete-result.json`
+(SHA256`72fb7e286af39e85a791084bf703707297edfe5b5e7658d6fd45538e88e25102`).
+The three complete saved-world publication/reload cases and full invalid-history
+matrix remain mandatory. Main is unchanged; independent food-aid annuals remain
+separate and pending.
