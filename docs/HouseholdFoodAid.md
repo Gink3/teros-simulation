@@ -1270,3 +1270,49 @@ acceptance remains separate and pending, including both original1401-person
 annual horizons. No end-to-end speed improvement or installation is claimed yet.
 The gated release is pinned as executable866e46e5/core165d2982; its final build
 reused the completed normal prebuild after the source/gate checks passed.
+
+## Completed normal-year baseline outcomes
+
+All six original506 feature years now complete, with full365-day execution and
+fresh validation. The following table describes the frozen34bfb07 release, not
+an optimized-candidate performance result. Each case retains all16 original
+households; initial living populations are90,93 and98 for seeds42,43 and44.
+Controls use the corresponding H1 or H1+R16 mode with aid disabled.
+
+| Seed | Mode with aid | Living / control living | Sites / control sites | Offers / accepts | Food given = received | Full / partial support | Advance seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 42 | H1 | 91 / 91 | 6 / 7 | 10 / 1 | 7 | 84 / 7 | 92.45 |
+| 42 | H1 + R16 | 91 / 91 | 6 / 7 | 10 / 1 | 7 | 84 / 7 | 563.03 |
+| 43 | H1 | 93 / 93 | 9 / 8 | 0 / 0 | 0 | 80 / 13 | 83.64 |
+| 43 | H1 + R16 | 93 / 93 | 9 / 8 | 0 / 0 | 0 | 80 / 13 | 565.12 |
+| 44 | H1 | 97 / 98 | 6 / 5 | 10 / 1 | 6 | 92 / 5 | 102.63 |
+| 44 | H1 + R16 | 98 / 98 | 6 / 5 | 10 / 1 | 6 | 93 / 5 | 809.22 |
+
+Each10-offer case has nine expiries; all six cases have no unexplained physical
+household accounts. Support bands are proportional person-day observations,
+not physical transfer quantities or demonstrated starvation relief. Timings
+include the entire advance command; concurrent work makes them descriptive
+observations rather than isolated repeated benchmarks. Daily aid loading alone
+accounts for70.12/494.88s in seed42,61.02/505.38s in seed43 and71.51/707.47s in
+seed44, ordered H1/H1+R16. Even seed43's zero-transfer histories incur this cost.
+
+The mixed seed44 outcome is retained. Hana Valemere dies on day165 in the H1+aid
+world. Durable event5619 attributes the household's `rest` decision to Kael
+Valemere; it records zero carried food, eight people needing meals, two prior
+underfed days and options `forage:27360` / `rest:320`. The actual meal consumes
+zero; the death reason is three underfed days. This is an actual weighted choice
+with named attribution, not an unexplained population decrement. The same case
+has a later six-unit gift on day246 from Edric Hollowwell to Sela Ashwood,
+whose household already holds733 units before receiving it. These receipts do
+not establish that the gift prevented hunger or caused the earlier death.
+H1+R16+aid has no recorded deaths in this seed; this whole-run difference alone
+does not establish a causal survival effect or justify calibrating to this victim.
+
+The bounded Rust-derived audit review binds all six full outputs, matching
+controls, profiles, named transfers/deaths and pipeline costs in
+`build/food-aid-owner-proof-release/normal-years-review.json` (SHA256f5125167).
+The underlying original506 `acceptance-review.json` independently verifies all22
+completed cases against inputs, build/protocol, fresh validation and Rust reader
+source/output hashes. Its two original1401-person annual cases remain pending.
+The optimized507 candidate must preserve these mixed outcomes exactly; neither
+this review nor a smaller population replaces those full original horizons.
