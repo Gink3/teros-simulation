@@ -165,10 +165,11 @@ pub(crate) mod tests {
     // Controlled aid decisions, not natural weighted production. The offer
     // fixture spends real work and publishes it; the meal fixture models the
     // source debit and uses the public reproductive-support observer.
-    pub(crate) fn prepared()->(Value,Terms,String){
-        let(mut w,t,a)=super::super::tests::fixture();let opening=publish_open(&mut w,&t,&a).unwrap();
+    pub(crate) fn prepared()->(Value,Terms,String){prepared_from(super::super::tests::fixture())}
+    fn prepared_from((mut w,t,a):(Value,Terms,String))->(Value,Terms,String){
+        let opening=publish_open(&mut w,&t,&a).unwrap();
         let p=&mut w["society"]["frontier"]["parties"]["recipient"];
-        p["name"]=json!("Birch household");p["ledger"]=json!({"consumed_food":0,"labor":0});p["hunger"]=json!(0);
+        p["name"]=json!("Birch household");p["ledger"]=json!({"initial_food":0,"consumed_food":0,"labor":0});p["hunger"]=json!(0);
         let before=BeforeMeal::observe(&w["society"],&w["regional_graph"],"recipient",10).unwrap();
         let priority=crate::residents::survival::observe(&w["society"],&w["regional_graph"],&w["society"]["frontier"]["parties"]["recipient"],&Value::Null,2,2,false);
         let d=json!({"id":"world/frontier/recipient/day/10","day":10,"action":"food_aid_accept","chosen":"food_aid_accept","accepted":true,
@@ -181,6 +182,12 @@ pub(crate) mod tests {
     }
     #[test]fn independent_recipient_spends_one_action_and_moves_exact_conserved_food(){
         let(mut w,t,a)=prepared();let meal=w["society"]["people"]["recipient/adult"]["reproductive"]["food"].clone();
+        // Complete initial-food annotations for this deliberately minimal fixture;
+        // these counters describe its pre-existing physical food, not a grant.
+        w["society"]["frontier"]["parties"][&t.donor]["ledger"]["initial_food"]=json!(25);
+        w["society"]["frontier"]["parties"][&t.recipient]["ledger"]["initial_food"]=json!(0);
+        let donor_account=crate::residents::food_aid::accounts::Account::observe(&w["society"],&t.donor).unwrap();
+        let recipient_account=crate::residents::food_aid::accounts::Account::observe(&w["society"],&t.recipient).unwrap();
         let old_donor_claim=w["society"]["labor"]["claims"][&t.author].clone();let id=accept(&mut w,&t.donor,&a,10).unwrap();
         let p=&w["society"]["frontier"]["parties"];assert_eq!(p[&t.donor]["food"],14);assert_eq!(p[&t.recipient]["food"],4);
         assert_eq!(i(&p[&t.donor]["food"])+i(&p[&t.recipient]["food"]),18);
@@ -189,7 +196,25 @@ pub(crate) mod tests {
         assert_eq!(w["society"]["people"]["recipient/adult"]["reproductive"]["food"],meal);assert_eq!(meal["score"],0);
         assert_eq!(w["society"]["labor"]["claims"][&t.author],old_donor_claim);
         assert_eq!(w["society"]["labor"]["claims"]["recipient/adult"],a);assert_eq!(w["regional_graph"]["committed_actions"][&a],id);
+        for opening in [&donor_account,&recipient_account]{
+            let closing=crate::residents::food_aid::accounts::Account::observe(&w["society"],&opening.household).unwrap();
+            assert_eq!(closing.unexplained_food(),0);assert!(closing.check_change(opening).is_ok());
+        }
         let book=load(&w,10).unwrap();assert!(book.active.is_empty());assert_eq!(book.transfers[&t.donor],Totals{given:4,received:0});assert_eq!(book.transfers[&t.recipient],Totals{given:0,received:4});
+    }
+    #[test]fn anchored_actual_transfer_balances_against_the_pre_meal_opening(){
+        let(mut w,t,a)=prepared_from(super::super::tests::fixture_with_accounts());accept(&mut w,&t.donor,&a,10).unwrap();
+        let book=load(&w,10).unwrap();assert!(book.accounts.as_ref().unwrap().check(&w).is_ok());
+        w["society"]["frontier"]["parties"][&t.recipient]["food"]=json!(5);let old=w.clone();
+        assert_eq!(load(&w,10),Err(Error::Book));assert_eq!(w,old);
+    }
+    #[test]fn cold_anchored_transfer_checks_all_accounts_and_its_original_digest(){
+        let(mut w,t,a)=prepared_from(super::super::tests::fixture_with_accounts());accept(&mut w,&t.donor,&a,10).unwrap();let expected=load(&w,10).unwrap();
+        let rows=crate::chronicle::rows(&w["setting_history"]).unwrap();let arc=&mut w["setting_history"]["chronicle"];
+        arc["blocks"]=json!([crate::codec::pack(&rows).unwrap()]);arc["tail"]=json!([]);arc["tail_bytes"]=json!(0);arc["index"]=json!({});
+        for row in &rows{arc["index"][i(&row["id"]).to_string()]=json!(0);}
+        w["setting_history"]["events"]=json!([]);w["society"]["decisions"]=json!({});
+        let restored:Value=serde_json::from_slice(&serde_json::to_vec(&w).unwrap()).unwrap();assert_eq!(load(&restored,10).unwrap(),expected);
     }
     #[test]fn completed_acceptance_cannot_transfer_twice(){
         let(mut w,t,a)=prepared();accept(&mut w,&t.donor,&a,10).unwrap();let old=w.clone();assert_eq!(accept(&mut w,&t.donor,&a,10),Err(Error::Unknown));assert_eq!(w,old);

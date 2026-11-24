@@ -43,6 +43,8 @@ pub struct Book {
     pub version:u32,pub world:String,pub started_day:i64,
     pub active:BTreeMap<String,Active>,pub last_offer_day:BTreeMap<String,i64>,
     pub transfers:BTreeMap<String,Totals>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub accounts:Option<super::accounts::Baseline>,
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="facts",rename_all="snake_case",deny_unknown_fields)]
@@ -57,11 +59,16 @@ enum Change {
 struct Envelope {version:u32,world:String,change:Change}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Declaration {version:u32,world:String,started_day:i64}
+struct Declaration {
+    version:u32,world:String,started_day:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    accounts_sha256:Option<String>,
+}
 pub(crate) fn declaration_valid(history:&Value,now:i64)->bool {
     let Some(raw)=history.get("food_aid_model")else{return true;};
     serde_json::from_value::<Declaration>(raw.clone()).is_ok_and(|d|d.version==1 && !d.world.is_empty()
-        && history["world"]==d.world && d.started_day>=0 && d.started_day<=now/crate::DAY && history["chronicle"].is_object())
+        && history["world"]==d.world && d.started_day>=0 && d.started_day<=now/crate::DAY && history["chronicle"].is_object()
+        && d.accounts_sha256.as_ref().map_or(true,|h|h.len()==64&&h.bytes().all(|c|c.is_ascii_digit()||(b'a'..=b'f').contains(&c))))
 }
 pub(crate) fn event_declared(row:&Value,history:&Value)->bool {
     if row["data"].get("household_food_aid").is_none(){return true;}
@@ -114,7 +121,22 @@ impl Book {
     /// Empty typed book only; not a policy activation or a resource grant.
     pub fn new(world:&str,started_day:i64)->Result<Self,Error> {
         if world.is_empty()||started_day<0{return Err(Error::Book);}
-        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new()})
+        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new(),accounts:None})
+    }
+    /// Stage a physically balanced opening from a completed world. This returns
+    /// data only: no policy activation, declaration, inventory or job mutation.
+    pub fn at_boundary(world:&Value)->Result<Self,Error>{
+        if world["society"].get("food_aid").is_some() || world["setting_history"].get("food_aid_model").is_some()
+            || world["generation_settings"].get("food_aid").is_some(){return Err(Error::AlreadyOpen);}
+        let baseline=super::accounts::Baseline::capture(world).map_err(|_|Error::Book)?;
+        let now=baseline.day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
+        if !crate::history::validate(&world["setting_history"],now).is_empty(){return Err(Error::History);}
+        baseline.check_opening().map_err(|_|Error::Book)?;
+        let mut book=Self::new(&baseline.world,baseline.day)?;book.accounts=Some(baseline);Ok(book)
+    }
+    pub(super) fn declaration(&self)->Value {
+        json!(Declaration{version:1,world:self.world.clone(),started_day:self.started_day,
+            accounts_sha256:self.accounts.as_ref().map(|a|a.digest())})
     }
     fn apply(&mut self,row:&Value)->Result<(),Error> {
         let e=decode(row)?;if e.world!=self.world{return Err(Error::Book);}
@@ -169,11 +191,17 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
     if book.version!=1||book.world!=s(&world["society"]["world"])||book.started_day<0||book.started_day>=day
         || world["setting_history"]["world"]!=book.world{return Err(Error::Book);}
     if let Some(header)=world["setting_history"].get("food_aid_model") {
-        if *header!=json!({"version":1,"world":book.world,"started_day":book.started_day}){return Err(Error::Book);}
+        if *header!=book.declaration(){return Err(Error::Book);}
     }
     let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
     if !crate::history::validate(&world["setting_history"],now).is_empty(){return Err(Error::History);}
+    if let Some(accounts)=&book.accounts{
+        if accounts.world!=book.world||accounts.day!=book.started_day{return Err(Error::Book);}
+        accounts.check_opening().map_err(|_|Error::Book)?;
+        accounts.check(world).map_err(|_|Error::Book)?;
+    }
     let mut expected=Book::new(&book.world,book.started_day)?;
+    expected.accounts=book.accounts.clone();
     crate::residents::recovery_intention::journal::visit_replay_rows(&world["setting_history"],|row|{
         if row["data"].get("household_food_aid").is_some(){
             match decode(row).map_err(|e|format!("{e:?}"))?.change {
@@ -204,7 +232,7 @@ pub fn publish_open(world:&mut Value,terms:&Terms,action:&str)->Result<i64,Error
     // the empty slot stable. A history writer failure is an execution error,
     // never permission to publish a book entry without its durable receipt.
     let next=world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
-    world["setting_history"]["food_aid_model"]=json!({"version":1,"world":book.world,"started_day":book.started_day});
+    if world["setting_history"].get("food_aid_model").is_none(){world["setting_history"]["food_aid_model"]=book.declaration();}
     let id=crate::history::record(world,"household_aid","food_aid_opened",&terms.donor,
         json!({"action_id":action,"household_food_aid":MODEL,"aid_event":e}),day,&format!("history/{parent}"),json!(terms.chunk));
     if id!=next{return Err(Error::History);}
@@ -226,16 +254,29 @@ pub fn expire(world:&mut Value,donor:&str,day:i64)->Result<i64,Error> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    pub(crate) fn fixture()->(Value,Terms,String) {
+    pub(crate) fn fixture()->(Value,Terms,String) {fixture_impl(false)}
+    pub(crate) fn fixture_with_accounts()->(Value,Terms,String) {fixture_impl(true)}
+    fn fixture_impl(anchored:bool)->(Value,Terms,String) {
         let(mut state,graph,_,mut d)=super::super::meal::tests::fixture();
         crate::residents::reproduction::meal(&mut state,"donor",9,2,2,"yesterday");
         let before=BeforeMeal::observe(&state,&graph,"donor",10).unwrap();d["food_aid_context"]["before_meal"]=json!(before);
         state["frontier"]["parties"]["donor"]["name"]=json!("Alder household");
         let terms=super::super::draft(&state,&graph,"donor","recipient","donor/adult",10,4,2,11).unwrap();
         d["group_name"]=json!("Alder household");d["options"]=json!({"food_aid_offer":7,"rest":3});d["food_aid_context"]["terms"]=json!(terms);
+        let book=if anchored{
+            state["frontier"]["parties"]["donor"]["ledger"]["initial_food"]=json!(25);
+            state["frontier"]["parties"]["recipient"]["ledger"]=json!({"initial_food":0,"consumed_food":0});
+            // Small declared fixture opening on day9, before the actual day10
+            // helper meal/work. No native execution Value is cloned here.
+            let mut opening=json!({"society":state,"regional_graph":graph,"setting_history":crate::history::empty("world")});
+            opening["regional_graph"].as_object_mut().unwrap().remove("day_work");
+            for p in opening["society"]["frontier"]["parties"].as_object_mut().unwrap().values_mut(){p["last_day"]=json!(9);}
+            opening["society"]["labor"]["day"]=json!(9);
+            Book::at_boundary(&opening).unwrap()
+        }else{Book::new("world",9).unwrap()};
         super::super::meal::tests::apply(&mut state,&graph,&before,&d);
         let action=s(&d["id"]).to_owned();let mut w=json!({"society":state,"regional_graph":graph,"setting_history":crate::history::empty("world")});
-        w["society"]["food_aid"]=json!(Book::new("world",9).unwrap());
+        w["society"]["food_aid"]=json!(book);
         assert!(crate::residents::reserve_labor_in_state(&mut w["society"],10,&action,"food_aid_offer","donor",&["donor/adult".into()]));
         crate::actions::claim_action(&mut w["regional_graph"],&action,10).unwrap();
         let id=crate::history::record(&mut w,"frontier","food_aid_offered","donor",json!({"action_id":action,"effects":{"outcome":"food_aid_offered","terms":terms,"labor":1,"food_transferred":0}}),10,&format!("decision/{action}"),json!([1,1]));
@@ -245,6 +286,38 @@ pub(crate) mod tests {
     pub(crate) fn accepted_fixture()->Value {
         let(mut world,terms,action)=super::transactions::tests::prepared();
         accept(&mut world,&terms.donor,&action,10).unwrap();world
+    }
+    #[test]fn account_opening_is_read_only_and_cannot_rebase_an_existing_model(){
+        let(mut w,_,_)=fixture();w["society"].as_object_mut().unwrap().remove("food_aid");
+        w["regional_graph"]["simulation_day"]=json!(10);w["regional_graph"].as_object_mut().unwrap().remove("day_work");
+        w["society"]["frontier"]["parties"]["donor"]["ledger"]["initial_food"]=json!(25);
+        w["society"]["frontier"]["parties"]["recipient"]["ledger"]=json!({"initial_food":0});
+        let old=w.clone();let book=Book::at_boundary(&w).unwrap();assert_eq!(w,old);assert_eq!(book.accounts.as_ref().unwrap().accounts["donor"].food,18);
+        w["society"]["food_aid"]=json!(book);let old=w.clone();assert_eq!(Book::at_boundary(&w),Err(Error::AlreadyOpen));assert_eq!(w,old);
+    }
+    #[test]fn deleting_a_declaration_cannot_rebase_existing_marked_history(){
+        let(mut w,t,a)=fixture_with_accounts();publish_open(&mut w,&t,&a).unwrap();
+        w["regional_graph"]["simulation_day"]=json!(10);w["regional_graph"].as_object_mut().unwrap().remove("day_work");
+        w["society"].as_object_mut().unwrap().remove("food_aid");w["setting_history"].as_object_mut().unwrap().remove("food_aid_model");
+        let old=w.clone();assert_eq!(Book::at_boundary(&w),Err(Error::History));assert_eq!(w,old);
+    }
+    #[test]fn unbalanced_or_partial_openings_do_not_grant_food_or_install_policy(){
+        let(mut w,_,_)=fixture();w["society"].as_object_mut().unwrap().remove("food_aid");
+        let old=w.clone();assert_eq!(Book::at_boundary(&w),Err(Error::Book));assert_eq!(w,old);
+        w["regional_graph"]["simulation_day"]=json!(10);w["regional_graph"].as_object_mut().unwrap().remove("day_work");
+        w["society"]["frontier"]["parties"]["donor"]["ledger"]["initial_food"]=json!(999);
+        w["society"]["frontier"]["parties"]["recipient"]["ledger"]=json!({"initial_food":0});
+        let old=w.clone();assert_eq!(Book::at_boundary(&w),Err(Error::Book));assert_eq!(w,old);
+    }
+    #[test]fn opening_digest_binds_the_saved_baseline_and_cannot_be_removed(){
+        let(mut w,t,a)=fixture_with_accounts();publish_open(&mut w,&t,&a).unwrap();assert!(load(&w,10).is_ok());
+        let digest=w["setting_history"]["food_aid_model"]["accounts_sha256"].as_str().unwrap();assert_eq!(digest.len(),64);
+        for field in ["food","name","missing"]{
+            let mut changed=w.clone();
+            if field=="missing"{changed["society"]["food_aid"].as_object_mut().unwrap().remove("accounts");}
+            else{changed["society"]["food_aid"]["accounts"]["accounts"]["donor"][field]=if field=="food"{json!(999)}else{json!("Other")};}
+            assert_eq!(load(&changed,10),Err(Error::Book),"{field}");
+        }
     }
     #[test]fn publishes_named_active_offer_without_moving_food_and_replays_it() {
         let(mut w,t,a)=fixture();let food=w["society"]["frontier"]["parties"].clone();let id=publish_open(&mut w,&t,&a).unwrap();
@@ -296,6 +369,12 @@ pub(crate) mod tests {
         let(mut w,_,_)=fixture();let before=w.clone();
         assert_eq!(crate::scheduler::initialize(&mut w).unwrap_err(),"Household food aid execution is not integrated");assert_eq!(w,before);
         assert_eq!(crate::scheduler::process_job(&mut w).unwrap_err(),"Household food aid execution is not integrated");assert_eq!(w,before);
+        for declaration in [json!(MODEL),Value::Null]{
+            let(mut w,_,_)=fixture();w["society"].as_object_mut().unwrap().remove("food_aid");
+            w["generation_settings"]=json!({"food_aid":declaration});let before=w.clone();
+            assert_eq!(crate::scheduler::initialize(&mut w).unwrap_err(),"Household food aid execution is not integrated");assert_eq!(w,before);
+            assert_eq!(crate::scheduler::process_job(&mut w).unwrap_err(),"Household food aid execution is not integrated");assert_eq!(w,before);
+        }
     }
     #[test]fn unmarked_names_keep_old_meaning_and_marked_history_requires_its_declaration() {
         let old=json!({"domain":"household_aid","kind":"food_aid_opened","data":{}});

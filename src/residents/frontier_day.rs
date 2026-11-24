@@ -2022,6 +2022,8 @@ mod food_aid_meal_tests {
     #[test]
     fn accepted_food_is_eaten_only_by_a_later_real_frontier_meal() {
         let mut world=crate::residents::food_aid::offers::tests::accepted_fixture();
+        world["society"]["frontier"]["parties"]["recipient"]["ledger"]["initial_food"]=json!(0);
+        let opening=crate::residents::food_aid::accounts::Account::observe(&world["society"],"recipient").unwrap();
         let old=world["society"]["people"]["recipient/adult"]["reproductive"]["food"].clone();
         assert_eq!(old["day"],10);assert_eq!(old["score"],0);
         let mut state=world["society"].take();let mut graph=world["regional_graph"].take();
@@ -2034,6 +2036,8 @@ mod food_aid_meal_tests {
         assert_eq!(state["people"]["recipient/adult"]["reproductive"]["food"]["day"],11);
         assert_eq!(state["people"]["recipient/adult"]["reproductive"]["food"]["score"],100);
         world["society"]=state;world["regional_graph"]=graph;
+        let closing=crate::residents::food_aid::accounts::Account::observe(&world["society"],"recipient").unwrap();
+        assert_eq!(closing.unexplained_food(),0);assert!(closing.check_change(&opening).is_ok());
         assert!(crate::residents::food_aid::offers::load(&world,11).unwrap().active.is_empty());
         let row=crate::util::array(&world["setting_history"]["events"]).iter().find(|r|r["kind"]=="food_aid_accepted").unwrap();
         assert_eq!(row["data"]["aid_event"]["change"]["facts"]["meal"]["support"]["recipient/adult"],crate::util::canonical(&old));

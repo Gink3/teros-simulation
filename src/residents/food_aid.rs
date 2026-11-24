@@ -12,9 +12,12 @@ pub mod evidence;
 pub mod meal;
 #[path = "food_aid/offers.rs"]
 pub mod offers;
+#[path = "food_aid/accounts.rs"]
+pub mod accounts;
 pub const MODEL: &str = "household_food_aid_v1";
 pub(crate) fn ensure_execution_available(world:&Value)->crate::Result<()> {
-    if world["society"].get("food_aid").is_some_and(|v|!v.is_null())
+    if world["generation_settings"].get("food_aid").is_some()
+        || world["society"].get("food_aid").is_some_and(|v|!v.is_null())
         || world["setting_history"].get("food_aid_model").is_some_and(|v|!v.is_null()) {
         return Err("Household food aid execution is not integrated".into());
     }

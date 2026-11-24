@@ -109,6 +109,12 @@ target/release/teros-simulation benchmark --input=build/world.json \
   --days=30 --trials=3 --output=build/benchmark.json
 ```
 
+A read-only household-food audit is available with
+`cargo run --locked --example household_food_accounts -- build/world.json`.
+Pass an earlier report as the second argument to compare physical stock flows.
+The [food-account guide](docs/HouseholdFoodAid.md#physical-opening-accounts-and-existing-food-flows)
+explains the equations and limits; this utility does not activate food aid.
+
 Measured acceptance, compatibility limits and repeatable comparison commands are in
 [the adoption report](docs/Acceptance.md).
 [Periodic checkpoints and opt-in cycle/stage/component profiling](docs/SimulationRuns.md) support

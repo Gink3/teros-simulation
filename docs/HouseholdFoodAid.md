@@ -477,3 +477,89 @@ patch and exact new module are retained alongside the result. The earlier
 not added to current independent counts. Hashes/diff checks pass. The existing
 `leadership.rs:250` unused-mut warning remains unchanged. These are development
 checks, not the outstanding all-target/native aid/release/full-annual acceptance.
+
+## Physical opening accounts and existing food flows
+
+`food_aid::accounts` reads each recorded household's actual carried food and
+existing cumulative ledger. The lifetime equation is:
+
+```text
+food = initial_food + gathered_food + frontier_harvested_food + received_food
+       + aid_received_food - consumed_food - transferred_food - aid_given_food
+```
+
+`received_food` already includes settlement welcome food and later departure
+provisions; `transferred_food` includes settlement entry and private/shared
+founding deposits. Crop harvests use the party's `frontier_harvested_food`, not a
+second credit from the farmer's contribution record. Habitat regrowth, granaries,
+future cargo, seeds and camp materials are not carried food. Arithmetic uses
+i128 for intermediate sums, while physical accounts retain nonnegative i64
+quantities. Missing optional counters mean zero; malformed/null/negative counters
+and missing initial endowment refuse.
+
+A `Baseline` observes all recorded households at an unopened boundary. Delta
+checks bind world and household IDs, unchanged initial endowment, monotonic
+cumulative counters and exact stock changes. Renames do not change the account.
+New/deleted household accounts require an actual funded opening protocol; the
+reader cannot silently extend its baseline. Capture preserves any historical
+residual for inspection and does not repair it. A caller-owned observation and
+an equation match are not provenance or permission certificates.
+
+`Book::at_boundary` now stages a read-only opening only when all lifetime accounts
+balance and no prior/staged aid declaration exists. It validates existing history
+before staging the opening, so deleting declarations cannot silently rebase old
+marked events. It neither installs policy
+nor grants food. An anchored book stores that opening; publication binds its
+streamed SHA-256 digest in the small history declaration. Subsequent loads check
+the original digest, world/epoch, opening equations and every current household's
+stock-flow delta before replaying aid. Changed or removed openings cannot fall
+back to unanchored storage. The header is written once rather than copying all
+opening accounts into every event/block context. Controlled tests join the
+baseline to real accepted transfers, compressed cold replay and the existing
+later real-meal test. Extra unrecorded inventory is rejected.
+
+The earlier unanchored `Book::new` remains a draft-component constructor for the
+existing controlled lifecycle fixtures. A future production capability must
+require an anchored opening; this change does not activate either mode. The
+scheduler's explicit unsupported-aid guard remains, including a generation-only
+`food_aid` request with missing installed state. Pristine generation and
+completed-save activation, natural choices, pass-scoped performance work and
+full feature acceptance are still outstanding.
+
+A standalone Rust diagnostic uses native ownership without exporting/cloning the
+borrowed complete world or writing the source file:
+
+```bash
+cargo run --locked --example household_food_accounts -- WORLD.json > build/opening-accounts.json
+cargo run --locked --example household_food_accounts -- LATER_WORLD.json build/opening-accounts.json > build/later-accounts.json
+```
+
+Reports include source input byte count/SHA-256, analysis build, all recorded
+household observations, lifetime residuals and an optional opening-to-current
+comparison. This is a read-only diagnostic, not execution, checkpoint validation,
+activation or proof that anybody could eat. Existing shortages/deaths and all
+old checkpoints remain untouched. Malformed or foreign accounts fail explicitly.
+
+Current-source profile `food-aid-account-current2` is recorded at
+`build/food-aid-account-tests/current2/result.json`: library 291 passed (32.11s),
+`household_planning` 9 passed (0.79s), `recovery_active_native` 1 passed (9.81s)
+and `recovery_journal` 12 passed (1.42s), zero failed/ignored. The combined command
+including compilation takes 168.42s. The example target compiles with zero test
+cases; that is not counted as functional coverage. The ordinary diagnostic
+binary then builds in 1.18s. Source hashes and diff checks pass; the unchanged
+`leadership.rs:250` unused-mut warning remains. Earlier intermediate source
+checks are retained separately and not added to current counts.
+
+The final diagnostic binary audits the four pinned original saves: opening day0,
+mature day100, opening-lineage day365 and mature-lineage day365. All250 recorded
+households balance in each snapshot; both day0-to365 and day100-to365 comparisons
+match. The final reports, executable hash, input hashes and raw command logs are
+under `build/food-aid-account-tests/worlds-current/`; an independent exact-integer
+review is `current2/world-review.json`. It confirms all household IDs/worlds and
+numeric observations, matches the original immutable input hashes and matches
+the final reader artifact. Only derived reports below64MiB are parsed in Python;
+Rust alone reads the original12–184MiB worlds through native ownership. These
+are read-only observations of already completed runs, not newly simulated aid
+years, survival gains, release-performance measurements or full checkpoint
+acceptance. Main and the installed executable remain unchanged; card506 remains
+In Progress pending its full integration and acceptance scope.
