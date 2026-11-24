@@ -1316,3 +1316,22 @@ completed cases against inputs, build/protocol, fresh validation and Rust reader
 source/output hashes. Its two original1401-person annual cases remain pending.
 The optimized507 candidate must preserve these mixed outcomes exactly; neither
 this review nor a smaller population replaces those full original horizons.
+
+## Optimized candidate preserved controls
+
+The pinned507 native-proof release (executable866e46e5/core165d2982, runtime
+b217d4f) now completes all16 preserved controls with exact whole-file equality
+against the frozen506 baseline. Independent review also verifies identical
+scheduler job counts, every original model counter and every common function
+call count, including historical reads. Each complete output passes a fresh
+CLI validation. Input/build/profile/protocol bindings are checked, and the
+candidate's runtime/data/build inputs remain unchanged.
+
+Coverage includes legacy1000 residents, cooperative V1, current V4 aid-disabled
+and H1 worlds, the original1401-person disabled100-to130 control, and full
+seed42/43/44 H1/R16/R64/R256 controls as specified by the frozen protocol.
+`build/food-aid-owner-proof-release/controls-complete-review.json` preserves
+all16 comparisons and pipeline/function/caller/validation/process RSS costs.
+The six optimized feature years and both full original1401-person feature
+horizons remain separate and pending. Preserved-mode equality does not establish
+feature performance, causal benefit, annual acceptance or readiness to install.
