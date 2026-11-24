@@ -148,6 +148,44 @@ worktree. Full historical costs, scopes and limitations are retained in
 `HouseholdFoodAid.md` and original A/C/D artifacts; this comparison is not an
 isolated universal performance claim or authorization to adopt C.
 
+## Complete corrected opening-year observation
+
+Corrected D now completes all24 original scopes and all required Rust readers.
+Its actual opening0→365 world retains SHA256
+`2f30fe224b32aa69351a06e76b28aa03c2ea2164a21699177b00257a68abb3e5`:
+1395 living residents,146 sites, support1272 full/67 partial/56 zero at day365.
+Six accepted deliveries conserve40 given=received units across nine households;
+91 offers include82 expiries,two revocations and one still active. For example,
+Petra Juniperwell delivers5 units to Rhea Sedgehill on day195: donor845→840,
+retained buffer10,recipient0→5. These are actual named physical receipts, not
+forecasts or reconstructed permissions. Prior no-aid opening ends1394 living,
+with different victim sets; no survival benefit or particular death is attributed
+causally. Original A/C and combined integration full-horizon parity still waits
+for their complete unchanged retries.
+
+The original uninterrupted D advance takes13018.23s, simulation12645.90s,
+checkpoint validation252.55s, final validation86.92s,peak RSS780540KiB. Its resumed
+read-only recovery audit separately takes352.51s and peaks7824860KiB. Keep that
+large analysis cost distinct from ordinary engine execution and retain all phases.
+The immutable recovered24 reader snapshot is
+`9ed63a5e9202bbd3c04e9dea40866e53788ff4f07371b7edb8eb59ac3818f78c`.
+The frozen older wrapper recognizes `completed` but D ends `runs_completed`;
+`recovered24-reader-reconciliation.json` explicitly records that field mismatch.
+Actual24 bound rows passed the reader checks; this is not full baseline parity.
+
+The complete opening profile also measures76251 `cofounding.registry.load`
+calls/4858.12s, including decode3439.94s and validation1417.74s;7867083 records
+are examined. Caller edges reconcile all76251 loads, with no dropped/unfinished
+observations. These inclusive times overlap parent frontier scopes and must not
+be summed with them. The current loader already deserializes directly from
+borrowed JSON, but builds owned typed records and freshly validates identity,
+terms,camp resources and foundation world checks on every call. This establishes
+repeated work, not a safe cross-call reuse boundary. Card435 owns further scaling
+investigation; card504's held immutable-query duplicate-load candidate is separate.
+No new cache or weakened current authority check follows from this observation.
+Source-bound whole-run evidence: `opening-original-complete-observation.json`,
+SHA256 `e6c3bf7641c06e7ed7391df42d630c824ec71e922330c718a878f56cdf78e70c`.
+
 ## Physical survival limit and next profiling work
 
 The completed original mature Rust audit retains actual Lena Barrowwick forage
@@ -215,6 +253,14 @@ evidence hashes match before/after. Raw worlds/checkpoints/logs and active
 integration cache remain. `debug-cache-maintenance.json` is under the sibling
 core worktree's `build/core-event-proof-release/`. No source change/test rerun
 follows from that cleanup.
+
+Before the next matched matrix, the completed integration worktree's rebuildable
+`target/debug` cache was also removed:858 files, net free+3436433408B. Process
+inspection confirmed no cargo/rustc/rustdoc used that cache; the separate census
+gate uses its own worktree. All255 frozen source hashes, pinned release engine
+and protocol match before/after. Saved worlds, checkpoints, release dependencies,
+logs and evidence remain. Receipt: `debug-cache-maintenance-20261124.json`,
+SHA256 `6236f23fef07a62e89b740e98bd47cb81c5bb04c4e733a21a57a0163a899c314`.
 
 All paths below are relative to this integration worktree unless stated.
 Focused/gate evidence: `build/native-food-aid-integration/`. Release binaries,
