@@ -276,6 +276,17 @@ fn ordered_blocks(history: &Value) -> Option<Vec<usize>> {
 }
 
 pub(crate) fn visit_replay_rows(history: &Value, mut visit: impl FnMut(&Value) -> Result<(), String>) -> Result<(), String> {
+    visit_selected_rows(history, false, &mut visit)
+}
+
+/// Same accepted traversal/precedence, but blocks independently proved to have
+/// no aid markers need no second decode. Requires complete history validation
+/// in this same immutable borrow; lack of proof always uses the full visitor.
+pub(crate) fn visit_aid_replay_rows(history: &Value, mut visit: impl FnMut(&Value) -> Result<(), String>) -> Result<(), String> {
+    visit_selected_rows(history, true, &mut visit)
+}
+
+fn visit_selected_rows(history: &Value, aid_only: bool, mut visit: impl FnMut(&Value) -> Result<(), String>) -> Result<(), String> {
     let Some(order) = ordered_blocks(history) else {
         for row in crate::chronicle::rows(history)? { visit(&row)?; }
         return Ok(());
@@ -284,6 +295,26 @@ pub(crate) fn visit_replay_rows(history: &Value, mut visit: impl FnMut(&Value) -
     let blocks = array(&archive["blocks"]);
     let mut recent = array(&history["events"]).iter().peekable();
     for position in order {
+        let absent = if aid_only {
+            blocks.get(position).and_then(|block| crate::validation_reuse::event_candidate(
+                block, history.get("recovery_model").map(|_| crate::residents::recovery_review::MODEL),
+                history.get("food_aid_model")))
+                .and_then(|key| crate::validation_reuse::aid_free_events(&key))
+        } else { None };
+        if let Some(headers) = absent {
+            // Even an aid-tagged recent duplicate must remain shadowed by its
+            // archived ordinary row. Exact IDs also preserve gaps/interleaving
+            // with recent-only receipts; a min/max range is insufficient.
+            for header in headers.iter() {
+                while recent.peek().is_some_and(|next| i(&next["id"]) < header.id) {
+                    visit(recent.next().unwrap())?;
+                }
+                if recent.peek().is_some_and(|next| i(&next["id"]) == header.id) { recent.next(); }
+            }
+            crate::profiling::counts(||[("food_aid.replay.skipped_blocks",1),
+                ("food_aid.replay.skipped_rows",headers.len() as u64)]);
+            continue;
+        }
         let mut rows = if position == blocks.len() { array(&archive["tail"]).to_vec() }
             else { crate::codec::decode(&blocks[position], 64)? };
         rows.sort_unstable_by_key(|row| i(&row["id"]));

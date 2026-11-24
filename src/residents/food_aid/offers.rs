@@ -1,7 +1,7 @@
-//! Receipt-replayed offers and independently accepted finite transfers. No
-//! scheduler/activation integration. Public operations validate history and book
-//! from scratch. A private exclusive session also supports prepared transactions
-//! and bulk expiry; ordinary scheduler integration remains unavailable.
+//! Receipt-replayed offers and independently accepted finite transfers. Native
+//! entered reads may reuse content-bound sealed history proofs; current books,
+//! accounts, source joins and action rights remain fresh. Ordinary/cold readers
+//! stay independent. A private exclusive session shares one book per daily pass.
 use super::{Terms,MODEL,evidence::{self,OfferEvidence},meal::{BeforeMeal,PostMeal}};
 use crate::util::{array,s,i,canonical};
 use serde::{Serialize,Deserialize};
@@ -208,9 +208,11 @@ fn check_source(history:&Value,open:&Opening)->Result<(),Error> {
 pub fn load(world:&Value,day:i64)->Result<Book,Error> {
     let _profile=crate::profiling::scope("food_aid.load");
     crate::profiling::counts(||[("food_aid.load.calls",1)]);
-    if world["rust_execution"].get("error").is_some(){return Err(Error::History);}
-    super::frame(&world["society"],&world["regional_graph"],day).map_err(|_|Error::Frame)?;
-    read_book_at(world,day,true)
+    crate::native_document::with_aid_history_proofs(world, || {
+        if world["rust_execution"].get("error").is_some(){return Err(Error::History);}
+        super::frame(&world["society"],&world["regional_graph"],day).map_err(|_|Error::Frame)?;
+        read_book_at(world,day,true)
+    })
 }
 pub(crate) fn read_book(world:&Value,day:i64)->Result<Book,Error>{read_book_at(world,day,false)}
 fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
@@ -246,7 +248,7 @@ fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
     expected.accounts=book.accounts.clone();expected.policy=book.policy.clone();
     {
         let _replay=crate::profiling::scope("food_aid.book.replay");
-        crate::residents::recovery_intention::journal::visit_replay_rows(&world["setting_history"],|row|{
+        crate::residents::recovery_intention::journal::visit_aid_replay_rows(&world["setting_history"],|row|{
             crate::profiling::counts(||[("food_aid.book.rows_seen",1)]);
             if row["data"].get("household_food_aid").is_some(){
                 crate::profiling::counts(||[("food_aid.book.marked_rows",1)]);
@@ -356,6 +358,33 @@ pub(crate) mod tests {
     pub(crate) fn accepted_fixture()->Value {
         let(mut world,terms,action)=super::transactions::tests::prepared();
         accept(&mut world,&terms.donor,&action,10).unwrap();world
+    }
+    #[test]fn native_history_proofs_never_authorize_changed_current_people_travel_or_labor(){
+        for variant in ["dead_author","travel","labor"]{
+            let(mut w,t,action)=transactions::tests::prepared_with_accounts();
+            // Repack the existing real helper receipts as one accepted sealed
+            // block, without inventing events, choices, work or physical food.
+            let mut rows=Vec::new();
+            let archive=&mut w["setting_history"]["chronicle"];
+            for block in array(&archive["blocks"]){rows.extend(crate::codec::decode(block,64).unwrap());}
+            rows.extend(array(&archive["tail"]).iter().cloned());
+            // Recent-only pending decisions remain recent, without falsely
+            // granting them a durable archive-evidence declaration.
+            archive["blocks"]=json!([crate::codec::pack(&rows).unwrap()]);archive["tail"]=json!([]);archive["tail_bytes"]=json!(0);archive["index"]=json!({});
+            for row in &rows{archive["index"][i(&row["id"]).to_string()]=json!(0);}
+            let change=|w:&mut Value|match variant{
+                "dead_author"=>w["society"]["people"][&t.author]["alive"]=json!(false),
+                "travel"=>w["society"]["frontier"]["parties"][&t.recipient]["travel"]=json!({"remaining":1}),
+                _=>w["society"]["labor"]["claims"]["recipient/adult"]=json!("other actual work"),
+            };
+            let mut reference=w.clone();change(&mut reference);let expected=accept(&mut reference,&t.donor,&action,10);assert!(expected.is_err(),"{variant}");
+            let mut native=crate::native_document::NativeDocument::from_value(w);
+            native.with_world(|w|{load(w,10).unwrap();load(w,10).unwrap();}).unwrap();
+            assert!(i(&native.storage_report()["aid_history_proofs"]["event_blocks"])>0);
+            native.with_world(change).unwrap();let before=serde_json::to_vec(&native).unwrap();
+            assert_eq!(native.with_world(|w|accept(w,&t.donor,&action,10)).unwrap(),expected,"{variant}");
+            assert_eq!(serde_json::to_vec(&native).unwrap(),before,"{variant}");
+        }
     }
     #[test]fn shared_open_and_expiry_cores_match_cold_public_transactions(){
         let(mut warm,t,a)=fixture();let mut cold=warm.clone();let mut book=load(&warm,10).unwrap();

@@ -383,6 +383,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
                 Err(e) => return vec![e],
             }
         };
+        let aid_free = entries.iter().all(|row| row["data"].get("household_food_aid").is_none());
         for row in entries {
             if !crate::residents::food_aid::offers::event_declared(&row,history) {
                 return vec!["Household aid event without history declaration".into()];
@@ -437,7 +438,8 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
             }
         }
         if let (Some(key), Some(rows)) = (candidate, headers) {
-            crate::validation_reuse::admit_events(key, rows);
+            if aid_free { crate::validation_reuse::admit_aid_free_events(key, rows); }
+            else { crate::validation_reuse::admit_events(key, rows); }
         }
     }
     if tail_bytes != i(&a["tail_bytes"]) || seen.len() != i(&a["count"]) as usize {

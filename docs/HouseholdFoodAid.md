@@ -1212,3 +1212,61 @@ accounts/counters and action rights fresh; preserve archive/recent precedence,
 unusual-block fallbacks, cold validation and mutation/owner/error/reload refusals.
 This measured proposal is not an implemented optimization. Original506 annual
 trials continue unchanged; no cache, speedup, default or installation is claimed.
+
+## Native entered-read proof reuse
+
+Entered public aid loads now use a private bounded context owned by the complete
+native document. It reuses sealed event/replay header proofs keyed by actual
+encoded payload/metadata and relevant declarations. Current time, sequence,
+indexes and mutable tails stay checked, as do book parsing/comparison, baseline
+accounts, current counters, original receipt joins and every action permission.
+No book or permission certificate is cached. Plain worlds use their independent
+full reader; cold `read_book` does not activate this owner context. Existing
+explicit validator contexts keep their own independent lifecycle.
+
+A negative household-aid marker summary is admitted only after full validation
+of every decoded row in a sealed block. Aid replay can skip a proved unrelated
+block, walking sorted exact header IDs to preserve gaps and archive precedence
+over recent duplicates. Marked blocks, mutable tails/recent rows, unproved or
+unusual blocks retain the reference traversal; interleaved ranges retain the
+reference collector fallback. Absence of active offers never bypasses old
+transfers or counter checks. Header proof limits remain4096 blocks per kind.
+
+The context is never serialized or supplied by callers. Clone/reload/reset,
+book-read errors, native binding faults and unwind discard it. Native storage
+diagnostics report its header counts/payload bounds separately from compressed
+census storage; metadata/allocator overhead is explicitly excluded. Reuse does
+not cache current food, rosters, locality, living author, labor or consent rights.
+
+Focused validation passes one current-rights case (0.10s) and eight integration
+cases (103.37s), zero failed/ignored. The rights case warms a sealed real-receipt
+fixture before changing the living author, recipient travel or competing labor;
+refusals match the cold reference and change no world state. Generated30-day
+native tests cover actual gifts, warm/cold meaning, exact partial continuation
+with all older census, repacked changed donor/recipient sources, balanced counter
+and physical-stock tampering, declaration/payload changes, accepted extensions,
+foreign owners, cloning/reloading and panic faults. A reversed physical block
+and a valid recent aid duplicate verify archived precedence. Complete cold
+validation does not consume the model owner's proofs.
+
+Two initial fixture failures are retained under `build/food-aid-owner-proof-tests/`:
+the natural month had one sealed block containing all four aid markers, so it
+could not assert aid-free coverage; current tests repartition existing durable
+rows into accepted smaller blocks without changing any decisions or events.
+A separate unit fixture incorrectly promoted a recent-only pending decision to
+durable storage; it now repacks only actual durable receipts. These are fixture
+representation corrections, not relaxed production checks. Own full gate,
+pinned release and matched full-horizon cost/behavior acceptance remain pending.
+No speedup, default change or installation is established by focused tests.
+
+The final `food-aid-owner-proof-all-targets` gate passes749 cases across88 targets
+(85 with cases), zero failed/ignored,1065.31s including compilation. The complete
+src/tests/examples/Cargo manifest is checked against the frozen pre-gate manifest;
+raw logs, result, source review and full patch are retained under
+`build/food-aid-owner-proof-tests/`. Focused results above are included in this
+gate rather than additional cases. The normal release prebuild passed531.46s;
+the gated builder verifies unchanged source before pinning. Matched full24-case
+acceptance remains separate and pending, including both original1401-person
+annual horizons. No end-to-end speed improvement or installation is claimed yet.
+The gated release is pinned as executable866e46e5/core165d2982; its final build
+reused the completed normal prebuild after the source/gate checks passed.

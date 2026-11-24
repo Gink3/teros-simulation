@@ -1,5 +1,5 @@
 //! Execution-local proofs for immutable sealed history. Never serialized or used
-//! outside synchronous validation; ordinary validators always perform full checks.
+//! outside synchronous validation/book reads; ordinary validators perform full checks.
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{cell::RefCell, collections::BTreeMap, io::Write, sync::Arc};
@@ -22,10 +22,16 @@ pub(crate) struct ReplayHeader {
 }
 #[derive(Default)]
 struct Cache {
-    events: BTreeMap<Key, Arc<[EventHeader]>>,
+    events: BTreeMap<Key, EventProof>,
     replay: BTreeMap<Key, Arc<[ReplayHeader]>>,
     peak_header_bytes: usize,
     header_bytes: usize,
+}
+struct EventProof {
+    headers: Arc<[EventHeader]>,
+    // Computed by chronicle validation after checking every actual decoded row.
+    // Never supplied by JSON, a model caller or an archive index.
+    aid_free: bool,
 }
 impl Cache {
     fn header_bytes(&self) -> usize {
@@ -56,6 +62,41 @@ impl Activation {
 impl Drop for Activation {
     fn drop(&mut self) {
         ACTIVE.with(|cell| *cell.borrow_mut() = None);
+    }
+}
+
+/// Private native-owner context for entered aid-book reads. Only sealed static
+/// meaning is retained. Fresh time/index/envelope, current book/account/counter
+/// and actual action authority checks still execute on every read.
+#[derive(Default)]
+pub(crate) struct ModelProofs {
+    cache: Cache,
+    binding: Option<(Key, Key)>,
+}
+pub(crate) fn active() -> bool { ACTIVE.with(|c| c.borrow().is_some()) }
+impl ModelProofs {
+    pub(crate) fn run<T, E>(&mut self, world: &Value, read: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+        if active() { return read(); }
+        let binding = (
+            Sha256::digest(crate::util::s(&world["regional_graph"]["world"]).as_bytes()).into(),
+            Sha256::digest(crate::util::s(&world["setting_history"]["world"]).as_bytes()).into(),
+        );
+        if self.binding.as_ref() != Some(&binding) {
+            self.cache = Cache::default();
+            self.binding = Some(binding);
+        }
+        let Ok(activation) = Activation::start(&mut self.cache) else { return read(); };
+        let result = read();
+        let cache = activation.finish();
+        if result.is_ok() { self.cache = cache; }
+        else { self.cache = Cache::default(); self.binding = None; }
+        result
+    }
+    pub(crate) fn report(&self) -> Value {
+        json!({"event_blocks":self.cache.events.len(),"replay_blocks":self.cache.replay.len(),
+            "aid_free_blocks":self.cache.events.values().filter(|p|p.aid_free).count(),
+            "header_bytes":self.cache.header_bytes(),"peak_header_bytes":self.cache.peak_header_bytes,
+            "block_limit_per_kind":LIMIT,"memory_scope":"header payload only; excludes map/Arc/proof metadata/allocator overhead"})
     }
 }
 
@@ -182,18 +223,34 @@ pub(crate) fn integer(v: &Value) -> Option<i64> {
     v.as_i64().filter(|n| (-SAFE..=SAFE).contains(n))
 }
 pub(crate) fn events(key: &Key) -> Option<Arc<[EventHeader]>> {
-    ACTIVE.with(|c| c.borrow().as_ref()?.events.get(key).cloned())
+    ACTIVE.with(|c| Some(c.borrow().as_ref()?.events.get(key)?.headers.clone()))
+}
+/// Only a full validated-block proof can establish absence of aid markers.
+pub(crate) fn aid_free_events(key: &Key) -> Option<Arc<[EventHeader]>> {
+    ACTIVE.with(|c| {
+        let cache = c.borrow(); let proof = cache.as_ref()?.events.get(key)?;
+        proof.aid_free.then(|| proof.headers.clone())
+    })
 }
 pub(crate) fn replay(key: &Key) -> Option<Arc<[ReplayHeader]>> {
     ACTIVE.with(|c| c.borrow().as_ref()?.replay.get(key).cloned())
 }
 pub(crate) fn admit_events(key: Key, rows: Vec<EventHeader>) {
+    admit_event_proof(key, rows, false);
+}
+pub(crate) fn admit_aid_free_events(key: Key, rows: Vec<EventHeader>) {
+    admit_event_proof(key, rows, true);
+}
+fn admit_event_proof(key: Key, mut rows: Vec<EventHeader>, aid_free: bool) {
+    // Validation does not require physical row order inside a sealed block.
+    // Replay does: match the reference visitor's ID ordering before skipping.
+    rows.sort_unstable_by_key(|row| row.id);
     ACTIVE.with(|c| {
         if let Some(cache) = c.borrow_mut().as_mut() {
             if cache.events.len() < LIMIT {
                 if !cache.events.contains_key(&key) {
                     cache.observe_size(rows.len() * std::mem::size_of::<EventHeader>());
-                    cache.events.insert(key, rows.into());
+                    cache.events.insert(key, EventProof { headers: rows.into(), aid_free });
                 }
             }
         }

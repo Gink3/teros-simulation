@@ -181,6 +181,7 @@ pub(crate) mod tests {
     // fixture spends real work and publishes it; the meal fixture models the
     // source debit and uses the public reproductive-support observer.
     pub(crate) fn prepared()->(Value,Terms,String){prepared_from(super::super::tests::fixture())}
+    pub(crate) fn prepared_with_accounts()->(Value,Terms,String){prepared_from(super::super::tests::fixture_with_accounts())}
     fn prepared_from((mut w,t,a):(Value,Terms,String))->(Value,Terms,String){
         let opening=publish_open(&mut w,&t,&a).unwrap();
         let p=&mut w["society"]["frontier"]["parties"]["recipient"];
