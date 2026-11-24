@@ -18,7 +18,13 @@ pub fn summary(world: &Value) -> Value {
     let population = world["society"]["people"]
         .as_object()
         .map_or(0, |m| m.values().filter(|p| p["alive"] == true).count());
-    json!({"day":world["regional_graph"]["simulation_day"],"living_residents":population,"sites":array(&world["regional_graph"]["sites"]).len(),"seed":world["seed"],"world":world["regional_graph"]["world"]})
+    let mut summary=json!({"day":world["regional_graph"]["simulation_day"],"living_residents":population,"sites":array(&world["regional_graph"]["sites"]).len(),"seed":world["seed"],"world":world["regional_graph"]["world"]});
+    if world["generation_settings"].get("food_aid").is_some()||world["society"].get("food_aid").is_some()||world["setting_history"].get("food_aid_model").is_some(){
+        summary["food_aid"]=json!({"request":world["generation_settings"]["food_aid"],
+            "active_offers":world["society"]["food_aid"]["active"].as_object().map(|m|m.len()),
+            "households_with_transfers":world["society"]["food_aid"]["transfers"].as_object().map(|m|m.len())});
+    }
+    summary
 }
 struct Snapshot {
     world: crate::native_document::NativeDocument,

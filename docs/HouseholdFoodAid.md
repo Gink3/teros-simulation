@@ -1,7 +1,7 @@
 # Conditional food aid between named households
 
 Teros card **506**, related to 317 and dependent on accepted recovery 500, tracks
-this proposed Rust-only `household_food_aid_v1` extension. Nothing in this document
+this experimental Rust-only `household_food_aid_v1` extension. Nothing in this document
 activates the policy or changes the installed engine. The streaming replay and
 camp benchmarks retain their original sources, worlds, ordering and processes.
 
@@ -864,8 +864,8 @@ requires an otherwise unopened settlers envelope with an explicit valid
 policy installation follows actual resident/farming/founding/meal setup and
 observes the resulting balanced opening. Existing or partial worlds never take
 this path. The ordinary loader does not infer or repair a missing policy from a
-request alone. Geography/CLI option parsing and capability advertising for these
-new settings remain to be added; manually editing a running save is not the
+request alone. Geography/CLI option parsing and capability advertising are now
+available as described below; manually editing a running save is not the
 activation API.
 
 Configured ordinary frontier execution now selects the saved rule set and uses
@@ -913,3 +913,79 @@ forecast/timing support, geography/CLI options/capability advertising, a pinned
 release and both frozen full original annual feature runs remain outstanding.
 No installed/main/default change, performance benefit or survival improvement is
 claimed; card506 remains In Progress.
+
+### Command-line activation, discovery and natural pilot
+
+The development executable accepts `generate --food-aid=household_food_aid_v1`
+with all three explicit integer flags: `--food-aid-offered-meals=N`,
+`--food-aid-retained-meals=N`, and `--food-aid-offer-days=N`. Generation requires
+the existing explicit `food_work_v1` dependency chain. Missing/orphan/invalid
+parameters refuse output; absent selector or explicit `legacy` adds no policy.
+Numeric Rust option values and CLI strings share the same parser.
+
+For example, this is a reproducible experimental tuple, not a recommended
+production calibration (all output belongs under build):
+
+```bash
+target/debug/teros-simulation generate --seed=42 --scope=region --width=8 --height=8 --width-km=512 --biome=forest --settler-parties=16 --food-support=catchment --founding-communities=cofounding_v4 --frontier-farming=household_v1 --household-planning=food_work_v1 --food-aid=household_food_aid_v1 --food-aid-offered-meals=1 --food-aid-retained-meals=2 --food-aid-offer-days=1 --output=build/aid-initial.json
+target/debug/teros-simulation advance --input=build/aid-initial.json --days=30 --output=build/aid-day30.json --profile-output=build/aid-profile.json --profile-functions
+```
+
+Existing compatible completed worlds use `advance --enable-food-aid` with the
+same three required rule flags. Activation refuses a pending day or changed
+saved rules; it never overwrites the input. Resume a configured world without
+enable/rule flags, including partial-day saves. Rule flags without the enable
+flag are refused rather than silently changing an existing policy.
+
+`capabilities` advertises the versioned optional feature, protocol and required
+parameters with no selected defaults. Pipeline profiles include the exact saved
+request under `models.food_aid`. Ordinary and persistent inspection summaries
+conditionally report that recorded request, active-offer count and number of
+households with transfer totals. Inspection metadata is not a transfer authority
+or replacement for complete `validate`.
+
+Four CLI cases cover shared typed/string parsing and unchanged legacy generation,
+actual generated/partial resume/profile/inspect/capability discovery, activation
+through the real native CLI on an existing day2 world with every older census,
+and invalid selectors/parameters/rule drift without input changes or refused
+output creation. Final profile `food-aid-cli-all-targets` passes733 cases across85
+targets (82 with cases), zero failed/ignored, 653.88s including compilation. The
+four new cases pass1.04s and are included in733, not an additional total. Source
+manifest matches through the gate; raw log/result/source/patch are under
+`build/food-aid-cli-tests/`. Existing warnings are unchanged.
+
+A separately predeclared debug CLI observation uses seed42,16 generated households,
+90 residents, an8x8 forest world and all30 days. The H1 control and H1+aid inputs
+are identical after removing the three policy metadata fields. No actor, choice,
+stock, location or horizon is injected, dropped or tuned. Both final saves pass
+fresh native CLI validation. Aid produces2 real offers,1 acceptance,1 expiry,
+0 revocations and0 refusals; given/received totals both7. Receipt176 on day5
+records Quinn Hazelridge (founders/4) giving7 food to Idris Cedarworth's household
+(founders/7), with opening170 and independent recipient decision175. Physical
+balances are63→56 and71→78, retaining donor buffer14. Both worlds have90 living
+residents at day30; the recipient already had food. This is a natural conserved
+gift, not evidence of starvation relief or improved survival. Sites differ2vs1;
+no causal benefit is inferred from that difference. Debug durations/control8.84s
+and aid10.01s are retained observations with concurrent test compilation, not a
+release or paired performance acceptance claim.
+
+The actual aid save then continues through167 further ordinary/native scheduler
+jobs,23 reloads and2 full days. Whole documents match exactly at day32 with all33
+census rows;32 prior rows remain owned/compressed while the borrowed view exposes
+only the latest. The native reader revalidates the actual consent/account history,
+checks physical transfer arithmetic and nonempty names, and binds build/input
+hashes. All three executables/profiles use source52112e5c… (126 inputs); the debug
+CLI hash is7584a5a0…, and actual day30 input6c05ec94…/3,230,333 bytes. Exact hashes,
+protocol, commands, profiles, input equality review and typed native proof are in
+`pilot-protocol.json`, `pilot/`, `pilot-review.json`, and `pilot-native-proof.json`.
+An earlier diagnostic reader used the wrong nested facts path and emitted null
+name/balance fields; it is retained as `pilot-native-proof-before-facts-path-fix.json`,
+not accepted evidence. The corrected reader asserts all those fields/arithmetic
+and does not modify the input or model. Rust alone executes every simulation and
+reads the proof world; Python only orchestrates commands and compares bounded
+initial metadata/derived reports. No borrowed whole-world clone/export occurs.
+
+These observations do not replace complete feature acceptance: versioned recovery
+forecast/timing work, a pinned release with preserved legacy controls and both
+full frozen original annual feature executions remain outstanding. Main/installed
+engine and the Python/Godot repository are unchanged. Card506 stays In Progress.

@@ -33,6 +33,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "household-planning",
         "recovery-planning",
         "recovery-danger-scale",
+        "food-aid","food-aid-offered-meals","food-aid-retained-meals","food-aid-offer-days",
         "founding-spacing",
         "founding-households",
         "social-friction",
@@ -128,6 +129,10 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         },
         _=>return Err("Choose recovery-planning=legacy|recovery_planning_v1".into()),
     };
+    let food_aid=crate::residents::food_aid::policy::generation_request(options)?;
+    if food_aid.is_some()&&household_planning!=crate::residents::household_planning::MODEL{
+        return Err("Food aid generation requires explicit food_work_v1 dependencies".into());
+    }
     let households = option_s(options, "founding-households", "fixed_four");
     if !["fixed_four", "varied_v1"].contains(&households.as_str())
         || (options.get("founding-households").is_some() && initialization != "settlers")
@@ -170,6 +175,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if frontier_farming=="household_v1" {settings["frontier_farming"]=json!(frontier_farming);}
     if household_planning != "legacy" { settings["household_planning"] = json!(household_planning); }
     if let Some(recovery)=recovery { settings["recovery_planning"] = recovery; }
+    if let Some(food_aid)=food_aid { settings["food_aid"]=json!(food_aid); }
     settings["initial_residents"] = json!(0);
     if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}
     if options.get("founding-communities").is_some() { settings["founding_communities"] = json!(communities); }

@@ -23,6 +23,23 @@ impl Request{
     }
     pub(super) fn check_opening(&self,opening:&Opening)->Result<(),String>{self.check_quote(&opening.evidence.terms,opening.meal.closing_food)}
 }
+pub const OPTION_KEYS:[&str;3]=["food-aid-offered-meals","food-aid-retained-meals","food-aid-offer-days"];
+/// Explicit parameters only. Integer JSON and CLI strings share one parser.
+pub fn rules_from_options(options:&Value)->Result<Rules,String>{
+    let read=|name:&str|->Result<i64,String>{options.get(name).and_then(|v|v.as_i64().or_else(||v.as_str().and_then(|s|s.parse().ok())))
+        .ok_or_else(||fail(&format!("choose_explicit_integer_{name}")))};
+    let rules=Rules{offered_meals:read(OPTION_KEYS[0])?,retained_meals:read(OPTION_KEYS[1])?,offer_days:read(OPTION_KEYS[2])?};rules.check()?;Ok(rules)
+}
+pub fn generation_request(options:&Value)->Result<Option<Request>,String>{
+    match options.get("food-aid").map_or(Some("legacy"),Value::as_str){
+        Some("legacy")=>{
+            if OPTION_KEYS.iter().any(|key|options.get(key).is_some()){return Err(fail("parameters_require_explicit_household_food_aid_v1"));}
+            Ok(None)
+        }
+        Some(MODEL)=>Ok(Some(Request::new(&rules_from_options(options)?)?)),
+        _=>Err(fail("choose_food-aid_legacy_or_household_food_aid_v1")),
+    }
+}
 fn declared(world:&Value)->bool{
     world["generation_settings"].get("food_aid").is_some()||world["society"].get("food_aid").is_some()
         ||world["setting_history"].get("food_aid_model").is_some()
