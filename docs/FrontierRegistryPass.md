@@ -168,3 +168,23 @@ cross-check is
 `4d819bc38b4b4d8315afb73cb10e18fd065b4d7ae74dfcc2ea45562651c9088c`.
 Own complete gate/release and all frozen acceptance remain pending. No runtime,
 input, model, actor, rule or installed executable changed for this observation.
+
+
+## Space reserved for complete acceptance
+
+With roughly9.3GiB free and unchanged annual/matrix writers still active, removed
+only six completed older worktrees' rebuildable `target/debug` caches. Every
+selected gate was completed with zero failures/ignored cases; all six trees were
+clean and no process was running in them or using their debug binaries/compiler
+paths. Tracked files, completed gate reports, release artifacts and executable
+static tools match before/after hashes. Live registry-pass caches, all raw build
+evidence/checkpoints, release dependencies and foreign worktrees remain intact.
+Installed engine remains`c4fcbe14`; no comparison restarts or smaller inputs.
+
+The maintenance removes4807 files totaling17752254965 logical bytes; summed file
+block counts are17768611840 bytes and are not a unique-block/net-space claim.
+Observed free space afterward is roughly25GiB. The root workspace's ignored
+`build/older-debug-cache-maintenance-20261124.json` records all six gates,
+source/artifact hashes and sizes; SHA256 is
+`8a5690f6006ae80559a1072555ee04ce839cf325366b2317680342f89e98d2a6`.
+Rebuilding any removed debug cache remains possible from unchanged sources.
