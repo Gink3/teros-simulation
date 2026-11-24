@@ -68,3 +68,51 @@ No actor/frame/day sampling, rule tuning, weakened cold validation or replacemen
 of existing full506/507 annuals is allowed. All slower/default observations and
 errors must remain visible. No install, push or broader goal completion follows
 from focused tests.
+
+## Frozen matched release contract
+
+`build/census-fact-release/protocol.json` freezes28 positive cases/61 profiled
+trials and15 further actual native reload days before execution. Its SHA256 is
+`c05969aa953ab86e33fe7538a657863adddaf1bb1bd71d0bc72ef6a8127650a6`.
+The six-file runner/reviewer/build/helper registry is
+`8080129c2b9853d7621fc62fdff3a4286f22d31f23a9e81d95b3a63d081c46f0`.
+
+The first22 cases retain all16 original controls and six normal feature years,
+with identical original case objects. Each now runs a matched copied-reference
+and candidate comparison with common live reporting and all four profiler flags.
+An additional original1,401-person active month starts at the unchanged day100
+world with explicit original aid parameters and10-day checkpoints. This does not
+replace the independent full265/365-day506/507 acceptance runs.
+
+Five triples use complete saved worlds: legacy1,000-person day200, original
+mature/opening no-aid day365, and complete corrected mature/opening aid day365.
+Each runs reference/candidate-publication-off/candidate-publication-on for one
+whole following day, full independent fresh validation, every real terminal
+checkpoint, then another complete native reload day and fresh validation on all
+three sides. The aid inputs additionally bind their actual completed parent case.
+All actual output/checkpoint bytes, jobs, model counters and function/caller
+activity must agree. Only explicitly designated cold-read/decode diagnostics may
+decrease; current model work is never excluded. Publication-on separately retains
+its existing omission of duplicate final validation and must prove the actual
+receipt, independent file identity, source, digest, length and day.
+
+The original invalid331 and changed saved-aid-declaration files each run all
+three refusal modes with exact errors, unchanged input/existing output and no
+checkpoint directory. The actual unchanged10,000-resident day210 world also gets
+matched source-bound Rust read-only helpers: full cold and repeated validators,
+complete owner serialization digests before/after, all rows, fixed metadata and
+measured RSS. These readers wait for the concurrent original annual runs and
+publication job to finish, then run sequentially under an8GiB memory guard. They
+are not a sampled world, new simulation horizon or evidence of a full10,000-person
+year. An unmet guard or incomplete reader remains a failed/incomplete check.
+
+The session interruption stopped the first gate/prebuild attempts. Their original
+logs/start receipts remain under `build/interruption-recovery-20261124/` with
+hashes. The complete gate restarts, rather than counting its partial output as a
+pass. The restarted normal locked release prebuild passes481.52s against the
+unchanged255-file manifest. A separate locked verification build and static-reader
+compilation wait for the successful complete gate before pinning. Source hashes,
+reference executable and the frozen registry are rechecked at execution/review
+boundaries. Persistent systemd user services own these jobs; result files alone
+are not liveness evidence. No new release measurements or full acceptance are
+claimed by defining or queuing this contract.
