@@ -192,3 +192,15 @@ Fresh full gate/build artifacts use `build/proposal-json-profile-tests/` and
 original cases; targeted success is not full acceptance. The complete inherited
 release/profiling/allocation scope remains unchanged and parent-gated. No old
 failed result/source/protocol overwrite,actor/day/rule change or installation.
+
+
+Corrected-epoch preparation,pin,all paired/publication/refusal/partial/large
+controllers,the separate matched allocation worker and read-only milestone review
+are now live. Preparation waits for the corrected parent pin; pinning also waits
+for this complete corrected gate/build. Actual execution waits for that own pin.
+The prepared contract keeps every inherited scope object and allows only new
+expected-JSON DATA counters; all existing functions/callers/counters remain exact.
+Default-mode allocation and separate instrumented reuse/retention verification
+are included and independently rechecked against raw files at full review.
+Source/protocol hashing occurs only after parent preparation succeeds; the
+contract is not yet frozen or accepted while that prerequisite remains pending.
