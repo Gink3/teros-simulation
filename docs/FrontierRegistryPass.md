@@ -188,3 +188,56 @@ Observed free space afterward is roughly25GiB. The root workspace's ignored
 source/artifact hashes and sizes; SHA256 is
 `8a5690f6006ae80559a1072555ee04ce839cf325366b2317680342f89e98d2a6`.
 Rebuilding any removed debug cache remains possible from unchanged sources.
+
+
+## Remaining temporary allocation in static checks
+
+A separate six-component Rust probe keeps the actual parsed registry fixed and
+runs100 repeats of each public static checker over all eligible records. It
+first executes the full current public loader, uses a known allocator control,
+requires zero retained requested bytes after each loop and preserves full input
+and native-owner digests. It does not change the runtime or trust cached validity.
+
+For the original day100 world (117 records,23 camps,one foundation),100 whole-book
+static validations take2.839s and request712636500B in7042100 allocations. Its empty
+day0 counterpart runs100 whole-book checks with zero requested allocation; child
+loops have no eligible records. On completed opening day365 (105 records,
+20 camps,seven foundations):
+
+| Separate component loop | Actual calls | Seconds | Gross requested bytes |
+| --- | ---: | ---: | ---: |
+| Whole Registry::valid | 100 | 3.481 | 885,023,200 |
+| Agreement::valid | 10,500 | 0.538 | 121,512,100 |
+| Camp::valid | 2,000 | 1.456 | 415,926,000 |
+| Foundation::valid | 700 | 0.387 | 139,274,000 |
+| Construction replay | 2,000 | 1.022 | 292,329,100 |
+| Proposal JSON construction | 10,500 | 0.092 | 58,885,400 |
+
+These are independent nested component loops, not a partition: real registry
+validation calls some child checks multiple times. Never sum their times/bytes
+or mistake static validation for complete current-world resource validation.
+For context,the older identical-input100-load gross request difference
+(full loader minus decode) is888991676B,close to this static loop's885023200B;
+profiling/nesting differ,so this arithmetic is not an exact phase-cost partition.
+Gross requests are churn, not live memory. No speed improvement follows here.
+
+Source inspection shows repeated construction of the same proposal JSON while
+checking responses, opening/supply/build/foundation receipts and nested consent.
+A possible next optimization is one lazily constructed expected JSON value bound
+to an immutable typed Proposal during one validation invocation. It must compare
+each actual receipt afresh,keep every original semantic/current-state validator,
+and never cache any validity result,world permission or mutable snapshot. Public
+entrypoints must create fresh contexts and foreign proposals must use their own
+fresh expected representation. That is separate from this parsed-registry scope.
+
+Evidence is the sibling integration worktree's
+`build/registry-validation-breakdown/` (source,static helper,three full-input raw
+observations,protocol and independent reviewer). Protocol SHA256 is
+`9265b385bf867e65fc4217653b8e89dec6f32124ef004e77f82b6c3660124c94`;
+review is `e927196b8bdb70101a6a39afe49b02b4fa9fc7d880956501486f9045a0320dc7`.
+All source/build/binary/input/call/allocation accounting checks pass; each loop's
+requested allocations minus frees and replaced realloc layouts is exactly zero.
+
+The registry candidate's normal locked release prebuild passes in1401.406s with
+the frozen256-file manifest unchanged. Its full gate is still running; release
+pinning/execution continue waiting for that gate. No candidate is installed.
