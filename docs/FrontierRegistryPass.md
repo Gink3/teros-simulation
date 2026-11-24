@@ -1,0 +1,92 @@
+# Parsed founding data in a frontier operation
+
+Tracked on Teros card510; Rust-only isolated candidate, not installed. Parent
+runtime61a35ce includes the production-politics census fix; adoption also requires
+cards506/507/509 and all of this candidate's own acceptance evidence.
+
+## Motivation and boundary
+
+The original complete1401-person opening year records76251 founding-registry loads
+and7867083 examined records. Inclusive load time4858.12s includes3439.94s typed
+decode and1417.74s validation. Separate source-bound probes of its actual105-entry
+day365 registry record30688600 successful allocation/reallocation requests and
+3335003700 gross requested bytes per100 decodes. This is cumulative allocation
+work, not retained memory. Hashing the entire JSON registry costs10.478s per100
+versus12.261s decode in a separate matched diagnostic. A hash before each lookup
+would preserve much of the original traversal cost.
+
+A closed synchronous `frontier_day::advance_owned` now owns one private scope.
+Only readonly camp/proposal queries can reuse immutable typed data inside it.
+The raw JSON registry remains present. Public `registry::load` and every commit
+always decode actual current storage. Every query still runs all original fresh
+`matches`, `valid(through_day)`, camp-resource and foundation-world checks and
+records-examined counting; cached data never grants permission or skips a rule.
+The load profiling scope ends before the readonly callback, preserving caller
+attribution and early error/short-circuit ordering.
+
+Identity is private immutable String-buffer identity for state/graph world IDs
+and the raw book's world string, used only to select data inside that operation.
+It is not a validity certificate. Equal IDs in cloned/foreign worlds do not select
+another world's data. No raw pointer is dereferenced and no unsafe code is used.
+Root/book identifiers remain immutable except through the audited official book
+writers during this closed operation; arbitrary caller callbacks cannot run.
+
+## Writer and lifetime audit
+
+`registry::initialize_drafts` and `registry::publish` are the only production
+stored-book writers. Both use `registry::store`, which invalidates immediately
+after assignment. Remaining `cofounding_drafts` references are reads or test
+fixtures; future writers must use the same invalidating function. Internal
+frontier world/state/graph swaps move existing String owners without changing
+these buffer identities. Queries never borrow a TLS guard across callbacks.
+
+Scope drop discards parsed data on success, error and unwinding. Nested operations
+restore only the previous identity, never its older parsed entry. Outside a pass,
+missing/foreign identities and all public loads decode normally. No registry or
+validity result spans days, public operations, jobs, clones or reloads. Retention
+is bounded to one extra typed registry per active operation, with temporary Rc
+borrows during readonly callbacks; it does not retain all previously decoded
+books or grow with query count. Transactions may independently hold their normal
+owned book; this change does not remove that original memory requirement.
+
+## Verification and acceptance
+
+The first five focused tests pass in0.07s execution (214.28s including fresh
+compilation). Their original source/log/result are retained under
+`build/registry-pass-tests/`, including `first-five-source/`. They exercise actual
+named proposal/camp publication, current worker/claim/ledger mutations against
+fresh public-load results, foreign equal-ID worlds, current time, nested scopes
+and unwinding. This is focused evidence, not full acceptance.
+
+A further production test runs a natural H1/R16/aid1/2/1 month through ordinary
+and whole NativeDocument owners, compares actual daily results and complete
+exports, then saves/reloads partway through a day and continues. It requires
+positive reuse of nonempty natural records and actual official invalidation.
+The ordinary path is independent for census ownership; pinned-parent release
+comparisons are still required to establish registry optimization parity.
+
+Required release evidence retains all original24 cases, both full1401-person
+annual horizons, an additional active month, complete saved-world publication
+and actual reloads, invalid-input refusals and representative full10000-person
+cold/repeated readers. No changed actors, rules, horizons, checkpoint cadence or
+historical rows. All gameplay load/validation/caller/counter activity remains
+exact except registry decode reduction and explicit `cofounding.registry.scoped_`
+diagnostics. Measure complete phases and RSS, retaining slower/default results.
+Do not infer speed or memory savings from correctness or allocation probes.
+
+
+## Frozen candidate checks
+
+`frontier-registry-pass-focused-production` passes all six focused cases with no
+failures or ignored cases. Execution is162.15s; total invocation is348.36s
+including compilation under concurrent load. This includes the natural active
+month, nonempty-record reuse, official invalidations and actual partial save/load
+continuation. Its result/source hashes are reconciled with the frozen256-file
+62dfefbfec8e2a1649ddf7dc68beef4af87346119b7e492eef5dc5e6e543737f. The first five cases are included, not additional cases.
+
+The complete all-target gate and normal release build are now running against
+that frozen source. They are required before release pinning. The complete
+release protocol retains25 pairs(original24 plus active month), five triples,
+15actual next-day reloads, six refusal modes and full10000-person readers, with
+two additional public CLI partial-job save/reload comparisons. No candidate
+installation or overall performance claim follows from the focused result.

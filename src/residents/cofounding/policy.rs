@@ -75,7 +75,8 @@ pub fn offers(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64)-
         || i(&party["fatigue"])>=6 {return Ok(out);}
     let crew=adults(state,party,workers,day);
     if crew.is_empty(){return Ok(out);}
-    let book=registry::load(state,graph,day)?;let h=s(&party["id"]);
+    registry::with_read(state,graph,day,|book| {
+    let h=s(&party["id"]);
     let mut add=|kind:&str,weight,p:&Proposal,crew:Vec<String>| {
         out.insert(kind.to_owned(),Offer{weight,crew,context:json!({"proposal":p})});
     };
@@ -101,7 +102,7 @@ pub fn offers(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64)-
     let mut participants=vec![];
     for (id,peer) in state["frontier"]["parties"].as_object().into_iter().flat_map(|o|o.iter()) {
         if peer["chunk"]!=party["chunk"] || peer["arrival_group"]!=party["arrival_group"]
-            || book.commitments.contains_key(id) || refused_pair(&book,h,id,day)
+            || book.commitments.contains_key(id) || refused_pair(book,h,id,day)
             || book.records.values().any(|e|open(e.status()) && e.agreement.proposal.households.contains_key(id)) {continue;}
         // A failed local observation is a normal unavailable candidate; malformed
         // identity/roster data is a model error rather than silently omitted.
@@ -122,6 +123,7 @@ pub fn offers(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64)-
         Err(e)=>return Err(e),
     }
     Ok(out)
+    })
 }
 
 pub fn coordinate_options(state:&Value,graph:&Value,party:&Value,workers:&[String],day:i64,options:&mut Value)->Result<(),String> {

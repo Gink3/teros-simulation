@@ -13,6 +13,7 @@ pub mod construction;
 pub mod foundation;
 pub mod daily;
 pub mod policy;
+mod parsed_pass;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
 pub const CAMP_TERMS: &str = "cofounding_owned_camp_v2";

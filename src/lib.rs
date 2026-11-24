@@ -1,3 +1,6 @@
+#[cfg(test)]
+extern crate self as teros_simulation;
+
 pub mod economy;
 pub mod capabilities;
 pub mod geography;

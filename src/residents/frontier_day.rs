@@ -758,6 +758,9 @@ fn advance_owned(
     aid:Option<&mut super::food_aid::offers::DailyPass<'_>>,
 ) -> Result<(), String> {
     let mut recovery = super::recovery_planning::Session::load(state)?;
+    // Closed synchronous operation: registry writers invalidate parsed data;
+    // no caller callback/book mutation can run between these household queries.
+    let _registry_pass = super::cofounding::registry::ParsedPass::begin(state,graph);
     let result = advance_parties(history_world,state,plan,graph,day,&mut recovery,aid);
     if let Some(session) = recovery { session.store(state)?; }
     result

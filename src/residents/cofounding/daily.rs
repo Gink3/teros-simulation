@@ -47,9 +47,10 @@ pub fn validate_camps(state: &Value, graph: &Value, day: i64) -> Result<(), Stri
     let parties: Vec<_> = state["frontier"]["parties"].as_object().into_iter()
         .flat_map(|rows| rows.values()).filter(|party| has_camp(party)).collect();
     if parties.is_empty() { return Ok(()); }
-    let book = registry::load(state, graph, day)?;
-    for party in parties { active_entry(&book, party)?; }
-    Ok(())
+    registry::with_read(state, graph, day, |book| {
+        for party in parties { active_entry(book, party)?; }
+        Ok(())
+    })
 }
 
 /// Rebuild available work from signed terms, actual stock and current people.
@@ -59,8 +60,8 @@ pub fn offers(state: &Value, graph: &Value, party: &Value, workers: &[String], d
 {
     let mut offers = BTreeMap::new();
     if !has_camp(party) { return Ok(offers); }
-    let book = registry::load(state, graph, day)?;
-    let entry = active_entry(&book, party)?;
+    registry::with_read(state, graph, day, |book| {
+    let entry = active_entry(book, party)?;
     let p = &entry.agreement.proposal;
     let h = s(&party["id"]);
     let roster = &p.households[h];
@@ -107,6 +108,7 @@ pub fn offers(state: &Value, graph: &Value, party: &Value, workers: &[String], d
         }
     }
     Ok(offers)
+    })
 }
 
 /// Reserve the selecting household's actual work immediately. The ordinary

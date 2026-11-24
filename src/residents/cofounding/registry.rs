@@ -312,29 +312,64 @@ pub fn initialize_drafts(world: &mut Value) -> Result<(), String> {
         return fail("missing_households");
     }
     let book = Registry::new(s(&graph["world"]),i(&state["seed"]),day)?;
-    world["society"]["frontier"][STORAGE] = serde_json::to_value(book).map_err(|e| e.to_string())?;
+    store(world,serde_json::to_value(book).map_err(|e| e.to_string())?);
     Ok(())
 }
 
+fn decode(state: &Value) -> Result<Registry, String> {
+    let _scope = crate::profiling::scope("cofounding.registry.decode");
+    Registry::deserialize(&state["frontier"][STORAGE])
+        .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))
+}
+fn validate_current(book: &Registry, state: &Value, graph: &Value, through_day: i64) -> Result<(), String> {
+    crate::profiling::counts(|| [("cofounding.registry.records_examined", book.records.len() as u64)]);
+    let _scope = crate::profiling::scope("cofounding.registry.validate");
+    if !book.matches(state,graph) || !book.valid(through_day) { return fail("invalid_registry"); }
+    let mut resource_errors=super::camp::resource_errors(state,book);
+    resource_errors.extend(super::foundation::world_errors(state,graph,book));
+    if !resource_errors.is_empty(){return Err(resource_errors.join("; "));}
+    Ok(())
+}
 pub fn load(state: &Value, graph: &Value, through_day: i64) -> Result<Registry, String> {
     let _profile_scope = crate::profiling::scope("cofounding.registry.load");
-    let book: Registry = {
-        let _scope = crate::profiling::scope("cofounding.registry.decode");
-        // Decode owned typed records directly from the borrowed source. Every
-        // load still validates current authority/resources below; no parsed
-        // registry or validity result survives this call.
-        Registry::deserialize(&state["frontier"][STORAGE])
-            .map_err(|e| format!("cofounding_registry:invalid_storage:{e}"))?
-    };
-    crate::profiling::counts(|| [("cofounding.registry.records_examined", book.records.len() as u64)]);
-    {
-        let _scope = crate::profiling::scope("cofounding.registry.validate");
-        if !book.matches(state,graph) || !book.valid(through_day) { return fail("invalid_registry"); }
-        let mut resource_errors=super::camp::resource_errors(state,&book);
-        resource_errors.extend(super::foundation::world_errors(state,graph,&book));
-        if !resource_errors.is_empty(){return Err(resource_errors.join("; "));}
-    }
+    // Public transactions/reference callers always decode actual current JSON.
+    let book = decode(state)?;
+    validate_current(&book,state,graph,through_day)?;
     Ok(book)
+}
+
+pub(crate) use super::parsed_pass::Pass as ParsedPass;
+enum ReadBook { Owned(Registry), Shared(std::rc::Rc<Registry>) }
+impl ReadBook {
+    fn book(&self) -> &Registry { match self { Self::Owned(book)=>book, Self::Shared(book)=>book } }
+}
+/// Only readonly query code uses this callback. Data reuse ends with the closed
+/// frontier pass; every current validation still executes before each callback.
+pub(crate) fn with_read<T>(state: &Value, graph: &Value, through_day: i64,
+    read: impl FnOnce(&Registry) -> Result<T,String>) -> Result<T,String>
+{
+    let book = {
+        let _scope = crate::profiling::scope("cofounding.registry.load");
+        let book = if let Some(book) = super::parsed_pass::get(state,graph) {
+            crate::profiling::counts(|| [("cofounding.registry.scoped_hits",1),
+                ("cofounding.registry.scoped_reused_records",book.records.len() as u64)]);
+            ReadBook::Shared(book)
+        } else {
+            let decoded = decode(state)?;
+            match super::parsed_pass::remember(state,graph,decoded) {
+                Ok(book)=>{crate::profiling::counts(|| [("cofounding.registry.scoped_stores",1)]);ReadBook::Shared(book)},
+                Err(book)=>ReadBook::Owned(book),
+            }
+        };
+        validate_current(book.book(),state,graph,through_day)?;
+        book
+    };
+    // Preserve nearest caller/profile boundaries: the load scope has ended.
+    read(book.book())
+}
+fn store(world: &mut Value, value: Value) {
+    world["society"]["frontier"][STORAGE] = value;
+    super::parsed_pass::invalidate();
 }
 
 pub fn errors(world: &Value) -> Vec<String> {
@@ -371,7 +406,7 @@ pub(super) fn publish(world: &mut Value, book: Registry, id: &str, action: &str,
     let chunk = json!(entry.agreement.proposal.chunk);
     let subject = s(&world["society"]["decisions"][action]["group_id"]).to_owned();
     let mut effect = json!({"action_id":action,"proposal_id":id,"detail":detail});
-    world["society"]["frontier"][STORAGE] = serde_json::to_value(&book).map_err(|e| e.to_string())?;
+    store(world,serde_json::to_value(&book).map_err(|e| e.to_string())?);
     // Use the normal owner-aware history path. Never serialize the borrowed
     // execution world as a complete NativeDocument.
     let receipt = crate::history::record(world,"action",kind,&subject,effect.clone(),day,
