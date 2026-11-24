@@ -30,7 +30,6 @@ impl Index {
         for donor in book.active.keys(){result.update_offer(book,donor);}
         crate::profiling::counts(||[("food_aid.choice.index_builds",1)]);Ok(result)
     }
-    #[cfg(test)]
     pub(crate) fn update_party(&mut self,id:&str,party:&Value)->Result<(),String>{self.local.update_party(id,party).map_err(|e|e.code().to_owned())}
     pub(crate) fn update_offer(&mut self,book:&Book,donor:&str){
         if let Some(old)=self.donors.remove(donor){if let Some(rows)=self.incoming.get_mut(&old){rows.remove(donor);if rows.is_empty(){self.incoming.remove(&old);}}}

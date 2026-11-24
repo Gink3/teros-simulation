@@ -719,6 +719,14 @@ fn choose_indexed(
 /// Each household has its own finite patch, stores, labor, and action receipt.
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     super::food_aid::ensure_execution_available(world)?;
+    advance_scoped(world,day,None)
+}
+// Only the food-aid component can construct this pass, after actual full
+// history/account validation under its uninterrupted exclusive world borrow.
+pub(crate) fn advance_with_aid(world:&mut Value,day:i64,pass:&mut super::food_aid::offers::DailyPass<'_>)->Result<(),String>{
+    advance_scoped(world,day,Some(pass))
+}
+fn advance_scoped(world:&mut Value,day:i64,mut aid:Option<&mut super::food_aid::offers::DailyPass<'_>>)->Result<(),String>{
     let recovery_errors = super::recovery_planning::capability_errors(world);
     if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = super::household_planning::capability_errors(world);
@@ -729,10 +737,11 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     let farming_errors=crate::economy::frontier_farming::capability_errors(world);
     if !farming_errors.is_empty(){return Err(farming_errors.join("; "));}
     super::cofounding::daily::validate_camps(&world["society"], &world["regional_graph"], day)?;
+    if let Some(pass)=aid.as_deref_mut(){pass.expire_due(world)?;}
     let mut plan = world["regional_plan"].take();
     let mut state = world["society"].take();
     let mut graph = world["regional_graph"].take();
-    let result = advance_owned(world, &mut state, &mut plan, &mut graph, day);
+    let result = advance_owned(world, &mut state, &mut plan, &mut graph, day,aid);
     world["society"] = state;
     world["regional_graph"] = graph;
     world["regional_plan"] = plan;
@@ -745,9 +754,10 @@ fn advance_owned(
     plan: &mut Value,
     graph: &mut Value,
     day: i64,
+    aid:Option<&mut super::food_aid::offers::DailyPass<'_>>,
 ) -> Result<(), String> {
     let mut recovery = super::recovery_planning::Session::load(state)?;
-    let result = advance_parties(history_world,state,plan,graph,day,&mut recovery);
+    let result = advance_parties(history_world,state,plan,graph,day,&mut recovery,aid);
     if let Some(session) = recovery { session.store(state)?; }
     result
 }
@@ -755,6 +765,7 @@ fn advance_owned(
 fn advance_parties(
     history_world: &mut Value, state: &mut Value, plan: &mut Value, graph: &mut Value,
     day: i64, recovery: &mut Option<super::recovery_planning::Session>,
+    mut aid:Option<&mut super::food_aid::offers::DailyPass<'_>>,
 ) -> Result<(), String> {
     let _profile_scope = crate::profiling::scope("frontier.advance");
     let mut ids: Vec<String> = state["frontier"]["parties"]
@@ -766,12 +777,14 @@ fn advance_parties(
     let mut food_index = if super::household_planning::enabled(state) {
         Some(super::food_context::LocalIndex::new(state, graph, day).map_err(|e| e.code().to_owned())?)
     } else { None };
+    if let Some(pass)=aid.as_deref_mut(){pass.attach(state,graph)?;}
     let mut pending_foundations = Vec::new();
     for id in ids {
         let party0 = state["frontier"]["parties"][&id].clone();
         if integer(&party0["last_day"], 0) >= day
             || ["established", "dissolved"].contains(&strv(&party0["status"]))
         {
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let roster = members(state, &id);
@@ -782,6 +795,7 @@ fn advance_parties(
             if let Some(index) = &mut food_index {
                 index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
             }
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let adults: Vec<String> = roster
@@ -813,6 +827,7 @@ fn advance_parties(
                     &party0["chunk"],
                 );
             }
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let chunk = party0["chunk"].clone();
@@ -835,7 +850,7 @@ fn advance_parties(
             Some(&occupation),
             food_index.as_ref(),
             recovery.as_ref(),
-            None,
+            aid.as_deref().map(|pass|pass.query()).as_ref(),
         )?;
         let action_id = format!("{}/frontier/{}/day/{day}", strv(&graph["world"]), id);
         let speaker = strv(&choice["speaker"]).to_owned();
@@ -930,6 +945,7 @@ fn advance_parties(
             } else {
                 pending_foundations.push((id.clone(), action_id, chunk));
             }
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
@@ -937,6 +953,9 @@ fn advance_parties(
             super::household_planning::execution_refusal(state, graph, &decision, day, index));
         let effects = if let Some(reason) = planning_refusal {
             json!({"outcome":"household_investment_unavailable","reason":reason,"labor":0})
+        } else if action.starts_with("food_aid_") {
+            let pass=aid.as_deref_mut().ok_or("Food aid action without entered pass")?;
+            with_cofounding_world(history_world,state,plan,graph,|world|pass.execute(world,&action_id))?
         } else if action.starts_with("frontier_farm_") {
             with_cofounding_world(history_world,state,plan,graph,
                 |world|crate::economy::frontier_farming::execute(world,&action_id,day))?
@@ -978,7 +997,7 @@ fn advance_parties(
                 &chunk,
             );
             empty_after_meal = members(state, &id).is_empty();
-        } else {
+        } else if !action.starts_with("food_aid_") {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
@@ -1019,6 +1038,7 @@ fn advance_parties(
         if action.starts_with("cofounding_") {
             // Release can change every member household, not just the speaker.
             occupation = OccupationIndex::new(state, graph);
+            if let Some(pass)=aid.as_deref_mut(){pass.attach(state,graph)?;}
             if food_index.is_some() {
                 food_index = Some(super::food_context::LocalIndex::new(state, graph, day)
                     .map_err(|e| e.code().to_owned())?);
@@ -1029,6 +1049,7 @@ fn advance_parties(
                 index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
             }
         }
+        if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
         if let Some(sites) = graph["sites"].as_array() {
             for site in sites.iter().skip(previous_site_count) {
                 occupation.update_site(site);

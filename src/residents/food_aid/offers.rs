@@ -15,7 +15,8 @@ mod revocation;
 pub use revocation::{revoke,Revocation};
 #[path="session.rs"]
 mod session;
-pub use session::{execute_selected,expire_due};
+pub use session::{execute_selected,expire_due,advance_frontier};
+pub(crate) use session::DailyPass;
 
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, Overflow, Decision, Meal, Work, Action(String), Refused(super::Refusal) }
@@ -75,9 +76,11 @@ pub(crate) fn declaration_valid(history:&Value,now:i64)->bool {
         && d.accounts_sha256.as_ref().map_or(true,|h|h.len()==64&&h.bytes().all(|c|c.is_ascii_digit()||(b'a'..=b'f').contains(&c))))
 }
 pub(crate) fn event_declared(row:&Value,history:&Value)->bool {
-    if row["data"].get("household_food_aid").is_none(){return true;}
+    let attempt=row["data"].get("food_aid_attempt").is_some();
+    if !attempt && row["data"].get("household_food_aid").is_none(){return true;}
     let d=&history["food_aid_model"];
-    d["version"]==1 && d["world"]==history["world"] && row["data"]["aid_event"]["world"]==d["world"]
+    let world=if attempt{&row["data"]["decision"]["food_aid_context"]["terms"]["world"]}else{&row["data"]["aid_event"]["world"]};
+    d["version"]==1 && d["world"]==history["world"] && *world==d["world"]
         && d["started_day"].as_i64().and_then(|n|n.checked_mul(crate::DAY)).zip(row["at"].as_i64()).is_some_and(|(start,at)|start<at)
 }
 fn decode(row:&Value)->Result<Envelope,Error> {
@@ -118,6 +121,7 @@ fn decode(row:&Value)->Result<Envelope,Error> {
     Ok(e)
 }
 pub(crate) fn event_valid(row:&Value)->bool {
+    if row["data"].get("food_aid_attempt").is_some(){return session::attempt_valid(row);}
     if row["data"].get("household_food_aid").is_none(){return true;}
     decode(row).is_ok()
 }

@@ -4,9 +4,21 @@
 use super::*;
 use crate::residents::food_aid::accounts::Account;
 
+// An entered daily pass borrows the same book for each short world reattachment.
+// This never clones the book and has no public constructor or validity flag.
+#[derive(Debug)]
+enum BookSlot<'a>{Owned(Book),Borrowed(&'a mut Book)}
+impl std::ops::Deref for BookSlot<'_>{
+    type Target=Book;
+    fn deref(&self)->&Book{match self{Self::Owned(b)=>b,Self::Borrowed(b)=>b}}
+}
+impl std::ops::DerefMut for BookSlot<'_>{
+    fn deref_mut(&mut self)->&mut Book{match self{Self::Owned(b)=>b,Self::Borrowed(b)=>b}}
+}
+impl PartialEq<Book> for BookSlot<'_>{fn eq(&self,b:&Book)->bool{**self==*b}}
 struct Session<'a> {
     world:&'a mut Value,
-    book:Book,
+    book:BookSlot<'a>,
     day:i64,
     failed:bool,
 }
@@ -18,7 +30,7 @@ impl<'a> Session<'a> {
         // accounts. No baseline may be minted from a partial transaction.
         if book.accounts.is_none(){return Err(Error::Book);}
         crate::profiling::counts(||[("food_aid.session.begins",1)]);
-        Ok(Self{world,book,day,failed:false})
+        Ok(Self{world,book:BookSlot::Owned(book),day,failed:false})
     }
     fn check(&self)->Result<(),Error>{
         if self.failed||self.world["rust_execution"].get("error").is_some(){return Err(Error::History);}
@@ -121,7 +133,7 @@ impl<'a> Session<'a> {
         // One end-of-pass structural/account check, not a replacement for
         // independent full-history checkpoint validation or native-owner save.
         let saved:Book=serde_json::from_value(self.world["society"]["food_aid"].clone()).map_err(|_|Error::Book)?;
-        if saved!=self.book{return Err(Error::Book);}
+        if saved!=*self.book{return Err(Error::Book);}
         self.book.accounts.as_ref().ok_or(Error::Book)?.check(self.world).map_err(|_|Error::Book)?;
         transactions::check_counters(self.world,&self.book)
     }
@@ -145,8 +157,14 @@ pub fn expire_due(world:&mut Value,day:i64)->Result<Vec<i64>,Error>{
     session.finish()?;Ok(receipts)
 }
 
+#[path="daily.rs"]
+mod daily;
+pub use daily::advance_frontier;
+pub(crate) use daily::DailyPass;
+pub(super) use daily::attempt_valid;
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::residents::food_aid::{choices,choices::tests as choice};
     fn manual_offer(w:&mut Value,action:&str){
@@ -160,7 +178,7 @@ mod tests {
         let p=&mut w["society"]["frontier"]["parties"][&t.donor];
         p["ledger"]["labor"]=json!(i(&p["ledger"]["labor"])+1);p["fatigue"]=json!((i(&p["fatigue"])+1).min(6));
     }
-    fn selected_offer()->(Value,String){
+    pub(crate) fn selected_offer()->(Value,String){
         let mut w=choice::world();let c=choice::choose_only(&mut w,"donor","food_aid_offer");
         let a=choice::remember_and_eat(&mut w,"donor",&c);(w,a)
     }

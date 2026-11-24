@@ -686,10 +686,11 @@ transaction checks. No caller supplies a household owner or a trusted book.
 The private session owns an exclusive mutable world borrow for its entire life.
 It exposes no mutable world accessor, callback or serializable validation flag.
 Its constructor fully validates/replays the actual history/book/account baseline;
-no validation evidence can be reused on another world or day. Only its own
-transaction writers can change the borrowed world. This ownership, rather than
-a cache keyed by an address, ID or saved hash, keeps previously validated history
-and consent stable between operations. Every transaction still checks the current
+no validation evidence can be reused on another world or day. Standalone operations expose only their transaction writers. The entered daily
+adapter described below also lends execution to the actual resident kernel under
+that uninterrupted world borrow; its short book loans cannot escape the pass.
+Previously validated logical history and consent remain internal to those writers,
+rather than being a caller-owned cache keyed by an ID or saved hash. Every transaction still checks the current
 phase and affected physical accounts; actual speakers, stock, terms, meal and
 work availability are rechecked by the transaction cores. Expiry remains the
 original signer's consequence, without a new decision or resource grant.
@@ -709,11 +710,10 @@ sorted donor order, with one initial validation and one incremental update per
 expired offer. Both new public functions remain cold, entered-boundary component
 APIs. The ordinary scheduler still explicitly refuses staged aid; calling the
 one-action entry point per resident would retain the old repeated-validation
-cost. Full daily integration must hold one session across real choices/meals,
-maintain one pass-local opportunity index as residents change, and persist
-refusals under the versioned recovery/action timing rules. Those steps, explicit
-activation and CLI capability support, complete ordinary/native save/reload and
-the full release/annual acceptance are still outstanding.
+cost. The explicit entered daily adapter below now holds one scope across real
+choices/meals and refreshes its local identity index. Production activation and
+CLI capability support, versioned recovery timing, complete ordinary/native
+scheduler save/reload and full release/annual acceptance remain outstanding.
 
 The offer dispatcher additionally compares the complete current choice with its
 actual separately published decision row before claiming work. Changing a still
@@ -751,3 +751,81 @@ intermediate results are not added to the final counts. Only the pre-existing
 leadership unused-mut warning remains. Diff/source checks pass. Current full
 all-target/release/native aid and both original annual feature acceptance are
 still pending; no installation, simulation defaults or survival benefit claimed.
+
+### Entered daily resident kernel adapter
+
+`offers::advance_frontier(world, day, rules)` explicitly runs the existing complete
+resident frontier kernel from an already entered phase20/day boundary. It does
+not advance scheduler clocks, install a policy, or enable any CLI capability.
+Ordinary direct advance and scheduler entry points still reject staged aid.
+The old kernel path supplies no aid pass and retains its existing behavior.
+
+One outer exclusive session validates/replays the actual book and accounts.
+Common model/camp preflight runs before expiry, then the kernel detaches its
+usual society/plan/graph fields. One local aid index attaches to those stable
+execution fields. The existing shared weighted chooser receives the query;
+source decisions, counters, actual nonforage meals, ordinary actions, pending
+foundations and recovery hooks still run in the same kernel. Each reattached aid
+transaction borrows the same book through a private noncloning slot. The loan is
+minted only inside this scope and checks its original root address/day; that
+identity check is not a substitute for initial validation or current transaction
+checks. No public constructor, validation flag, clone or cross-world loan exists.
+Ordinary actions refresh one local household entry. Broad cofounding changes
+rebuild the local index as the existing occupation/H1 indices do. No resident/day
+is omitted or sampled. All detached fields are restored on returned errors.
+
+Successful aid transactions already publish durable work/consent/transfer rows.
+The kernel does not publish another generic effect or overwrite their real
+completed leases. An unavailable conditional action retains its actual named
+choice with a new versioned `food_aid_attempt` marker, a finite known refusal
+reason and exactly zero claimed work/transferred food. It never creates consent
+or a resource credit and never completes or replaces a pre-existing lease.
+These newly marked attempts are durable major rows, bound to the aid declaration;
+old unmarked labels keep their prior retention/validation behavior. History
+validation checks the exact choice/terms/attribution/cause and zero effects.
+This records a failed attempt, not a proof that every historical inventory or
+private permission is reconstructible from its reason string. Refusals do not
+change the replayed consent book. Internal execution/publication faults still
+stop the pass instead of becoming routine refusals.
+
+Controlled daily tests use authored personal weights but let the actual kernel
+choose speakers/actions, record choices, consume meals and spend work. They cover
+an offer/independent acceptance and later real meal with one replay/session/index,
+an actual next-day donor meal invalidating an earlier large offer, durable
+zero-work failed relief, archive-only reload with compressed receipts, strict
+refusal tampering/legacy behavior, existing lease preservation, foreign owner
+rejection, preflight-before-expiry and restoration after a fatal error. A native
+component comparison uses actual samples before/after entered daily execution,
+whole-document reload and clone, and complete older-census comparisons without
+exporting or cloning a borrowed execution Value. These are partial phase20
+component states, not completed scheduler days, natural generated-world annuals
+or complete feature acceptance. Existing recovery forecasts still conservatively
+treat new aid effects as unknown; no optimistic current-meal credit is introduced.
+
+Final profile `food-aid-entered-daily-all-targets` passes `cargo test --locked
+--all-targets -j1 -- --test-threads=1`: 718 cases across83 test targets (80 with
+cases), zero failed/ignored; 698.45s including compilation. The library326 cases
+(32.93s) include the ten new daily cases and the prior twelve transaction-session
+cases, not additional totals. Source hashes over src/tests/examples and Cargo
+inputs remain unchanged across the gate. Raw target summaries, source/patch,
+logs and result are at `build/food-aid-daily-tests/`. Three zero-case targets are
+compilation checks, not functional cases. Existing leadership/fixture warnings
+remain; no new runtime warning is introduced.
+
+Earlier focused21 and22-case runs and their failures are retained separately:
+the native census fixture initially lacked required replay-plan dimensions;
+after adding them its comparison showed only current support numbers1.0/0.0
+versus1/0, because the ordinary test normalized after execution while the native
+path had not reloaded. Normalization now occurs on the ordinary side at the same
+actual native input/reload boundaries. Comparisons remain exact complete-document
+equality, and history validation is asserted before execution. Initial visibility
+and Value/string comparison compile errors are fixed. Validators, old fixtures,
+reference rules and previous annual runs are not weakened or replaced.
+
+This gate establishes current component/kernel regression coverage, not the full
+feature's acceptance. Explicit production activation and immutable saved rules,
+scheduler/CLI capabilities, versioned recovery timing, independent complete
+ordinary/native scheduler acceptance, a pinned release and both frozen full
+original annual feature executions remain outstanding. Main/installed runtime
+and the Python/Godot repository are unchanged; no performance or survival benefit
+is claimed. Card506 remains In Progress.
