@@ -4,6 +4,11 @@ Tracked on Teros card510; Rust-only isolated candidate, not installed. Parent
 runtime61a35ce includes the production-politics census fix; adoption also requires
 cards506/507/509 and all of this candidate's own acceptance evidence.
 
+Current status: the initial full gate completed771 passed/one failed because its
+profiling test still required decode==load. The corrected test-only epoch below
+preserves all runtime/source-data/binary bytes and reruns the full gate. No prior
+failed gate or original source/protocol artifact has been overwritten.
+
 ## Motivation and boundary
 
 The original complete1401-person opening year records76251 founding-registry loads
@@ -241,3 +246,38 @@ requested allocations minus frees and replaced realloc layouts is exactly zero.
 The registry candidate's normal locked release prebuild passes in1401.406s with
 the frozen256-file manifest unchanged. Its full gate is still running; release
 pinning/execution continue waiting for that gate. No candidate is installed.
+
+
+## Corrected telemetry contract after the first full gate
+
+Initial `frontier-registry-pass-all-targets` finishes771 passed,one failed,zero
+ignored across92 targets in3414.683s. The sole failure is the shared-camp profiling
+assertion that every load must decode. Actual captured profile is29 loads,
+29 validations,16 decodes and13 hits,with18 examined records,six reused records,
+six stores and five invalidations. Both measured/unmeasured complete files match
+`e1f05bbdd3c6654969ac754a3f27e0fff791628b9c41af946ee719d07ee784bc`.
+
+All old gate/build/pin/worker handles were terminal before correction. Every
+original256 inventory file is byte-preserved in
+`build/registry-pass-profile-tests/original-source/`,with the old Git branch and
+original failed gate/log/protocol files retained. The failed temporary CLI input,
+profiles and complete outputs are copied as raw files under `original-failure/`.
+`failure-reconciliation.json` binds the original source/gate/log/executable and
+captured files. This is an explicit new test epoch; the original inventory remains
+historical and is verified against its preserved source snapshot.
+
+Only `tests/function_profiling.rs` changes. It now requires validate==load and
+decode+hits==load,positive fresh decoding/nonempty reuse/stores,stores<=decode,
+complete caller-edge count reconciliation,balanced trace and nonnegative timings.
+Existing model/disabled-profile/full-state/input/fresh-validator checks remain.
+Runtime `src`,data,Cargo/build inputs and executable bytes remain exact.
+
+Both profiling cases pass in6.28s execution/9.237s including test compilation.
+Normal locked release cache verification passes0.596s with exactly the original
+executable bytes. New256-file inventory SHA256 is
+`e47f95b825f852e8f388cb3975230e28cf372f16e5497d899e5386e59d72ffbb`.
+`build/registry-pass-profile-tests/` and `build/registry-pass-profile-release/`
+keep the corrected full gate/build/pin/comparison artifacts separately; original
+failed artifacts and all other annual/census engines remain untouched. The entire
+all-target gate and unchanged full release scope are still required; two targeted
+passes do not establish full acceptance or permit installation.
