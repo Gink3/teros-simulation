@@ -1123,3 +1123,55 @@ unchanged; optimization belongs in an isolated worktree with exact full output,
 negative/reload/native-owner, all-target and matched release acceptance. This
 first feature year does not establish the remaining normal or original annual
 outcomes, acceptable scaling, installation readiness or a production default.
+
+## Optional aid-load profiling
+
+Branch `food-aid-replay-reuse` first adds diagnostics under the existing
+`--profile-functions` and `--profile-callers` flags. `food_aid.book.read` includes
+strict parsing, current headers, full history validation, accounts, replay and
+counter checks. Child scopes `food_aid.book.parse`, `.history_validate`,
+`.accounts_validate`, `.replay` and `.counters_validate` separate those phases.
+`food_aid.source.open`, `.accept` and `.revoke` time the original source joins;
+`food_aid.source.receipt` times the underlying durable indexed receipt reads.
+Source scopes are nested in replay and all timings are inclusive. Do not add
+nested times to get end-to-end elapsed time. Static counter keys
+`food_aid.book.rows_seen` and `.marked_rows` count the visitor's actual work,
+without actor-dependent key growth. Disabled profiling keeps the existing lazy
+no-clock/no-counter path. Every validation and replay operation still executes;
+these scopes implement no proof reuse, permission cache or speed optimization.
+
+One new generated30-day diagnostic case compares independent profiling-off/on
+whole native documents, crosses the same day15 save/reload boundary in both,
+and checks exact final equality with all31 census rows and an actual accepted
+gift. It checks that source and validation phases are observed and validates
+both final checkpoints. The focused case passes20.11s execution, zero
+failed/ignored; pinned release measurements remain pending.
+No forced actions/resources, partial borrowed-world export or production timing
+threshold is used. The frozen506 baseline remains untouched. Its first combined
+R16/aid year separately completes563.03s, with91 living/6 sites,10 offers,
+9 expiries,1 acceptance,7 given=received,4213 timed reviews and463 offered aid
+entries. All3 audit readers and fresh validation pass, with84 full/7 partial
+current person-day support records. Those records are not physical aid quantities
+or evidence of starvation relief. These baseline observations motivate507;
+the new scopes do not yet identify which load phase dominates that long run.
+
+Final diagnostic component profile `food-aid-replay-profile-all-targets` passes740
+cases across87 targets (84 with cases), zero failed/ignored,983.89s including
+compilation. Library338 passes38.69s; the new profiling case passes20.32s and is
+included in740. The earlier focused pass is not added to that count. The complete
+src/tests/examples/Cargo manifest matches before and after the gate; raw logs,
+result, source review and patch are under `build/food-aid-replay-tests/`.
+Existing warnings remain unchanged. This is diagnostic instrumentation, not
+historical proof reuse or a measured performance improvement.
+
+A separate pinned release and diagnostic pairs are queued under
+`build/food-aid-replay-profile-release/`. The protocol uses the actual completed
+seed42 H1+aid and H1+R16+aid year saves, unchanged, and runs one real following
+day with both the original A engine and instrumentation-only B. Whole outputs,
+existing shared work counts and fresh validation must match before interpreting
+B's phase timings. All actual residents/jobs execute and saved rules resume
+without activation flags. Original inputs remain immutable and hashes/builds
+are bound. Different pair orders and observed concurrent processes are recorded;
+these two diagnostic days are not a speedup benchmark or a shortened replacement
+for annual feature acceptance. The original506 runner continues independently.
+507 remains In Progress and no default, cache or installed engine changes here.

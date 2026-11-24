@@ -186,6 +186,7 @@ impl Book {
 // Check the independent durable work receipt and its archived decision, rather
 // than trusting an internally consistent copy embedded in a later opening.
 fn durable_row(history:&Value,id:i64)->Result<Value,Error> {
+    let _profile=crate::profiling::scope("food_aid.source.receipt");
     let archive=&history["chronicle"];let index=&archive["index"][id.to_string()];let blocks=array(&archive["blocks"]);
     if !crate::util::whole(index,0,blocks.len()as i64){return Err(Error::Proof);}
     let position=i(index)as usize;
@@ -213,9 +214,13 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
 }
 pub(crate) fn read_book(world:&Value,day:i64)->Result<Book,Error>{read_book_at(world,day,false)}
 fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
+    let _profile=crate::profiling::scope("food_aid.book.read");
     if world["rust_execution"].get("error").is_some(){return Err(Error::History);}
     let stored=&world["society"]["food_aid"];if stored.is_null(){return Err(Error::Disabled);}
-    let book:Book=serde_json::from_value(stored.clone()).map_err(|_|Error::Book)?;
+    let book:Book={
+        let _parse=crate::profiling::scope("food_aid.book.parse");
+        serde_json::from_value(stored.clone()).map_err(|_|Error::Book)?
+    };
     if book.version!=1||book.world!=s(&world["society"]["world"])||book.started_day<0||book.started_day>day||(entered&&book.started_day==day)
         || world["setting_history"]["world"]!=book.world{return Err(Error::Book);}
     if let Some(policy)=&book.policy{
@@ -227,28 +232,49 @@ fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
         if *header!=book.declaration(){return Err(Error::Book);}
     }
     let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
-    if !crate::history::validate(&world["setting_history"],now).is_empty(){return Err(Error::History);}
+    {
+        let _history=crate::profiling::scope("food_aid.book.history_validate");
+        if !crate::history::validate(&world["setting_history"],now).is_empty(){return Err(Error::History);}
+    }
     if let Some(accounts)=&book.accounts{
+        let _accounts=crate::profiling::scope("food_aid.book.accounts_validate");
         if accounts.world!=book.world||accounts.day!=book.started_day{return Err(Error::Book);}
         accounts.check_opening().map_err(|_|Error::Book)?;
         accounts.check(world).map_err(|_|Error::Book)?;
     }
     let mut expected=Book::new(&book.world,book.started_day)?;
     expected.accounts=book.accounts.clone();expected.policy=book.policy.clone();
-    crate::residents::recovery_intention::journal::visit_replay_rows(&world["setting_history"],|row|{
-        if row["data"].get("household_food_aid").is_some(){
-            match decode(row).map_err(|e|format!("{e:?}"))?.change {
-                Change::Open(open)=>check_source(&world["setting_history"],&open).map_err(|e|format!("{e:?}"))?,
-                Change::Accept(t)=>transactions::check_source(&world["setting_history"],&t).map_err(|e|format!("{e:?}"))?,
-                Change::Revoke(r)=>revocation::check_source(&world["setting_history"],&r).map_err(|e|format!("{e:?}"))?,
-                _=>{}
+    {
+        let _replay=crate::profiling::scope("food_aid.book.replay");
+        crate::residents::recovery_intention::journal::visit_replay_rows(&world["setting_history"],|row|{
+            crate::profiling::counts(||[("food_aid.book.rows_seen",1)]);
+            if row["data"].get("household_food_aid").is_some(){
+                crate::profiling::counts(||[("food_aid.book.marked_rows",1)]);
+                match decode(row).map_err(|e|format!("{e:?}"))?.change {
+                    Change::Open(open)=>{
+                        let _source=crate::profiling::scope("food_aid.source.open");
+                        check_source(&world["setting_history"],&open).map_err(|e|format!("{e:?}"))?;
+                    },
+                    Change::Accept(t)=>{
+                        let _source=crate::profiling::scope("food_aid.source.accept");
+                        transactions::check_source(&world["setting_history"],&t).map_err(|e|format!("{e:?}"))?;
+                    },
+                    Change::Revoke(r)=>{
+                        let _source=crate::profiling::scope("food_aid.source.revoke");
+                        revocation::check_source(&world["setting_history"],&r).map_err(|e|format!("{e:?}"))?;
+                    },
+                    _=>{}
+                }
+                expected.apply(row).map_err(|e|format!("{e:?}"))?;
             }
-            expected.apply(row).map_err(|e|format!("{e:?}"))?;
-        }
-        Ok(())
-    }).map_err(|_|Error::History)?;
+            Ok(())
+        }).map_err(|_|Error::History)?;
+    }
     if expected!=book{return Err(Error::Book);}
-    transactions::check_counters(world,&book)?;
+    {
+        let _counters=crate::profiling::scope("food_aid.book.counters_validate");
+        transactions::check_counters(world,&book)?;
+    }
     Ok(book)
 }
 pub fn publish_open(world:&mut Value,terms:&Terms,action:&str)->Result<i64,Error> {
