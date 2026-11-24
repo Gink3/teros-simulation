@@ -219,7 +219,12 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
     Ok(book)
 }
 pub fn publish_open(world:&mut Value,terms:&Terms,action:&str)->Result<i64,Error> {
-    let day=terms.offered_day;let mut book=load(world,day)?;
+    let mut book=load(world,terms.offered_day)?;
+    let id=publish_open_in(world,&mut book,terms,action)?;
+    world["society"]["food_aid"]=json!(book);Ok(id)
+}
+fn publish_open_in(world:&mut Value,book:&mut Book,terms:&Terms,action:&str)->Result<i64,Error>{
+    let day=terms.offered_day;
     if book.active.contains_key(&terms.donor){return Err(Error::AlreadyOpen);}
     if book.last_offer_day.get(&terms.donor).is_some_and(|d|*d>=day){return Err(Error::Reopened);}
     let evidence=evidence::capture(world,terms,action).map_err(|_|Error::Proof)?;
@@ -237,10 +242,15 @@ pub fn publish_open(world:&mut Value,terms:&Terms,action:&str)->Result<i64,Error
         json!({"action_id":action,"household_food_aid":MODEL,"aid_event":e}),day,&format!("history/{parent}"),json!(terms.chunk));
     if id!=next{return Err(Error::History);}
     book.last_offer_day.insert(terms.donor.clone(),day);book.active.insert(terms.donor.clone(),Active{journal_id:id,opening:open});
-    world["society"]["food_aid"]=json!(book);Ok(id)
+    Ok(id)
 }
 pub fn expire(world:&mut Value,donor:&str,day:i64)->Result<i64,Error> {
-    let mut book=load(world,day)?;let active=book.active.get(donor).ok_or(Error::Unknown)?;
+    let mut book=load(world,day)?;
+    let id=expire_in(world,&mut book,donor,day)?;
+    world["society"]["food_aid"]=json!(book);Ok(id)
+}
+fn expire_in(world:&mut Value,book:&mut Book,donor:&str,day:i64)->Result<i64,Error>{
+    let active=book.active.get(donor).ok_or(Error::Unknown)?;
     let t=&active.opening.evidence.terms;if day<=t.expires_day{return Err(Error::NotExpired);}
     let parent=active.journal_id;
     let e=Envelope{version:1,world:book.world.clone(),change:Change::Expire{donor:donor.into(),offer_action:s(&active.opening.evidence.decision["id"]).into(),
@@ -248,7 +258,7 @@ pub fn expire(world:&mut Value,donor:&str,day:i64)->Result<i64,Error> {
     let next=world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
     let id=crate::history::record(world,"household_aid","food_aid_expired",donor,json!({"household_food_aid":MODEL,"aid_event":e}),day,&format!("history/{parent}"),json!(t.chunk));
     if id!=next{return Err(Error::History);}
-    book.active.remove(donor);world["society"]["food_aid"]=json!(book);Ok(id)
+    book.active.remove(donor);Ok(id)
 }
 
 #[cfg(test)]
@@ -286,6 +296,16 @@ pub(crate) mod tests {
     pub(crate) fn accepted_fixture()->Value {
         let(mut world,terms,action)=super::transactions::tests::prepared();
         accept(&mut world,&terms.donor,&action,10).unwrap();world
+    }
+    #[test]fn shared_open_and_expiry_cores_match_cold_public_transactions(){
+        let(mut warm,t,a)=fixture();let mut cold=warm.clone();let mut book=load(&warm,10).unwrap();
+        let id=publish_open_in(&mut warm,&mut book,&t,&a).unwrap();warm["society"]["food_aid"]=json!(book);
+        assert_eq!(id,publish_open(&mut cold,&t,&a).unwrap());assert_eq!(warm,cold);
+        let original=book.clone();let old=warm.clone();
+        assert_eq!(expire_in(&mut warm,&mut book,&t.donor,10),Err(Error::NotExpired));assert_eq!(warm,old);assert_eq!(book,original);
+        for w in [&mut warm,&mut cold]{w["regional_graph"]["simulation_day"]=json!(11);w["regional_graph"]["day_work"]["day"]=json!(12);}
+        let id=expire_in(&mut warm,&mut book,&t.donor,12).unwrap();warm["society"]["food_aid"]=json!(book);
+        assert_eq!(id,expire(&mut cold,&t.donor,12).unwrap());assert_eq!(warm,cold);assert_eq!(load(&warm,12).unwrap(),book);
     }
     #[test]fn account_opening_is_read_only_and_cannot_rebase_an_existing_model(){
         let(mut w,_,_)=fixture();w["society"].as_object_mut().unwrap().remove("food_aid");

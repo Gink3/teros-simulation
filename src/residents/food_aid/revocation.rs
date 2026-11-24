@@ -46,15 +46,26 @@ pub(super) fn check_source(history:&Value,r:&Revocation)->Result<(),Error>{
 }
 impl Book {
     pub(super) fn withdraw(&mut self,r:&Revocation)->Result<(),Error>{
+        self.check_withdrawal(r)?;self.commit_withdrawal(r);Ok(())
+    }
+    fn check_withdrawal(&self,r:&Revocation)->Result<(),Error>{
         r.check()?;let a=self.active.get(&r.terms.donor).ok_or(Error::Unknown)?;
         if a.journal_id!=r.opening_journal || a.opening.evidence.terms!=r.terms{return Err(Error::Proof);}
-        self.active.remove(&r.terms.donor);Ok(())
+        Ok(())
+    }
+    fn commit_withdrawal(&mut self,r:&Revocation){
+        self.active.remove(&r.terms.donor);
     }
 }
 /// Only the original living author may withdraw this offer. The recipient may
 /// have moved or died and the quote may be unaffordable; none prevents withdrawal.
 pub fn revoke(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error>{
-    let mut book=load(world,day)?;let a=book.active.get(donor).ok_or(Error::Unknown)?;
+    let mut book=load(world,day)?;
+    let id=revoke_in(world,&mut book,donor,action,day)?;
+    world["society"]["food_aid"]=json!(book);Ok(id)
+}
+pub(super) fn revoke_in(world:&mut Value,book:&mut Book,donor:&str,action:&str,day:i64)->Result<i64,Error>{
+    let a=book.active.get(donor).ok_or(Error::Unknown)?;
     let terms=a.opening.evidence.terms.clone();let opening_journal=a.journal_id;
     if day>terms.expires_day{return Err(Error::Refused(super::super::Refusal::Expired));}
     if day<=terms.offered_day{return Err(Error::Refused(super::super::Refusal::Labor));}
@@ -76,7 +87,7 @@ pub fn revoke(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error
     let r:Revocation=serde_json::from_value(canonical(&json!(r))).map_err(|_|Error::Proof)?;r.check()?;
     let recorded=array(&world["setting_history"]["events"]).iter().find(|e|e["id"]==decision_receipt).ok_or(Error::Decision)?;
     if !decision_matches(recorded,&r){return Err(Error::Decision);}
-    book.withdraw(&r)?;transactions::lease_available(graph,action,day)?;
+    book.check_withdrawal(&r)?;transactions::lease_available(graph,action,day)?;
     let next=world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
     transactions::claim_work(world,action,day,"food_aid_revoke",donor,&r.terms.author)?;
     let envelope=Envelope{version:1,world:book.world.clone(),change:Change::Revoke(r.clone())};
@@ -84,7 +95,8 @@ pub fn revoke(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error
         json!({"action_id":action,"household_food_aid":MODEL,"aid_event":envelope}),day,&format!("history/{decision_receipt}"),json!(r.chunk));
     if id!=next{return Err(Error::History);}
     let party=&mut world["society"]["frontier"]["parties"][donor];party["ledger"]["labor"]=json!(r.labor_after);party["fatigue"]=json!(r.fatigue_after);
-    world["society"]["food_aid"]=json!(book);crate::actions::complete_action(&mut world["regional_graph"],action,id);Ok(id)
+    book.commit_withdrawal(&r);
+    crate::actions::complete_action(&mut world["regional_graph"],action,id);Ok(id)
 }
 
 #[cfg(test)]
@@ -120,6 +132,18 @@ mod tests {
         crate::history::record(&mut w,"decision","food_aid_revoke","donor",json!({"action_id":d["id"],"decision":d}),11,"frontier_needs",json!([1,1]));
         let graph=w["regional_graph"].clone();crate::residents::food_aid::meal::tests::apply(&mut w["society"],&graph,&before,&d);
         (w,t,s(&d["id"]).into())
+    }
+    #[test]fn shared_revocation_core_preserves_book_on_refusal_and_matches_cold_commit(){
+        let(mut warm,t,a)=prepared("");warm["regional_graph"]["action_day"]=json!(11);let mut cold=warm.clone();
+        let mut book=load(&warm,11).unwrap();let original=book.clone();
+        warm["regional_graph"]["committed_actions"][&a]=json!(0);let refused=warm.clone();
+        assert_eq!(revoke_in(&mut warm,&mut book,&t.donor,&a,11),Err(Error::Action("duplicate_action".into())));
+        assert_eq!(warm,refused);assert_eq!(book,original);
+        warm["regional_graph"]["committed_actions"].as_object_mut().unwrap().remove(&a);
+        let id=revoke_in(&mut warm,&mut book,&t.donor,&a,11).unwrap();
+        assert_eq!(warm["society"]["food_aid"],json!(original));warm["society"]["food_aid"]=json!(book);
+        assert_eq!(id,revoke(&mut cold,&t.donor,&a,11).unwrap());assert_eq!(warm,cold);
+        assert_eq!(load(&warm,11).unwrap(),book);
     }
     #[test]fn original_author_withdraws_with_real_work_and_no_food_or_recipient_cost(){
         let(mut w,t,a)=prepared("");let donor_food=w["society"]["frontier"]["parties"][&t.donor]["food"].clone();

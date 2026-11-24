@@ -68,13 +68,20 @@ pub(super) fn check_source(history:&Value,transfer:&Transfer)->Result<(),Error>{
 }
 impl Book {
     pub(super) fn consume(&mut self,t:&Transfer)->Result<(),Error>{
+        self.check_consumption(t)?;self.commit_consumption(t);Ok(())
+    }
+    fn check_consumption(&self,t:&Transfer)->Result<(),Error>{
         t.check()?;let a=self.active.get(&t.terms.donor).ok_or(Error::Unknown)?;
         if a.journal_id!=t.opening_journal || a.opening.evidence.terms!=t.terms
             || self.transfers.get(&t.terms.donor).cloned().unwrap_or_default()!=t.donor_before
             || self.transfers.get(&t.terms.recipient).cloned().unwrap_or_default()!=t.recipient_before{return Err(Error::Proof);}
+        Ok(())
+    }
+    // Called only after read-only preflight and successful durable publication.
+    fn commit_consumption(&mut self,t:&Transfer){
         self.transfers.insert(t.terms.donor.clone(),t.donor_after.clone());
         self.transfers.insert(t.terms.recipient.clone(),t.recipient_after.clone());
-        self.active.remove(&t.terms.donor);Ok(())
+        self.active.remove(&t.terms.donor);
     }
 }
 fn counters(party:&Value)->Result<Totals,Error>{
@@ -111,7 +118,14 @@ pub(super) fn claim_work(world:&mut Value,action:&str,day:i64,kind:&str,househol
 /// Spend only the recipient's current available action. Offers never reserve
 /// food; both fresh balances and the original independent consent are binding.
 pub fn accept(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error>{
-    let mut book=load(world,day)?;let a=book.active.get(donor).ok_or(Error::Unknown)?;
+    let mut book=load(world,day)?;
+    let id=accept_in(world,&mut book,donor,action,day)?;
+    world["society"]["food_aid"]=json!(book);Ok(id)
+}
+// Private execution core: the caller owns a validated book under the same
+// exclusive world borrow. Expected refusals must not mutate that book.
+pub(super) fn accept_in(world:&mut Value,book:&mut Book,donor:&str,action:&str,day:i64)->Result<i64,Error>{
+    let a=book.active.get(donor).ok_or(Error::Unknown)?;
     let terms=a.opening.evidence.terms.clone();let opening_journal=a.journal_id;
     let state=&world["society"];let graph=&world["regional_graph"];let decision=state["decisions"][action].clone();
     let actor=s(&decision["actor_id"]);
@@ -135,7 +149,7 @@ pub fn accept(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error
     transfer.check()?;
     let recorded=array(&world["setting_history"]["events"]).iter().find(|r|r["id"]==decision_receipt).ok_or(Error::Decision)?;
     if !decision_matches(recorded,&transfer){return Err(Error::Decision);}
-    book.consume(&transfer)?;lease_available(graph,action,day)?;
+    book.check_consumption(&transfer)?;lease_available(graph,action,day)?;
     let next=world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
     let t=&transfer.terms;let actor=transfer.meal.actor_id.clone();
     // All expected refusals precede claims and publication. The exclusive world
@@ -156,7 +170,8 @@ pub fn accept(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error
         parties[household]["ledger"]["aid_received_food"]=json!(total.received);
         parties[household]["ledger"]["aid_given_food"]=json!(total.given);
     }
-    world["society"]["food_aid"]=json!(book);crate::actions::complete_action(&mut world["regional_graph"],action,id);Ok(id)
+    book.commit_consumption(&transfer);
+    crate::actions::complete_action(&mut world["regional_graph"],action,id);Ok(id)
 }
 
 #[cfg(test)]
@@ -179,6 +194,21 @@ pub(crate) mod tests {
         crate::history::record(&mut w,"decision","food_aid_accept","recipient",json!({"action_id":d["id"],"decision":d}),10,"frontier_needs",json!([1,1]));
         let graph=w["regional_graph"].clone();crate::residents::food_aid::meal::tests::apply(&mut w["society"],&graph,&before,&d);
         (w,t,s(&d["id"]).into())
+    }
+    #[test]fn shared_acceptance_core_preserves_book_on_refusal_and_matches_cold_commit(){
+        let(mut warm,t,a)=prepared();let mut cold=warm.clone();
+        let mut book=load(&warm,10).unwrap();let original=book.clone();
+        warm["regional_graph"]["committed_actions"][&a]=json!(0);
+        let refused=warm.clone();
+        assert_eq!(accept_in(&mut warm,&mut book,&t.donor,&a,10),Err(Error::Action("duplicate_action".into())));
+        assert_eq!(warm,refused);assert_eq!(book,original);
+        warm["regional_graph"]["committed_actions"].as_object_mut().unwrap().remove(&a);
+        let id=accept_in(&mut warm,&mut book,&t.donor,&a,10).unwrap();
+        // Execution core leaves persistence to its exclusive caller.
+        assert_eq!(warm["society"]["food_aid"],json!(original));
+        warm["society"]["food_aid"]=json!(book);
+        assert_eq!(id,accept(&mut cold,&t.donor,&a,10).unwrap());assert_eq!(warm,cold);
+        assert_eq!(load(&warm,10).unwrap(),book);
     }
     #[test]fn independent_recipient_spends_one_action_and_moves_exact_conserved_food(){
         let(mut w,t,a)=prepared();let meal=w["society"]["people"]["recipient/adult"]["reproductive"]["food"].clone();

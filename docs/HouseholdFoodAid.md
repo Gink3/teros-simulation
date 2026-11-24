@@ -630,3 +630,43 @@ intermediate pass remain separate and are not added to final counts. Only the
 unchanged `leadership.rs:250` unused-mut warning remains. Source hashes/diff pass.
 No new production defaults, installation, full all-target/release/native aid
 run or original annual feature acceptance is claimed; card506 remains open.
+
+### Execution core and persistence boundary
+
+Opening, acceptance, revocation and expiry now separate their private execution
+core from the public cold entry point. Public operations still independently load
+and replay the complete book, execute the operation, and persist the resulting
+book. The private cores accept only an internal mutable book; they do not publish
+a caller-supplied validation capability or bypass the public boundary.
+
+Acceptance and revocation check the proposed book transition without mutation,
+then check the real action lease and publish the durable receipt. Only successful
+publication commits the book transition alongside the physical stock/work writes.
+An expected lease refusal leaves both the world and the reusable book unchanged.
+Internal publication faults remain execution failures, without rollback promises.
+Cold replay continues to validate each transition before applying it.
+
+Three component regressions compare the private cores with the public cold
+operations, including independently replaying the committed results. Acceptance
+and revocation each exercise a duplicate lease refusal and retry with the same
+book; opening and expiry exercise a premature expiry refusal. These are controlled
+fixtures sharing transaction math, not an independent implementation of inventory
+arithmetic, a native whole-world execution, or a performance measurement.
+
+This is preparation for a private pass session. No session or daily dispatcher is
+enabled yet; no cost reduction is claimed. The session still needs owner/frame
+binding, current affected-party checks, bounded receipt validation, incremental
+book persistence, and integration with actual meal/decision timing. Full model
+activation remains explicitly unavailable.
+
+Profile `food-aid-execution-core-current` passes library304 (32.41s),
+`household_planning`9 (0.81s), `recovery_active_native`1 (9.37s), and
+`recovery_journal`12 (1.39s), zero failed/ignored; 170.34s including compilation.
+The three new regressions are included in the library total. Raw logs, result,
+source hashes and patch are under `build/food-aid-execution-core/`. The first
+focused run's revocation fixture incorrectly put a duplicate lease under the
+previous day; it correctly did not block the next day's action. The corrected
+fixture uses the current lease day. That intermediate failure is retained and is
+not added to final counts. Only the pre-existing leadership unused-mut warning
+remains. Full all-target/release/native aid acceptance and original annual feature
+runs are still pending; installed runtime and main repositories are unchanged.
