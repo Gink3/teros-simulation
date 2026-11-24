@@ -1,5 +1,12 @@
 # Native census validation facts
 
+This worktree contains the production-schema correction described below. Earlier
+765-case gate/release04133c96 measurements and `build/census-fact-*` paths in this
+document belong to the preserved sibling `census-validation-facts-worktree`.
+That candidate remains under its original complete protocol, but its real current
+rows fall back without reuse because its known-field list omitted `politics`.
+Its successful validity/parity checks do not prove the optimization applies.
+
 Experimental Rust-only card509 prototype, isolated from the unchanged506/507
 acceptance worktrees and binaries. Promotion remains dependent on their complete
 acceptance. No release performance or adoption claim is established yet.
@@ -149,7 +156,7 @@ checkpoints, gate log/results and release dependencies remain intact. Receipt:
 `230f5eea95298fee5df061e3d53c0917722ca1d9289daebbe72da25838966e64`.
 
 
-## Pinned release and actual reader identity
+## Original prototype pinned release and reader identity
 
 The normal candidate release SHA256 is
 `04133c966bca092d9f993594b4ba4a5689fc5908dae7bc46cce9e86ca435c0e3`;
@@ -180,3 +187,52 @@ reviewer, model inputs, execution scope or source. The two actual10,000-person
 readers still wait for the original annual engines/publication job to end.
 Complete matched evidence and the507 dependency remain mandatory; nothing is
 installed or marked accepted from the pin or preflight alone.
+
+
+## Production-schema correction
+
+The first complete matched legacy/V1/V4 profiles all report zero cached rows and
+zero fact reuse. Source inspection finds `history::sample` delegates additional
+fields to `residents::snapshot_fields`, including `politics`, which the original
+17-field eligibility list omitted. The full fallback preserves all values and
+validity, so the ordinary parity gate passed while the intended reuse was
+inactive. The correction adds only this existing emitted field and documents both
+emitters. It changes no validator, snapshot payload, political rule or decision.
+Unknown future outer fields still take the full fallback.
+
+A new regression generates the actual16-household H1/R16/explicit-aid world,
+runs three whole natural days, and uses its real rich census rows. Against the
+unfixed allowlist, full checkpoint validation succeeds but the regression fails
+at zero cached rows versus three retained prior rows. Its original test-harness
+attempt had two mutable-reference compile errors, corrected only in the fixture;
+both attempts and source copies remain under `build/census-politics-tests/`.
+The corrected source passes the same regression: all three prior rows are cached,
+warm full validation reports actual reuse and zero native census decodes, full
+serialization remains identical, and the next real ordinary/native day has equal
+jobs and complete saved bytes. No stock, actor, choice or history is injected.
+
+Focused corrected profiles pass24 unique cases,zero failed/ignored:
+`census-politics-native-document`18/57.07s execution and
+`census-politics-snapshot-storage`6/0.59s execution. The new regression is included
+in18, not added again. The frozen255-file corrected manifest SHA256 is
+`0d6d311c3eb99cc4de4a50202d3c97649e0924637d86744b42043e844d922e86`;
+only `src/native_document.rs` differs from the prior candidate. The own complete
+no-fail-fast gate and normal release prebuild now run in this worktree, with all
+original source/engines/protocols/runs unchanged. Complete matched acceptance
+remains required; no release saving, adoption or full-gate pass is claimed here.
+
+The corrected release contract must retain all original28 positive cases/61
+profiled trials/15 actual reload days,six refusals and two full10,000-resident
+readers. It must additionally require positive actual fact reuse and reduced
+native decodes on representative complete saved current-world and active-month
+cases, rather than merely permitting those diagnostics to decrease. Ordinary
+legacy/unknown fallback remains valid and must never be forced into eligibility.
+The original506/507 full annuals and promotion dependency still apply.
+
+Disk headroom comes only from another completed worktree's rebuildable debug
+cache: old first-optimizer C lost961 debug files,net free+3303833600B. Its live
+annual engine,compiled readers,all source hashes,pin/protocol,release dependencies
+and raw worlds/checkpoints/reports remain unchanged. The new compiler uses this
+separate worktree. Receipt in that old worktree's release directory is
+`debug-cache-maintenance-politics-20261124.json`,SHA256
+`b627fefe8002d6b7f6cce127f86aec2d685671ac66c92583fc7c0aae600d6173`.

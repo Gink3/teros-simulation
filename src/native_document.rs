@@ -27,12 +27,13 @@ struct CensusFacts {
 impl CensusFacts {
     fn from_verified(row: &Value, verified: VerifiedSnapshot) -> Option<Self> {
         // Unknown outer extensions keep the full existing path. This list is
-        // the census shape emitted by history::sample, not a new validity rule.
+        // the census shape emitted by history::sample and its delegated
+        // residents::snapshot_fields, not a new validity rule.
         const FIELDS: &[&str] = &[
             "at", "day", "population", "settlements", "regions", "factions",
             "markets", "regional_sites", "regional_groups", "regional_roads",
             "regional_resources", "region_world", "clashes", "food_support_version",
-            "institutions", "associations", "commerce",
+            "institutions", "associations", "commerce", "politics",
         ];
         if !row.as_object()?.keys().all(|key| FIELDS.contains(&key.as_str()))
             || !crate::history::valid_snapshot(row, i64::MAX)
@@ -1089,6 +1090,51 @@ mod tests {
     fn fact_snapshot(day: Value, at: Value) -> Value {
         json!({"day":day,"at":at,"population":4.0,
             "settlements":{},"regions":{},"factions":{},"regional_groups":{}})
+    }
+    #[test]
+    fn production_census_rows_reuse_verified_facts_with_politics_and_keep_native_jobs_exact() {
+        let options = json!({
+            "seed":42,"scope":"region","width":8,"height":8,"width-km":512,
+            "biome":"forest","initialization":"settlers","settler-parties":16,
+            "arrival-layout":"clustered","food-support":"catchment",
+            "founding-households":"varied_v1","founding-spacing":"local_claims_v1",
+            "founding-communities":"cofounding_v4","frontier-farming":"household_v1",
+            "household-planning":"food_work_v1","recovery-planning":"recovery_planning_v1",
+            "recovery-danger-scale":16,"food-aid":"household_food_aid_v1",
+            "food-aid-offered-meals":1,"food-aid-retained-meals":2,"food-aid-offer-days":1
+        });
+        let mut plain = crate::geography::generate(&options).unwrap();
+        crate::scheduler::initialize(&mut plain).unwrap();
+        crate::history::sample(&mut plain, 0);
+        for _ in 0..3 { crate::scheduler::process_day(&mut plain).unwrap(); }
+        let frames = util::array(&plain["setting_history"]["snapshots"]);
+        assert!(frames.len() >= 4);
+        assert!(frames.iter().all(|row| row["politics"].is_object()));
+        let expected = crate::scheduler::validate_checkpoint(&mut plain);
+        assert!(expected.is_empty(), "{expected:?}");
+        let mut doc = NativeDocument::from_value(plain.clone());
+        let before = bytes(&doc);
+        assert_eq!(doc.with_world(crate::scheduler::validate_checkpoint).unwrap(), expected);
+        let storage = doc.storage_report();
+        let prior = storage["retained_prior_rows"].as_u64().unwrap();
+        assert!(prior >= 3);
+        assert_eq!(storage["census_validation_facts"]["cached_rows"], prior,
+            "actual history::sample/residents::snapshot_fields rows must be eligible");
+        let mut validation = crate::validation_profile::Report::new(true);
+        let actual = validation.measure(crate::validation_profile::Phase::Initial,
+            || doc.with_world(crate::scheduler::validate_checkpoint)).unwrap().unwrap();
+        assert_eq!(actual, expected);
+        let measured = validation.finish();
+        let phase = &measured["phases"]["initial"];
+        assert!(phase["counters"]["native_history.census_fact_reuses"].as_u64().unwrap_or(0) >= prior);
+        assert_eq!(phase["components"]["native_history.decode"]["calls"].as_u64().unwrap_or(0), 0);
+        assert_eq!(bytes(&doc), before);
+        let expected_jobs = crate::scheduler::process_day(&mut plain).unwrap();
+        let actual_jobs = doc.with_world(crate::scheduler::process_day).unwrap().unwrap();
+        assert_eq!(bytes(&actual_jobs), bytes(&expected_jobs));
+        assert_eq!(bytes(&doc), bytes(&plain));
+        assert_eq!(doc.with_world(crate::scheduler::validate_checkpoint).unwrap(),
+            crate::scheduler::validate_checkpoint(&mut plain));
     }
     #[test]
     fn census_facts_preserve_time_bounds_numbers_and_full_read_integrity() {
