@@ -207,7 +207,16 @@ pub(crate) fn candidate(block: &Value, world: Option<&str>) -> Option<Key> {
 /// Removing or changing that declaration must never reuse the old proof. Legacy
 /// histories retain their original key and block eligibility rules.
 pub(crate) fn event_candidate(block: &Value, recovery: Option<&str>, aid: Option<&Value>) -> Option<Key> {
-    let key = candidate(block, recovery)?;
+    // Event blocks always use the ordinary five-field codec shape. Recovery is
+    // semantic context, not a replay stream world (which also requires `days`).
+    let key = candidate(block, None)?;
+    let key = if let Some(model) = recovery {
+        let mut writer = HashWriter(Sha256::new());
+        writer.0.update(b"teros-recovery-event-proof-v1");
+        writer.0.update(key);
+        serde_json::to_writer(&mut writer, model).expect("JSON strings serialize");
+        writer.0.finalize().into()
+    } else { key };
     match aid {
         None => Some(key),
         Some(declaration) => {
@@ -319,6 +328,22 @@ mod tests {
         if days.is_some() {
             block["days"] = json!(rows.iter().map(|r| r["day"].clone()).collect::<Vec<_>>());
         }
+    }
+    #[test]
+    fn declared_recovery_keeps_ordinary_event_blocks_eligible_and_bound() {
+        let world=fixture();let mut history=world["setting_history"].clone();
+        history["recovery_model"]=json!(crate::residents::recovery_review::MODEL);
+        let now=i(&world["regional_graph"]["simulation_day"])*crate::DAY;
+        assert!(errors(&history,now).is_empty());
+        let mut cache=Cache::default();assert!(cached(&mut cache,&history,now).is_empty());
+        assert!(!cache.events.is_empty(),"Recovery declaration must not disable five-field event proofs");
+        let count=cache.events.len();assert!(cached(&mut cache,&history,now).is_empty());assert_eq!(cache.events.len(),count);
+        let activation=Activation::start(&mut cache).unwrap();let block=&history["chronicle"]["blocks"][0];
+        let declared=event_candidate(block,Some(crate::residents::recovery_review::MODEL),None).unwrap();
+        let legacy=event_candidate(block,None,None).unwrap();assert_ne!(declared,legacy);
+        assert!(events(&declared).is_some());assert!(events(&legacy).is_none());
+        let mut extended=block.clone();extended["days"]=json!([1]);assert!(event_candidate(&extended,Some(crate::residents::recovery_review::MODEL),None).is_none());
+        drop(activation);
     }
     #[test]
     fn sealed_proofs_preserve_corruption_errors_and_current_frontiers() {

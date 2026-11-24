@@ -1335,3 +1335,58 @@ all16 comparisons and pipeline/function/caller/validation/process RSS costs.
 The six optimized feature years and both full original1401-person feature
 horizons remain separate and pending. Preserved-mode equality does not establish
 feature performance, causal benefit, annual acceptance or readiness to install.
+
+## Recovery declaration eligibility follow-up
+
+A read-only probe of the complete original seed42 H1+R16+aid year exposes a
+missed eligibility case. Input431af439 (20,283,319 bytes) has170 valid sealed
+event blocks, all with the ordinary five codec fields. Cold and warm full native
+validation both retain zero event proofs, although eleven replay blocks are
+proved. The probe uses debug core165d2982 and executes zero simulation jobs;
+its timings are not performance evidence. Source/binary/report hashes and raw
+output are retained in `build/recovery-event-proof-tests/diagnosis.json`.
+
+`event_candidate` passed the optional recovery model into the generic
+candidate's replay-world argument. That selected six-field eligibility with
+replay-only `days` metadata, excluding ordinary event blocks whenever recovery
+was declared. The fallback continued full validation, preserving meaning while
+missing the intended proof reuse. A regression using an accepted durable history
+and a supported recovery declaration fails on the original code at the missing
+event-proof assertion (1.02s execution); the original log and patch are retained.
+
+The follow-up checks event blocks with their five-field codec shape and binds
+recovery context separately in a domain-separated key, before the existing
+exact optional aid-declaration binding. Actual encoded payload/metadata remain
+hashed. Legacy histories without recovery retain their prior key. Extended or
+unproved blocks still use the existing full path. Clock/index/order checks,
+source receipt joins, live book/accounts/counters and action rights remain fresh;
+no permission, reconstructed book or caller validity flag is cached.
+
+This work is isolated from the frozen original506 and first507 candidate trials.
+Their full inputs, actors, horizons, executables and sources are unchanged.
+Fixed-source focused/integrated checks and new pinned full matched acceptance
+remain pending; the earlier749-case gate cannot certify this follow-up.
+
+The frozen first507 candidate's completed seed42 R16+aid year also reports zero
+event proofs in its actual native owner, matching the read-only diagnosis.
+Its whole advance takes796.74s versus563.03s for the original506 baseline;
+H1 seed42 takes85.92s versus92.45s and H1 seed43 takes72.94s versus83.64s.
+Completed outputs match exactly, with original model counters/stage jobs intact.
+The R16 book accounts for713.87s, including410.74s history validation and302.93s
+replay; these nested scopes must not be added to the whole advance. Measurements
+are concurrent descriptive observations. The eligibility finding explains the
+missing event proofs, not the entire timing difference. Retain the regression,
+continue the frozen full horizons and do not install this candidate as a speed
+improvement. The corrected follow-up needs its own complete matched evidence.
+
+Corrected-source focused checks pass the eligibility/binding regression (1.13s)
+and two natural R16+aid native cases (45.88s), zero failed/ignored. They retain
+real generated choices/gifts, warm/cold book equality, unchanged whole-file
+bytes, changed/missing declarations and payload refusals with proof discard,
+and actual partial-job continuation through whole native reload with all13
+census rows. The earlier failing regression is retained, not counted as a pass.
+The corrected candidate's own no-fail-fast integrated gate is now running on a
+frozen complete runtime/data/build/test/example manifest. A normal release
+prebuild is running; the gated builder then pins the artifact for the same full24
+matched cases and preserved invalid331 refusal (protocol6d617df0). Those checks
+remain pending, with no installation, rule calibration or speedup claim.
