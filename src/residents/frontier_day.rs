@@ -719,6 +719,7 @@ fn choose_indexed(
 /// Each household has its own finite patch, stores, labor, and action receipt.
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     super::food_aid::ensure_execution_available(world)?;
+    if let Some(rules)=super::food_aid::policy::saved_rules(world)?{return super::food_aid::offers::advance_frontier(world,day,&rules);}
     advance_scoped(world,day,None)
 }
 // Only the food-aid component can construct this pass, after actual full

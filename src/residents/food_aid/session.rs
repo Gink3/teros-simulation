@@ -100,6 +100,7 @@ impl<'a> Session<'a> {
         if current!=*t{return Err(Error::Proof);}
         let before:BeforeMeal=serde_json::from_value(d["food_aid_context"]["before_meal"].clone()).map_err(|_|Error::Meal)?;
         let meal=PostMeal::capture(state,graph,action,&before).map_err(|_|Error::Meal)?;
+        if let Some(policy)=&self.book.policy{policy.check_quote(t,meal.closing_food).map_err(|_|Error::Proof)?;}
         if state["labor"]["day"]==self.day && (!state["labor"]["claims"].is_object()||!state["labor"]["actions"].is_object()
             ||state["labor"]["actions"].get(action).is_some()){return Err(Error::Work);}
         let labor=state["frontier"]["parties"][&t.donor]["ledger"]["labor"].as_i64().filter(|n|*n>=0).ok_or(Error::Work)?;

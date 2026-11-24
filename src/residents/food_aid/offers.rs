@@ -50,6 +50,8 @@ pub struct Book {
     pub transfers:BTreeMap<String,Totals>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub accounts:Option<super::accounts::Baseline>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub policy:Option<super::policy::Request>,
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="facts",rename_all="snake_case",deny_unknown_fields)]
@@ -68,11 +70,14 @@ struct Declaration {
     version:u32,world:String,started_day:i64,
     #[serde(default,skip_serializing_if="Option::is_none")]
     accounts_sha256:Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    policy:Option<super::policy::Request>,
 }
 pub(crate) fn declaration_valid(history:&Value,now:i64)->bool {
     let Some(raw)=history.get("food_aid_model")else{return true;};
     serde_json::from_value::<Declaration>(raw.clone()).is_ok_and(|d|d.version==1 && !d.world.is_empty()
         && history["world"]==d.world && d.started_day>=0 && d.started_day<=now/crate::DAY && history["chronicle"].is_object()
+        && d.policy.as_ref().map_or(true,|p|p.check().is_ok())
         && d.accounts_sha256.as_ref().map_or(true,|h|h.len()==64&&h.bytes().all(|c|c.is_ascii_digit()||(b'a'..=b'f').contains(&c))))
 }
 pub(crate) fn event_declared(row:&Value,history:&Value)->bool {
@@ -129,13 +134,20 @@ impl Book {
     /// Empty typed book only; not a policy activation or a resource grant.
     pub fn new(world:&str,started_day:i64)->Result<Self,Error> {
         if world.is_empty()||started_day<0{return Err(Error::Book);}
-        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new(),accounts:None})
+        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new(),accounts:None,policy:None})
     }
     /// Stage a physically balanced opening from a completed world. This returns
     /// data only: no policy activation, declaration, inventory or job mutation.
     pub fn at_boundary(world:&Value)->Result<Self,Error>{
-        if world["society"].get("food_aid").is_some() || world["setting_history"].get("food_aid_model").is_some()
-            || world["generation_settings"].get("food_aid").is_some(){return Err(Error::AlreadyOpen);}
+        if world["generation_settings"].get("food_aid").is_some(){return Err(Error::AlreadyOpen);}
+        Self::capture_boundary(world)
+    }
+    pub(crate) fn requested_boundary(world:&Value)->Result<Self,Error>{
+        let request:super::policy::Request=serde_json::from_value(world["generation_settings"]["food_aid"].clone()).map_err(|_|Error::Book)?;
+        request.check().map_err(|_|Error::Book)?;Self::capture_boundary(world)
+    }
+    fn capture_boundary(world:&Value)->Result<Self,Error>{
+        if world["society"].get("food_aid").is_some() || world["setting_history"].get("food_aid_model").is_some(){return Err(Error::AlreadyOpen);}
         let baseline=super::accounts::Baseline::capture(world).map_err(|_|Error::Book)?;
         let now=baseline.day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
         if !crate::history::validate(&world["setting_history"],now).is_empty(){return Err(Error::History);}
@@ -144,12 +156,13 @@ impl Book {
     }
     pub(super) fn declaration(&self)->Value {
         json!(Declaration{version:1,world:self.world.clone(),started_day:self.started_day,
-            accounts_sha256:self.accounts.as_ref().map(|a|a.digest())})
+            accounts_sha256:self.accounts.as_ref().map(|a|a.digest()),policy:self.policy.clone()})
     }
     fn apply(&mut self,row:&Value)->Result<(),Error> {
         let e=decode(row)?;if e.world!=self.world{return Err(Error::Book);}
         match e.change {
             Change::Open(open)=>{
+                if let Some(policy)=&self.policy{policy.check_opening(&open).map_err(|_|Error::Proof)?;}
                 let t=&open.evidence.terms;
                 if t.offered_day<=self.started_day{return Err(Error::Frame);}
                 if self.active.contains_key(&t.donor){return Err(Error::AlreadyOpen);}
@@ -196,10 +209,20 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
     crate::profiling::counts(||[("food_aid.load.calls",1)]);
     if world["rust_execution"].get("error").is_some(){return Err(Error::History);}
     super::frame(&world["society"],&world["regional_graph"],day).map_err(|_|Error::Frame)?;
+    read_book_at(world,day,true)
+}
+pub(crate) fn read_book(world:&Value,day:i64)->Result<Book,Error>{read_book_at(world,day,false)}
+fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
+    if world["rust_execution"].get("error").is_some(){return Err(Error::History);}
     let stored=&world["society"]["food_aid"];if stored.is_null(){return Err(Error::Disabled);}
     let book:Book=serde_json::from_value(stored.clone()).map_err(|_|Error::Book)?;
-    if book.version!=1||book.world!=s(&world["society"]["world"])||book.started_day<0||book.started_day>=day
+    if book.version!=1||book.world!=s(&world["society"]["world"])||book.started_day<0||book.started_day>day||(entered&&book.started_day==day)
         || world["setting_history"]["world"]!=book.world{return Err(Error::Book);}
+    if let Some(policy)=&book.policy{
+        policy.check().map_err(|_|Error::Book)?;
+        if book.accounts.is_none()||world["generation_settings"]["food_aid"]!=json!(policy)
+            ||world["setting_history"].get("food_aid_model").is_none(){return Err(Error::Book);}
+    }else if world["generation_settings"].get("food_aid").is_some(){return Err(Error::Book);}
     if let Some(header)=world["setting_history"].get("food_aid_model") {
         if *header!=book.declaration(){return Err(Error::Book);}
     }
@@ -211,7 +234,7 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
         accounts.check(world).map_err(|_|Error::Book)?;
     }
     let mut expected=Book::new(&book.world,book.started_day)?;
-    expected.accounts=book.accounts.clone();
+    expected.accounts=book.accounts.clone();expected.policy=book.policy.clone();
     crate::residents::recovery_intention::journal::visit_replay_rows(&world["setting_history"],|row|{
         if row["data"].get("household_food_aid").is_some(){
             match decode(row).map_err(|e|format!("{e:?}"))?.change {
@@ -241,6 +264,7 @@ fn publish_open_in(world:&mut Value,book:&mut Book,terms:&Terms,action:&str)->Re
     let before:BeforeMeal=serde_json::from_value(evidence.decision["food_aid_context"]["before_meal"].clone()).map_err(|_|Error::Proof)?;
     let meal=PostMeal::capture(&world["society"],&world["regional_graph"],action,&before).map_err(|_|Error::Proof)?;
     let open=Opening{evidence,meal};open.check()?;
+    if let Some(policy)=&book.policy{policy.check_opening(&open).map_err(|_|Error::Proof)?;}
     let open:Opening=serde_json::from_value(canonical(&json!(open))).map_err(|_|Error::Proof)?;open.check()?;
     let parent=i(&open.evidence.receipt["id"]);let e=Envelope{version:1,world:book.world.clone(),change:Change::Open(open.clone())};
     // All expected refusals precede publication; the exclusive borrow keeps

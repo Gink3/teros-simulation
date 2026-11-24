@@ -73,6 +73,11 @@ impl Query<'_>{
         if self.index.day!=day||self.index.world!=self.book.world||self.index.started_day!=self.book.started_day{return Err(fail("foreign_or_expired_query"));}
         let local=self.index.local.local_households(state,graph,day,household).map_err(|e|e.code().to_owned())?;
         let mut result=BTreeMap::new();
+        // Valid ordinary travel/retirement removes local aid eligibility; it
+        // does not invalidate the household's unrelated daily choices.
+        let party=&state["frontier"]["parties"][household];
+        if ["established","dissolved"].contains(&s(&party["status"]))
+            ||party["travel"].as_object().is_some_and(|travel|!travel.is_empty()){return Ok(result);}
         let own=super::household(state,graph,household,day).map_err(|_|fail("invalid_own_household"))?;
         if super::speaker(state,&own,household,actor,day).is_err(){return Ok(result);}
         let before=BeforeMeal::observe(state,graph,household,day).map_err(|_|fail("missing_before_meal"))?;
@@ -201,6 +206,15 @@ pub(crate) mod tests {
         let id=crate::history::record(&mut w,"frontier","food_aid_offered","donor",json!({"action_id":a,"effects":{"outcome":"food_aid_offered","terms":t,"labor":1,"food_transferred":0}}),10,&format!("decision/{a}"),json!([1,1]));
         crate::actions::complete_action(&mut w["regional_graph"],&a,id);offers::publish_open(&mut w,&t,&a).unwrap();
         w["society"]["frontier"]["parties"]["donor"]["ledger"]["labor"]=json!(1);w["society"]["frontier"]["parties"]["donor"]["fatigue"]=json!(1);w
+    }
+    #[test]fn own_valid_travel_disables_aid_without_aborting_the_shared_chooser(){
+        let mut w=world();w["society"]["frontier"]["parties"]["donor"]["travel"]=json!({"remaining":2});
+        let book=offers::load(&w,10).unwrap();let state=&w["society"];let graph=&w["regional_graph"];
+        let index=Index::new(state,graph,&book,10).unwrap();let r=rules();let query=Query{index:&index,book:&book,rules:&r};
+        assert!(query.offers(state,graph,"donor","donor/adult",&state["frontier"]["patches"]["1,1"],10).unwrap().is_empty());
+        let choice=crate::residents::frontier_day::choose_with_aid_query(state,&w["regional_plan"],graph,&state["frontier"]["parties"]["donor"],
+            &state["frontier"]["patches"]["1,1"],2,&["donor/adult".into()],10,&query).unwrap();
+        assert!(!s(&choice["chosen"]).starts_with("food_aid_"));
     }
     #[test]fn local_offer_quotes_use_own_surplus_and_public_rosters_without_mutation(){
         let w=world();let old=w.clone();let offers=quote(&w,"donor");let offer=&offers["food_aid_offer"];let t:Terms=serde_json::from_value(offer.context["terms"].clone()).unwrap();

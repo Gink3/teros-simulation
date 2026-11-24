@@ -74,6 +74,7 @@ impl DailyPass<'_>{
 pub fn advance_frontier(world:&mut Value,day:i64,rules:&Rules)->Result<(),String>{
     rules.check()?;
     let mut session=Session::begin(world,day).map_err(|e|format!("food_aid_daily:{e:?}"))?;
+    if session.book.policy.as_ref().is_some_and(|policy|policy.rules!=*rules){return Err("food_aid_policy:saved_rules_are_immutable".into());}
     let owner=session.world as *mut Value as usize;
     let result={
         let mut pass=DailyPass{book:&mut session.book,failed:&mut session.failed,owner,day,rules:rules.clone(),index:None};

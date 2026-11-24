@@ -16,12 +16,14 @@ pub mod offers;
 pub mod accounts;
 #[path = "food_aid/choices.rs"]
 pub mod choices;
+#[path = "food_aid/policy.rs"]
+pub mod policy;
 pub const MODEL: &str = "household_food_aid_v1";
 pub(crate) fn ensure_execution_available(world:&Value)->crate::Result<()> {
-    if world["generation_settings"].get("food_aid").is_some()
-        || world["society"].get("food_aid").is_some_and(|v|!v.is_null())
-        || world["setting_history"].get("food_aid_model").is_some_and(|v|!v.is_null()) {
-        return Err("Household food aid execution is not integrated".into());
+    let bad=policy::capability_errors(world);
+    if !bad.is_empty(){
+        if world["society"]["food_aid"]["policy"].is_null(){return Err("Household food aid execution is not integrated".into());}
+        return Err(bad.join("; "));
     }
     Ok(())
 }

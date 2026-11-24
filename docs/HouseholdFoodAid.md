@@ -656,8 +656,8 @@ arithmetic, a native whole-world execution, or a performance measurement.
 
 The private cores support the exclusive session described below. Ordinary daily
 dispatch remains unavailable; these component checks do not establish a
-world-scale cost reduction or full-model acceptance. Full model activation
-remains explicitly unavailable.
+world-scale cost reduction or full-model acceptance. Explicit Rust policy activation is described below; full CLI/release acceptance
+remains outstanding.
 
 Profile `food-aid-execution-core-current` passes library304 (32.41s),
 `household_planning`9 (0.81s), `recovery_active_native`1 (9.37s), and
@@ -757,8 +757,10 @@ still pending; no installation, simulation defaults or survival benefit claimed.
 `offers::advance_frontier(world, day, rules)` explicitly runs the existing complete
 resident frontier kernel from an already entered phase20/day boundary. It does
 not advance scheduler clocks, install a policy, or enable any CLI capability.
-Ordinary direct advance and scheduler entry points still reject staged aid.
-The old kernel path supplies no aid pass and retains its existing behavior.
+Ordinary direct advance and scheduler entry points reject incomplete draft
+staging. An explicitly activated complete policy selects its saved rules as
+described below. Unconfigured worlds supply no aid pass and retain their existing
+behavior.
 
 One outer exclusive session validates/replays the actual book and accounts.
 Common model/camp preflight runs before expiry, then the kernel detaches its
@@ -829,3 +831,85 @@ ordinary/native scheduler acceptance, a pinned release and both frozen full
 original annual feature executions remain outstanding. Main/installed runtime
 and the Python/Godot repository are unchanged; no performance or survival benefit
 is claimed. Card506 remains In Progress.
+
+### Explicit Rust policy activation and saved rules
+
+`food_aid::policy::enable(world, rules)` activates only at a completed boundary.
+The caller supplies all three `Rules` fields: `offered_meals`, `retained_meals`,
+and `offer_days`. No production default, calibration or actor preference is
+selected. The world must already have the supported current survival2 nonforage
+meal order and reproduction1. Activation does not upgrade older meal models,
+create resources, consume randomness, claim work or emit a synthetic character
+decision. It captures and validates the balanced physical opening and history
+before installing any metadata. Existing partial/corrupt/draft declarations are
+refused rather than repaired. A valid completed-boundary repeat is read-only;
+changing any saved rule is refused.
+
+The exact typed `{model, rules}` request is stored in generation settings, the
+offer book's optional `policy` field, and the small history declaration. The
+baseline digest remains bound as before. Optional absence preserves old
+component-book serialization and replay; a draft book with no complete policy
+still cannot enter ordinary scheduler execution. A full policy requires all
+three matching records and anchored accounts. Historical openings are replayed
+against the saved rules, including retained buffer, exact capped quantity from
+the original post-meal stock/recipient roster, and expiry. It is insufficient to
+retain an internally consistent transfer while changing the declared algorithm.
+Direct entered component execution also refuses a different rule set before
+mutating anything.
+
+A pristine generation envelope may explicitly contain
+`generation_settings.food_aid = policy::Request::new(rules)`. This Rust API path
+requires an otherwise unopened settlers envelope with an explicit valid
+`food_work_v1` dependency. All generation preflights run before initialization;
+policy installation follows actual resident/farming/founding/meal setup and
+observes the resulting balanced opening. Existing or partial worlds never take
+this path. The ordinary loader does not infer or repair a missing policy from a
+request alone. Geography/CLI option parsing and capability advertising for these
+new settings remain to be added; manually editing a running save is not the
+activation API.
+
+Configured ordinary frontier execution now selects the saved rule set and uses
+the same entered daily adapter. Completed/pending scheduler checkpoint validation
+checks the full food-aid history/book/accounts under the actual saved clock.
+The per-job capability check inspects small policy/dependency metadata; it does
+not serialize/replay the full book for every scheduler job. Complete validation
+and the daily session still perform the real physical/replay checks. No public
+"already validated" or persisted authority flag is introduced.
+
+New policy cases cover resource/actor/history-preserving activation, immutable
+rules and partial rejection, missing/null/foreign/unknown/extra metadata before
+jobs mutate, old-meal/draft staging refusal, direct saved-rule dispatch, actual
+opening-equation/digest checks and original quote/rule binding. Actual generated
+world cases compare pristine activation with the unchanged initialized world and
+continue scheduler jobs through repeated full native reload/checkpoints with all
+older census. The first generated run exposed a real opportunity bug: ordinary
+travel correctly removes local contact eligibility, but was being treated as a
+fatal invalid own household. The query now returns no aid options for valid
+travel/retirement while leaving unrelated daily choices intact; malformed data
+still errors. A direct shared-chooser regression covers that boundary. Full
+original annual runs, a pinned release and final feature acceptance remain
+outstanding; no installed/default behavior or survival benefit is claimed.
+
+Final profile `food-aid-policy-all-targets` passes729 cases across84 test targets
+(81 with cases), zero failed/ignored, 702.98s including compilation. Library334
+(32.60s) includes the seven policy cases and own-travel regression; the three new
+actual generated policy integrations pass2.92s. These subsets are included in729,
+not additional totals. Source hashes over src/tests/examples/Cargo inputs remain
+unchanged through the gate; raw log/result/patch/source are under
+`build/food-aid-policy-tests/`. Existing leadership/common-fixture warnings remain.
+Earlier focused113, library333/failed travel integration, and corrected334/3
+runs are retained separately, not added to final counts. Original inputs,
+reference rules and existing tests are preserved.
+
+An additional observation reruns the same pinned native integration binary with
+output visible:201 actual scheduler jobs,40 reloads,4 complete census snapshots,
+0 offers,0 acceptances and0 refusals over the declared three days. Its executable
+hash is unchanged; log/hash are `native-observation.log` and
+`native-observation-engine.sha256`. This verifies configured natural continuation
+and exact whole-document parity, not naturally executed aid. Controlled daily
+cases still establish paid aid execution and later actual meals. Positive natural
+production opportunities, complete native aid acceptance, versioned recovery
+forecast/timing support, geography/CLI options/capability advertising, a pinned
+release and both frozen full original annual feature runs remain outstanding.
+No installed/main/default change, performance benefit or survival improvement is
+claimed; card506 remains In Progress.
