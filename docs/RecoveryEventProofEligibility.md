@@ -96,3 +96,21 @@ The full pin artifact SHA256 is
 These provenance checks permit the planned trials to start; they do not establish
 completed release acceptance or a speedup. All20 cases remain mandatory before
 adoption, and main remains unchanged.
+
+
+The first two complete matched pairs independently pass: `control-legacy1000`
+(all30 days/1,000 residents) and `control-cooperative-v1` (all120 days). Complete
+outputs, every checkpoint, initial/final summaries, all stage jobs and model
+function counters match the immutable accepted reference and their preserved
+expected output hashes. Both final outputs pass fresh complete validation.
+The independent partial review retains the original20-case protocol,619-case
+gate and frozen source/build bindings;18 cases plus the negative matrix remain
+pending. This is not release acceptance or a measured recovery-mode speedup.
+
+The review reads a frozen runner-result snapshot, preserving its referenced
+bytes while the live controller continues; the final full reviewer remains
+unchanged. Retained evidence: `build/core-event-proof-release/first-two-control-`
+`review.json`, `first-two-control-result.json` and `first-two-control-reviewer.py`.
+The review SHA256 is
+`80c7e1d28b2875ca624febfbfa9ea0a7841efb2baaca17f1b5a5079ae0519f47`.
+All original food-aid horizons remain separate and unchanged; main is not updated.
