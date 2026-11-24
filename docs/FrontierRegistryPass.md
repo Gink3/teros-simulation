@@ -122,3 +122,49 @@ helper received a string rather than Path. No protocol, simulation or world
 output was created. Its original source/error receipt are retained under the
 release directory. The corrected preflight passed all full input hashes and
 script syntax checks before freezing; no runtime source or input changed.
+
+
+## Measured retained parsed-data cost
+
+A separate read-only Rust allocator probe measures five fresh complete
+`Rc<Registry>` constructions/drops for each original day0/day100 and completed
+opening day365 input. It links the frozen integration core`c6afae08`; the entire
+registry type/validation prefix before initialization is byte-identical to this
+candidate (`d2e5a9573e7be15d67a47be027fd5c599df6cea1d42d0c38654c6e4329a0ef52`).
+It runs all public current registry checks once outside the allocation window,
+compares each typed result to that authoritative result and preserves complete
+native-owner serialization digests/input bytes. No model day advances.
+
+| World day | Records | Retained requested heap, including Rc | Gross construction requests | Probe peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 0 | 158 B | 158 B | 110,548 |
+| 100 | 117 | 9,957,134 B (9.50 MiB) | 10,145,806 B | 299,680 |
+| 365 | 105 | 32,900,869 B (31.38 MiB) | 33,350,149 B | 491,300 |
+
+All five repetitions per input agree. The counter subtracts deallocated bytes
+and old layouts replaced by successful reallocations from gross requests. It
+first passes a known96-byte retained allocation/free/reallocation/Rc control;
+every actual registry drop then frees exactly the measured retained bytes with
+zero new allocation. An independent reviewer reconciles these equations and all
+source/build/binary/full-input bindings. A separate cross-check against the prior
+100-decode observations finds exactly112 extra gross bytes per construction,
+the measured96-byte inline Registry plus16-byte Rc control block.
+
+This is an observed extra parsed-copy cost, not a memory reduction or peak-engine
+estimate. It excludes allocator metadata/rounding, constant pass/TLS manager
+state, raw JSON and normal transaction copies. The closed frontier operation
+retains at most one such current book; its size scales with actual stored
+records/evidence, not query count. These three inputs do not establish a fixed
+world-size-independent memory ceiling. Constructor/drop timings and helper RSS
+include diagnostic/concurrent-load effects and do not demonstrate speedup.
+
+Evidence is in the sibling isolated integration worktree's
+`build/registry-retained-profile/`: source, protocol, static helper, logs/times,
+three raw observations, independent review and prior-gross cross-check.
+Protocol SHA256 is
+`7f48a87c385c0d33c449d68e3d40dad22e6bf26a1b04cbe0976f5833eddbd5f3`;
+review is `9693e23f57be5d8028dca972dde731c8d5fa6ce31cc0698f86f9350c9550d989`;
+cross-check is
+`4d819bc38b4b4d8315afb73cb10e18fd065b4d7ae74dfcc2ea45562651c9088c`.
+Own complete gate/release and all frozen acceptance remain pending. No runtime,
+input, model, actor, rule or installed executable changed for this observation.
