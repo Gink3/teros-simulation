@@ -345,3 +345,40 @@ This does not accept reloads: the controller is now executing all three actual
 native further-day continuations, each followed by fresh full validation. The
 opening saved-year triple and all eight own feature cases remain mandatory,
 along with complete independent original annual evidence. No main installation.
+
+## First three complete food-aid years and measured follow-up
+
+The automatic strict reviewer now verifies19/24 cases: all16 controls plus full
+365-day seed42 H1+aid, seed42 H1+R16+aid and seed43 H1+aid years. Their complete
+files, jobs/model counters/function/caller counts and requested scope match the
+corrected parent. The independent Rust reader bindings also pass for all three
+feature outputs. Actual finite given=received quantities are7,7,0 respectively;
+each of the first two has one transfer, while seed43 has none. There are no
+unexplained physical accounts. Zero/mixed outcomes remain authoritative and are
+not evidence of starvation relief. The complete annual and publication scope
+still remains open.
+
+Frozen strict19-case review SHA256:
+`5a74b077a4774fb33ff1e52203689ce5091f2b64b1b90994f9e68123e2ad465f`.
+Frozen three-feature audit-binding review SHA256:
+`460e7d02ae4f24cc6086eaec71e7cec9344779a37d6ef9acec5ed0c417b45981`.
+
+A measured performance follow-up is now on the production board as
+[card509](https://dashboard.taylorkhomelab.com/tools/kanban?board=8), To do,
+depending on507 and related to435/450. The ordinary mature publication profile
+records1095 old-census decodes during initial validation and1098 at each later
+validation: three passes over365/366 prior rows. Native decode takes12.43/13.15/
+12.49s in those phases. These nested times overlap parent validation scopes.
+`valid_census` repeatedly invokes lossless unpacking, and history checks are
+independently needed by scheduler, recovery journal and aid book paths.
+
+Bounded read-only evidence: `native-census-validation-followup.json`, SHA256
+`17a4ee07a34fe3d29160f8c04748ec8dcb6f18e05192a1062428af242ebfb2a7`.
+It binds the actual profile/input/build and retains the remaining hot model
+scopes. Card509 owns the proposed implementation/acceptance scope: investigate
+private static facts derived from actual fully verified packed content while
+keeping actual byte integrity, time/order/ownership and current-state checks
+fresh, full fallback and exact errors, bounded memory and complete history.
+No implementation or saving is claimed. Current sources, engines and all full
+annual inputs/horizons remain unchanged; this follow-up does not replace or
+shorten current506/507 acceptance.
