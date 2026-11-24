@@ -382,3 +382,49 @@ fresh, full fallback and exact errors, bounded memory and complete history.
 No implementation or saving is claimed. Current sources, engines and all full
 annual inputs/horizons remain unchanged; this follow-up does not replace or
 shorten current506/507 acceptance.
+
+## All six normal feature years and full mature reload component
+
+Independent review now verifies22/24 complete cases: all16 preserved controls
+and all six365-day food-aid feature years, with full original inputs and actors.
+The pending set is exactly original mature100+265 and opening0+365. Full outputs,
+checkpoints, summaries, all stage jobs/model counters/function/caller counts and
+requested model/capture scope match corrected D. All three Rust readers bind the
+correct actual input/source/binary/build for every feature year; finite physical
+given=received and no unexplained accounts hold. Zero-transfer outcomes remain.
+
+| Normal aid year | Actual given=received | Transfers | Historical D advance s | Integration advance s |
+| --- | --- | --- | --- | --- |
+| aid-seed42-food-work | 7 | 1 | 96.75 | 138.91 |
+| aid-seed42-recovery16 | 7 | 1 | 199.88 | 283.97 |
+| aid-seed43-food-work | 0 | 0 | 71.51 | 109.51 |
+| aid-seed43-recovery16 | 0 | 0 | 136.44 | 188.65 |
+| aid-seed44-food-work | 6 | 1 | 87.95 | 120.32 |
+| aid-seed44-recovery16 | 6 | 1 | 210.24 | 322.41 |
+
+Retain all slower integration observations. Historical D cases omit the extra
+live sample prints requested here, and runs are concurrent; these measurements
+do not isolate reporting effects, establish a causal regression or prove a
+universal improvement. No survival/production calibration follows from transfers.
+Strict22-case frozen review SHA256:
+`b715320efb11ebc91f2e1f32becec7c06f0f018c6b4901d4453705154339fe47`.
+Six-feature audit-binding frozen review SHA256:
+`604064825536f17cc59d4c62622dbe8e785f1daf44f2f2078612cd4575a997f5`.
+Consolidated normal-year report `normal-feature-years-complete-review.json`:
+`1239571636cae7d93137e7578db31165928e814ae858aa7007c4ee4ad6e79de2`.
+
+The mature saved-year component is now fully verified through all three actual
+native further-day continuations366→367, each followed by fresh full validation.
+Their complete resumed files share SHA256
+`b425be3b4c43d21e0a17a2c9b52917f77950ff735a6adc518e305b3d7244ad39`.
+Additional matched-engine Rust inspection independently confirms equal day367
+summaries:1403 living/153 sites, unchanged explicit aid policy and11 households
+with recorded transfers. The full publication triple already retains equal
+actual files/checkpoints/jobs/model activity and verified terminal receipt.
+
+Complete mature component review `mature-native-reload-review.json` SHA256:
+`1a79efa0a8f195ce757ab3b0f7244d4ff91c4815d081614341100fd97a9e3e6a`.
+The publication controller is waiting on the complete original corrected opening
+annual before binding its full saved world. Own two original horizons and the
+separate original A/C/D annuals continue unchanged, with all prior source and
+engine identities preserved. No main adoption or complete feature acceptance.
