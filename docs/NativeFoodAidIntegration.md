@@ -186,6 +186,45 @@ No new cache or weakened current authority check follows from this observation.
 Source-bound whole-run evidence: `opening-original-complete-observation.json`,
 SHA256 `e6c3bf7641c06e7ed7391df42d630c824ec71e922330c718a878f56cdf78e70c`.
 
+### Actual registry allocations and digest cost
+
+A separate Rust global-allocator diagnostic now measures the complete current
+registry on unchanged original day0/day100 and completed corrected opening365
+worlds. Every full observation executes100 actual public loads and all fresh
+loader checks; `decode_only` is explicitly not an authority check. Whole native
+serialization digests agree before/after, inputs remain unchanged, and an
+independent review binds source/static binary/core build/input plus exact100
+load/decode/validation calls and records-examined/caller counts. The diagnostic
+allocator and helpers are isolated build artifacts, not model changes.
+
+| Actual input | Entries | 100 decode/drop s | 100 full load/drop s | Full allocations | Full gross requested bytes | Whole-helper peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original opening day0 | 0 | 0.000050 | 0.009750 | 104 | 5976 | 111100 |
+| Original mature day100 | 117 | 3.068685 | 5.797348 | 16634704 | 1729703276 | 299828 |
+| Corrected opening day365 | 105 | 11.376047 | 13.582303 | 39806704 | 4223995376 | 491416 |
+
+Day365 decode alone makes30688600 allocations and requests3335003700 gross
+bytes over100 loads. A separate preserved digest/decode/full observation of that
+same complete day365 registry takes10.478127/12.261262/17.223478s respectively;
+the full allocation counts/bytes agree exactly with the first observation and
+whole-helper peak RSS is491388KiB. Complete-storage SHA256 makes no heap
+allocations, but its serialization/traversal cost is material. A new cache which
+rehashes the complete JSON before every read cannot be assumed to improve total
+runtime. No parsed-registry cache is implemented or accepted from these results.
+
+Gross sizes count successful allocation/reallocation requests, not retained heap,
+RSS or growth; realloc's old allocation is not a separately counted deallocation.
+Atomic counting/profiling adds overhead. Keep the slower second full-load timing;
+these sequential observations under changing concurrent load are not an isolated
+optimization comparison. No simulated actor/day or original acceptance scope is
+replaced, and no current authority check may be replaced by a storage digest.
+Raw source/protocols/binaries/reports/times and independent review are under
+`build/registry-allocation-profile/`. `review.json` SHA256 is
+`50457fce854d8f2f8864437f81a500dd095ed88b633174039bf28ee5971c8c07`;
+original and digest protocols are respectively
+`2f2d534e4839e39cc4ffa92667582a4a77df308441acece8f989e72be7ccdb69`
+and `2cd3ada22510a8a68ff201789b3834f2d711d02aaa7bd1ebce7c7add7f2a2200`.
+
 ## Physical survival limit and next profiling work
 
 The completed original mature Rust audit retains actual Lena Barrowwick forage
