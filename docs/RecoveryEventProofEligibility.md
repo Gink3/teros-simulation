@@ -119,7 +119,8 @@ The original active month is now complete; its evidence is below.
 2. Preserve invalid day331 refusal on reference/off/on, existing output bytes
    and absence of newly published checkpoint directories.
 3. Independently review every raw result, full source/build identity, whole output,
-   actual jobs/counters, phases, publication provenance, reloads, RSS and refusal.
+   actual jobs/counters, enabled profiler capture, requested models, checkpoint
+   cadence, phases, publication provenance, reloads, RSS and refusal.
    Do not install before complete scoped acceptance. Separate full original
    food-aid annuals remain mandatory for their own feature adoption.
 
@@ -226,3 +227,21 @@ raw snapshot `legacy-publication-complete-result.json`
 Both original saved-year triples and the invalid-history matrix remain mandatory.
 The original20-case protocol and strict final reviewer are unchanged. This partial
 result does not authorize installation or close independent food-aid annual work.
+
+## Supplemental execution-scope review
+
+`build/core-event-proof-release/review_scope_activity.py` independently checks
+bounded Rust reports for enabled pipeline/function/caller/stage/validation capture,
+nonempty measured stage activity, exact requested H1/recovery scale, actual full
+horizon and exact checkpoint filenames/call count from the scheduled cadence.
+It also confirms no food-aid mode appears in this accepted-core-only protocol.
+This guards against empty-profile or consistently misconfigured paired runs;
+it does not alter the protocol, simulations or frozen strict final reviewer.
+
+The explicit partial mode passes all18 complete cases/37 trials. Its frozen
+runner snapshot SHA256 is `7eaf66a7b95ea5e6f54d304e30097a7edd4dadfd17e20e930258ed31c106ccd4`;
+reviewer SHA256 is `caa5c706d4b4ca56c2aaeed85fdc9789a5d70fa8607dda0b01519823acb49c23`. Partial output is
+`scope-activity-partial-review.json`
+(SHA256`5bd9960f59bbe91754d26d110619618c9baaa7839c6dbe5e8e64bca4337d82bc`).
+The default full mode refuses incomplete20-case results and must pass alongside
+`review_completed.py` before adoption. No simulation is rerun for this review.
