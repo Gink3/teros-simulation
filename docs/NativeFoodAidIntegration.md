@@ -303,3 +303,45 @@ retained. Evidence is
 `build/core-recovery-event-proof-worktree/build/core-event-proof-release/debug-cache-maintenance.json`
 inside the parent Rust checkout. No runtime/source change or test rerun follows
 from this cache maintenance.
+
+## All preserved controls and mature publication triple
+
+Automatic independent review now passes all16 preserved controls against corrected
+D: legacy/V1/V4/H1/R16/R64/R256 normal seeds and the original1401-person default
+100+30-day month, with every original actor/day. Complete outputs/checkpoints,
+initial/final summaries, all actual jobs/model counters/function/caller counts,
+enabled model/capture flags and scheduled cadence match. Frozen16-case snapshot:
+`review-watcher/original24-partial-16-23.report.json`, SHA256
+`285d61f3102f10737fa7f8fa857815a4b52fb171011bf7115d0f9497da3120e3`.
+Its pending set is exactly the eight original food-aid feature cases; no control
+or feature horizon has been dropped or replaced.
+
+All three mature saved-year publication sides complete the full following day
+365→366 with1403 living residents/153 sites. Actual complete outputs and terminal
+checkpoints have shared SHA256
+`b36ac52e14d4a2e2af64f558a4cdee83f412f59af329e3fa195e0409154956e9`.
+Fresh full validators and inspection summaries pass on reference/off/on. All
+actual stage jobs, model counters, function/caller counts match;366 prior owned
+census rows are retained. Receipt hash/length/day/source and independent terminal
+checkpoint/final inodes match actual files. Initial and terminal full validation
+remain present; only repeated final validation is absent for `on`.
+
+| Mature publication side | Whole advance s | Initial validation s | Checkpoint validation s | Final validation s | Simulation s | Peak RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| reference | 254.30 | 71.13 | 52.23 | 53.86 | 57.35 | 515772 |
+| off | 255.19 | 76.61 | 54.01 | 46.12 | 58.58 | 515788 |
+| on | 203.55 | 73.67 | 48.57 | 0.00 | 64.29 | 515868 |
+
+Keep the slightly slower ordinary-candidate whole advance alongside the reduced
+reused-publication boundary cost. All three sides request live reporting; these
+are concurrent single observations, not isolated speed/memory claims. Every
+phase is retained in the raw profile and component review; inclusive nested
+scope times must not be summed.
+
+Independent publication-only triple review:
+`mature-publication-triple-review.json`, SHA256
+`99bc40659c82abff49a9e4776e09139df82902e4d1523899d7628c21291e81dc`.
+This does not accept reloads: the controller is now executing all three actual
+native further-day continuations, each followed by fresh full validation. The
+opening saved-year triple and all eight own feature cases remain mandatory,
+along with complete independent original annual evidence. No main installation.
