@@ -76,7 +76,23 @@ reports and streams file hashes. All evidence paths are ignored build artifacts.
 The accepted-core gate result SHA256 is
 `05a9e86601f5dd7dc855b06668700fbe41c831c8b94024b0ee067e7d1ee30b80`.
 Raw logs and the independent source review are in
-`build/core-event-proof-tests/`. The normal release verification is rebuilding
-from the frozen tested sources; only its resulting pinned engine may enter the
+`build/core-event-proof-tests/`. The normal release verification has completed
+from the frozen tested sources; its resulting pinned engine is now running the
 prepared release comparisons. No candidate is installed on main. Full20-case
 release acceptance and the separate original food-aid annuals remain pending.
+
+
+Normal locked release verification passed (582.50s; initial prebuild648.54s is
+retained separately). The actual candidate executable SHA256 is
+`c4fcbe14f5918fb22ad54cb65c26d52e3eb64b22552a096845e1ea204dce11bc`,
+core fingerprint `2b96a52fd2f648ba6a4f7742d64237b4557071ffcc04ef2747da13aa36eea906`
+(115 source/build inputs). Independent release review rechecked binary hashes,
+actual capabilities, complete tested manifest, successful gate binding and frozen
+protocol/reviewer scripts. Its artifact is
+`build/core-event-proof-release/release-source-review.json`
+(SHA256`d002cb8047fb9b06e32afa2c2558609964a14cd05c52663b1de8f7af4af9f1c9`).
+The full pin artifact SHA256 is
+`a4522ef0cd98c047049a3c4d9f9e6a2bd984d2d09039dce62fc7da21e305c014`.
+These provenance checks permit the planned trials to start; they do not establish
+completed release acceptance or a speedup. All20 cases remain mandatory before
+adoption, and main remains unchanged.
