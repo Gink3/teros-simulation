@@ -1049,3 +1049,43 @@ costs are required. Failed controls stop the runner; failures and mixed outcomes
 are retained. Release build and these trials are pending at this component
 commit; the full gate is not annual or release acceptance. No engine installation,
 main-repository update or Python/Godot change is included. Card506 remains open.
+
+## Pinned release compatibility observations
+
+The normal release build of runtime component34bfb07 succeeds in449.41s.
+Executable `ff165b2f…` binds core `5d30e762…` (126 files), source manifest
+`28db1c57…`, final739-case gate `a28de789…` and unchanged24-case protocol
+`4ba5174d…`. Exact hashes are retained in the acceptance directory's `pinned.json`
+and `component-commit.json`. Installation and the main branch remain unchanged.
+
+The first four completed preserved controls match their entire historical output
+bytes: legacy1000 day200→230, cooperative_v1 day0→120, and seed42 H1 disabled and
+enabled day0→365. Separate bounded-profile comparison also matches all stage job
+counts, function calls/counters and caller-edge call counts, with unsaturated
+counters. Validation/cache decode work and elapsed time are not treated as
+simulation activity. `preserved-activity-review.json` records exact reference
+profile hashes and each comparison; it currently covers4 of16 planned controls.
+
+Read-only profile `food-aid-cold-compatibility` separately checks the actual older
+annual histories against this current release, without running or repairing
+simulation days. Mature365 input `ed4cdc95…` /160,284,279 bytes passes fresh native
+validation (68.57s,495460KiB peak RSS) and inspection (4.80s), preserving1403 living
+residents/148 sites. Opening365 input `41b4a8d9…` /184,429,956 bytes passes validation
+(95.03s,554368KiB) and inspection (5.07s), preserving1394 living/149 sites. This
+covers real retained reviews lacking the new timing field. Known-invalid331
+input `faa9efae…` /112,187,815 bytes still returns exit1 with `Invalid setting
+diagnostic receipts` (5.27s,413576KiB). All three original input hashes and sizes
+remain unchanged. Raw commands/logs/times, frozen protocol and review are under
+`build/food-aid-cold-compatibility/`. These costs were observed concurrently with
+the main acceptance runner; no isolated performance comparison is inferred.
+
+The acceptance audit helper initially failed to link the release bitcode library
+because its private rustc command omitted LTO. No world trial had started. That
+terminal failure and source are retained in `failed-audit-link-1`; the corrected
+command matches normal thin LTO/codegen-units1. All three Rust readers then build.
+`audit-link-correction.json` preserves this harness correction; engine, inputs,
+model rules and protocol are unchanged. The derived acceptance review requires
+complete cases and bindings and explicitly reports incomplete results. Four
+controls plus three read-only compatibility cases do not replace remaining
+controls, six normal aid feature years or the two original annual aid executions.
+Card506 remains In Progress; no survival/default calibration claim is made.
