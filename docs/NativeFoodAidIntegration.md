@@ -1,8 +1,8 @@
 # Native food-aid integration
 
 This isolated combined build integrates corrected food aid/model proofs with
-native terminal checkpoint publication. It is experimental pending its own full
-gate, pinned release and matched acceptance. Main installation is not authorized
+native terminal checkpoint publication. Its own full gate and pinned release
+pass; it remains experimental pending complete matched acceptance. Main installation is not authorized
 by the focused checks below. The original full annual runs remain unchanged.
 
 ## Scope
@@ -175,3 +175,36 @@ The independent publication reviewer rechecks actual files, receipts, validators
 function/caller/job/model counts, phases and RSS. These checks do not replace the
 own full original24 comparison or original A/C/D annual outcomes. Full release
 acceptance remains pending; the installed main executable is unchanged.
+
+## First release controls and physical survival limit
+
+Independent partial review passes the first three complete cases: legacy1000
+(all30 days), cooperative V1 (all120 days), and seed42 V4 off (all365 days).
+Each matches corrected D complete output/checkpoints/summaries, every job/model
+counter/function/caller count and all enabled capture, with fresh validation.
+Frozen `first-three-controls-review.json` SHA256:
+`ad690ec8da61c53ee819cbe9e3ca3905cf57ea51003ae99b159843195cc7671c`.
+This is3/24 component evidence, not full acceptance. All remaining scenarios,
+publication/refusal work and original A/C/D opening years remain mandatory.
+
+Read-only follow-up on card317 uses the completed original mature Rust audit.
+On days344/345/346, Lena Barrowwick's actual named action is `forage`, selecting
+one adult. The corresponding durable starvation receipts record consumed4 food
+versus needed7/6/5, closing food0, and the deaths of Quinn Barrowwick, Orin
+Greywick and Rowan Greywick. Their actual event IDs, action/decision IDs, crew,
+observations and meal balances are retained in
+`build/native-food-aid-release/food-access-followup.json` (SHA256
+`cfb9c1bb9177b3fd1ed21e75137a0e033e1e0c8c2bbcd297b628256d192e28a1`).
+That file binds the actual Rust report/build/input and includes every retained
+death receipt, all recorded dead people and all actual transfers. It does not
+parse or change worlds.
+
+These receipts establish a capacity/access deficit even when the selected
+speaker chooses food gathering; a forced choice is not a sufficient remedy.
+This frontier-only aid model deliberately excludes established households and
+never reads a neighbor's private stock/hunger to target gifts. Further work on317
+should investigate optional resident-observed requests and independently chosen
+assistance/cooperation, before a known meal deficit becomes a crisis. Future
+workers, gifts or deliveries remain uncertain; preserve actual consent, finite
+food, meal order and one-action budgets. Current day365 stocks do not establish
+prior rights or causes, and no new rule or seeded-victim calibration is adopted.
