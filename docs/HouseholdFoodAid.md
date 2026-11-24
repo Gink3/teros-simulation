@@ -558,7 +558,7 @@ under `build/food-aid-account-tests/worlds-current/`; an independent exact-integ
 review is `current2/world-review.json`. It confirms all household IDs/worlds and
 numeric observations, matches the original immutable input hashes and matches
 the final reader artifact. Only derived reports below64MiB are parsed in Python;
-Rust alone reads the original12–184MiB worlds through native ownership. These
+Rust alone reads the original worlds (up to184MB) through native ownership. These
 are read-only observations of already completed runs, not newly simulated aid
 years, survival gains, release-performance measurements or full checkpoint
 acceptance. Main and the installed executable remain unchanged; card506 remains
