@@ -4,6 +4,13 @@ Teros card511 follows435/510. This is an isolated Rust candidate based on510
 source runtimeaf0a5c2 (documentation parented7ffe2). It does not alter the frozen
 510 source,engines,inputs or comparisons;510 acceptance gates promotion.
 
+Parent510 subsequently finishes its first gate with one stale profiling assertion
+failure. Corrected test-only parente6ccb3e preserves the runtime bytes and repeats
+the complete gate under a separate epoch. This candidate's current original gate
+continues unchanged; it inherits the same assertion and must finish/preserve its
+outcome before the proven test-contract correction is applied. No source edit is
+made during this live gate and no release comparison has started here.
+
 The measured remaining static registry path allocates885023200 gross requested
 bytes per100 full checks of the original day365105-record book. Source-bound
 component observations and limitations are in docs/FrontierRegistryPass.md and
@@ -59,3 +66,42 @@ Both full1401-person annual horizons,active month,saved-world publication/reload
 refusals,partial jobs and full10000-person reader inputs remain required. Retain
 all setup/validation/simulation/publication/teardown/RSS/slower/default results.
 No installation,universal speed/memory claim,rule/horizon changes or pushes.
+
+
+## Prepared full matched release tooling
+
+The unlaunched scripts under `build/proposal-json-release/` preserve every parent
+scenario:25 pairs including both complete1401 annual horizons and active month,
+five publication triples/15actual next-day reloads,six refusals,two actual partial
+CLI saves and full10000-person cold/repeated readers. Preparation now waits for
+the corrected parent's `registry-pass-profile-release` pin and complete gate.
+It verifies source/protocol/tool identities and copies an executable reference.
+Own source pin/execution cannot bypass the corrected final gate/build either.
+These scripts are prepared,not a frozen/completed acceptance contract yet.
+
+The allocation reader first passes known allocation/realloc/free/Rc accounting,
+then executes full public current registry/resource checks once and100 complete
+static checks with function profiling disabled. A separate one-call trace counts
+actual expected-data comparisons/constructions/reuses without polluting allocation
+measurements. Each proposal's full expected JSON is also measured/dropped,including
+the maximum retained requested heap across all actual proposals. Full input,typed
+book and native-owner digests remain exact. Live requested layouts account old
+successful realloc sizes; allocator overhead/transient overlap and engine-wide
+memory remain outside this diagnostic.
+
+Both readers compile from one source against their exact source-bound libraries;
+compile-time metadata binds the correct side's registry source,not the candidate
+file for both. The helper's metadata/type preflight passes0.807s against the
+completed parent normal-release library. It does not execute a model or establish
+allocation benefit. Runtime reader builds wait for the proper pins. Independent
+review requires actual default-mode allocation count/byte reduction on the full
+original day100/day365 books,empty opening control,unchanged complete digests and
+all original activity. Full acceptance re-executes that deterministic verifier
+against raw files rather than trusting its saved status flag.
+
+Normal locked prebuild of the originalc79207e source passes1324.432s against
+inventoryeb8fe11b...; current full gate remains active. The original parent failure,
+complete256-file source and failed CLI data are preserved; only its profiling
+contract changed,with two targeted cases and unchanged executable bytes verified.
+All other annual/census engines remain unchanged and running. No code/runtime
+installation,source-rule change,smaller input/horizon or performance claim.
