@@ -290,3 +290,23 @@ verification passes0.192s. Source-bound readers compile before pinning/execution
 These are build/functional results under concurrent load,not a speed claim.
 The full frozen28-case scope,mandatory actual-use/strict decode requirements and
 original annual dependencies remain required. No installation follows here.
+
+
+## Corrected release pin
+
+The normal release and both source-bound readers are now complete. Reader builds
+passed in172.02s(reference) and157.70s(candidate). Pinned corrected engine SHA256
+is `8bc9d25b382fed062791a2625af17beb03b4561a7c05c2fc6ea414d11f0a79b2`,
+core126-file SHA256
+`89ef695107cbd251d3f705be91df8cd12cca875eb2443bbc39093a13612e875b`.
+The source-bound reference remains `c84a91e0`/core`c6afae08`. The unchanged full
+matrix is executing with its mandatory actual production-row reuse checks;
+these build results do not establish acceptance or performance.
+
+After verifying the completed gate/pin and that no compiler uses this worktree's
+debug cache, removed only rebuildable `target/debug`:858 files,
+3591258412 logical bytes/3594186752 allocated bytes. All engine,reference,reader,
+protocol,gate and source hashes match before/after; no raw world/checkpoint/profile
+or release dependency was removed. Receipt
+`build/census-politics-release/debug-cache-maintenance-after-gate.json` SHA256 is
+`4a19806ad83b94b6b13413cd23016e5aaaa106d8cc4ef85894f234fe5e51455e`.
