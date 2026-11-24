@@ -1058,13 +1058,18 @@ Executable `ff165b2f…` binds core `5d30e762…` (126 files), source manifest
 `4ba5174d…`. Exact hashes are retained in the acceptance directory's `pinned.json`
 and `component-commit.json`. Installation and the main branch remain unchanged.
 
-The first four completed preserved controls match their entire historical output
-bytes: legacy1000 day200→230, cooperative_v1 day0→120, and seed42 H1 disabled and
-enabled day0→365. Separate bounded-profile comparison also matches all stage job
-counts, function calls/counters and caller-edge call counts, with unsaturated
-counters. Validation/cache decode work and elapsed time are not treated as
-simulation activity. `preserved-activity-review.json` records exact reference
-profile hashes and each comparison; it currently covers4 of16 planned controls.
+All sixteen preserved controls match their entire historical output bytes and
+pass fresh native validation: legacy1000 day200→230, cooperative_v1 day0→120,
+seed42 H1 disabled day0→365, H1 enabled for seeds42/43/44 day0→365, all three
+recovery danger scales for those seeds day0→365, and the original1401-person
+world day100→130. That last case preserves1400 living/67 sites, including the
+original death, rather than changing the population or shortening the run.
+Separate bounded-profile comparison also matches every stage job count,
+function call/counter and caller-edge call count, with unsaturated counters.
+Validation/cache decode work and elapsed time are not treated as simulation
+activity. `preserved-activity-review.json` binds all16 reference profiles;
+`controls-complete-review.json` freezes these completed cases independently of
+the still-running feature trials. Aid remains disabled in every control.
 
 Read-only profile `food-aid-cold-compatibility` separately checks the actual older
 annual histories against this current release, without running or repairing
@@ -1085,7 +1090,36 @@ terminal failure and source are retained in `failed-audit-link-1`; the corrected
 command matches normal thin LTO/codegen-units1. All three Rust readers then build.
 `audit-link-correction.json` preserves this harness correction; engine, inputs,
 model rules and protocol are unchanged. The derived acceptance review requires
-complete cases and bindings and explicitly reports incomplete results. Four
-controls plus three read-only compatibility cases do not replace remaining
-controls, six normal aid feature years or the two original annual aid executions.
+complete cases and bindings and explicitly reports incomplete results. Sixteen
+controls plus three read-only compatibility cases do not replace six normal aid
+feature years or the two original annual aid executions.
 Card506 remains In Progress; no survival/default calibration claim is made.
+
+The first completed full-year aid feature case (seed42,H1,explicit1/2/1,all365
+original days and90 initial residents) passes fresh validation and all three
+Rust audit readers. Its actual year records10 offers,9 expiries,1 acceptance,
+0 revocations/refusals, and7 given=7 received. It ends with91 living/6 sites;
+the H1-enabled control has91 living/7 sites. There is no demonstrated survival
+benefit or causal site benefit. This extends the earlier30-day observation;
+its two offers must not be reported as the full-year total.
+
+The profile also exposes a replay cost that remains an acceptance concern:
+whole advance92.45s, simulate91.51s, `food_aid.session.begin`70.12s/365 calls and
+nested `food_aid.load`70.12s/365. Overall `history.cold_read`66,430 calls/20.82s
+aggregates callers; nested times are not additive. H1-enabled control advance
+is25.81s. These are descriptive runs with different behavior, not an isolated
+speed comparison. Source inspection confirms each daily session calls
+`load`→`read_book_at`, performing full history validation, durable book replay
+and original decision/receipt joins. One exclusive book per day avoids
+per-household replay but still repeats immutable history work across days.
+
+Linked Kanban507 tracks the investigation and bounded optimization separately:
+measure validation/replay/source-lookup contributions, evaluate owner-scoped
+reuse of immutable verified evidence, and keep current frame/policy/book,
+accounts/counters, stock/rosters/locality/labor fresh. No public trust flag,
+pointer-keyed validity cache, persisted authority, cold validation shortcut or
+empty-offer bypass is authorized. The current pinned baseline trials remain
+unchanged; optimization belongs in an isolated worktree with exact full output,
+negative/reload/native-owner, all-target and matched release acceptance. This
+first feature year does not establish the remaining normal or original annual
+outcomes, acceptable scaling, installation readiness or a production default.
