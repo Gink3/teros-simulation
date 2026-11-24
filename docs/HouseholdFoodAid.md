@@ -1408,3 +1408,14 @@ complete baseline outputs; missing reference originals cannot be inferred from
 the other successes. The original506 and first507 trials remain unchanged. Full
 matched behavior/cost acceptance, default calibration and installation are not
 established by this gate or pin.
+
+The corrected release127ab861/core9b914b42 now completes the same16 preserved
+controls with exact whole-output equality, identical all-stage jobs, every
+original model counter and every common function call count, plus fresh full
+validation. The preserved invalid331 input refuses with the expected diagnostic
+before any positive trial. Its frozen control review is
+`build/recovery-event-proof-release/controls-complete-review.json`; inputs,
+protocol and complete runtime/build/test source remain unchanged. Six complete
+feature years and both original1401-person full horizons remain pending.
+The separate CLI publication453 change is accepted on main asac92b12; these
+corrected food-aid trials retain their own unchanged source and executable.
