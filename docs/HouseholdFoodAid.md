@@ -989,3 +989,63 @@ These observations do not replace complete feature acceptance: versioned recover
 forecast/timing work, a pinned release with preserved legacy controls and both
 full frozen original annual feature executions remain outstanding. Main/installed
 engine and the Python/Godot repository are unchanged. Card506 stays In Progress.
+
+## Recovery observations for active aid
+
+New observations in explicitly activated aid worlds record optional strict
+`food_aid_timing` version1, the aid model and its original enabled day. Offer,
+acceptance and revocation are after-meal actions: their current-meal projection
+uses only the household's already carried food and acquires zero pre-meal food.
+A possible future gift cannot avert starvation in a meal already eaten. Later
+fatigue and delivery remain unknown; this timing field grants no transfer rights
+and cannot replace fresh independent acceptance and physical-account validation.
+The existing recovery danger scale may reduce offer/acceptance weights when an
+actually offered alternative can feed the current household. A positive voluntary
+revocation choice retains the existing withdrawal-right protection.
+
+Older saved reviews omit the field and retain their original unknown-aid
+classification, reasons and weights, even after completed-boundary activation.
+New reviews bind their timing to the current world's original policy epoch;
+foreign, future, missing or changed active metadata cannot validate them. The
+actual pre-work recheck recreates current observations and refuses a downgrade
+to a legacy snapshot. Complete checkpoint/history validation checks retained
+reviews, including older rows accessed through the native document owner.
+
+Four new unit cases exercise zero pre-meal aid credit, protected revocation,
+unchanged older snapshots, malformed/foreign timing and the actual pre-work
+recheck. Two generated integration cases use seed42/16 households with actual
+weighted actions: combined recovery/aid execution through day10 with repeated
+partial-job whole native-owner reloads and exact ordinary/native equality, and
+completed-day activation preserving both old untimed and new timed history.
+Removing the active declarations makes complete validation refuse the new
+retained reviews. No actor weights, choices, food or locations are injected.
+
+Final profile `food-aid-recovery-all-targets` passes739 cases across86 targets
+(83 with cases), zero failed/ignored, 844.63s including compilation. Library338
+and new integration2 (130.97s execution) are included in739. The independently
+focused run passed338 library cases (33.70s) and2 integration cases (140.86s);
+these are earlier runs, not additional final cases. The complete src/tests/examples
+and Cargo manifest matches before/after the full gate. Diff checks pass. Existing
+warnings remain unchanged. Raw logs, result, manifest, review and patch are under
+`build/food-aid-recovery-tests/`.
+
+A read-only current-candidate Rust audit of the retained original30-day aid pilot
+also validates all16 physical household accounts, no unexplained balances and
+the actual named7-unit transfer. Its current living support bands are77 full and
+13 partial; those are proportional person-day records, not seven units divided
+among recipients or proof of starvation relief. This is compatibility analysis
+of the original pilot, not a new simulation outcome. Audit input6c05ec94… matches
+the retained save; the analysis source isb5dec332… and includes full hashes.
+
+A separate release protocol was frozen before its trials at
+`build/food-aid-release-acceptance/protocol.json`:16 exact preserved controls,
+six full365-day normal feature cases (seeds42/43/44 with H1 and H1+recovery16),
+and both original1401-person inputs through day365 (mature100+265 days and
+opening0+365 days). Explicit aid parameters remain1/2/1 from the first natural
+pilot; recovery16 remains the original annual choice. Neither is a production
+default or a new calibration. Hashes, full populations/horizons, Rust-only world
+readers, fresh validation, physical transfers, support, unknowns and phase/RSS
+costs are required. Failed controls stop the runner; failures and mixed outcomes
+are retained. Release build and these trials are pending at this component
+commit; the full gate is not annual or release acceptance. No engine installation,
+main-repository update or Python/Godot change is included. Card506 remains open.

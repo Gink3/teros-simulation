@@ -102,7 +102,15 @@ impl Review {
             || o.unavailable_foragers.iter().any(|id| !o.forage_crew.contains(id))
             || o.accessible_food < 0 || o.forage_source.is_empty()
         { return Err(Error::InvalidSnapshot); }
+        if o.food_aid_timing.as_ref().is_some_and(|timing| !timing.check(day)) {
+            return Err(Error::InvalidSnapshot);
+        }
         for a in &o.actions {
+            if ["food_aid_offer", "food_aid_accept", "food_aid_revoke"].contains(&a.action.as_str()) {
+                let expected = if o.food_aid_timing.is_some() { math::Effect::AfterMeal }
+                    else { math::Effect::Unknown };
+                if a.effect != expected { return Err(Error::InvalidSnapshot); }
+            }
             let unknown = o.unconfirmed.get(&a.action);
             if matches!(a.effect, math::Effect::Unknown) != unknown.is_some()
                 || unknown.is_some_and(|reason| reason.is_empty())
@@ -179,6 +187,11 @@ impl Review {
         if state["world"] != self.observation.world
             || food_context::integer(&state["seed"]) != Some(self.seed)
         { return Err(Error::ForeignWorld); }
+        if let Some(timing) = &self.observation.food_aid_timing {
+            let current = context::AidTiming::capture(state, self.observation.meal.day)
+                .map_err(Error::Observation)?;
+            if current.as_ref() != Some(timing) { return Err(Error::InvalidSnapshot); }
+        }
         for person in &self.people {
             let current = &state["people"][&person.id];
             if current["id"] != person.id || current["name"] != person.name
@@ -244,6 +257,59 @@ mod tests {
             "accepted":true,"action":chosen,"chosen":chosen,"options":weights,"member_ids":crew})
     }
 
+    fn timed_state()->(Value,Value,Value,String){
+        let(mut state,plan,graph,actor)=fixture();
+        let rules=super::super::food_aid::choices::Rules{offered_meals:1,retained_meals:2,offer_days:1};
+        state["food_aid"]=json!({"version":1,"world":state["world"],"started_day":100,
+            "policy":super::super::food_aid::policy::Request::new(&rules).unwrap(),"accounts":{"version":1,"world":state["world"],"day":100}});
+        (state,plan,graph,actor)
+    }
+    #[test]fn versioned_aid_quotes_eat_first_without_crediting_conditional_food(){
+        let(state,plan,graph,actor)=timed_state();let old=state.clone();
+        let review=quote(&state,&plan,&graph,&actor,&json!({"forage":100,"food_aid_offer":100,"food_aid_accept":100,"food_aid_revoke":100}));
+        assert_eq!(state,old);let timing=review.observation.food_aid_timing.as_ref().unwrap();assert_eq!(timing.version,1);assert_eq!(timing.enabled_day,100);
+        for name in ["food_aid_offer","food_aid_accept","food_aid_revoke"]{
+            let item=&review.appraisal.actions[name];let p=item.projection.as_ref().unwrap();
+            assert_eq!(p.acquired_food,0);assert_eq!(p.food_before_meal,0);assert_eq!(p.closing_food,0);assert_eq!(p.underfed_days,3);assert!(p.would_starve);
+            assert!(p.fatigue_after_action.is_none());assert!(!review.observation.unconfirmed.contains_key(name));
+        }
+        assert_eq!(review.appraisal.actions["food_aid_accept"].adjusted_weight,1);
+        assert_eq!(review.appraisal.actions["food_aid_revoke"].adjusted_weight,100);
+        assert_eq!(review.appraisal.actions["food_aid_revoke"].reason,math::Reason::ProtectedRight);
+        review.check_in_world(&state,&decision(&review)).unwrap();
+        let restored:Review=serde_json::from_slice(&serde_json::to_vec(&review).unwrap()).unwrap();assert_eq!(review,restored);
+    }
+    #[test]fn legacy_unknown_aid_snapshots_stay_unchanged_after_later_activation(){
+        let(state,plan,graph,actor)=fixture();let weights=json!({"forage":100,"food_aid_accept":100,"food_aid_revoke":100});
+        let review=quote(&state,&plan,&graph,&actor,&weights);let encoded=serde_json::to_value(&review).unwrap();
+        assert!(encoded["observation"].get("food_aid_timing").is_none());assert!(review.observation.food_aid_timing.is_none());
+        for name in ["food_aid_accept","food_aid_revoke"]{assert!(review.appraisal.actions[name].projection.is_none());assert_eq!(review.appraisal.actions[name].reason,math::Reason::UnknownOutcome);assert_eq!(review.appraisal.actions[name].adjusted_weight,100);}
+        let(active,_,_,_)=timed_state();review.check_in_world(&active,&decision(&review)).unwrap();
+        let restored:Review=serde_json::from_value(encoded).unwrap();assert_eq!(restored,review);restored.check().unwrap();
+    }
+    #[test]fn unknown_stripped_or_foreign_timing_cannot_reinterpret_a_versioned_review(){
+        let(state,plan,graph,actor)=timed_state();let r=quote(&state,&plan,&graph,&actor,&json!({"forage":100,"food_aid_accept":100}));
+        for kind in ["version","model","epoch","stripped","effect"]{
+            let mut changed=r.clone();match kind{
+                "version"=>changed.observation.food_aid_timing.as_mut().unwrap().version=2,
+                "model"=>changed.observation.food_aid_timing.as_mut().unwrap().model="future".into(),
+                "epoch"=>changed.observation.food_aid_timing.as_mut().unwrap().enabled_day=101,
+                "stripped"=>changed.observation.food_aid_timing=None,
+                _=>changed.observation.actions.iter_mut().find(|a|a.action=="food_aid_accept").unwrap().effect=math::Effect::Unknown,
+            }assert!(changed.check().is_err(),"{kind}");
+        }
+        let mut foreign=state.clone();foreign["food_aid"]["started_day"]=json!(99);foreign["food_aid"]["accounts"]["day"]=json!(99);
+        assert!(r.check_in_world(&foreign,&decision(&r)).is_err());
+        let mut missing=state.clone();missing.as_object_mut().unwrap().remove("food_aid");assert!(r.check_in_world(&missing,&decision(&r)).is_err());
+    }
+    #[test]fn actual_prework_recheck_binds_timing_and_rejects_a_legacy_snapshot_downgrade(){
+        let(mut state,plan,graph,actor)=timed_state();let r=quote(&state,&plan,&graph,&actor,&json!({"food_aid_accept":10,"rest":0}));let d=decision(&r);
+        state["decisions"][s(&d["id"])]=d.clone();context::recheck_decision(&state,&plan,&graph,&r.observation,&d).unwrap();
+        let mut legacy=r.observation.clone();legacy.food_aid_timing=None;
+        let a=legacy.actions.iter_mut().find(|a|a.action=="food_aid_accept").unwrap();a.effect=math::Effect::Unknown;legacy.unconfirmed.insert(a.action.clone(),"unsupported_action_effect".into());
+        assert!(context::recheck_decision(&state,&plan,&graph,&legacy,&d).is_err());
+        for value in [Value::Null,json!({"model":"future"})]{let mut invalid=state.clone();invalid["food_aid"]["policy"]=value;assert!(prepare(&invalid,&plan,&graph,"h",&actor,101,&json!({"rest":1}),256).is_err());}
+    }
     #[test]
     fn named_current_quote_roundtrips_and_replays_without_mutation_or_extra_draw() {
         let (s, p, g, a) = fixture(); let before = (s.clone(), p.clone(), g.clone());
