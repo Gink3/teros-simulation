@@ -236,3 +236,24 @@ and raw worlds/checkpoints/reports remain unchanged. The new compiler uses this
 separate worktree. Receipt in that old worktree's release directory is
 `debug-cache-maintenance-politics-20261124.json`,SHA256
 `b627fefe8002d6b7f6cce127f86aec2d685671ac66c92583fc7c0aae600d6173`.
+
+The corrected full-scope contract is now frozen: protocol SHA256
+`72ba4bddf6544b7c8742fc633e4d37205af2f1914212864d374e10e90f2cc909`,
+runner/reviewer/build/helper registry SHA256
+`9064843d12a2510dd487cdcf1bf69331dea83e1889de9218d51effd3f3b6f9c7`.
+Independent comparison confirms every positive case object,refusal input and
+larger-reader scope exactly equals the original protocol. The additional
+actual-use requirements cover the original active month and all four complete
+original mature/opening saved-world triples; they require a nonempty certified
+row set,positive actual reuse and strictly fewer decodes on matching validation
+phases. Full unknown/legacy fallback and every non-read activity check remain.
+New execution waits for its own gate/build/pin. Both full10,000-person readers
+run after the old prototype's larger readers,so two8GiB jobs cannot overlap.
+
+Original A and corrected D also release only completed rebuildable debug caches
+for the two complete matrices:957/840 files,net3216809984/3333201920B respectively.
+Source hashes,engines,pins/protocols,compiled readers and all raw evidence remain;
+no compiler uses either cache. Their release-directory receipts are
+`debug-cache-maintenance-politics-20261124.json`,SHA256 respectively
+`8187e6c146a397608336ec14981b8d1c2bf9ee79136e0634f50dda2fdb029977`
+and `ebf402b2639c0072bb5efdfc7cced8fca6b81f450242740b50a92928857baa88`.
