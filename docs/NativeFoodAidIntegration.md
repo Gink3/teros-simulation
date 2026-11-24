@@ -1,9 +1,9 @@
 # Native food-aid integration
 
-Verified checkpoint: **22/24 original scenarios**, all six release refusals, and
-the complete mature saved-world publication/reload component pass. The two original1,401-resident mature100+265 and opening0+365 runs, opening
-publication/reloads, and
-independent original annual evidence remain required. Food aid is experimental;
+Verified checkpoint: **22/24 original scenarios**, both complete saved-world
+publication/reload components and all six release refusals pass. The two original
+1,401-resident mature100+265 and opening0+365 runs and independent original
+annual evidence remain required. Food aid is experimental;
 the installed main executable remains the accepted validation-only build.
 
 Current priorities and task status live on the production [Teros board](https://dashboard.taylorkhomelab.com/tools/kanban?board=8),
@@ -64,7 +64,7 @@ The frozen original24 case objects exactly equal corrected D's protocol:
 | Six feature years | Seeds42/43/44,H1 and H1+R16 with explicit aid,365 days each | All6 exact |
 | Original mature | Original1401 day100+265,unchanged flags and100-day checkpoints | Running |
 | Original opening | Original1401 day0+365,unchanged flags and100-day checkpoints | Running |
-| Two saved-aid-year triples | Complete corrected mature365/opening365 worlds; reference/off/on each full following day and another actual native reload day | Mature complete; opening waits for full parent |
+| Two saved-aid-year triples | Complete corrected mature365/opening365 worlds; reference/off/on each full following day and another actual native reload day | Both complete; all six actual reloads |
 | Six refusals | Invalid331 and changed saved declaration,reference/off/on | All6 pass |
 
 No control, actor, job, day, history or scheduled checkpoint is dropped. Publication
@@ -121,7 +121,43 @@ pass. Complete resumed files share SHA256:
 `b425be3b4c43d21e0a17a2c9b52917f77950ff735a6adc518e305b3d7244ad39`.
 Additional matched-engine Rust inspections confirm equal day367 summaries:
 1403 living/153 sites, unchanged explicit aid policy,11 households with transfers.
-The opening saved-world component remains mandatory in full.
+The opening component is independently complete below; the two own original
+full horizons remain mandatory.
+
+## Complete opening publication and full component review
+
+Both original saved-year components now pass the unchanged independent full
+review:two triples,six profiled trials,six actual native reload days and six
+negative refusals. Complete following-day outputs/checkpoints,jobs,models,
+counters,function/caller activity,source/build identities,actual publication
+receipts and fresh validators agree. Opening365→366 files share SHA256
+`e3c7b3287a6acbdfc9a90c77dd3034f0aa1c556b0213f147bb1aae36437d6e15`;
+all three actual366→367 reloads share
+`6ed5f04cab6776570f4af2275cdd9f9fde760d50b7f8957d8f8d8667e40d6aa5`.
+Their existing CLI logs independently report the requested one completed day367;
+no extra simulation/inspection reruns were needed for that confirmation.
+
+| Opening side | Whole advance s | Initial validation s | Checkpoint validation s | Final validation s | Simulation s | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| reference | 375.25 | 119.69 | 78.77 | 67.82 | 87.05 | 608240 |
+| off | 456.66 | 136.46 | 93.23 | 90.63 | 108.84 | 607184 |
+| on | 342.41 | 133.25 | 85.55 | 0.00 | 100.52 | 607344 |
+
+Retain the slower ordinary candidate and all slower phase/RSS observations.
+These sequential observations under changing concurrent load do not isolate a
+causal integration regression or prove a universal speed/memory gain. Complete
+read/parse,initialization,writes,publication and teardown remain in raw profiles.
+Only the intentional duplicate final validator is absent on reused publication.
+The original two integration horizons and original A/C/D annual comparisons stay
+independent requirements; this component does not authorize installation.
+
+Full immutable reviewer snapshot:
+`review-watcher-recovery-20261124/publication-full.report.json`,SHA256
+`edc22b7ce7d6456bc8088f65f473139f660f1cba3332134228a5b967f9caa960`.
+Completed controller SHA256:
+`bf72318bc66b5990b6695a558b5399de7e14661f93a1adfca783e125a119dbfa`.
+`publication-review-progress-reconciliation.json` additionally binds the actual
+opening reload progress logs to that full review.
 
 ## Complete refusal matrix and retained regressions
 
