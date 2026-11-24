@@ -1419,3 +1419,42 @@ protocol and complete runtime/build/test source remain unchanged. Six complete
 feature years and both original1401-person full horizons remain pending.
 The separate CLI publication453 change is accepted on main asac92b12; these
 corrected food-aid trials retain their own unchanged source and executable.
+
+## Full normal-year cost comparison
+
+All six first-candidate normal years now match the original506 whole outputs,
+all actual stage jobs and original model counters. The first two corrected
+candidate years independently match as well. Each case retains its full365-day
+horizon, original16 households, seeded residents and exact rules. The following
+whole-advance observations retain the failed first-candidate R16 performance
+and mixed corrected H1 timing.
+
+| Complete case | Original506 s | First507 candidate s | Corrected507 candidate s |
+| --- | --- | --- | --- |
+| aid-seed42-food-work | 92.45 | 85.92 | 96.75 |
+| aid-seed42-recovery16 | 563.03 | 796.74 | 199.88 |
+| aid-seed43-food-work | 83.64 | 72.94 | pending |
+| aid-seed43-recovery16 | 565.12 | 861.09 | pending |
+| aid-seed44-food-work | 102.63 | 91.82 | pending |
+| aid-seed44-recovery16 | 809.22 | 1061.95 | pending |
+
+The corrected seed42 R16 owner retains170 event proofs and155 proved aid-free
+blocks, versus zero event proofs in the first candidate. Its book read takes
+118.56s (65.83s history validation and52.52s replay) inside the199.88s whole
+advance. Original506 takes563.03s and the first507 candidate796.74s. Parsing,
+current account validation and current counter validation remain below0.1s each
+across all365 reads; their live checks were retained. Header payload storage is
+154,624 bytes, explicitly excluding map/Arc/allocator metadata. Current output
+hash, named transfers, physical ledgers,91 living/6 sites and84 full/7 partial
+support observations match the original, without a causal relief claim.
+
+Corrected H1 seed42 takes96.75s versus92.45s originally; that negative observation
+is retained. These concurrent observations and nested scopes do not establish a
+universal speedup. Complete remaining corrected feature years and both original
+1401-person full horizons are still required before food-aid adoption. The
+frozen first-two review is
+`build/recovery-event-proof-release/normal-cost-comparison-first-two.json`
+(SHA256`8f26854c3494b6dace7e1420dbebd2e0b420a0267304cad619554593549f5b6c`). It binds all three
+artifacts, complete output hashes, current profiles/readers, proof counts,
+physical ledger audits and whole-pipeline/process costs. The independent
+publication453 main adoption stays separate from these trial sources.
