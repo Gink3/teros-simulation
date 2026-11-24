@@ -182,6 +182,32 @@ status or complete the broader goal. Its PID/hash are in `review-watcher.json`.
 The preserved first watcher attempt was stopped only to fix the full-audit trigger
 when parent status changes without feature-count change; no simulation restarted.
 
+The session interruption on2026-11-24 stopped the previous tool-owned processes.
+Missing process handles and unknown tool sessions confirmed termination; stale
+`running` fields were not treated as liveness or model failures. Original source
+manifests, engine hashes, protocols and completed evidence remain unchanged.
+
+Recovery preserves controller snapshots and every interrupted checkpoint/log with
+streamed file hashes under each release directory's `interrupted-attempt1/`.
+The baseline A, first optimization C and combined integration retry only their
+unfinished original full advances, from identical original inputs/flags/day
+counts/checkpoint cadence. Their partial attempts remain separate and are not
+reported as uninterrupted full-horizon benchmarks. Corrected D already completed
+its final advance, fresh validation and final inspection; recovery reruns only
+unfinished read-only audits against that unchanged complete world. The combined
+mature publication/reloads and six refusals are retained; only the pending opening
+publication/reloads execute after the complete parent audits.
+
+Recovery controllers run as persistent systemd user services named
+`teros-*-recovery-20261124.service`. They survive tool-session termination;
+`systemctl --user show UNIT -p ActiveState -p MainPID -p Result` plus the actual
+process and controller evidence determine liveness. The new read-only monitor uses
+`review-watcher-recovery-20261124.json` and a separate matching log directory,
+preserving all original review snapshot paths. Recovery orchestration is derived
+build evidence, not changed simulation logic or a replacement frozen reviewer.
+A separate census prototype's interrupted gate/build logs are preserved too;
+its full gate and normal locked release build restart in its own worktree.
+
 Only the completed core worktree's rebuildable `target/debug` cache was cleaned:
 968 dry-run paths were confined there,810 files removed, net free+2993778688B.
 All236 core source hashes, pinned/reference/installed executables and acceptance
