@@ -263,3 +263,43 @@ Frozen source snapshot: `refusal-source-snapshot.json`, SHA256
 The mature saved-year reference has started its full following day. The two
 complete publication/reload triples, own24 positive cases and original annual
 acceptance remain mandatory. No main installation or food-aid default change.
+
+## Automatic review and eight completed positive scenarios
+
+A read-only watcher now invokes the frozen independent reviewer only when the
+completed candidate/reference case counts or parent completion state change.
+It invokes audit-binding reviews after new feature results, and the full
+publication reviewer only after both complete triples finish. Every review keeps
+its own immutable report/stdout/stderr snapshot. It neither executes/restarts
+simulations nor installs binaries, changes sources/worlds, writes to Kanban or
+marks the broader goal complete. Status is `review-watcher.json`; actual PID and
+watcher source hash are recorded there.
+
+The first watcher attempt was stopped to correct a monitor-only transition:
+full audit review must trigger when the parent finishes even if the completed
+feature count stays8. Its source, record and logs remain preserved as attempt1;
+no simulation worker was stopped or restarted. The corrected key includes parent
+completion state and retains each result snapshot separately.
+
+Independent review now verifies8/24 complete positive cases: legacy1000x30,
+V1x120, seed42 V4 off/on365, original1401 day100+30 default, and seed42
+R16/R64/R256 each365. Full outputs/checkpoints/summaries, actual jobs/model
+counters/function/caller counts and enabled scope match corrected D. Frozen
+watcher snapshot `review-watcher/original24-partial-08-23.report.json` SHA256:
+`d24f545f0e484dcf7c148c95bff4f5f6c6795f4cc994b8b5f87eb46ce2a0dd5a`.
+This remains partial evidence. Other controls, feature years, original annuals
+and both complete publication/reload triples remain required. The complete mature
+saved-year reference output passes fresh validation; candidate ordinary
+publication is running next.
+
+To leave headroom for all unchanged year-end outputs, only the completed core
+worktree's rebuildable debug compiler cache was removed. Cargo dry-run enumerated
+968 paths, all under that worktree's `target/debug`; the scoped clean removed810
+files. Actual free space rose by2993778688 bytes (about2.79GiB) during concurrent
+runs. All236 tested core source hashes, pinned reference/candidate/installed
+release executables and acceptance evidence hashes remain equal. Raw worlds,
+checkpoints, test logs/reviews and the active integration compilation cache are
+retained. Evidence is
+`build/core-recovery-event-proof-worktree/build/core-event-proof-release/debug-cache-maintenance.json`
+inside the parent Rust checkout. No runtime/source change or test rerun follows
+from this cache maintenance.
