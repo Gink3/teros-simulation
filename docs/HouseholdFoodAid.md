@@ -1175,3 +1175,40 @@ are bound. Different pair orders and observed concurrent processes are recorded;
 these two diagnostic days are not a speedup benchmark or a shortened replacement
 for annual feature acceptance. The original506 runner continues independently.
 507 remains In Progress and no default, cache or installed engine changes here.
+
+The diagnostic release of f77c73d succeeds543.68s: executable `092e7e43…`, core
+`8fc57d0c…`, source manifest `fc293d29…`,740-case gate `f9803f4d…`, protocol
+`b1b9ca18…`. Both complete A/B diagnostic days pass fresh validation, exact whole
+output hashes and matching existing shared component/counter/stage activity.
+New scopes change diagnostic caller edges; those are not compared across sources.
+
+| Entered daily session | Book load | History validation | Replay | Visited / aid rows |
+| --- | ---: | ---: | ---: | ---: |
+| H1 + aid | 0.416s | 0.289s | 0.127s | 2708 / 20 |
+| H1 + R16 + aid | 3.145s | 1.940s | 1.204s | 9792 / 20 |
+
+Accounts, counters and parsing each take below0.2ms here. These are concurrent
+observations with inclusive nested times, not speed comparisons. Independent
+Rust entered-book probes finish all153 real jobs per case and match their CLI
+outputs byte for byte. The R16 probe records362 block decode operations,
+94,280,935 decoded JSON bytes and9913 review validations; native census decoding
+is365 reads/0.159s. The validation API checkpoint label scopes that individual
+book check, not total model time or whole-checkpoint acceptance. Initial/final
+complete validation runs separately. `acceptance-review.json` binds all sources,
+builds, inputs, outputs and reports under the diagnostic release directory.
+
+The first probe omitted the CLI's derived export refresh, leaving only
+`simulated_through_day`365 instead of366. Rust comparison found no other semantic
+or number-representation differences. `failed-load-probe-export-1` preserves the
+failure/source/binary/output. The corrected helper mirrors
+`src/main.rs::refresh_export_metadata`, without masking fields or changing
+simulation inputs; both probes were rerun and matched. The correction record is
+`load-probe-export-correction.json`.
+
+507 should next evaluate private native-owner scoped sealed-block proofs keyed
+by actual encoded contents/metadata and relevant declarations, plus validated
+negative aid-marker summaries to skip unrelated blocks. Keep current envelopes,
+accounts/counters and action rights fresh; preserve archive/recent precedence,
+unusual-block fallbacks, cold validation and mutation/owner/error/reload refusals.
+This measured proposal is not an implemented optimization. Original506 annual
+trials continue unchanged; no cache, speedup, default or installation is claimed.
