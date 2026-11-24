@@ -182,3 +182,30 @@ raw snapshot `first-six-control-result.json`
 Fourteen positives plus the negative matrix remain pending, including further
 recovery scales/seeds and the original active month and saved-year cases. This
 is not adoption or completion of the independent food-aid annual trials.
+
+
+Independent review now passes **8/20** positive pairs, completing all three full
+seed42 recovery scales R16/R64/R256. Each retains all365 days, original actors,
+whole output/checkpoint equality, actual jobs/model counters and successful fresh
+full validation. All three candidates retain139 actual event proofs versus0 in
+their accepted references; each retains11 replay proofs and140496 header payload
+bytes (allocator/map/Arc overhead excluded). The8192 combined-kind limit is not
+a resident/job/history sampling limit; each kind remains capped at4096 blocks.
+
+| Complete seed42 scale | Whole advance ref/candidate s | Four checkpoints ref/candidate s | Final validation ref/candidate s | Peak RSS ref/candidate KiB |
+| --- | --- | --- | --- | --- |
+| R16 | 106.67/92.30 | 18.10/8.92 | 5.46/2.37 | 130392/130352 |
+| R64 | 104.80/92.06 | 16.78/8.65 | 5.66/2.33 | 130416/130264 |
+| R256 | 103.20/92.56 | 17.07/8.73 | 5.62/2.29 | 130368/130252 |
+
+These are concurrent descriptive measurements, not repeated isolated benchmarks
+or independent seed evidence. Keep the slower defaults and full phase costs from
+earlier reports. Twelve positives and the invalid-history matrix remain pending,
+including seeds43/44, the original active R16 month and the complete saved-year
+publication/reload cases. Separate food-aid annual acceptance is unchanged.
+
+Frozen eight-case review: `build/core-event-proof-release/first-eight-control-review.json`
+(SHA256`fca709e89ba58bfced8f1bed82b97f43843feb188c2dfbedfa3793f69877ea19`)
+and raw snapshot `first-eight-control-result.json`
+(SHA256`04aa2e09cd1d730663abb072ea5815a9f44e37126f482e9af8c1fe12cd0eae9e`).
+No source/binary/protocol change or main installation accompanies this evidence.
