@@ -60,8 +60,7 @@ mutex to preserve Sync; its source and passing four-case log are retained too.
 One pre-existing unused-mut warning in leadership is unrelated and unchanged.
 
 The own all-target no-fail-fast gate now passes765 cases across92 targets
-(90 nonempty),zero failed/ignored,in2160.89s. Normal pinned release and full
-matched acceptance remain required.
+(90 nonempty),zero failed/ignored,in2160.89s. The normal release is now pinned; full matched acceptance remains required.
 Full matched controls, original active actor month, complete saved mature/opening
 publication and native reloads, relevant larger worlds, fresh validators, all
 actual jobs/model/counter/byte comparisons and phase/RSS measurements remain
@@ -113,7 +112,7 @@ logs/start receipts remain under `build/interruption-recovery-20261124/` with
 hashes. The complete gate restarts, rather than counting its partial output as a
 pass. The restarted normal locked release prebuild passes481.52s against the
 unchanged255-file manifest. The separate locked verification build passes0.175s after the complete gate;
-static-reader compilation remains required before pinning. Source hashes,
+both actual static readers then compile before pinning. Source hashes,
 reference executable and the frozen registry are rechecked at execution/review
 boundaries. Persistent systemd user services own these jobs; result files alone
 are not liveness evidence. No new release measurements or full acceptance are
@@ -137,7 +136,7 @@ not a release speed or memory comparison.
 Reports live under `build/census-fact-tests/`, including
 `gate-independent-review.json`. The normal release prebuild passes481.52s and
 its separate locked verification passes0.175s; compilation of the two actual
-source-bound cold/repeated readers follows. All matched scopes remain mandatory,
+source-bound cold/repeated readers passes188.74s(reference)/185.98s(candidate). All matched scopes remain mandatory,
 with no adoption from the gate/build result alone.
 
 After the gate exited successfully, only this worktree's rebuildable
@@ -148,3 +147,36 @@ frozen protocol/registry and gate/review hashes match before/after. Raw worlds,
 checkpoints, gate log/results and release dependencies remain intact. Receipt:
 `build/census-fact-release/debug-cache-maintenance-after-gate.json`,SHA256
 `230f5eea95298fee5df061e3d53c0917722ca1d9289daebbe72da25838966e64`.
+
+
+## Pinned release and actual reader identity
+
+The normal candidate release SHA256 is
+`04133c966bca092d9f993594b4ba4a5689fc5908dae7bc46cce9e86ca435c0e3`;
+126-input core fingerprint is
+`0cd4578414a15d58493b6f05edfe593d855074e4d8ef5dc5d6bfff4f7db5d428`.
+`build/census-fact-release/pinned.json` SHA256 is
+`6c15fbb60e8916c25444498db4dbc62c23a3cfae086eb52dcb87989fc5ef80b6`.
+Independent readback matches actual executable/capabilities, complete source
+manifest, gate, unchanged frozen protocol and runner/reviewer registry.
+
+Both real static readers additionally run against the unchanged original
+1,401-person day0 input. Each performs full cold/repeated checkpoint validation
+and complete native serialization digests before/after, reports the expected
+reference/candidate core and its actual compiled reader source, and leaves input
+bytes unchanged. Both whole-owner digests equal
+`adda5a93574befd3640f3538986ca0975be7246adce611a6be5572906b14dc5f`.
+The preflight passes6.86s(reference)/9.34s(candidate); retain the slower candidate
+observation. This small initial-world identity/no-mutation check has no prior cold
+rows and establishes neither large-world coverage nor a speedup. It is additional
+evidence, not another counted case in the frozen28-case/61-trial matrix.
+`reader-preflight/result.json` SHA256 is
+`aab24a993dd43059bfc127710afb61605cdf5766522f1e39411335edf177de9f`.
+
+Matched control/feature pairs, five saved-world triples/reloads and the refusal
+matrix now execute from that pin under persistent services. A read-only milestone
+monitor snapshots independent partial/full reviews without changing the frozen
+reviewer, model inputs, execution scope or source. The two actual10,000-person
+readers still wait for the original annual engines/publication job to end.
+Complete matched evidence and the507 dependency remain mandatory; nothing is
+installed or marked accepted from the pin or preflight alone.
