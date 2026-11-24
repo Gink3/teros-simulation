@@ -303,3 +303,27 @@ cached executable; source-bound readers compile before pinning. Passing the own
 complete gate does not establish the original full annual/large comparisons or
 permit installation. All frozen30 positive scenarios/65profiled trials/15reloads,
 six refusals,two actual CLI partial cases and full10000-person readers remain.
+
+## First pinned CLI partial-job component
+
+The corrected release's first actual public CLI partial case passes independent
+review on the complete original1401-person day100 input. Both reference and
+candidate execute21 jobs, stop at pending day101/stage2 with zero completed days,
+save, freshly validate, resume day101, freshly validate again and inspect. All
+ten command exits and raw success markers agree. Complete partial files hash
+`25bbd02ee9921edddd9e1a21d70db4ae6a099a256944fb82b40bf6046aa2df9f`;
+complete resumed files hash
+`b0335f1d69a84fb95a193bfee1007cb2a7354042c33e12b9eb2f1f03b35a3c2b`.
+Final summaries agree: day101,1401 living residents,57 sites,seed42.
+
+Reference/candidate seconds respectively: step14.151/10.689, first fresh
+validation9.550/9.703, resume42.976/29.204, second fresh validation6.645/7.459,
+inspection2.833/4.653. The slower validation/inspection observations are retained;
+concurrent runs do not establish isolated causal speed or memory improvements.
+Step peak RSS is448728/446712 KiB; resume453248/452048 KiB. Exact per-command
+RSS and all raw artifact hashes remain in
+`build/registry-pass-profile-release/first-partial-independent-review.json`,
+SHA256 `0e91d9cdd04a5c8521256fd83aac2b4858bf0ea038b7eefc69eda85092ea1c7b`.
+This is one complete partial-job component. The second partial case and all
+original full pair/triple/refusal/large-reader checks remain required before
+acceptance or promotion; no installed executable changes.
