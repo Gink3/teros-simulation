@@ -112,3 +112,23 @@ reload continuation. Missing/changed/truncated checkpoint and partial-write or
 rename failures preserve prior files. These checks do not establish full-gate
 or large-world timing acceptance; the candidate's no-fail-fast gate and pinned
 release comparisons run separately. Sources remain frozen during those checks.
+
+The candidate's `native-terminal-publication-all-targets` gate now passes616
+cases across83 targets (82 with cases), zero failed/ignored,895.32s including
+compilation. The complete235-file runtime/data/build/test/example manifest and
+initial pre-gate source manifest match. Raw logs, results, implementation patch
+and source review are retained under `build/native-terminal-tests/`. Focused
+cases above are included in this gate rather than additional cases.
+
+Normal optimized compilation passes608.05s. After gate success and complete
+source verification, the release is pinned as executable899a29b3/corea61fd967
+(115 build inputs). Protocol884cb847 binds it to the accepted3502eeec reference
+and exact saved worlds. The independently supervised release comparison is now
+running under `build/native-terminal-release/`: reference/reuse-off/reuse-on
+triples for a complete1000-resident save and both original full mature/opening
+365-day histories. Each runs one actual following day with all residents/jobs,
+checks full checkpoint/final bytes and fresh validation, then compares another
+actual whole-document reload continuation. The preserved invalid331 input must
+still refuse without replacing prior output. These publication-only trials do
+not substitute for the separate506/507 original annual horizons. Final timing,
+RSS and complete comparison results remain pending; nothing is installed.
