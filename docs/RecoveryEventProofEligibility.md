@@ -1,241 +1,155 @@
 # Recovery event validation reuse
 
-This Rust-only candidate restores immutable event-block proof eligibility when a
-world declares the supported recovery model. It is isolated from experimental
-food sharing and is not installed on main pending the acceptance on Teros card508.
+Candidate runtime `4c036ee` restores sealed event-block proof eligibility when a
+world declares the supported recovery model. It is Rust-only, separate from
+experimental food sharing, and **not installed on main**. Accepted main remains
+`ac92b12`. Current acceptance: **16/20 positive pairs independently pass**;
+the original active recovery month, three saved-world publication/reload cases
+and invalid-history matrix remain pending on Teros card508.
+
+## Change and invariants
 
 The generic replay candidate requires six codec fields, including `days`, when
-passed a world context. Ordinary event blocks have five fields. Passing the
-recovery declaration through that replay argument therefore caused a full decode
-on every validation, even after the same block had passed full validation.
+passed a world context. Ordinary event blocks have five fields. Passing recovery
+through the replay argument therefore forced repeated full decoding after the
+same event block had passed validation.
 
-The event-specific candidate retains the ordinary event codec shape, hashes the
-actual block bytes and metadata, and separately binds the recovery declaration
+The event-specific candidate retains the ordinary codec shape, hashes the actual
+block bytes/metadata, and separately binds the supported recovery declaration
 under a domain-separated digest. No-recovery keys are unchanged. Extended or
-unproved blocks fall back to full validation. Existing cache limits, error/reset
-behavior and native ownership remain intact. Live time, index, ordering, reserves
-and permissions still undergo their existing validation. No resident decision,
-resource rule, RNG counter or history outcome changes.
+unproved blocks keep full validation fallback. Each proof kind remains bounded
+to4096 blocks; no actors, jobs or history are sampled.
 
-The regression reproduces absent event proofs on otherwise valid accepted
-history before the fix. Natural R16 integration coverage compares cold and warm
-validation, corrupts model declarations, payloads, indexes and current settlement
-reserves, and checks exact errors and unchanged complete document bytes. A second
-case resumes actual partial jobs and reloads the complete native document against
-the independent ordinary representation.
+Existing time/index/ordering/current-state checks remain fresh, including current
+reserves and permissions. Error/reset/unwind/reload/clone and native ownership
+rules are preserved. The ordinary representation remains an independent cold
+reference; complete native documents retain every older owned census at export.
+No resident decision, RNG counter, resource rule or serialized outcome changes.
+No food-aid modules, policies or private model-proof API are imported.
 
-Two failed test attempts are retained under ignored
-`build/core-event-proof-tests/`: the first mutated a frontier party field that
-the cold validator accepted; the second required a settlement before this natural
-fixture had founded one. The fixture now waits within a bounded limit for an
-actual resident-founded settlement, without manufacturing sites or forcing
-choices, before corrupting its existing authoritative `food_reserve`.
+## Tests and release provenance
 
-Focused native integration: **2 passed, 0 failed**, 89.39 seconds. The original
-red eligibility regression failed as expected before the fix and passed afterward
-(1 case, 1.12 seconds). The current all-target no-fail-fast gate now passes **619 cases across84 targets
-(83 nonempty), zero failed or ignored**, in1019.77 seconds including compilation.
-Raw test-result rows and the complete236-file frozen manifest were independently
-rechecked; this is not release acceptance. Failed attempts and the frozen complete source manifest remain
-available in the ignored evidence directory.
+The eligibility regression fails before the fix and passes afterward (1 case,
+1.12s). Two focused natural R16 native tests pass in89.39s, checking exact cold/warm
+errors and unchanged complete bytes after model/payload/index/current-reserve
+corruption, plus actual partial-job continuation and whole save/reload parity.
+These cases are included in the full gate, not counted twice.
 
-Release acceptance remains pending. It requires the complete all-target gate,
-matched full controls, the original 1,401-resident active month, complete mature
-and opening saved-year validation/publication/reload comparisons, and preserved
-invalid-history refusal. Smaller fixtures do not establish long-run performance.
-The separate food-sharing annual trials remain unchanged and mandatory for their
-own feature acceptance. Reference Teros/Python/Godot sources remain unchanged.
+Two failed fixture attempts are retained: the first mutated a frontier field
+accepted by the cold validator; the second required a settlement before natural
+founding. The final fixture waits within a bounded limit for residents to found
+an actual settlement, without forced choices or synthetic sites, before corrupting
+its existing authoritative `food_reserve`. Production validation rules did not change.
 
-## Frozen release review
+`accepted-core-recovery-event-proof-all-targets` passes **619 cases across84
+targets (83 nonempty), zero failed/ignored**, in1019.77s including compilation.
+Raw test-result rows independently match the gate report. The complete236-file
+source/data/build/test/example manifest remains frozen and equal.
 
-Candidate `4c036ee` differs from accepted main `ac92b12` in only the two Rust
-validation files, this document and the native integration test. The complete
-236-file source/data/build/test/example manifest is
-`03b53371a8c526bdd145a1ddf3e37200faccb4fa11c7e733844db5a29af04ed6`.
+Normal locked release verification passes in582.50s; initial prebuild648.54s is
+retained separately. Independent release review rechecks actual binary hashes,
+capability build identity, tested manifest, gate and frozen protocol/reviewer
+scripts. Candidate `c4fcbe14` has core fingerprint `2b96a52f` (115 build inputs);
+immutable accepted reference is `899a29b3`. Full identities are below.
 
-The prepared 20-case protocol preserves all 16 controls' exact inputs, flags and
-horizons; adds the original 1,401-resident mature world's 30-day active R16 month
-with checkpoints every ten days; and compares reference, ordinary publication
-and reused terminal publication on three complete saved worlds. Each saved-world
-output also undergoes a further actual day through native reload. Protocol SHA256:
-`b8ca86c4d515be0ea907949f862db41f9df02a0c3404e15c0d93d15a12dd3c55`.
-The immutable accepted reference binary is
-`899a29b37c6a33ef5bef61b3507827fcfa909db17043347161ef02956f483a9d`.
+## Complete preserved control matrix
 
-`build/core-event-proof-release/preflight-review.json` confirms this contract;
-it does not establish completed trials. The independent `review_completed.py`
-recomputes complete output/checkpoint hashes, source/build/gate identity,
-inspection summaries, actual jobs and model counters, reload outputs, publication
-accounting, memory measurements and invalid-history refusal from raw artifacts.
-It refuses incomplete runs. Its frozen input registry SHA256 is
-`3eb19fdb151c13cefd1e71296e80bcf2f8fb7537a8c18f1bda7485792cfdad38`.
-Only Rust reads the simulation documents; the reviewer parses bounded derived
-reports and streams file hashes. All evidence paths are ignored build artifacts.
+All16 preserved controls independently match their immutable accepted reference
+and prior expected output hashes: complete outputs and every checkpoint,
+initial/final inspection summaries, all actual stage jobs and model counters.
+Both sides of each pair pass fresh full validation. Original inputs, flags,
+actors, horizons and scheduled checkpoint cadence are retained.
 
+Whole advance includes setup, validation, simulation, saving and teardown.
+These concurrent single observations are descriptive, not repeated isolated
+benchmarks. Keep slower/default results alongside improved recovery results;
+no universal speed, causal regression or survival benefit follows from this table.
+RSS is the complete process; retained header-payload bytes exclude allocator,
+map and Arc overhead. Nested profile scopes must not be summed.
 
-The accepted-core gate result SHA256 is
-`05a9e86601f5dd7dc855b06668700fbe41c831c8b94024b0ee067e7d1ee30b80`.
-Raw logs and the independent source review are in
-`build/core-event-proof-tests/`. The normal release verification has completed
-from the frozen tested sources; its resulting pinned engine is now running the
-prepared release comparisons. No candidate is installed on main. Full20-case
-release acceptance and the separate original food-aid annuals remain pending.
+| Complete control | Days | Starting living | Whole advance ref/candidate s | Peak RSS ref/candidate KiB |
+| --- | --- | --- | --- | --- |
+| legacy1000 | 30 | 1000 | 65.90/66.96 | 410980/410824 |
+| cooperative-v1 | 120 | 64 | 2.83/2.85 | 64916/64824 |
+| v4-seed42-off | 365 | 90 | 35.86/38.06 | 71040/70896 |
+| v4-seed42-on | 365 | 90 | 39.00/39.37 | 72604/72608 |
+| original1401-off | 30 | 1401 | 518.07/521.53 | 446524/446120 |
+| seed42-scale16 | 365 | 90 | 106.67/92.30 | 130392/130352 |
+| seed42-scale64 | 365 | 90 | 104.80/92.06 | 130416/130264 |
+| seed42-scale256 | 365 | 90 | 103.20/92.56 | 130368/130252 |
+| seed43-food-work-only | 365 | 93 | 19.33/20.03 | 70148/70176 |
+| seed43-scale16 | 365 | 93 | 77.17/67.79 | 122620/122708 |
+| seed43-scale64 | 365 | 93 | 78.35/64.75 | 122660/122600 |
+| seed43-scale256 | 365 | 93 | 75.74/62.68 | 122912/122648 |
+| seed44-food-work-only | 365 | 98 | 33.43/33.04 | 76632/76400 |
+| seed44-scale16 | 365 | 98 | 113.93/99.54 | 141028/141176 |
+| seed44-scale64 | 365 | 98 | 113.95/106.34 | 140572/140912 |
+| seed44-scale256 | 365 | 98 | 122.07/107.60 | 141468/141548 |
 
+The original default control preserves its natural death: both engines go from
+1401 living/57 sites at day100 to1400 living/67 sites at day130. The remaining
+original active R16 month is a separate mandatory case, not replaced by this result.
 
-Normal locked release verification passed (582.50s; initial prebuild648.54s is
-retained separately). The actual candidate executable SHA256 is
-`c4fcbe14f5918fb22ad54cb65c26d52e3eb64b22552a096845e1ea204dce11bc`,
-core fingerprint `2b96a52fd2f648ba6a4f7742d64237b4557071ffcc04ef2747da13aa36eea906`
-(115 source/build inputs). Independent release review rechecked binary hashes,
-actual capabilities, complete tested manifest, successful gate binding and frozen
-protocol/reviewer scripts. Its artifact is
-`build/core-event-proof-release/release-source-review.json`
-(SHA256`d002cb8047fb9b06e32afa2c2558609964a14cd05c52663b1de8f7af4af9f1c9`).
-The full pin artifact SHA256 is
-`a4522ef0cd98c047049a3c4d9f9e6a2bd984d2d09039dce62fc7da21e305c014`.
-These provenance checks permit the planned trials to start; they do not establish
-completed release acceptance or a speedup. All20 cases remain mandatory before
-adoption, and main remains unchanged.
-
-
-The first two complete matched pairs independently pass: `control-legacy1000`
-(all30 days/1,000 residents) and `control-cooperative-v1` (all120 days). Complete
-outputs, every checkpoint, initial/final summaries, all stage jobs and model
-function counters match the immutable accepted reference and their preserved
-expected output hashes. Both final outputs pass fresh complete validation.
-The independent partial review retains the original20-case protocol,619-case
-gate and frozen source/build bindings;18 cases plus the negative matrix remain
-pending. This is not release acceptance or a measured recovery-mode speedup.
-
-The review reads a frozen runner-result snapshot, preserving its referenced
-bytes while the live controller continues; the final full reviewer remains
-unchanged. Retained evidence: `build/core-event-proof-release/first-two-control-`
-`review.json`, `first-two-control-result.json` and `first-two-control-reviewer.py`.
-The review SHA256 is
-`80c7e1d28b2875ca624febfbfa9ea0a7841efb2baaca17f1b5a5079ae0519f47`.
-All original food-aid horizons remain separate and unchanged; main is not updated.
-
-
-Subsequent partial review now verifies **5/20** complete positive pairs, including
-the original1,401-person day100+30 control with all original actors. Both engines
-end at day130 with1400 living residents and67 sites; the same death and complete
-history are preserved. Whole saved outputs, every checkpoint, all summaries,
-actual jobs and model counters match the accepted reference and preserved output
-hashes. Fresh full validation passes on both outputs. This supersedes the earlier
-two-case pending count; the original20-case contract remains unchanged.
-
-| Complete control | Reference advance s | Candidate advance s | Reference/candidate peak RSS KiB |
+| Full-year recovery case | Final event proofs ref/candidate | Four checkpoint validations ref/candidate s | Final validation ref/candidate s |
 | --- | --- | --- | --- |
-| control-legacy1000 | 65.90 | 66.96 | 410980/410824 |
-| control-cooperative-v1 | 2.83 | 2.85 | 64916/64824 |
-| control-v4-seed42-off | 35.86 | 38.06 | 71040/70896 |
-| control-v4-seed42-on | 39.00 | 39.37 | 72604/72608 |
-| control-original1401-off | 518.07 | 521.53 | 446524/446120 |
+| 42/R16 | 0/139 | 18.10/8.92 | 5.46/2.37 |
+| 42/R64 | 0/139 | 16.78/8.65 | 5.66/2.33 |
+| 42/R256 | 0/139 | 17.07/8.73 | 5.62/2.29 |
+| 43/R16 | 0/140 | 15.57/8.54 | 5.60/2.84 |
+| 43/R64 | 0/140 | 16.77/8.02 | 5.34/2.41 |
+| 43/R256 | 0/140 | 15.59/7.95 | 5.55/2.18 |
+| 44/R16 | 0/182 | 18.75/10.26 | 6.51/2.99 |
+| 44/R64 | 0/182 | 19.67/10.85 | 6.95/2.60 |
+| 44/R256 | 0/183 | 20.61/10.42 | 8.23/2.97 |
 
-Retain the slightly slower default-mode observations. These concurrent whole
-command measurements do not establish a causal regression or a recovery-mode
-speedup. In the original-population control, simulation itself takes504.37/508.41s;
-checkpoint validation3.11/2.92s and final validation2.99/2.73s are separately
-accounted. Remaining recovery controls, original active R16 month, complete
-saved-year publication/reload cases and invalid-history checks are still pending.
-The independent food-aid annuals remain mandatory and unchanged.
+Current resident checks retain the same examined records in each pair. The proof
+counts establish actual eligibility in complete natural recovery runs; they do
+not establish the performance or acceptance of the pending larger cases.
 
-Frozen evidence: `build/core-event-proof-release/first-five-control-review.json`
-(SHA256`6a35e93ebe4e0cde7ec493a22c44ab1d21d8f0c1a31e2b931fb439ff8f2b315e`)
-and `first-five-control-result.json` (SHA256`dc2ad877939dd795b1ba3df1e02c69925b191a58b5f08f330021a936a62919a9`).
-The partial reviewer remains separate from the unchanged strict final reviewer.
-This evidence does not authorize installation; main remainsac92b12.
+## Remaining acceptance
 
+1. Complete the original1401-resident day100+30 active H1+R16 month, with
+   checkpoints every10 days and matched full outputs/jobs/activity.
+2. For all three complete saved worlds (legacy1000 day200, original mature365,
+   original opening365), compare one full following day through accepted reference,
+   candidate ordinary publication and candidate reused terminal publication.
+   Fresh-validate every output; compare every checkpoint and all activity, then
+   perform a further actual native reload day on all three sides and compare again.
+3. Preserve invalid day331 refusal on reference/off/on, existing output bytes
+   and absence of newly published checkpoint directories.
+4. Independently review every raw result, full source/build identity, whole output,
+   actual jobs/counters, phases, publication provenance, reloads, RSS and refusal.
+   Do not install before complete scoped acceptance. Separate full original
+   food-aid annuals remain mandatory for their own feature adoption.
 
-The first full R16 recovery-year pair now independently passes, bringing the
-partial matrix to **6/20**. All365 days and original seed42 actors are retained;
-complete outputs/checkpoints and every job/model counter match the immutable
-accepted reference and preserved output hash. Both outputs pass fresh full
-validation. This verifies actual eligibility in a natural accepted-mode run:
-reference retains0 event proofs, candidate139 (both11 replay proofs).
+The20-case contract is unchanged. Neither the normal controls nor saved-world
+following days shorten or replace the original food-aid annual horizons.
 
-| R16 seed42 full-year measure | Reference | Candidate |
-| --- | --- | --- |
-| Whole advance s | 106.67 | 92.30 |
-| Simulation s | 81.34 | 79.19 |
-| Four checkpoint validations s | 18.10 | 8.92 |
-| Final validation s | 5.46 | 2.37 |
-| Checkpoint decoded blocks | 1255 | 568 |
-| Final decoded blocks | 420 | 142 |
-| Checkpoint reused header rows | 1504 | 40199 |
-| Final reused header rows | 704 | 16506 |
-| Final header payload bytes | 14080 | 140496 |
-| Peak process RSS KiB | 130392 | 130352 |
+## Evidence
 
-Proof payload bytes exclude map/Arc/allocator overhead. Current resident checks
-still examine the same361 records across the four checkpoints and91 at final.
-These concurrent single observations retain full pipeline/setup/save/teardown
-costs; they do not establish a universal or isolated speedup. Earlier slightly
-slower default-mode observations remain in the preceding table. No model or
-survival rule changes accompany the validation optimization.
+Paths below are relative to the candidate worktree
+`build/core-recovery-event-proof-worktree` inside the parent Rust checkout.
+Raw tests, failed attempts, manifests and source review are under
+`build/core-event-proof-tests/`; release binaries, profiles, protocol, pinned
+identity, source review and strict final reviewer are under
+`build/core-event-proof-release/`. Only Rust reads simulation documents;
+review scripts parse bounded derived reports and stream hashes.
 
-Frozen six-case review:
-`build/core-event-proof-release/first-six-control-review.json`
-(SHA256`e8328d25515c659cb96778f1ab7bdaf7fac892e9980470a320a1834bc71fedb3`),
-raw snapshot `first-six-control-result.json`
-(SHA256`ba2d243e3c8958377e8c4c55eb4e4129a084dc881b5d5ce6dc83b0cd7341ca24`).
-Fourteen positives plus the negative matrix remain pending, including further
-recovery scales/seeds and the original active month and saved-year cases. This
-is not adoption or completion of the independent food-aid annual trials.
+`review_completed.py` refuses incomplete acceptance. The separate partial reviewer
+reads frozen runner snapshots while the controller continues. Historical partial
+reviews remain preserved, but the current complete-control evidence is
+`controls-complete-review.json` and `controls-complete-result.json`. The independent
+final reviewer and its frozen registry remain unchanged.
 
-
-Independent review now passes **8/20** positive pairs, completing all three full
-seed42 recovery scales R16/R64/R256. Each retains all365 days, original actors,
-whole output/checkpoint equality, actual jobs/model counters and successful fresh
-full validation. All three candidates retain139 actual event proofs versus0 in
-their accepted references; each retains11 replay proofs and140496 header payload
-bytes (allocator/map/Arc overhead excluded). The8192 combined-kind limit is not
-a resident/job/history sampling limit; each kind remains capped at4096 blocks.
-
-| Complete seed42 scale | Whole advance ref/candidate s | Four checkpoints ref/candidate s | Final validation ref/candidate s | Peak RSS ref/candidate KiB |
-| --- | --- | --- | --- | --- |
-| R16 | 106.67/92.30 | 18.10/8.92 | 5.46/2.37 | 130392/130352 |
-| R64 | 104.80/92.06 | 16.78/8.65 | 5.66/2.33 | 130416/130264 |
-| R256 | 103.20/92.56 | 17.07/8.73 | 5.62/2.29 | 130368/130252 |
-
-These are concurrent descriptive measurements, not repeated isolated benchmarks
-or independent seed evidence. Keep the slower defaults and full phase costs from
-earlier reports. Twelve positives and the invalid-history matrix remain pending,
-including seeds43/44, the original active R16 month and the complete saved-year
-publication/reload cases. Separate food-aid annual acceptance is unchanged.
-
-Frozen eight-case review: `build/core-event-proof-release/first-eight-control-review.json`
-(SHA256`fca709e89ba58bfced8f1bed82b97f43843feb188c2dfbedfa3793f69877ea19`)
-and raw snapshot `first-eight-control-result.json`
-(SHA256`04aa2e09cd1d730663abb072ea5815a9f44e37126f482e9af8c1fe12cd0eae9e`).
-No source/binary/protocol change or main installation accompanies this evidence.
-
-
-Independent review now verifies **12/20** complete positive pairs: all required
-seed42 and seed43 controls, including all six full365-day recovery years at
-R16/R64/R256. Every complete output/checkpoint, actual job/model counter and
-fresh full validation matches the immutable accepted reference and preserved
-expected output hashes. The seed43 recovery candidates retain140 event proofs
-versus0 in reference; their current resident checks still run.
-
-| Additional seed43 control | Whole advance ref/candidate s | Four checkpoints ref/candidate s | Final ref/candidate s | Peak RSS ref/candidate KiB |
-| --- | --- | --- | --- | --- |
-| control-seed43-food-work-only | 19.33/20.03 | 0.86/0.89 | 0.29/0.33 | 70148/70176 |
-| control-seed43-scale16 | 77.17/67.79 | 15.57/8.54 | 5.60/2.84 | 122620/122708 |
-| control-seed43-scale64 | 78.35/64.75 | 16.77/8.02 | 5.34/2.41 | 122660/122600 |
-| control-seed43-scale256 | 75.74/62.68 | 15.59/7.95 | 5.55/2.18 | 122912/122648 |
-
-Retain the slower H1-only observation alongside the improved recovery-mode
-observations. These are concurrent descriptive comparisons, not repeated isolated
-benchmarks or a universal speed guarantee. Eight positives plus invalid-history
-checks remain pending: seed44 controls, the original active R16 month and all
-complete saved-year publication/reload cases. Independent food-aid original
-annual acceptance remains required and unchanged.
-
-Frozen twelve-case review:
-`build/core-event-proof-release/first-twelve-control-review.json`
-(SHA256`a752dab3696db5ce6437009640617a5acfd70f9ee5486a9ae49a06f9676198b0`)
-and raw snapshot `first-twelve-control-result.json`
-(SHA256`214307c595373a4b913e3b6d05d87a998ea8b8b98d18cba45eac7afec43a89e6`).
-The619-case gate, source/binary/protocol and strict final reviewer remain unchanged.
-Main remainsac92b12, with no candidate installation implied by this partial report.
+| Evidence | SHA256 |
+| --- | --- |
+| Candidate executable | `c4fcbe14f5918fb22ad54cb65c26d52e3eb64b22552a096845e1ea204dce11bc` |
+| Candidate core | `2b96a52fd2f648ba6a4f7742d64237b4557071ffcc04ef2747da13aa36eea906` |
+| Accepted reference executable | `899a29b37c6a33ef5bef61b3507827fcfa909db17043347161ef02956f483a9d` |
+| Complete tested manifest | `03b53371a8c526bdd145a1ddf3e37200faccb4fa11c7e733844db5a29af04ed6` |
+| Gate result | `05a9e86601f5dd7dc855b06668700fbe41c831c8b94024b0ee067e7d1ee30b80` |
+| Full20 protocol | `b8ca86c4d515be0ea907949f862db41f9df02a0c3404e15c0d93d15a12dd3c55` |
+| Frozen reviewer registry | `3eb19fdb151c13cefd1e71296e80bcf2f8fb7537a8c18f1bda7485792cfdad38` |
+| Release provenance review | `d002cb8047fb9b06e32afa2c2558609964a14cd05c52663b1de8f7af4af9f1c9` |
+| Complete16-control review | `04d095452f1726a8a3b41b11cf091d8ea1b42ce3593f225dfa3e994f94d83c9d` |
+| Frozen16-control runner snapshot | `0c3001dee7f8ecd0cafbc433bbb5af8fa575b6e1934ead4906e2673c91c210d9` |
