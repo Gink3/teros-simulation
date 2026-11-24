@@ -28,6 +28,7 @@ pub mod ruins;
 pub mod survival;
 pub mod food_budget;
 pub mod food_context;
+pub mod food_aid;
 pub mod household_planning;
 pub mod recovery_appraisal;
 pub mod recovery_context;

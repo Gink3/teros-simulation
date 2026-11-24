@@ -26,6 +26,36 @@ impl From<food_context::Error> for Error {
     fn from(e: food_context::Error) -> Self { Self::Context(e) }
 }
 
+/// Versioned current-meal timing only; never a quote for future food or a
+/// transfer authority. Older observations omit this field and retain meaning.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AidTiming {
+    pub version: u32,
+    pub model: String,
+    pub enabled_day: i64,
+}
+impl AidTiming {
+    pub(super) fn check(&self, day: i64) -> bool {
+        self.version == 1 && self.model == super::food_aid::MODEL
+            && self.enabled_day >= 0 && self.enabled_day < day
+    }
+    pub(super) fn capture(state: &Value, day: i64) -> Result<Option<Self>, Error> {
+        let book = &state["food_aid"];
+        let Some(raw) = book.get("policy") else { return Ok(None); };
+        let policy: super::food_aid::policy::Request = serde_json::from_value(raw.clone())
+            .map_err(|_| Error::InvalidObservation)?;
+        policy.check().map_err(|_| Error::InvalidObservation)?;
+        let enabled_day = food_context::integer(&book["started_day"])
+            .ok_or(Error::InvalidObservation)?;
+        let timing = Self { version: 1, model: policy.model, enabled_day };
+        if !timing.check(day) || book["version"] != 1 || book["world"] != state["world"]
+            || book["accounts"]["version"] != 1 || book["accounts"]["world"] != state["world"]
+            || book["accounts"]["day"] != enabled_day
+        { return Err(Error::InvalidObservation); }
+        Ok(Some(timing))
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Observation {
@@ -43,6 +73,8 @@ pub struct Observation {
     pub harvest_proposal: Option<Value>,
     pub actions: Vec<OfferedAction>,
     pub unconfirmed: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub food_aid_timing: Option<AidTiming>,
 }
 
 fn nonnegative(v: &Value) -> Option<i64> { food_context::integer(v).filter(|n| *n >= 0) }
@@ -145,10 +177,13 @@ fn observe_at(
     let mut actions = Vec::with_capacity(weighted.len());
     let mut unknown = BTreeMap::new();
     let mut harvest = None;
+    let food_aid_timing = AidTiming::capture(state, day)?;
     for (name, weight) in weighted {
         if name.is_empty() { return Err(Error::InvalidOptions); }
         let weight = nonnegative(weight).ok_or(Error::InvalidOptions)?;
         let effect = match name.as_str() {
+            "food_aid_offer" | "food_aid_accept" | "food_aid_revoke"
+                if food_aid_timing.is_some() => Effect::AfterMeal,
             "rest" => Effect::Rest,
             "forage" => {
                 if travelling {
@@ -190,7 +225,8 @@ fn observe_at(
         world: s(&graph["world"]).to_owned(), household: household.into(),
         actor_id: actor.into(), actor_name: s(&person["name"]).into(), current_members: members,
         meal, forage_source: source, accessible_food: available, forage_crew: crew,
-        unavailable_foragers: unavailable, harvest_proposal: harvest, actions, unconfirmed: unknown,
+        unavailable_foragers: unavailable, harvest_proposal: harvest, actions,
+        unconfirmed: unknown, food_aid_timing,
     })
 }
 

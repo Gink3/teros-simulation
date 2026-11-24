@@ -175,9 +175,14 @@ pub fn appraise(c: &MealContext, offered: &[OfferedAction], danger_scale: i64) -
     }
     let safer = actions.values().any(|r| r.original_weight > 0
         && r.projection.as_ref().is_some_and(|p| !p.would_starve));
+    // New versioned aid observations classify withdrawal as after-meal work.
+    // Preserve that consent right. Legacy unknown-aid snapshots keep their
+    // original reasons/weights, as do every existing non-aid observation.
+    let aid_withdrawal_right = offered.iter().any(|a|
+        a.action == "food_aid_revoke" && a.effect == Effect::AfterMeal);
     let mut adjusted_total = 0i64;
     for (action, review) in &mut actions {
-        review.reason = if protected(action) { Reason::ProtectedRight }
+        review.reason = if protected(action) || (action == "food_aid_revoke" && aid_withdrawal_right) { Reason::ProtectedRight }
             else if review.original_weight == 0 { Reason::ZeroPreference }
             else if review.projection.is_none() { Reason::UnknownOutcome }
             else if !safer { Reason::NoSaferAlternative }

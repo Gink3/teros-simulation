@@ -557,8 +557,15 @@ pub fn choose(
     day: i64,
 ) -> Result<Value, String> {
     choose_indexed(
-        state, plan, graph, party, patch, population, adults, day, None, None, None,
+        state, plan, graph, party, patch, population, adults, day, None, None, None, None,
     )
+}
+
+pub(crate) fn choose_with_aid_query(
+    state:&Value,plan:&Value,graph:&Value,party:&Value,patch:&Value,population:i64,adults:&[String],day:i64,
+    query:&super::food_aid::choices::Query<'_>,
+)->Result<Value,String>{
+    choose_indexed(state,plan,graph,party,patch,population,adults,day,None,None,None,Some(query))
 }
 
 fn choose_indexed(
@@ -573,6 +580,7 @@ fn choose_indexed(
     occupation: Option<&OccupationIndex>,
     food_index: Option<&super::food_context::LocalIndex>,
     recovery: Option<&super::recovery_planning::Session>,
+    aid:Option<&super::food_aid::choices::Query<'_>>,
 ) -> Result<Value, String> {
     let _profile_scope = crate::profiling::scope("frontier.choose");
     if adults.is_empty() {
@@ -588,7 +596,12 @@ fn choose_indexed(
     for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,&[speaker.clone()],day)? {
         raw[&kind]=json!(offer.weight);camp_offers.insert(kind,offer);
     }
+    let aid_offers=aid.map(|query|query.offers(state,graph,pid,&speaker,patch,day)).transpose()?.unwrap_or_default();
+    for(kind,offer)in &aid_offers{raw[kind]=json!(offer.weight);}
     let mut opts=survival::prioritize(state,party,population,&raw);
+    // A recipient can consider conditional aid without pretending it fed the
+    // current meal. Voluntary withdrawal must remain a choice under hardship.
+    for kind in ["food_aid_accept","food_aid_revoke"]{if let Some(offer)=aid_offers.get(kind){opts[kind]=json!(offer.weight);}}
     let food_review = super::household_planning::retain_investments(
         state, graph, pid, &speaker, day, &raw, &mut opts, &camp_offers, food_index)?;
     // Every selected action must be performed by its named speaker. A speaker
@@ -625,9 +638,10 @@ fn choose_indexed(
         } else {
             0
         };
-        let weight =
-            integer(&actor["weights"][category], fallback).max(0) * integer(&opts[&option], 0);
-        total += weight;
+        let weight = if aid_offers.contains_key(&option){
+            super::food_aid::choices::actor_weight(state,&speaker,&option)?.checked_mul(integer(&opts[&option],0)).ok_or("food aid choice weight overflow")?
+        }else{integer(&actor["weights"][category], fallback).max(0) * integer(&opts[&option], 0)};
+        total=total.checked_add(weight).ok_or("frontier choice total overflow")?;
         weighted.insert(option, json!(weight));
     }
     let recovery_review = if super::recovery_planning::enabled(state) {
@@ -655,7 +669,8 @@ fn choose_indexed(
             }
         }
     }
-    let crew = camp_offers.get(&chosen).map_or_else(|| capable(state, adults, &chosen), |offer| offer.crew.clone());
+    let crew = if let Some(offer)=aid_offers.get(&chosen){offer.crew.clone()}
+        else{camp_offers.get(&chosen).map_or_else(|| capable(state, adults, &chosen), |offer| offer.crew.clone())};
     crate::profiling::counts(|| {
         [
             ("frontier_choice.evaluations", 1),
@@ -683,6 +698,7 @@ fn choose_indexed(
         if let Some(hint) = hint { choice["recovery_intention"] = hint; }
     }
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
+    if let Some(offer)=aid_offers.get(&chosen){choice["food_aid_context"]=offer.context.clone();choice["survival_priority"]=offer.priority.clone();}
     if let Some(mut review) = food_review {
         review["format_version"] = json!(1);
         review["selection"] = json!({"seed":seed,"counter":integer(&actor["decision_counter"],0)});
@@ -702,6 +718,16 @@ fn choose_indexed(
 /// Advance the mobile founding households for one source scheduler day.
 /// Each household has its own finite patch, stores, labor, and action receipt.
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    super::food_aid::ensure_execution_available(world)?;
+    if let Some(rules)=super::food_aid::policy::saved_rules(world)?{return super::food_aid::offers::advance_frontier(world,day,&rules);}
+    advance_scoped(world,day,None)
+}
+// Only the food-aid component can construct this pass, after actual full
+// history/account validation under its uninterrupted exclusive world borrow.
+pub(crate) fn advance_with_aid(world:&mut Value,day:i64,pass:&mut super::food_aid::offers::DailyPass<'_>)->Result<(),String>{
+    advance_scoped(world,day,Some(pass))
+}
+fn advance_scoped(world:&mut Value,day:i64,mut aid:Option<&mut super::food_aid::offers::DailyPass<'_>>)->Result<(),String>{
     let recovery_errors = super::recovery_planning::capability_errors(world);
     if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = super::household_planning::capability_errors(world);
@@ -712,10 +738,11 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     let farming_errors=crate::economy::frontier_farming::capability_errors(world);
     if !farming_errors.is_empty(){return Err(farming_errors.join("; "));}
     super::cofounding::daily::validate_camps(&world["society"], &world["regional_graph"], day)?;
+    if let Some(pass)=aid.as_deref_mut(){pass.expire_due(world)?;}
     let mut plan = world["regional_plan"].take();
     let mut state = world["society"].take();
     let mut graph = world["regional_graph"].take();
-    let result = advance_owned(world, &mut state, &mut plan, &mut graph, day);
+    let result = advance_owned(world, &mut state, &mut plan, &mut graph, day,aid);
     world["society"] = state;
     world["regional_graph"] = graph;
     world["regional_plan"] = plan;
@@ -728,9 +755,10 @@ fn advance_owned(
     plan: &mut Value,
     graph: &mut Value,
     day: i64,
+    aid:Option<&mut super::food_aid::offers::DailyPass<'_>>,
 ) -> Result<(), String> {
     let mut recovery = super::recovery_planning::Session::load(state)?;
-    let result = advance_parties(history_world,state,plan,graph,day,&mut recovery);
+    let result = advance_parties(history_world,state,plan,graph,day,&mut recovery,aid);
     if let Some(session) = recovery { session.store(state)?; }
     result
 }
@@ -738,6 +766,7 @@ fn advance_owned(
 fn advance_parties(
     history_world: &mut Value, state: &mut Value, plan: &mut Value, graph: &mut Value,
     day: i64, recovery: &mut Option<super::recovery_planning::Session>,
+    mut aid:Option<&mut super::food_aid::offers::DailyPass<'_>>,
 ) -> Result<(), String> {
     let _profile_scope = crate::profiling::scope("frontier.advance");
     let mut ids: Vec<String> = state["frontier"]["parties"]
@@ -749,12 +778,14 @@ fn advance_parties(
     let mut food_index = if super::household_planning::enabled(state) {
         Some(super::food_context::LocalIndex::new(state, graph, day).map_err(|e| e.code().to_owned())?)
     } else { None };
+    if let Some(pass)=aid.as_deref_mut(){pass.attach(state,graph)?;}
     let mut pending_foundations = Vec::new();
     for id in ids {
         let party0 = state["frontier"]["parties"][&id].clone();
         if integer(&party0["last_day"], 0) >= day
             || ["established", "dissolved"].contains(&strv(&party0["status"]))
         {
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let roster = members(state, &id);
@@ -765,6 +796,7 @@ fn advance_parties(
             if let Some(index) = &mut food_index {
                 index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
             }
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let adults: Vec<String> = roster
@@ -796,6 +828,7 @@ fn advance_parties(
                     &party0["chunk"],
                 );
             }
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let chunk = party0["chunk"].clone();
@@ -818,6 +851,7 @@ fn advance_parties(
             Some(&occupation),
             food_index.as_ref(),
             recovery.as_ref(),
+            aid.as_deref().map(|pass|pass.query()).as_ref(),
         )?;
         let action_id = format!("{}/frontier/{}/day/{day}", strv(&graph["world"]), id);
         let speaker = strv(&choice["speaker"]).to_owned();
@@ -837,6 +871,7 @@ fn advance_parties(
         if let Some(review) = choice.get("food_planning") {
             decision["food_planning"] = review.clone();
         }
+        for field in ["food_aid_context","survival_priority"]{if let Some(value)=choice.get(field){decision[field]=value.clone();}}
         for field in ["recovery_review","recovery_intention","recovery_policy"] {
             if let Some(value) = choice.get(field) { decision[field] = value.clone(); }
         }
@@ -911,6 +946,7 @@ fn advance_parties(
             } else {
                 pending_foundations.push((id.clone(), action_id, chunk));
             }
+            if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
             continue;
         }
         let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
@@ -918,6 +954,9 @@ fn advance_parties(
             super::household_planning::execution_refusal(state, graph, &decision, day, index));
         let effects = if let Some(reason) = planning_refusal {
             json!({"outcome":"household_investment_unavailable","reason":reason,"labor":0})
+        } else if action.starts_with("food_aid_") {
+            let pass=aid.as_deref_mut().ok_or("Food aid action without entered pass")?;
+            with_cofounding_world(history_world,state,plan,graph,|world|pass.execute(world,&action_id))?
         } else if action.starts_with("frontier_farm_") {
             with_cofounding_world(history_world,state,plan,graph,
                 |world|crate::economy::frontier_farming::execute(world,&action_id,day))?
@@ -959,7 +998,7 @@ fn advance_parties(
                 &chunk,
             );
             empty_after_meal = members(state, &id).is_empty();
-        } else {
+        } else if !action.starts_with("food_aid_") {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
@@ -1000,6 +1039,7 @@ fn advance_parties(
         if action.starts_with("cofounding_") {
             // Release can change every member household, not just the speaker.
             occupation = OccupationIndex::new(state, graph);
+            if let Some(pass)=aid.as_deref_mut(){pass.attach(state,graph)?;}
             if food_index.is_some() {
                 food_index = Some(super::food_context::LocalIndex::new(state, graph, day)
                     .map_err(|e| e.code().to_owned())?);
@@ -1010,6 +1050,7 @@ fn advance_parties(
                 index.update_party(&id, &state["frontier"]["parties"][&id]).map_err(|e| e.code().to_owned())?;
             }
         }
+        if let Some(pass)=aid.as_deref_mut(){pass.refresh(&id,&state["frontier"]["parties"][&id])?;}
         if let Some(sites) = graph["sites"].as_array() {
             for site in sites.iter().skip(previous_site_count) {
                 occupation.update_site(site);
@@ -2014,4 +2055,40 @@ mod refusal_tests {
         .unwrap();
         assert_eq!(result["target"], json!([1, 2]));
     }
+}
+
+#[cfg(test)]
+mod food_aid_meal_tests {
+    use super::*;
+    #[test]
+    fn accepted_food_is_eaten_only_by_a_later_real_frontier_meal() {
+        let mut world=crate::residents::food_aid::offers::tests::accepted_fixture();
+        world["society"]["frontier"]["parties"]["recipient"]["ledger"]["initial_food"]=json!(0);
+        let opening=crate::residents::food_aid::accounts::Account::observe(&world["society"],"recipient").unwrap();
+        let old=world["society"]["people"]["recipient/adult"]["reproductive"]["food"].clone();
+        assert_eq!(old["day"],10);assert_eq!(old["score"],0);
+        let mut state=world["society"].take();let mut graph=world["regional_graph"].take();
+        graph["simulation_day"]=json!(10);graph["day_work"]["day"]=json!(11);
+        state["frontier"]["parties"]["recipient"]["last_day"]=json!(11);
+        consume_meal(&mut world,&mut state,&mut graph,"recipient",11,None,&json!([1,1]));
+        assert_eq!(state["frontier"]["parties"]["recipient"]["food"],2);
+        assert_eq!(state["frontier"]["parties"]["recipient"]["ledger"]["consumed_food"],2);
+        assert_eq!(state["frontier"]["parties"]["recipient"]["ledger"]["aid_received_food"],4);
+        assert_eq!(state["people"]["recipient/adult"]["reproductive"]["food"]["day"],11);
+        assert_eq!(state["people"]["recipient/adult"]["reproductive"]["food"]["score"],100);
+        world["society"]=state;world["regional_graph"]=graph;
+        let closing=crate::residents::food_aid::accounts::Account::observe(&world["society"],"recipient").unwrap();
+        assert_eq!(closing.unexplained_food(),0);assert!(closing.check_change(&opening).is_ok());
+        assert!(crate::residents::food_aid::offers::load(&world,11).unwrap().active.is_empty());
+        let row=crate::util::array(&world["setting_history"]["events"]).iter().find(|r|r["kind"]=="food_aid_accepted").unwrap();
+        assert_eq!(row["data"]["aid_event"]["change"]["facts"]["meal"]["support"]["recipient/adult"],crate::util::canonical(&old));
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn consume_meal_for_aid_test(world:&mut Value,household:&str,day:i64,action:&str){
+    let mut state=world["society"].take();let mut graph=world["regional_graph"].take();
+    let chunk=state["frontier"]["parties"][household]["chunk"].clone();
+    consume_meal(world,&mut state,&mut graph,household,day,Some(action),&chunk);
+    world["society"]=state;world["regional_graph"]=graph;
 }

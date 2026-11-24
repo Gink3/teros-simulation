@@ -47,12 +47,19 @@ impl Row {
         }
     }
 }
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct Archive {
     rows: Vec<Row>,
     binding: Option<usize>,
     fault: Option<String>,
     root: Option<usize>,
+    aid_proofs: crate::validation_reuse::ModelProofs,
+}
+impl Clone for Archive {
+    fn clone(&self) -> Self {
+        Self { rows: self.rows.clone(), binding: self.binding, fault: self.fault.clone(),
+            root: self.root, aid_proofs: Default::default() }
+    }
 }
 fn address(history: &Value) -> Option<usize> {
     history["snapshots"].as_array().map(|a| a.as_ptr() as usize)
@@ -88,6 +95,7 @@ impl Drop for Activation<'_> {
     fn drop(&mut self) {
         *self.0 = ACTIVE.with(|cell| cell.borrow_mut().take().unwrap_or_default());
         if std::thread::panicking() {
+            self.0.aid_proofs = Default::default();
             self.0.fault = Some("Native census execution panicked; reload required".into())
         }
     }
@@ -149,6 +157,7 @@ impl NativeDocument {
                 binding,
                 fault: None,
                 root: None,
+                aid_proofs: Default::default(),
             },
         })
     }
@@ -171,6 +180,7 @@ impl NativeDocument {
                 binding,
                 fault: None,
                 root: None,
+                aid_proofs: Default::default(),
             },
         }
     }
@@ -178,19 +188,23 @@ impl NativeDocument {
     /// not export or clone the inner Value; serialize/clone the document instead.
     /// Foreign history use fails closed. Nested execution is rejected.
     pub fn with_world<T>(&mut self, run: impl FnOnce(&mut Value) -> T) -> Result<T> {
-        self.archive.check(&self.world["setting_history"])?;
+        if let Err(error) = self.archive.check(&self.world["setting_history"]) {
+            self.archive.aid_proofs = Default::default();
+            return Err(error);
+        }
         self.archive.root = Some(self.world.as_ref() as *const Value as usize);
         let guard = Activation::start(&mut self.archive)?;
         let result = run(&mut self.world);
         drop(guard);
         if let Err(error) = self.archive.check(&self.world["setting_history"]) {
+            self.archive.aid_proofs = Default::default();
             self.archive.fault = Some(error.clone());
             return Err(error);
         }
         Ok(result)
     }
     pub fn storage_report(&self) -> Value {
-        serde_json::json!({"retained_prior_rows":self.archive.rows.len(),"cold_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Cold{..})).count(),"compressed_bytes":self.archive.rows.iter().map(|r|match r{Row::Cold{value,..}=>value.compressed_bytes(),_=>0}).sum::<usize>(),"plain_fallback_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Plain(_))).count(),"scope":"compressed payload only; excludes metadata/current census/allocator overhead"})
+        serde_json::json!({"retained_prior_rows":self.archive.rows.len(),"cold_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Cold{..})).count(),"compressed_bytes":self.archive.rows.iter().map(|r|match r{Row::Cold{value,..}=>value.compressed_bytes(),_=>0}).sum::<usize>(),"plain_fallback_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Plain(_))).count(),"scope":"compressed payload only; excludes metadata/current census/allocator overhead","aid_history_proofs":self.archive.aid_proofs.report()})
     }
 }
 
@@ -238,6 +252,7 @@ impl Serialize for Portable<'_> {
                 let result = serialize_world(self.0, a, s);
                 if let Err(error) = &result {
                     a.fault = Some(error.to_string());
+                    a.aid_proofs = Default::default();
                 }
                 result
             } else {
@@ -334,6 +349,32 @@ struct Rows<'a> {
     cold: &'a [Row],
 }
 
+/// A synchronous immutable book read may borrow this owner's bounded static
+/// history proofs. Pointer comparison is only an ownership/lifetime boundary;
+/// each candidate proof still hashes actual payload, metadata and declarations.
+/// Ordinary/foreign worlds fall back to their independent full reader. No book,
+/// current-state certificate or caller validity flag enters this context.
+pub(crate) fn with_aid_history_proofs<T, E>(world: &Value, read: impl FnOnce() -> std::result::Result<T, E>) -> std::result::Result<T, E> {
+    if crate::validation_reuse::active() { return read(); }
+    let mut proofs = ACTIVE.with(|cell| {
+        let mut active = cell.borrow_mut(); let owner = active.as_mut()?;
+        if owner.root != Some(world as *const Value as usize) || owner.check(&world["setting_history"]).is_err() { return None; }
+        Some(std::mem::take(&mut owner.aid_proofs))
+    });
+    let Some(proofs) = proofs.as_mut() else { return read(); };
+    // Release the native-owner RefCell borrow before validators read census.
+    // On unwind the moved-out context is discarded and owner activation faults.
+    let result = proofs.run(world, read);
+    ACTIVE.with(|cell| {
+        if let Some(owner) = cell.borrow_mut().as_mut() {
+            if owner.root == Some(world as *const Value as usize) && owner.check(&world["setting_history"]).is_ok() {
+                owner.aid_proofs = std::mem::take(proofs);
+            }
+        }
+    });
+    result
+}
+
 /// Reset mirrors the source's explicit replacement of missing/invalid history.
 pub(crate) fn reset(world: &Value) -> Result<()> {
     ACTIVE.with(|cell| {
@@ -341,10 +382,12 @@ pub(crate) fn reset(world: &Value) -> Result<()> {
             if a.root != Some(world as *const Value as usize) {
                 let error = "Foreign world cannot reset native census ownership".to_owned();
                 a.fault = Some(error.clone());
+                a.aid_proofs = Default::default();
                 return Err(error);
             }
             a.rows.clear();
             a.binding = None;
+            a.aid_proofs = Default::default();
         }
         Ok(())
     })
@@ -361,6 +404,7 @@ fn read_archive<T>(history: &Value, run: impl FnOnce(Option<&Archive>) -> Result
         if let Err(error) = &result {
             if let Some(a) = active.as_mut() {
                 a.fault = Some(error.clone());
+                a.aid_proofs = Default::default();
             }
         }
         result
@@ -435,6 +479,7 @@ pub(crate) fn append(history: &mut Value, row: &Value, day: i64) -> Option<Resul
         })();
         if let Err(error) = &result {
             archive.fault = Some(error.clone());
+            archive.aid_proofs = Default::default();
         }
         Some(result)
     })

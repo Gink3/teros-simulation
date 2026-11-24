@@ -1,5 +1,5 @@
 //! Execution-local proofs for immutable sealed history. Never serialized or used
-//! outside synchronous validation; ordinary validators always perform full checks.
+//! outside synchronous validation/book reads; ordinary validators perform full checks.
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{cell::RefCell, collections::BTreeMap, io::Write, sync::Arc};
@@ -22,10 +22,16 @@ pub(crate) struct ReplayHeader {
 }
 #[derive(Default)]
 struct Cache {
-    events: BTreeMap<Key, Arc<[EventHeader]>>,
+    events: BTreeMap<Key, EventProof>,
     replay: BTreeMap<Key, Arc<[ReplayHeader]>>,
     peak_header_bytes: usize,
     header_bytes: usize,
+}
+struct EventProof {
+    headers: Arc<[EventHeader]>,
+    // Computed by chronicle validation after checking every actual decoded row.
+    // Never supplied by JSON, a model caller or an archive index.
+    aid_free: bool,
 }
 impl Cache {
     fn header_bytes(&self) -> usize {
@@ -56,6 +62,41 @@ impl Activation {
 impl Drop for Activation {
     fn drop(&mut self) {
         ACTIVE.with(|cell| *cell.borrow_mut() = None);
+    }
+}
+
+/// Private native-owner context for entered aid-book reads. Only sealed static
+/// meaning is retained. Fresh time/index/envelope, current book/account/counter
+/// and actual action authority checks still execute on every read.
+#[derive(Default)]
+pub(crate) struct ModelProofs {
+    cache: Cache,
+    binding: Option<(Key, Key)>,
+}
+pub(crate) fn active() -> bool { ACTIVE.with(|c| c.borrow().is_some()) }
+impl ModelProofs {
+    pub(crate) fn run<T, E>(&mut self, world: &Value, read: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+        if active() { return read(); }
+        let binding = (
+            Sha256::digest(crate::util::s(&world["regional_graph"]["world"]).as_bytes()).into(),
+            Sha256::digest(crate::util::s(&world["setting_history"]["world"]).as_bytes()).into(),
+        );
+        if self.binding.as_ref() != Some(&binding) {
+            self.cache = Cache::default();
+            self.binding = Some(binding);
+        }
+        let Ok(activation) = Activation::start(&mut self.cache) else { return read(); };
+        let result = read();
+        let cache = activation.finish();
+        if result.is_ok() { self.cache = cache; }
+        else { self.cache = Cache::default(); self.binding = None; }
+        result
+    }
+    pub(crate) fn report(&self) -> Value {
+        json!({"event_blocks":self.cache.events.len(),"replay_blocks":self.cache.replay.len(),
+            "aid_free_blocks":self.cache.events.values().filter(|p|p.aid_free).count(),
+            "header_bytes":self.cache.header_bytes(),"peak_header_bytes":self.cache.peak_header_bytes,
+            "block_limit_per_kind":LIMIT,"memory_scope":"header payload only; excludes map/Arc/proof metadata/allocator overhead"})
     }
 }
 
@@ -162,37 +203,63 @@ pub(crate) fn candidate(block: &Value, world: Option<&str>) -> Option<Key> {
     serde_json::to_writer(&mut writer, block).expect("JSON values serialize");
     Some(writer.0.finalize().into())
 }
-/// Event codec shape is independent of its optional recovery declaration.
-/// A replay world selects `days` metadata; recovery is semantic key context.
-/// Keep no-recovery keys unchanged and retain full fallback for extensions.
-pub(crate) fn event_candidate(block: &Value, recovery: Option<&str>) -> Option<Key> {
+/// A sealed event block is proved under the exact optional food-aid declaration.
+/// Removing or changing that declaration must never reuse the old proof. Legacy
+/// histories retain their original key and block eligibility rules.
+pub(crate) fn event_candidate(block: &Value, recovery: Option<&str>, aid: Option<&Value>) -> Option<Key> {
+    // Event blocks always use the ordinary five-field codec shape. Recovery is
+    // semantic context, not a replay stream world (which also requires `days`).
     let key = candidate(block, None)?;
-    if let Some(model) = recovery {
+    let key = if let Some(model) = recovery {
         let mut writer = HashWriter(Sha256::new());
         writer.0.update(b"teros-recovery-event-proof-v1");
         writer.0.update(key);
         serde_json::to_writer(&mut writer, model).expect("JSON strings serialize");
-        Some(writer.0.finalize().into())
-    } else {
-        Some(key)
+        writer.0.finalize().into()
+    } else { key };
+    match aid {
+        None => Some(key),
+        Some(declaration) => {
+            let mut writer = HashWriter(Sha256::new());
+            writer.0.update(b"teros-food-aid-event-proof-v1");
+            writer.0.update(key);
+            serde_json::to_writer(&mut writer, declaration).expect("JSON values serialize");
+            Some(writer.0.finalize().into())
+        }
     }
 }
 pub(crate) fn integer(v: &Value) -> Option<i64> {
     v.as_i64().filter(|n| (-SAFE..=SAFE).contains(n))
 }
 pub(crate) fn events(key: &Key) -> Option<Arc<[EventHeader]>> {
-    ACTIVE.with(|c| c.borrow().as_ref()?.events.get(key).cloned())
+    ACTIVE.with(|c| Some(c.borrow().as_ref()?.events.get(key)?.headers.clone()))
+}
+/// Only a full validated-block proof can establish absence of aid markers.
+pub(crate) fn aid_free_events(key: &Key) -> Option<Arc<[EventHeader]>> {
+    ACTIVE.with(|c| {
+        let cache = c.borrow(); let proof = cache.as_ref()?.events.get(key)?;
+        proof.aid_free.then(|| proof.headers.clone())
+    })
 }
 pub(crate) fn replay(key: &Key) -> Option<Arc<[ReplayHeader]>> {
     ACTIVE.with(|c| c.borrow().as_ref()?.replay.get(key).cloned())
 }
 pub(crate) fn admit_events(key: Key, rows: Vec<EventHeader>) {
+    admit_event_proof(key, rows, false);
+}
+pub(crate) fn admit_aid_free_events(key: Key, rows: Vec<EventHeader>) {
+    admit_event_proof(key, rows, true);
+}
+fn admit_event_proof(key: Key, mut rows: Vec<EventHeader>, aid_free: bool) {
+    // Validation does not require physical row order inside a sealed block.
+    // Replay does: match the reference visitor's ID ordering before skipping.
+    rows.sort_unstable_by_key(|row| row.id);
     ACTIVE.with(|c| {
         if let Some(cache) = c.borrow_mut().as_mut() {
             if cache.events.len() < LIMIT {
                 if !cache.events.contains_key(&key) {
                     cache.observe_size(rows.len() * std::mem::size_of::<EventHeader>());
-                    cache.events.insert(key, rows.into());
+                    cache.events.insert(key, EventProof { headers: rows.into(), aid_free });
                 }
             }
         }
@@ -263,18 +330,20 @@ mod tests {
         }
     }
     #[test]
-    fn declared_recovery_keeps_ordinary_event_blocks_eligible() {
-        let world = fixture();
-        let mut history = world["setting_history"].clone();
-        history["recovery_model"] = json!(crate::residents::recovery_review::MODEL);
-        let now = i(&world["regional_graph"]["simulation_day"]) * crate::DAY;
-        assert!(errors(&history, now).is_empty());
-        let mut cache = Cache::default();
-        assert!(cached(&mut cache, &history, now).is_empty());
-        assert!(!cache.events.is_empty(), "Supported recovery must keep five-field event proofs eligible");
-        let count = cache.events.len();
-        assert!(cached(&mut cache, &history, now).is_empty());
-        assert_eq!(cache.events.len(), count);
+    fn declared_recovery_keeps_ordinary_event_blocks_eligible_and_bound() {
+        let world=fixture();let mut history=world["setting_history"].clone();
+        history["recovery_model"]=json!(crate::residents::recovery_review::MODEL);
+        let now=i(&world["regional_graph"]["simulation_day"])*crate::DAY;
+        assert!(errors(&history,now).is_empty());
+        let mut cache=Cache::default();assert!(cached(&mut cache,&history,now).is_empty());
+        assert!(!cache.events.is_empty(),"Recovery declaration must not disable five-field event proofs");
+        let count=cache.events.len();assert!(cached(&mut cache,&history,now).is_empty());assert_eq!(cache.events.len(),count);
+        let activation=Activation::start(&mut cache).unwrap();let block=&history["chronicle"]["blocks"][0];
+        let declared=event_candidate(block,Some(crate::residents::recovery_review::MODEL),None).unwrap();
+        let legacy=event_candidate(block,None,None).unwrap();assert_ne!(declared,legacy);
+        assert!(events(&declared).is_some());assert!(events(&legacy).is_none());
+        let mut extended=block.clone();extended["days"]=json!([1]);assert!(event_candidate(&extended,Some(crate::residents::recovery_review::MODEL),None).is_none());
+        drop(activation);
     }
     #[test]
     fn sealed_proofs_preserve_corruption_errors_and_current_frontiers() {
@@ -470,6 +539,33 @@ mod tests {
         let mut cache = Cache::default();
         assert!(cached(&mut cache, history, now).is_empty());
         assert_eq!(cached(&mut cache, history, 0), errors(history, 0));
+    }
+    #[test]
+    fn archived_aid_proofs_recheck_removed_and_changed_declarations() {
+        let (mut world, terms, action) = crate::residents::food_aid::offers::tests::fixture();
+        crate::residents::food_aid::offers::publish_open(&mut world, &terms, &action).unwrap();
+        let rows = chronicle::rows(&world["setting_history"]).unwrap();
+        let history = &mut world["setting_history"];
+        history["chronicle"]["blocks"] = json!([codec::pack(&rows).unwrap()]);
+        history["chronicle"]["tail"] = json!([]);
+        history["chronicle"]["tail_bytes"] = json!(0);
+        for row in rows { history["chronicle"]["index"][i(&row["id"]).to_string()] = json!(0); }
+        history["events"] = json!([]);
+        let now = 10 * crate::DAY;
+        for altered in [None, Some(json!({"version":1,"world":"world","started_day":10})),
+            Some(json!({"version":1,"world":"foreign","started_day":9}))] {
+            let mut cache = Cache::default();
+            assert!(cached(&mut cache, history, now).is_empty());
+            assert_eq!(cache.events.len(), 1);
+            assert!(cached(&mut cache, history, now).is_empty());
+            let mut changed = history.clone();
+            if let Some(header) = altered { changed["food_aid_model"] = header; }
+            else { changed.as_object_mut().unwrap().remove("food_aid_model"); }
+            let expected = errors(&changed, now);
+            assert!(!expected.is_empty());
+            assert_eq!(cached(&mut cache, &changed, now), expected);
+            assert!(cache.events.is_empty());
+        }
     }
     #[test]
     fn activation_bounds_inactive_state_nested_sessions_and_unwinding() {
