@@ -3,8 +3,8 @@
 Candidate runtime `4c036ee` restores sealed event-block proof eligibility when a
 world declares the supported recovery model. It is Rust-only, separate from
 experimental food sharing, and **not installed on main**. Accepted main remains
-`ac92b12`. Current acceptance: **17/20 positive pairs independently pass**;
-the three saved-world publication/reload cases and invalid-history matrix
+`ac92b12`. Current acceptance: **18/20 positive pairs independently pass**;
+the two original saved-year publication/reload cases and invalid-history matrix
 remain pending on Teros card508.
 
 ## Change and invariants
@@ -110,8 +110,9 @@ not establish the performance or acceptance of the pending larger cases.
 
 The original active month is now complete; its evidence is below.
 
-1. For all three complete saved worlds (legacy1000 day200, original mature365,
-   original opening365), compare one full following day through accepted reference,
+1. Finish the original mature365 and original opening365 saved worlds; the
+   legacy1000 day200 case is complete below. For each, compare one full following
+   day through accepted reference,
    candidate ordinary publication and candidate reused terminal publication.
    Fresh-validate every output; compare every checkpoint and all activity, then
    perform a further actual native reload day on all three sides and compare again.
@@ -187,3 +188,41 @@ raw snapshot `active-month-complete-result.json`
 The three complete saved-world publication/reload cases and full invalid-history
 matrix remain mandatory. Main is unchanged; independent food-aid annuals remain
 separate and pending.
+
+## Completed legacy saved-world publication and reload
+
+Independent review now verifies18/20 positive pairs. The complete saved legacy
+world starts at day200 with1000 residents. Reference, candidate ordinary
+publication (`off`) and candidate reused terminal publication (`on`) each execute
+the full next day/all actual jobs. All complete output/checkpoint bytes, summaries
+and model activity match, and every output independently passes fresh validation.
+The reused receipt hash and byte count match the actual file, checkpoint/final
+files have separate inodes, terminal full validation remains present, and only
+the duplicated final validation is absent on `on`.
+
+Each of the three complete published documents then undergoes a further actual
+native reload day with its matched engine, and every resumed output passes fresh
+validation. The three resumed complete outputs match exactly. No old census is
+lost at either boundary.
+
+| Complete legacy trial | Whole advance s | Final validation s | Final serialize/write s | Peak RSS KiB |
+| --- | --- | --- | --- | --- |
+| reference | 26.11 | 5.11 | 4.08 | 395140 |
+| off | 23.90 | 3.67 | 3.12 | 395060 |
+| on | 18.11 | 0.00 | 0.81 | 395204 |
+
+`on` exercises the already accepted publication453 optimization; its result is
+compatibility evidence, not an isolated speed claim for event eligibility.
+Concurrent timing variation between reference/off is retained.
+
+Shared full published output SHA256:
+`fe5e6a48795fa13b92aec4f42b5ad459e3d0525bb46bfd32e6a9dcb9e76a0deb`.
+Shared further reload-day output SHA256:
+`2ade0afce0347eff421f38193ee675245bbe8872d10db497357437c733eeb737`.
+Frozen review: `build/core-event-proof-release/legacy-publication-complete-review.json`
+(SHA256`79ac9c97114f0ac1180fb8ab4dcda835cf4f053003f39c5a36d734de3f93e98e`),
+raw snapshot `legacy-publication-complete-result.json`
+(SHA256`d53eacf7530431d6cc4340af77e0792bbbbe906dd4ebd5a558aabcbdfe82314c`).
+Both original saved-year triples and the invalid-history matrix remain mandatory.
+The original20-case protocol and strict final reviewer are unchanged. This partial
+result does not authorize installation or close independent food-aid annual work.
