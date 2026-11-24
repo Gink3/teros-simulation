@@ -8,7 +8,9 @@ Current status: the first complete gate finishes775 passed/one failed on the
 same inherited decode==load profiling assertion. The original257-file source,
 failed CLI data and all results are preserved. A test-only repair now repeats
 the complete gate under a new epoch; runtime implementation remainsc79207e.
-Parent510's corrected epoch remains required before matched release comparisons.
+Parent510's corrected full gate now passes772 tests across92 targets; its normal
+release and both source-bound readers are pinned. This candidate's corrected full
+gate is still running, and all matched execution waits for its own release pin.
 
 The measured remaining static registry path allocates885023200 gross requested
 bytes per100 full checks of the original day365105-record book. Source-bound
@@ -204,3 +206,26 @@ Default-mode allocation and separate instrumented reuse/retention verification
 are included and independently rechecked against raw files at full review.
 Source/protocol hashing occurs only after parent preparation succeeds; the
 contract is not yet frozen or accepted while that prerequisite remains pending.
+
+## Corrected parent pin and inherited release contract
+
+The corrected510 parent pin is
+`9c2c379ede0b46520e04d6b4630343fdbb0b604ce2e05f9bf8bcd77c0fd9825d`.
+Its unchanged runtime executable is ca05eb4d, core source fa037587 (127 inputs).
+Independent review checks all256 source inventory files, exact engine/reference
+and reader bytes, full-gate/protocol bindings, and all seven critical harness
+files. Normal locked verification takes0.212s; the two reader builds take
+175.055s and177.205s. These are build observations, not engine improvements.
+
+The child preparation completes against that exact pin. Its frozen protocol is
+`cfa835ba147df59f1eade42a838e759e933a478e5b6f763e7b739e15275fe90d`;
+its ten-file acceptance registry is
+`2057503be079b98883e1de5b766d52cd9cc0a32dd086a5de7d1c67c9f54c1c4b`.
+All ten critical files are checked. Pairs, triples, positive-case/trial/reload
+counts and refusal definitions equal the parent's complete scope, including
+both original full annual horizons. The independent provenance/scope receipt
+is `build/proposal-json-profile-release/parent-pin-independent-review.json`,
+SHA256 `07faf58260e13fed4764a29201a6e1a3159956b5b48c8d92b1c9fd17f5682cc1`.
+This proves preparation and provenance only. Own full gate, own release pin,
+matched allocations, complete execution and all parent acceptance remain
+required before promotion. Main and installed executable remain unchanged.
