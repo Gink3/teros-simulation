@@ -48,8 +48,8 @@ are preserved under `build/native-food-aid-integration/` and the original
 ## Remaining acceptance
 
 The own all-target no-fail-fast gate is running against a frozen255-file
-source/data/build/test/example manifest. Normal release prebuild runs separately;
-no executable is pinned before a successful full gate and normal verification.
+source/data/build/test/example manifest. Normal release prebuild completed successfully in847.85s; no executable is pinned
+before a successful full gate and a separate normal locked release verification.
 The full matched protocol must preserve every prior control, normal feature year
 and both original1,401-person horizons, including all actors, days, model rules,
 jobs, complete history and output bytes. Publication/refusal compatibility is
@@ -61,3 +61,31 @@ resolution, failed attempt, frozen manifest, focused logs/review and gate output
 `build/native-food-aid-release/` holds build artifacts. Only Rust executes or reads
 simulation worlds. Python evidence helpers orchestrate processes, stream hashes
 and parse bounded derived reports. No UI changes, pushes or history rewrite.
+
+## Frozen release acceptance scope
+
+Protocol `build/native-food-aid-release/protocol.json` has SHA256
+`67a5bae091237bd768db4a974f45a9cf3d049ee230d3b95098b0636d9ca8c1ad`.
+Its original24 cases exactly equal corrected aid parent protocol
+`6d617df00d21367c0153f39fa4a4ee9ef7570264b445c89f96c6fcefbfd98eed`:
+16 preserved controls, six complete normal feature years, original mature
+100+265 days and original opening0+365 days, with unchanged flags and cadence.
+The actual parent protocol hash is recorded mechanically in the frozen protocol;
+all final review uses that actual full identity rather than a shortened label.
+
+Two additional publication cases use the complete original food-aid mature365
+and opening365 outputs only after their corrected parent runs and validation
+complete. Each compares corrected reference, integrated ordinary publication and
+integrated terminal reuse for a full following day, then a further actual native
+reload day on all three sides. All whole files/checkpoints, full validators,
+actual jobs/model activity and ownership history must match. Invalid331 and
+changed aid declaration refusal must preserve existing outputs and input bytes.
+Required reviews include all original controls and annual reference outputs,
+physical accounts and named transfer receipts, source/build/gate identity,
+full enabled profiler activity and caller/function counts, phases and RSS.
+
+The gated builder is live and checks the actual successful own gate, prebuild,
+focused review and all255 frozen input hashes before normal release verification
+and pinning. It does not install an executable. Accepted core card508 is now
+independently adopted on main `9598164`; this combined worktree and all original
+feature annuals remain unchanged and isolated from that adoption.
