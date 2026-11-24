@@ -1494,3 +1494,29 @@ and whole-advance time. The completed-six review is
 horizons and their baseline comparisons remain pending; no food-aid adoption
 or calibration is implied. The original506 and first507 full trials continue
 unchanged, preserving all prior negative performance observations.
+
+
+The original506 mature full-horizon **advance** has now completed its unchanged
+1,401-resident input from day100 through365 (all265 requested days); fresh full
+validation also passed. Its remaining audit readers are still required before
+this scenario is complete, and the opening original year is still pending.
+The baseline command took 12937.31s including process
+lifetime; native total was 12937.20s, with simulation
+12447.12s. The optional function profile attributes
+8420.35s across265 calls to `food_aid.load` (67.65% of simulation time).
+`food_aid.session.begin` contains that load scope; these inclusive times overlap
+and must not be added. Checkpoint validation took321.53s and final validation
+143.85s, separately accounted outside simulation. Maximum process RSS was
+733504KiB, as recorded by `/usr/bin/time -v`.
+
+This is a measured baseline bottleneck, not a completed candidate speedup,
+food-aid acceptance or evidence of survival relief. Both candidate original
+mature/opening comparisons remain mandatory; retain the earlier slower candidate
+observations and all original actors, rules, inputs and horizons. The bounded
+cost report binds the exact engine/build, input, output, profile and successful
+fresh-validation step at
+`build/recovery-event-proof-release/baseline-original-mature-cost.json`
+(SHA256`f35761fcf9a9187d53ef00a83ae663da4221fdaca9164c85616a65108a522dc8`).
+The full baseline world output SHA256 is
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`. Only Rust reads simulation documents;
+this cost extraction parsed the bounded profile and streamed hashes.
