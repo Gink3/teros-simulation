@@ -1458,3 +1458,39 @@ frozen first-two review is
 artifacts, complete output hashes, current profiles/readers, proof counts,
 physical ledger audits and whole-pipeline/process costs. The independent
 publication453 main adoption stays separate from these trial sources.
+
+The complete six-case corrected normal-year matrix now passes independent
+whole-output equality, original model counters and every stage job count, plus
+fresh full output validation and all Rust audit readers. This replaces the
+pending cells in the preceding time-stamped two-case review; its frozen original
+record is retained. All cases keep full365-day horizons, original residents,
+inputs and rules. Current physical ledgers have no unexplained accounts and
+actual given/received quantities balance. Named decisions and mixed survival
+outcomes remain identical to the original506 baseline.
+
+| Complete case | Original506 advance s | First507 candidate s | Corrected507 candidate s |
+| --- | --- | --- | --- |
+| aid-seed42-food-work | 92.45 | 85.92 | 96.75 |
+| aid-seed42-recovery16 | 563.03 | 796.74 | 199.88 |
+| aid-seed43-food-work | 83.64 | 72.94 | 71.51 |
+| aid-seed43-recovery16 | 565.12 | 861.09 | 136.44 |
+| aid-seed44-food-work | 102.63 | 91.82 | 87.95 |
+| aid-seed44-recovery16 | 809.22 | 1061.95 | 210.24 |
+
+| Corrected recovery case | Event proofs | Aid-free blocks | Header payload bytes | History / replay s |
+| --- | --- | --- | --- | --- |
+| aid-seed42-recovery16 | 170 | 155 | 154624 | 65.83 / 52.52 |
+| aid-seed43-recovery16 | 147 | 147 | 145808 | 63.88 / 5.57 |
+| aid-seed44-recovery16 | 210 | 193 | 185808 | 64.44 / 34.96 |
+
+The corrected R16 observations improve across all three frozen normal seeds;
+H1 seed42 remains slower than the original and is retained in the table. These
+are concurrent whole-command observations with mixed default-mode timings,
+not a universal or isolated causal speed guarantee. Proof byte counts exclude
+map/Arc/allocator overhead; nested history/replay timings remain part of book
+and whole-advance time. The completed-six review is
+`build/recovery-event-proof-release/normal-cost-comparison-complete-six.json`
+(SHA256`4af3eb70fc97d0329488519b30acc05aadc158cc1c2f02c2784ffcc5d1c9b354`). Both full original1401-person
+horizons and their baseline comparisons remain pending; no food-aid adoption
+or calibration is implied. The original506 and first507 full trials continue
+unchanged, preserving all prior negative performance observations.
