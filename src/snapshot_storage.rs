@@ -27,6 +27,15 @@ pub struct PackedSnapshot {
     raw_bytes: usize,
 }
 
+/// Private evidence from a successful full read, never deserialized or exported.
+/// Both encoded content and all raw integrity metadata must still match on reuse.
+#[derive(Clone)]
+pub(crate) struct VerifiedSnapshot {
+    compressed_sha: [u8; 32],
+    raw_sha: [u8; 32],
+    raw_bytes: usize,
+}
+
 impl PackedSnapshot {
     #[cfg(test)]
     pub(crate) fn corrupt_for_test(&mut self) {
@@ -75,6 +84,25 @@ impl PackedSnapshot {
     pub fn unpack(&self) -> crate::Result<Value> {
         self.decode()
             .map_err(|e| format!("Invalid native cold snapshot: {e}"))
+    }
+
+    pub(crate) fn unpack_verified(&self) -> crate::Result<(Value, VerifiedSnapshot)> {
+        // Issue evidence only after the complete typed decode, raw digest and
+        // gzip trailer checks in the ordinary read path have succeeded.
+        let value = self.unpack()?;
+        Ok((value, VerifiedSnapshot {
+            compressed_sha: self.compressed_sha,
+            raw_sha: self.raw_sha,
+            raw_bytes: self.raw_bytes,
+        }))
+    }
+
+    pub(crate) fn matches_verified(&self, verified: &VerifiedSnapshot) -> bool {
+        self.raw_bytes == verified.raw_bytes
+            && self.raw_sha == verified.raw_sha
+            && self.compressed_sha == verified.compressed_sha
+            // Hash actual immutable bytes, not a supplied digest or address.
+            && <[u8; 32]>::from(Sha256::digest(&self.compressed)) == verified.compressed_sha
     }
 
     fn decode(&self) -> io::Result<Value> {
@@ -404,4 +432,37 @@ mod tests {
         assert_eq!(large.as_str().unwrap().len(), MAX_BYTES);
         exact(&json!({"after_fallback":-0.0}));
     }
+    #[test]
+    fn census_fact_receipts_check_actual_bytes_and_all_raw_metadata() {
+        let original = PackedSnapshot::try_pack(&json!({"day":1,"value":-0.0})).unwrap();
+        let (decoded, receipt) = original.unpack_verified().unwrap();
+        assert_eq!(decoded, json!({"day":1,"value":-0.0}));
+        assert!(original.matches_verified(&receipt));
+        let mut changed = original.clone();
+        changed.raw_sha[0] ^= 1;
+        assert!(!changed.matches_verified(&receipt));
+        assert!(changed.unpack().is_err());
+        let mut changed = original.clone();
+        changed.raw_bytes += 1;
+        assert!(!changed.matches_verified(&receipt));
+        assert!(changed.unpack().is_err());
+        let mut changed = original.clone();
+        changed.compressed_sha[0] ^= 1;
+        assert!(!changed.matches_verified(&receipt));
+        assert!(changed.unpack().is_err());
+        let mut changed = original.clone();
+        let last = changed.compressed.len() - 1;
+        changed.compressed = changed.compressed.to_vec().into();
+        assert!(changed.matches_verified(&receipt));
+        Arc::get_mut(&mut changed.compressed).unwrap()[last] ^= 1;
+        // A stale supplied checksum cannot hide changed immutable bytes.
+        assert!(!changed.matches_verified(&receipt));
+        assert!(changed.unpack().is_err());
+        changed.compressed_sha = Sha256::digest(&changed.compressed).into();
+        assert!(!changed.matches_verified(&receipt));
+        assert!(changed.unpack().is_err());
+        let other = PackedSnapshot::try_pack(&json!({"day":2,"value":-0.0})).unwrap();
+        assert!(!other.matches_verified(&receipt));
+    }
+
 }

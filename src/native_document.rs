@@ -1,7 +1,7 @@
 //! Owned native world with immutable cold census rows outside portable JSON.
 //! The private inner Value is complete only together with its archive. Execute
 //! core operations through with_world and serialize/clone the whole owner.
-use crate::{snapshot_storage::PackedSnapshot, util, Result};
+use crate::{snapshot_storage::{PackedSnapshot, VerifiedSnapshot}, util, Result};
 use serde::{
     de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor},
     ser::{SerializeMap, SerializeSeq},
@@ -14,19 +14,63 @@ use std::{
     fmt,
     io::{self, BufReader, Read},
     time::Instant,
+    sync::Mutex,
 };
 
-#[derive(Clone)]
+// Fixed-size facts only: no decoded census or current-world authority.
+struct CensusFacts {
+    verified: VerifiedSnapshot,
+    day: i64,
+    day_number: f64,
+    at_number: f64,
+}
+impl CensusFacts {
+    fn from_verified(row: &Value, verified: VerifiedSnapshot) -> Option<Self> {
+        // Unknown outer extensions keep the full existing path. This list is
+        // the census shape emitted by history::sample, not a new validity rule.
+        const FIELDS: &[&str] = &[
+            "at", "day", "population", "settlements", "regions", "factions",
+            "markets", "regional_sites", "regional_groups", "regional_roads",
+            "regional_resources", "region_world", "clashes", "food_support_version",
+            "institutions", "associations", "commerce",
+        ];
+        if !row.as_object()?.keys().all(|key| FIELDS.contains(&key.as_str()))
+            || !crate::history::valid_snapshot(row, i64::MAX)
+        {
+            return None;
+        }
+        Some(Self { verified, day: util::i(&row["day"]),
+            day_number: row["day"].as_f64()?, at_number: row["at"].as_f64()? })
+    }
+    fn valid_at(&self, now: i64) -> bool {
+        // valid_snapshot is pure. Its only varying predicates are these two
+        // upper bounds; finiteness, integrality, lower bounds, exact integer
+        // day/at relation and all structural predicates were checked at MAX.
+        // Keep the original f64 bound comparisons and exact integer day index.
+        self.day_number <= (now / crate::DAY) as f64 && self.at_number <= now as f64
+    }
+}
+
 enum Row {
     Plain(Value),
-    Cold { value: PackedSnapshot, day: i64 },
+    Cold { value: PackedSnapshot, day: i64, facts: Mutex<Option<CensusFacts>> },
+}
+impl Clone for Row {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Plain(value) => Self::Plain(value.clone()),
+            Self::Cold { value, day, .. } => Self::Cold {
+                value: value.clone(), day: *day, facts: Mutex::new(None),
+            },
+        }
+    }
 }
 impl Row {
     fn store(value: Value) -> Self {
         let _scope = crate::profiling::scope("history.cold_store");
         let day = util::i(&value["day"]);
         match PackedSnapshot::try_pack(&value) {
-            Some(value) => Self::Cold { value, day },
+            Some(value) => Self::Cold { value, day, facts: Mutex::new(None) },
             None => Self::Plain(value),
         }
     }
@@ -39,6 +83,36 @@ impl Row {
                 Ok(std::borrow::Cow::Owned(value.unpack()?))
             }
         }
+    }
+    fn census_validity(&self, now: i64) -> Result<(bool, i64)> {
+        let Self::Cold { value, facts, .. } = self else {
+            let row = self.read()?;
+            return Ok((crate::history::valid_snapshot(&row, now), util::i(&row["day"])));
+        };
+        {
+            // Keep the public owner Send + Sync. Poisoned optional metadata
+            // cannot turn a readable row into authority or an execution panic.
+            if let Ok(prior) = facts.lock() {
+                if let Some(fact) = prior.as_ref() {
+                    let _integrity = crate::validation_profile::scope("native_history.census_fact_integrity");
+                    if value.matches_verified(&fact.verified) {
+                        crate::validation_profile::counts(|| [("native_history.census_fact_reuses", 1)]);
+                        return Ok((fact.valid_at(now), fact.day));
+                    }
+                }
+            }
+        }
+        // A changed/unproved representation must use the original full read,
+        // including its exact integrity errors. Never repair or trust it.
+        if let Ok(mut prior) = facts.lock() { *prior = None; }
+        let (row, verified) = {
+            let _scope = crate::profiling::scope("history.cold_read");
+            let _validation = crate::validation_profile::scope("native_history.decode");
+            value.unpack_verified()?
+        };
+        let answer = (crate::history::valid_snapshot(&row, now), util::i(&row["day"]));
+        if let Ok(mut prior) = facts.lock() { *prior = CensusFacts::from_verified(&row, verified); }
+        Ok(answer)
     }
     fn day(&self) -> i64 {
         match self {
@@ -65,6 +139,12 @@ fn address(history: &Value) -> Option<usize> {
     history["snapshots"].as_array().map(|a| a.as_ptr() as usize)
 }
 impl Archive {
+    fn reset_validation_facts(&mut self) {
+        self.aid_proofs = Default::default();
+        for row in &mut self.rows {
+            if let Row::Cold { facts, .. } = row { *facts.get_mut().unwrap_or_else(|error| error.into_inner()) = None; }
+        }
+    }
     fn check(&self, history: &Value) -> Result<()> {
         if let Some(e) = &self.fault {
             return Err(e.clone());
@@ -95,7 +175,7 @@ impl Drop for Activation<'_> {
     fn drop(&mut self) {
         *self.0 = ACTIVE.with(|cell| cell.borrow_mut().take().unwrap_or_default());
         if std::thread::panicking() {
-            self.0.aid_proofs = Default::default();
+            self.0.reset_validation_facts();
             self.0.fault = Some("Native census execution panicked; reload required".into())
         }
     }
@@ -189,7 +269,7 @@ impl NativeDocument {
     /// Foreign history use fails closed. Nested execution is rejected.
     pub fn with_world<T>(&mut self, run: impl FnOnce(&mut Value) -> T) -> Result<T> {
         if let Err(error) = self.archive.check(&self.world["setting_history"]) {
-            self.archive.aid_proofs = Default::default();
+            self.archive.reset_validation_facts();
             return Err(error);
         }
         self.archive.root = Some(self.world.as_ref() as *const Value as usize);
@@ -197,14 +277,22 @@ impl NativeDocument {
         let result = run(&mut self.world);
         drop(guard);
         if let Err(error) = self.archive.check(&self.world["setting_history"]) {
-            self.archive.aid_proofs = Default::default();
+            self.archive.reset_validation_facts();
             self.archive.fault = Some(error.clone());
             return Err(error);
         }
         Ok(result)
     }
     pub fn storage_report(&self) -> Value {
-        serde_json::json!({"retained_prior_rows":self.archive.rows.len(),"cold_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Cold{..})).count(),"compressed_bytes":self.archive.rows.iter().map(|r|match r{Row::Cold{value,..}=>value.compressed_bytes(),_=>0}).sum::<usize>(),"plain_fallback_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Plain(_))).count(),"scope":"compressed payload only; excludes metadata/current census/allocator overhead","aid_history_proofs":self.archive.aid_proofs.report()})
+        let cached = self.archive.rows.iter().filter(|row| {
+            matches!(row, Row::Cold { facts, .. } if facts.lock().map_or(false, |slot| slot.is_some()))
+        }).count();
+        let census_facts = serde_json::json!({
+            "cached_rows":cached,
+            "fact_slot_bytes":std::mem::size_of::<Mutex<Option<CensusFacts>>>(),
+            "row_vector_inline_bytes":self.archive.rows.capacity()*std::mem::size_of::<Row>(),
+            "scope":"inline row-vector metadata including fact slots; excludes compressed/allocator overhead; no decoded census retained"});
+        serde_json::json!({"retained_prior_rows":self.archive.rows.len(),"cold_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Cold{..})).count(),"compressed_bytes":self.archive.rows.iter().map(|r|match r{Row::Cold{value,..}=>value.compressed_bytes(),_=>0}).sum::<usize>(),"plain_fallback_rows":self.archive.rows.iter().filter(|r|matches!(r,Row::Plain(_))).count(),"scope":"compressed payload only; excludes metadata/current census/allocator overhead","aid_history_proofs":self.archive.aid_proofs.report(),"census_validation_facts":census_facts})
     }
 }
 
@@ -252,7 +340,7 @@ impl Serialize for Portable<'_> {
                 let result = serialize_world(self.0, a, s);
                 if let Err(error) = &result {
                     a.fault = Some(error.to_string());
-                    a.aid_proofs = Default::default();
+                    a.reset_validation_facts();
                 }
                 result
             } else {
@@ -382,12 +470,12 @@ pub(crate) fn reset(world: &Value) -> Result<()> {
             if a.root != Some(world as *const Value as usize) {
                 let error = "Foreign world cannot reset native census ownership".to_owned();
                 a.fault = Some(error.clone());
-                a.aid_proofs = Default::default();
+                a.reset_validation_facts();
                 return Err(error);
             }
             a.rows.clear();
             a.binding = None;
-            a.aid_proofs = Default::default();
+            a.reset_validation_facts();
         }
         Ok(())
     })
@@ -404,7 +492,7 @@ fn read_archive<T>(history: &Value, run: impl FnOnce(Option<&Archive>) -> Result
         if let Err(error) = &result {
             if let Some(a) = active.as_mut() {
                 a.fault = Some(error.clone());
-                a.aid_proofs = Default::default();
+                a.reset_validation_facts();
             }
         }
         result
@@ -418,20 +506,22 @@ pub(crate) fn census_len(history: &Value) -> Result<usize> {
 pub(crate) fn valid_census(history: &Value, now: i64) -> Result<bool> {
     read_archive(history, |archive| {
         let mut previous = -1;
-        let mut check = |row: &Value| {
+        if let Some(a) = archive {
+            for row in &a.rows {
+                let (valid, day) = row.census_validity(now)?;
+                if !valid || day <= previous {
+                    return Ok(false);
+                }
+                previous = day;
+            }
+        }
+        // The mutable current census and ordinary Value path stay uncached.
+        Ok(util::array(&history["snapshots"]).iter().all(|row| {
             let day = util::i(&row["day"]);
             let valid = crate::history::valid_snapshot(row, now) && day > previous;
             previous = day;
             valid
-        };
-        if let Some(a) = archive {
-            for row in &a.rows {
-                if !check(row.read()?.as_ref()) {
-                    return Ok(false);
-                }
-            }
-        }
-        Ok(util::array(&history["snapshots"]).iter().all(check))
+        }))
     })
 }
 /// Only the owner path handles this. Ordinary library worlds keep their original
@@ -479,7 +569,7 @@ pub(crate) fn append(history: &mut Value, row: &Value, day: i64) -> Option<Resul
         })();
         if let Err(error) = &result {
             archive.fault = Some(error.clone());
-            archive.aid_proofs = Default::default();
+            archive.reset_validation_facts();
         }
         Some(result)
     })
@@ -996,4 +1086,120 @@ mod tests {
         );
         assert_eq!(crate::codec::digest(&bytes(&doc)), expected);
     }
+    fn fact_snapshot(day: Value, at: Value) -> Value {
+        json!({"day":day,"at":at,"population":4.0,
+            "settlements":{},"regions":{},"factions":{},"regional_groups":{}})
+    }
+    #[test]
+    fn census_facts_preserve_time_bounds_numbers_and_full_read_integrity() {
+        fn send_sync<T: Send + Sync>() {}
+        send_sync::<NativeDocument>();
+        let snapshots = [
+            fact_snapshot(json!(-0.0), json!(-0.0)),
+            fact_snapshot(json!(1.0), json!(crate::DAY as f64)),
+            fact_snapshot(json!(100), json!(100 * crate::DAY)),
+            fact_snapshot(json!(i64::MAX / crate::DAY), json!(i64::MAX)),
+            fact_snapshot(json!(i64::MAX / crate::DAY), json!((i64::MAX as u64) + 1)),
+        ];
+        let profile = crate::profiling::Session::start().unwrap();
+        let mut stored = Vec::new();
+        for snapshot in &snapshots {
+            let row = Row::store(snapshot.clone());
+            for now in [i64::MAX, -1, 0, crate::DAY - 1, crate::DAY, 100 * crate::DAY, i64::MAX - 1] {
+                assert_eq!(row.census_validity(now).unwrap(),
+                    (crate::history::valid_snapshot(snapshot, now), util::i(&snapshot["day"])));
+            }
+            assert!(matches!(&row, Row::Cold { facts, .. } if facts.lock().map_or(false, |slot| slot.is_some())));
+            stored.push(row);
+        }
+        let report = profile.finish();
+        assert_eq!(report["components"]["history.cold_read"]["calls"], snapshots.len());
+        for (row, original) in stored.iter().zip(&snapshots) {
+            assert_eq!(serde_json::to_vec(row.read().unwrap().as_ref()).unwrap(),
+                serde_json::to_vec(original).unwrap());
+            let cloned = row.clone();
+            assert!(matches!(&cloned, Row::Cold { facts, .. } if facts.lock().map_or(false, |slot| slot.is_none())));
+            assert_eq!(cloned.census_validity(i64::MAX).unwrap().0,
+                crate::history::valid_snapshot(original, i64::MAX));
+        }
+        // Cache metadata is fixed-size and never retains a decoded Value.
+        assert!(std::mem::size_of::<CensusFacts>() <= 128);
+    }
+    #[test]
+    fn census_facts_unknown_extensions_plain_rows_and_changed_payload_keep_fallback() {
+        let mut snapshot = fact_snapshot(json!(1), json!(crate::DAY));
+        snapshot["future"] = json!({"payload":[-0.0,2.0]});
+        let row = Row::store(snapshot.clone());
+        let profile = crate::profiling::Session::start().unwrap();
+        assert!(row.census_validity(crate::DAY).unwrap().0);
+        assert!(row.census_validity(crate::DAY).unwrap().0);
+        assert!(matches!(&row, Row::Cold { facts, .. } if facts.lock().map_or(false, |slot| slot.is_none())));
+        let plain = Row::Plain(snapshot.clone());
+        assert!(plain.census_validity(crate::DAY).unwrap().0);
+        assert_eq!(profile.finish()["components"]["history.cold_read"]["calls"],2);
+        assert_eq!(row.read().unwrap().as_ref(), &snapshot);
+        let poisoned = Row::store(fact_snapshot(json!(1), json!(crate::DAY)));
+        assert!(poisoned.census_validity(crate::DAY).unwrap().0);
+        if let Row::Cold { facts, .. } = &poisoned {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _held = facts.lock().unwrap();
+                panic!("deliberately poison optional facts");
+            }));
+            assert!(result.is_err());
+            assert!(facts.lock().is_err());
+        }
+        assert!(poisoned.census_validity(crate::DAY).unwrap().0);
+        assert!(!poisoned.census_validity(crate::DAY - 1).unwrap().0);
+        let mut row = Row::store(fact_snapshot(json!(1), json!(crate::DAY)));
+        assert!(row.census_validity(crate::DAY).unwrap().0);
+        if let Row::Cold { value, .. } = &mut row { value.corrupt_for_test(); }
+        let expected = row.read().unwrap_err();
+        assert_eq!(row.census_validity(crate::DAY).unwrap_err(), expected);
+        assert!(matches!(&row, Row::Cold { facts, .. } if facts.lock().map_or(false, |slot| slot.is_none())));
+    }
+    #[test]
+    fn warm_native_census_facts_keep_order_current_row_and_owner_checks() {
+        let mut history = crate::history::empty("fact-world");
+        history["last_sample_day"] = json!(2);
+        history["snapshots"] = json!([
+            fact_snapshot(json!(0.0),json!(0.0)),
+            fact_snapshot(json!(1),json!(crate::DAY)),
+            fact_snapshot(json!(2),json!(2*crate::DAY))]);
+        let mut plain = json!({"setting_history":history});
+        let mut doc = NativeDocument::from_value(plain.clone());
+        assert!(doc.with_world(|w| crate::history::validate(&w["setting_history"],2*crate::DAY)).unwrap().is_empty());
+        assert!(doc.archive.rows.iter().all(|r| matches!(r,Row::Cold{facts,..}if facts.lock().map_or(false, |slot| slot.is_some()))));
+        doc.archive.rows.swap(0,1);
+        plain["setting_history"]["snapshots"].as_array_mut().unwrap().swap(0,1);
+        let before = serde_json::to_vec(&doc).unwrap();
+        assert_eq!(doc.with_world(|w|crate::history::validate(&w["setting_history"],2*crate::DAY)).unwrap(),
+            crate::history::validate(&plain["setting_history"],2*crate::DAY));
+        assert_eq!(serde_json::to_vec(&doc).unwrap(),before);
+        doc.archive.rows.swap(0,1);
+        plain["setting_history"]["snapshots"].as_array_mut().unwrap().swap(0,1);
+        doc.with_world(|w|w["setting_history"]["snapshots"][0]["population"]=json!(-1)).unwrap();
+        plain["setting_history"]["snapshots"][2]["population"] = json!(-1);
+        let actual = doc.with_world(|w|crate::history::validate(&w["setting_history"],2*crate::DAY)).unwrap();
+        assert!(!actual.is_empty());
+        assert_eq!(actual,crate::history::validate(&plain["setting_history"],2*crate::DAY));
+        assert_eq!(serde_json::to_vec(&doc).unwrap(),serde_json::to_vec(&plain).unwrap());
+        let clone = doc.clone();
+        assert!(clone.archive.rows.iter().all(|r|matches!(r,Row::Cold{facts,..}if facts.lock().map_or(false, |slot| slot.is_none()))));
+        let reloaded = NativeDocument::read(serde_json::to_vec(&doc).unwrap().as_slice()).unwrap();
+        assert!(reloaded.archive.rows.iter().all(|r|matches!(r,Row::Cold{facts,..}if facts.lock().map_or(false, |slot| slot.is_none()))));
+        let foreign = plain["setting_history"].clone();
+        assert!(doc.with_world(|_|crate::history::validate(&foreign,2*crate::DAY)).is_err());
+        assert!(doc.with_world(|_|()).is_err());
+        assert!(doc.archive.rows.iter().all(|r|matches!(r,Row::Cold{facts,..}if facts.lock().map_or(false, |slot| slot.is_none()))));
+        plain["setting_history"]["snapshots"][2]["population"] = json!(4);
+        let mut unwound = NativeDocument::from_value(plain);
+        assert!(unwound.with_world(|w|crate::history::validate(&w["setting_history"],2*crate::DAY)).unwrap().is_empty());
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = unwound.with_world(|_| panic!("deliberate owner unwind"));
+        }));
+        assert!(panic.is_err());
+        assert!(unwound.archive.rows.iter().all(|r|matches!(r,Row::Cold{facts,..}if facts.lock().map_or(false, |slot| slot.is_none()))));
+        assert!(unwound.with_world(|_|()).is_err());
+    }
+
 }
