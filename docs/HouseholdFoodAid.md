@@ -1569,8 +1569,8 @@ survival or starvation-relief claim follows from performance parity.
 | Retained event validation proofs | 22 | 1821 |
 | Header payload bytes | 34792 | 1374776 |
 
-This concurrent single whole-command observation takes about2.16 times less
-elapsed time with the corrected candidate. Header payload bytes exclude
+In this concurrent single whole-command observation, the corrected candidate
+uses46.38% of the baseline elapsed time (a53.62% reduction). Header payload bytes exclude
 map/Arc/allocator overhead; measured RSS is the whole process. Inclusive nested
 function scopes remain nonadditive. Retain the earlier first-candidate slowdowns
 and mixed default-mode observations. Inputs, all original actors, full horizons,
