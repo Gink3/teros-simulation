@@ -59,7 +59,9 @@ under `build/census-fact-tests/`. An early local-cell prototype was changed to a
 mutex to preserve Sync; its source and passing four-case log are retained too.
 One pre-existing unused-mut warning in leadership is unrelated and unchanged.
 
-The own all-target no-fail-fast gate and normal pinned release are required.
+The own all-target no-fail-fast gate now passes765 cases across92 targets
+(90 nonempty),zero failed/ignored,in2160.89s. Normal pinned release and full
+matched acceptance remain required.
 Full matched controls, original active actor month, complete saved mature/opening
 publication and native reloads, relevant larger worlds, fresh validators, all
 actual jobs/model/counter/byte comparisons and phase/RSS measurements remain
@@ -110,9 +112,39 @@ The session interruption stopped the first gate/prebuild attempts. Their origina
 logs/start receipts remain under `build/interruption-recovery-20261124/` with
 hashes. The complete gate restarts, rather than counting its partial output as a
 pass. The restarted normal locked release prebuild passes481.52s against the
-unchanged255-file manifest. A separate locked verification build and static-reader
-compilation wait for the successful complete gate before pinning. Source hashes,
+unchanged255-file manifest. The separate locked verification build passes0.175s after the complete gate;
+static-reader compilation remains required before pinning. Source hashes,
 reference executable and the frozen registry are rechecked at execution/review
 boundaries. Persistent systemd user services own these jobs; result files alone
 are not liveness evidence. No new release measurements or full acceptance are
 claimed by defining or queuing this contract.
+
+
+## Complete gate evidence and disk headroom
+
+Profile `native-census-validation-facts-all-targets` runs the exact locked
+all-target,no-fail-fast command with one test thread. Independent reconciliation
+matches all92 raw Cargo result rows,765 cases,zero failed/ignored/measured/filtered
+cases and all255 source hashes. The2160.89s elapsed time belongs to the complete
+recovery gate alone; the original interrupted attempt is retained separately.
+Focused23 cases are included in765, not added again. This is a functional gate,
+not a release speed or memory comparison.
+
+- Gate result SHA256:`31cdb0de17830bb63cc47d907acf7d65e56f776eca01169434cfa057ef24fe57`.
+- Raw log SHA256:`745fbd747d78e80dc9c192f85a21601ba9d71df4b5a430ccd9bb4457dc877d10`.
+- Source manifest SHA256:`ff5f908a863456e9579ba7c2dbcf6c002b99053c3c39caaf5695133b925fa50e`.
+
+Reports live under `build/census-fact-tests/`, including
+`gate-independent-review.json`. The normal release prebuild passes481.52s and
+its separate locked verification passes0.175s; compilation of the two actual
+source-bound cold/repeated readers follows. All matched scopes remain mandatory,
+with no adoption from the gate/build result alone.
+
+After the gate exited successfully, only this worktree's rebuildable
+`target/debug` cache was removed:858 files,net free+3448348672B. Process inspection
+confirms the active reader compiler uses explicit `target/release/deps` and writes
+outside debug. All255 source hashes, candidate/reference release binaries,
+frozen protocol/registry and gate/review hashes match before/after. Raw worlds,
+checkpoints, gate log/results and release dependencies remain intact. Receipt:
+`build/census-fact-release/debug-cache-maintenance-after-gate.json`,SHA256
+`230f5eea95298fee5df061e3d53c0917722ca1d9289daebbe72da25838966e64`.
