@@ -1546,3 +1546,45 @@ input/output/profile hashes, exact preserved controls, all Rust audit source and
 build bindings, current physical accounts, named transfers, job evidence and
 phase/process costs. It explicitly reports incomplete overall acceptance and
 retains the original full24 protocol and all opening/candidate horizons.
+
+
+The corrected507 original mature full horizon now completes all audit readers and
+independent comparison against506. **23/24** complete scenarios match exactly,
+including the original1,401-resident day100+265 case; only the full original
+opening-year comparison remains pending. Complete mature output SHA256 is
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916` for both engines, with every stage job,
+all original model counters and all original function call counts unchanged.
+Both final outputs independently pass full validation and all three Rust readers.
+The mature outcome remains1403 living/1410 recorded/153 sites,7 accepted transfers
+of50 conserved units, and1238 full/85 partial/80 zero current support. No new
+survival or starvation-relief claim follows from performance parity.
+
+| Original mature full-horizon measure | Original506 | Corrected507 |
+| --- | --- | --- |
+| Whole advance s | 12937.31 | 6000.26 |
+| Simulation s | 12447.12 | 5783.03 |
+| Three checkpoint validations s | 321.53 | 142.99 |
+| Final validation s | 143.85 | 46.53 |
+| Peak process RSS KiB | 733504 | 734324 |
+| Retained event validation proofs | 22 | 1821 |
+| Header payload bytes | 34792 | 1374776 |
+
+This concurrent single whole-command observation takes about2.16 times less
+elapsed time with the corrected candidate. Header payload bytes exclude
+map/Arc/allocator overhead; measured RSS is the whole process. Inclusive nested
+function scopes remain nonadditive. Retain the earlier first-candidate slowdowns
+and mixed default-mode observations. Inputs, all original actors, full horizons,
+rules and scheduled checkpoint cadence remain unchanged; no calibration or
+sampling explains this result.
+
+Frozen full-reference review:
+`build/recovery-event-proof-release/reference-review-completed23.json`
+(SHA256`1b85d8c5443ff32e06b5cada620edb5ba99fcab30b69545613a46756d551fffd`).
+Independent actual reader source/binary/build/input/output and account/receipt
+bindings are rechecked by `review_audit_bindings.py`; frozen output
+`audit-binding-review-completed23.json`
+(SHA256`e5d667abd8c58872933f3e39b5db44ef7cd7900d2178e269d8c464d1d71c8284`).
+Both reports explicitly retain incomplete overall acceptance. The corrected
+opening annual is now running all365 days; original506 and first507 trials remain
+live and unchanged. No food-aid installation is authorized by this partial result.
+The accepted-core508 validation-only trial remains independent.
