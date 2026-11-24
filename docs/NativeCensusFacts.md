@@ -271,3 +271,22 @@ startup remains live waiting for the pin. Source SHA256 is
 `review-watcher-startup-reconciliation.json` SHA256 is
 `d786c26a29315736fe514d00284f19fdee90ad0140e572c265c48c54ef3ca6fc`.
 Syntax,all255 source hashes and all six frozen acceptance-input hashes pass.
+
+## Corrected full gate
+
+`native-census-politics-all-targets` passes766 actual cases across92 targets
+(90 nonempty),zero failed/ignored,in2764.35s. Independent reconciliation matches
+every raw result row and verifies no measured/filtered cases,source unchanged and
+all255 frozen hashes. The24 focused cases are included in766,not added again.
+Gate result SHA256 is
+`abbb9122854c302805b67162613697288f3130e9edc9901ab309dae406170584`;
+raw log is
+`c6097c20dd26d8fe5e0487c6d0bfee57cbfc859b0093740aa2eee2bdfb01ffd4`.
+Evidence is under `build/census-politics-tests/`,including
+`gate-independent-review.json`.
+
+The corrected normal locked release prebuild passes1360.45s and separate locked
+verification passes0.192s. Source-bound readers compile before pinning/execution.
+These are build/functional results under concurrent load,not a speed claim.
+The full frozen28-case scope,mandatory actual-use/strict decode requirements and
+original annual dependencies remain required. No installation follows here.
