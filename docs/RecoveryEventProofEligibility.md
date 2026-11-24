@@ -209,3 +209,33 @@ Frozen eight-case review: `build/core-event-proof-release/first-eight-control-re
 and raw snapshot `first-eight-control-result.json`
 (SHA256`04aa2e09cd1d730663abb072ea5815a9f44e37126f482e9af8c1fe12cd0eae9e`).
 No source/binary/protocol change or main installation accompanies this evidence.
+
+
+Independent review now verifies **12/20** complete positive pairs: all required
+seed42 and seed43 controls, including all six full365-day recovery years at
+R16/R64/R256. Every complete output/checkpoint, actual job/model counter and
+fresh full validation matches the immutable accepted reference and preserved
+expected output hashes. The seed43 recovery candidates retain140 event proofs
+versus0 in reference; their current resident checks still run.
+
+| Additional seed43 control | Whole advance ref/candidate s | Four checkpoints ref/candidate s | Final ref/candidate s | Peak RSS ref/candidate KiB |
+| --- | --- | --- | --- | --- |
+| control-seed43-food-work-only | 19.33/20.03 | 0.86/0.89 | 0.29/0.33 | 70148/70176 |
+| control-seed43-scale16 | 77.17/67.79 | 15.57/8.54 | 5.60/2.84 | 122620/122708 |
+| control-seed43-scale64 | 78.35/64.75 | 16.77/8.02 | 5.34/2.41 | 122660/122600 |
+| control-seed43-scale256 | 75.74/62.68 | 15.59/7.95 | 5.55/2.18 | 122912/122648 |
+
+Retain the slower H1-only observation alongside the improved recovery-mode
+observations. These are concurrent descriptive comparisons, not repeated isolated
+benchmarks or a universal speed guarantee. Eight positives plus invalid-history
+checks remain pending: seed44 controls, the original active R16 month and all
+complete saved-year publication/reload cases. Independent food-aid original
+annual acceptance remains required and unchanged.
+
+Frozen twelve-case review:
+`build/core-event-proof-release/first-twelve-control-review.json`
+(SHA256`a752dab3696db5ce6437009640617a5acfd70f9ee5486a9ae49a06f9676198b0`)
+and raw snapshot `first-twelve-control-result.json`
+(SHA256`214307c595373a4b913e3b6d05d87a998ea8b8b98d18cba45eac7afec43a89e6`).
+The619-case gate, source/binary/protocol and strict final reviewer remain unchanged.
+Main remainsac92b12, with no candidate installation implied by this partial report.
