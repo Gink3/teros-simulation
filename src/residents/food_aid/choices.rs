@@ -149,10 +149,10 @@ pub fn preview(world:&Value,household:&str,day:i64,rules:&Rules)->Result<Value,S
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    fn rules()->Rules{Rules{offered_meals:1,retained_meals:2,offer_days:1}}
-    fn world()->Value{
+    pub(crate) fn rules()->Rules{Rules{offered_meals:1,retained_meals:2,offer_days:1}}
+    pub(crate) fn world()->Value{
         let(mut state,mut graph,_,_)=super::super::meal::tests::fixture();state["seed"]=json!(42);
         for h in ["donor","recipient"]{
             let p=&mut state["frontier"]["parties"][h];p["name"]=json!(format!("{h} household"));p["last_day"]=json!(9);
@@ -176,24 +176,25 @@ mod tests {
         let book=offers::load(w,day).unwrap();let st=&w["society"];let g=&w["regional_graph"];let index=Index::new(st,g,&book,day).unwrap();
         Query{index:&index,book:&book,rules:r}.offers(st,g,h,&format!("{h}/adult"),&st["frontier"]["patches"]["1,1"],day).unwrap()
     }
-    fn choose_only(w:&mut Value,h:&str,kind:&str)->Value{choose_only_at(w,h,kind,10,&rules())}
-    fn choose_only_at(w:&mut Value,h:&str,kind:&str,day:i64,r:&Rules)->Value{
+    pub(crate) fn choose_only(w:&mut Value,h:&str,kind:&str)->Value{choose_only_at(w,h,kind,10,&rules())}
+    pub(crate) fn choose_only_at(w:&mut Value,h:&str,kind:&str,day:i64,r:&Rules)->Value{
         w["society"]["people"][format!("{h}/adult")]["weights"]=json!({kind:1,"work":0,"wait":0,"travel":0,"construction":0,"settle":0});
         preview(w,h,day,r).unwrap()
     }
-    fn remember_and_eat(w:&mut Value,h:&str,c:&Value)->String{remember_and_eat_at(w,h,c,10)}
-    fn remember_and_eat_at(w:&mut Value,h:&str,c:&Value,day:i64)->String{
+    pub(crate) fn remember_and_eat(w:&mut Value,h:&str,c:&Value)->String{remember_and_eat_at(w,h,c,10)}
+    pub(crate) fn remember_and_eat_at(w:&mut Value,h:&str,c:&Value,day:i64)->String{
         let a=format!("world/frontier/{h}/day/{day}");let actor=s(&c["speaker"]);
         let d=json!({"id":a,"day":day,"action":c["chosen"],"chosen":c["chosen"],"accepted":true,"actor_id":actor,
             "actor_name":w["society"]["people"][actor]["name"],"group_id":h,"group_name":w["society"]["frontier"]["parties"][h]["name"],
             "member_ids":c["crew"],"options":c["weighted"],"food_aid_context":c["food_aid_context"],"survival_priority":c["survival_priority"]});
         w["society"]["people"][actor]["decision_counter"]=json!(i(&w["society"]["people"][actor]["decision_counter"])+1);
         let graph=w["regional_graph"].clone();crate::residents::remember_decision(&mut w["society"],&d,&graph);
-        crate::history::record(w,"decision",s(&c["chosen"]),h,json!({"action_id":a,"decision":d}),day,"frontier_needs",json!([1,1]));
+        let chunk=w["society"]["frontier"]["parties"][h]["chunk"].clone();
+        crate::history::record(w,"decision",s(&c["chosen"]),h,json!({"action_id":a,"decision":d}),day,"frontier_needs",chunk);
         crate::residents::frontier_day::consume_meal_for_aid_test(w,h,day,&a);a
     }
-    fn opened()->Value{opened_with_rules(&rules())}
-    fn opened_with_rules(r:&Rules)->Value{
+    pub(crate) fn opened()->Value{opened_with_rules(&rules())}
+    pub(crate) fn opened_with_rules(r:&Rules)->Value{
         let mut w=world();let c=choose_only_at(&mut w,"donor","food_aid_offer",10,r);assert_eq!(c["chosen"],"food_aid_offer");let a=remember_and_eat(&mut w,"donor",&c);
         let t:Terms=serde_json::from_value(c["food_aid_context"]["terms"].clone()).unwrap();
         crate::actions::claim_action(&mut w["regional_graph"],&a,10).unwrap();

@@ -572,7 +572,8 @@ frontier weighted chooser. This is a component of the upcoming dispatcher,
 not policy activation or a simulated world day. Preview requires a valid anchored
 book, entered frontier choice boundary and prepared current habitat observation.
 It loads history independently; do not call this cold reference once per actor
-inside the production loop. A future private session must load once per pass.
+inside the production loop. The exclusive session below loads once per entered pass; the ordinary frontier
+loop still needs to integrate it.
 
 The derived index stores same-cell active household IDs and incoming-offer IDs,
 not private stocks, need scores, permissions, work assignments or forecasts.
@@ -653,11 +654,10 @@ book; opening and expiry exercise a premature expiry refusal. These are controll
 fixtures sharing transaction math, not an independent implementation of inventory
 arithmetic, a native whole-world execution, or a performance measurement.
 
-This is preparation for a private pass session. No session or daily dispatcher is
-enabled yet; no cost reduction is claimed. The session still needs owner/frame
-binding, current affected-party checks, bounded receipt validation, incremental
-book persistence, and integration with actual meal/decision timing. Full model
-activation remains explicitly unavailable.
+The private cores support the exclusive session described below. Ordinary daily
+dispatch remains unavailable; these component checks do not establish a
+world-scale cost reduction or full-model acceptance. Full model activation
+remains explicitly unavailable.
 
 Profile `food-aid-execution-core-current` passes library304 (32.41s),
 `household_planning`9 (0.81s), `recovery_active_native`1 (9.37s), and
@@ -670,3 +670,84 @@ fixture uses the current lease day. That intermediate failure is retained and is
 not added to final counts. Only the pre-existing leadership unused-mut warning
 remains. Full all-target/release/native aid acceptance and original annual feature
 runs are still pending; installed runtime and main repositories are unchanged.
+
+### Exclusive transaction session and paid offer dispatcher
+
+`offers::execute_selected(world, action, day)` is a cold component entry point for
+an already recorded aid choice immediately after its actual meal. It requires an
+anchored book; it neither chooses a policy nor enables the unfinished scheduler.
+For offers it now performs the real available-speaker, current-term, post-meal,
+positive-weight, stock/buffer, action and labor checks before claiming work.
+It publishes the ordinary named work receipt, completes that lease, then captures
+and publishes the communicated offer before applying the normal work fatigue and
+party labor cost. Acceptance and revocation reuse the existing independent
+transaction checks. No caller supplies a household owner or a trusted book.
+
+The private session owns an exclusive mutable world borrow for its entire life.
+It exposes no mutable world accessor, callback or serializable validation flag.
+Its constructor fully validates/replays the actual history/book/account baseline;
+no validation evidence can be reused on another world or day. Only its own
+transaction writers can change the borrowed world. This ownership, rather than
+a cache keyed by an address, ID or saved hash, keeps previously validated history
+and consent stable between operations. Every transaction still checks the current
+phase and affected physical accounts; actual speakers, stock, terms, meal and
+work availability are rechecked by the transaction cores. Expiry remains the
+original signer's consequence, without a new decision or resource grant.
+
+After a success, only affected active/last-offer/transfer entries are serialized
+into the existing persisted book. The immutable baseline and unrelated entries
+are not serialized again for each transaction. One final complete book/account
+comparison checks the session's incremental persistence, without replacing
+independent full-history checkpoint or native-owner validation. Expected refusals
+leave the reusable book intact; internal publication failure poisons the session
+and records an execution error. It cannot be made reusable by clearing that error
+field, and there is no rollback promise for already claimed work on an internal
+writer fault.
+
+`offers::expire_due(world, day)` uses this session to expire all due offers in
+sorted donor order, with one initial validation and one incremental update per
+expired offer. Both new public functions remain cold, entered-boundary component
+APIs. The ordinary scheduler still explicitly refuses staged aid; calling the
+one-action entry point per resident would retain the old repeated-validation
+cost. Full daily integration must hold one session across real choices/meals,
+maintain one pass-local opportunity index as residents change, and persist
+refusals under the versioned recovery/action timing rules. Those steps, explicit
+activation and CLI capability support, complete ordinary/native save/reload and
+the full release/annual acceptance are still outstanding.
+
+The offer dispatcher additionally compares the complete current choice with its
+actual separately published decision row before claiming work. Changing a still
+positive weight or deleting that published row cannot turn an edited choice into
+paid consent. Acceptance/revocation retain their existing independent decision
+receipt checks. The public draft publication API remains a separate cold
+reference; tests manually spend real offer work and compare its complete result
+with the new dispatcher.
+
+Session component tests use the actual weighted chooser and source meal routine,
+with controlled personal weights, and compare whole fixture worlds with cold
+public transactions. White-box injections exercise expected-refusal retries,
+current frame/account drift and an internal writer fault; production exposes no
+mutable accessor permitting those injections. Archived expiry repacks only rows
+already in the durable index, preserving count/evidence, and checks integer and
+floating index forms. A two-pair fixture creates its residents before the opening
+baseline, authors both offers, and observes one session/load and two incremental
+writes for bulk expiry. These counters establish the tested execution structure;
+they are not a world-scale timing or memory benchmark. Native-owner/older-census
+and naturally generated annual feature acceptance remain outstanding.
+
+Final profile `food-aid-exclusive-session-current` passes library316 (32.58s),
+`household_planning`9 (0.79s), `recovery_active_native`1 (9.39s), and
+`recovery_journal`12 (1.38s), zero failed/ignored; 105.94s including compilation
+and reuse of the already compiled final library-test executable. The twelve new
+session cases are included in the library total. Source hashes match the tested
+files; raw logs/result/source/patch are under `build/food-aid-session-tests/`.
+The first eight-case intermediate pass, an archive-fixture count failure, a
+prior successful gate before the extra published-choice check, and its later
+writer-fault injection failure are retained separately. The archive fixture now
+preserves the durable index instead of promoting ring diagnostics without
+updating count; the writer injection now corrupts the tail while keeping the
+published decision intact, so it reaches the intended writer failure. These
+intermediate results are not added to the final counts. Only the pre-existing
+leadership unused-mut warning remains. Diff/source checks pass. Current full
+all-target/release/native aid and both original annual feature acceptance are
+still pending; no installation, simulation defaults or survival benefit claimed.

@@ -84,7 +84,7 @@ impl Book {
         self.active.remove(&t.terms.donor);
     }
 }
-fn counters(party:&Value)->Result<Totals,Error>{
+pub(super) fn counters(party:&Value)->Result<Totals,Error>{
     let number=|name:&str|->Result<i64,Error>{match party["ledger"].get(name){None=>Ok(0),Some(v)=>v.as_i64().filter(|n|*n>=0).ok_or(Error::Book)}};
     Ok(Totals{received:number("aid_received_food")?,given:number("aid_given_food")?})
 }

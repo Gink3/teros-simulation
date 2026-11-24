@@ -15,21 +15,26 @@ pub struct OfferEvidence {
     pub work: Value,
     pub receipt: Value,
 }
+// Read-only choice preflight shared with the dispatcher, before any work claim.
+pub(super) fn check_choice(t:&Terms,d:&Value)->Result<(),Error>{
+    t.check_shape().map_err(Error::Context)?;let action=s(&d["id"]);
+    if action.is_empty() || d["day"]!=t.offered_day || d["accepted"]!=true
+        || d["action"]!="food_aid_offer" || d["chosen"]!="food_aid_offer"
+        || d["actor_id"]!=t.author || d["actor_name"]!=t.author_name || d["group_id"]!=t.donor
+        || s(&d["group_name"]).is_empty() || d["member_ids"]!=json!([t.author])
+        || !d["options"].as_object().is_some_and(|m| !m.is_empty() && m.iter().all(|(k,v)|!k.is_empty()&&v.as_i64().is_some_and(|n|n>=0)))
+        || !d["options"]["food_aid_offer"].as_i64().is_some_and(|n|n>0) {
+        return Err(Error::Decision);
+    }
+    if d["food_aid_context"]["terms"]!=json!(t) {return Err(Error::Terms);}
+    Ok(())
+}
 impl OfferEvidence {
     /// Static retained-shape/attribution consistency only. Never substitutes
     /// current membership, archived existence, actual authority or meal proof.
     pub fn check_retained(&self)->Result<(),Error> {
-        self.terms.check_shape().map_err(Error::Context)?;
         let t=&self.terms;let d=&self.decision;let action=s(&d["id"]);
-        if action.is_empty() || d["day"]!=t.offered_day || d["accepted"]!=true
-            || d["action"]!="food_aid_offer" || d["chosen"]!="food_aid_offer"
-            || d["actor_id"]!=t.author || d["actor_name"]!=t.author_name || d["group_id"]!=t.donor
-            || s(&d["group_name"]).is_empty() || d["member_ids"]!=json!([t.author])
-            || !d["options"].as_object().is_some_and(|m| !m.is_empty() && m.iter().all(|(k,v)|!k.is_empty()&&v.as_i64().is_some_and(|n|n>=0)))
-            || !d["options"]["food_aid_offer"].as_i64().is_some_and(|n|n>0) {
-            return Err(Error::Decision);
-        }
-        if d["food_aid_context"]["terms"]!=json!(t) {return Err(Error::Terms);}
+        check_choice(t,d)?;
         if self.work.as_object().map(|m|m.len())!=Some(3) || self.work["kind"]!="food_aid_offer"
             || self.work["location"]!=t.donor || self.work["workers"]!=d["member_ids"] {return Err(Error::Work);}
         let e=&self.receipt;let at=t.offered_day.checked_mul(crate::DAY).ok_or(Error::Receipt)?;

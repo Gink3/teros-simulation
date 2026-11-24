@@ -1,6 +1,7 @@
 //! Receipt-replayed offers and independently accepted finite transfers. No
 //! scheduler/activation integration. Public operations validate history and book
-//! from scratch; a private pass-scoped session is still needed before scaling.
+//! from scratch. A private exclusive session also supports prepared transactions
+//! and bulk expiry; ordinary scheduler integration remains unavailable.
 use super::{Terms,MODEL,evidence::{self,OfferEvidence},meal::{BeforeMeal,PostMeal}};
 use crate::util::{array,s,i,canonical};
 use serde::{Serialize,Deserialize};
@@ -12,6 +13,9 @@ pub use transactions::{accept,Transfer,Totals};
 #[path="revocation.rs"]
 mod revocation;
 pub use revocation::{revoke,Revocation};
+#[path="session.rs"]
+mod session;
+pub use session::{execute_selected,expire_due};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, Overflow, Decision, Meal, Work, Action(String), Refused(super::Refusal) }
@@ -184,6 +188,8 @@ fn check_source(history:&Value,open:&Opening)->Result<(),Error> {
 /// Rebuild from all durable marked receipts, using the accepted block visitor
 /// only AFTER complete history validation. No caller-owned trust flag/cache.
 pub fn load(world:&Value,day:i64)->Result<Book,Error> {
+    let _profile=crate::profiling::scope("food_aid.load");
+    crate::profiling::counts(||[("food_aid.load.calls",1)]);
     if world["rust_execution"].get("error").is_some(){return Err(Error::History);}
     super::frame(&world["society"],&world["regional_graph"],day).map_err(|_|Error::Frame)?;
     let stored=&world["society"]["food_aid"];if stored.is_null(){return Err(Error::Disabled);}
