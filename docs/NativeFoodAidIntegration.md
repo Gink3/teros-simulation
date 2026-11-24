@@ -47,7 +47,8 @@ are preserved under `build/native-food-aid-integration/` and the original
 
 ## Remaining acceptance
 
-The own all-target no-fail-fast gate is running against a frozen255-file
+The own all-target no-fail-fast gate passes761 cases across92 targets (90
+nonempty), zero failed/ignored, in1866.55s against the frozen255-file
 source/data/build/test/example manifest. Normal release prebuild completed successfully in847.85s; no executable is pinned
 before a successful full gate and a separate normal locked release verification.
 The full matched protocol must preserve every prior control, normal feature year
@@ -84,9 +85,10 @@ Required reviews include all original controls and annual reference outputs,
 physical accounts and named transfer receipts, source/build/gate identity,
 full enabled profiler activity and caller/function counts, phases and RSS.
 
-The gated builder is live and checks the actual successful own gate, prebuild,
-focused review and all255 frozen input hashes before normal release verification
-and pinning. It does not install an executable. Accepted core card508 is now
+The gated builder verified the actual successful own gate, prebuild, focused
+review and all255 frozen input hashes. Separate normal locked release verification
+passes in0.55s, reusing the successful847.85s prebuild. It pins the exact executable
+without installing it. Accepted core card508 is now
 independently adopted on main `9598164`; this combined worktree and all original
 feature annuals remain unchanged and isolated from that adoption.
 
@@ -130,7 +132,46 @@ Frozen first-optimization23-case review:
 `build/food-aid-owner-proof-release/reference-review-completed23.json` in that
 worktree, SHA256
 `2cddb73ad5f349eb1a3cd16225807b2798d6e012b994541eb2cc5f4d2df231e1`.
-All three mature outputs share
+All three original mature outputs share
 `5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`.
 All original A/C/D opening engines and the combined full gate remain live;
 no existing annual has been restarted or shortened.
+
+## Pinned combined release and full-gate evidence
+
+The raw all-target log rows independently match all761 cases/92 targets, with
+zero failed/ignored. No Rust source changed after that gate. Full255-file source,
+data, build, tests and examples match the frozen manifest, including the new
+combined native publication cases. Separate locked verification reused the normal
+prebuild and checked actual capabilities/build identity. Both protocols remain
+explicit; no defaults changed.
+
+| Evidence | SHA256 |
+| --- | --- |
+| Combined executable | `c84a91e06edfa4b807b97f72641483fcf6e579ae35a0acf389b6ef362b06d97b` |
+| Combined core (126 inputs) | `c6afae08bd7e3847a10443294299ce5122527d3b70bd8509f4cc1e5e8fbc6e66` |
+| Tested255-file manifest | `fd3db0cc776db6ac11b6156dee3c433fb0709019e84ee5abe8519dd47c06f46f` |
+| Full gate result | `c16b3f3ad9079d204a47d8f00b178bbee35ac2c6ce9a6a3211f36dc0d37cd7ea` |
+| Full original24 plus publication protocol | `67a5bae091237bd768db4a974f45a9cf3d049ee230d3b95098b0636d9ca8c1ad` |
+| Independent release/source review | `40ccbcc714081d4e83bd05bf00d70ba1a079ab8e969fa481900e33b77221bb22` |
+| Publication runner/reviewer/helper registry | `767f29b9d7ea8e07cbb68b4b7103358402dc1e767afb577f390590e496d0a30b` |
+
+The original24-case runner is now compiling its three Rust audit tools from the
+pinned build, then starts the disjoint complete opening-year and other23 workers.
+Publication/refusal controller `run_publication.py` is separately live. It checks
+invalid331 on reference/off/on and constructs a changed saved aid declaration
+using a Rust-only helper. That helper warms the complete native validator, changes
+only the retained-meal declaration, serializes the whole owner, and requires
+identical errors from warm native and independent ordinary cold validation.
+Input bytes, invalid bytes and all owned census rows must survive those checks.
+The three release modes must refuse while preserving an existing output and
+creating no checkpoint directory. This intentional corruption is an acceptance
+fixture, never simulation logic or production world editing.
+
+Both publication triples require each original corrected-parent full annual to
+finish and validate before binding its complete saved world by hash. They run a
+full following day and actual further native reload day on all three sides.
+The independent publication reviewer rechecks actual files, receipts, validators,
+function/caller/job/model counts, phases and RSS. These checks do not replace the
+own full original24 comparison or original A/C/D annual outcomes. Full release
+acceptance remains pending; the installed main executable is unchanged.
