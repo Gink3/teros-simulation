@@ -9,6 +9,9 @@ use std::collections::BTreeMap;
 #[path="transactions.rs"]
 mod transactions;
 pub use transactions::{accept,Transfer,Totals};
+#[path="revocation.rs"]
+mod revocation;
+pub use revocation::{revoke,Revocation};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, Overflow, Decision, Meal, Work, Action(String), Refused(super::Refusal) }
@@ -46,6 +49,7 @@ pub struct Book {
 enum Change {
     Open(Opening),
     Accept(Transfer),
+    Revoke(Revocation),
     Expire {donor:String,offer_action:String,opening_journal:i64,day:i64,author_id:String,author_name:String},
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
@@ -86,6 +90,14 @@ fn decode(row:&Value)->Result<Envelope,Error> {
                 || row["data"]["action_id"]!=t.decision["id"]
                 || row["data"]["attribution"]!=json!({"actor_id":t.decision["actor_id"],"actor_name":t.decision["actor_name"],"group_id":t.decision["group_id"],"group_name":t.decision["group_name"]}) {return Err(Error::Proof);}
         }
+        Change::Revoke(r)=>{
+            r.check()?;
+            if e.world!=r.terms.world || row["kind"]!="food_aid_revoked" || row["subject"]!=r.terms.donor
+                || row["at"].as_i64()!=r.meal.before.day.checked_mul(crate::DAY)
+                || i(&row["id"])<=r.decision_receipt || row["cause"]!=format!("history/{}",r.decision_receipt)
+                || row["data"]["action_id"]!=r.decision["id"] || row["location"]!=json!(r.chunk)
+                || row["data"]["attribution"]!=json!({"actor_id":r.decision["actor_id"],"actor_name":r.decision["actor_name"],"group_id":r.decision["group_id"],"group_name":r.decision["group_name"]}){return Err(Error::Proof);}
+        }
         Change::Expire{donor,offer_action,opening_journal,day,author_id,author_name}=>{
             if donor.is_empty()||offer_action.is_empty()||*opening_journal<=0||*day<1||author_id.is_empty()||author_name.is_empty()
                 || row["kind"]!="food_aid_expired"||row["subject"]!=*donor||row["at"].as_i64()!=day.checked_mul(crate::DAY)
@@ -116,6 +128,7 @@ impl Book {
                 self.active.insert(t.donor.clone(),Active{journal_id:i(&row["id"]),opening:open});
             }
             Change::Accept(t)=>{self.consume(&t)?;}
+            Change::Revoke(r)=>{self.withdraw(&r)?;}
             Change::Expire{donor,offer_action,opening_journal,day,author_id,author_name}=>{
                 let active=self.active.get(&donor).ok_or(Error::Unknown)?;let t=&active.opening.evidence.terms;
                 if active.opening.evidence.decision["id"]!=offer_action || active.journal_id!=opening_journal
@@ -166,6 +179,7 @@ pub fn load(world:&Value,day:i64)->Result<Book,Error> {
             match decode(row).map_err(|e|format!("{e:?}"))?.change {
                 Change::Open(open)=>check_source(&world["setting_history"],&open).map_err(|e|format!("{e:?}"))?,
                 Change::Accept(t)=>transactions::check_source(&world["setting_history"],&t).map_err(|e|format!("{e:?}"))?,
+                Change::Revoke(r)=>revocation::check_source(&world["setting_history"],&r).map_err(|e|format!("{e:?}"))?,
                 _=>{}
             }
             expected.apply(row).map_err(|e|format!("{e:?}"))?;

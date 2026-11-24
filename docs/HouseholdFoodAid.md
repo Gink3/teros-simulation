@@ -410,3 +410,70 @@ offer during replay. Earlier failed/intermediate runs are not added to passing
 counts. No actual new weighted choice, activation, full native aid run, current
 all-target/release or original-population annual acceptance is claimed by these
 controlled tests and selected regressions. Card506 remains In Progress.
+
+## Original-author withdrawal (development branch)
+
+`offers::revoke` now withdraws a still-open offer through the original living
+signer's real later-day choice. The current roster and separately published
+same-day `decision/food_aid_revoke` event must agree with the named choice,
+positive option weight, original opening/terms and actual post-meal witness.
+Stable identity uses the original ID and birth date. A renamed signer retains
+that identity and records their current name without rewriting the old offer.
+Another adult cannot inherit the original actor's consent.
+
+Withdrawal checks the donor's current active household and available work, not
+whether the old offer is still fulfillable. An empty food stock, changed donor
+dependents or a moved/dead recipient do not prevent withdrawal. A donor who moved
+to another valid chunk can revoke from their current location. Current donor
+travel or an unsupported/death-changing meal boundary still refuses under the
+shared current-household/meal rules; no synthetic signer or retroactive rescue is
+created. The recipient spends no action and receives no food or refund.
+
+The original signer has already spent their action on the offer day, so
+revocation requires a later day and must still be within the declared deadline. Expired
+consent is retired through its existing original-author expiry consequence,
+without manufacturing a new choice. A valid revocation spends one donor action,
+shared labor unit, party labor unit and normal bounded fatigue increment. It
+leaves physical food, consumption/support records, incoming/outgoing counters
+and recipient state unchanged. Acceptance and revocation share the real
+lease/labor commit helper. Expected refusals precede all claims/publication;
+internal writer failures remain execution errors without rollback promises.
+
+The durable receipt's causal parent is the actual revocation decision event so
+that event survives archive rollover. Replay separately matches the original
+opening ID and exact terms, validates the original signer's retained work/meal
+facts and removes that active offer once. Repeated withdrawal, later acceptance
+or expiry cannot spend or transfer again. Replacing the saved book with its old
+active version cannot resurrect consent. A new offer after withdrawal requires
+new actually spent/published named offer work; a bare new quote is insufficient.
+
+Tests use controlled choices and helper meal equations, plus actual history,
+action and shared-labor APIs. They cover changed/dead/foreign-signature/claimed
+or resting actors, depleted stock, moved recipients/donors, new dependents,
+renamed signers, stale or unpublished choices, wrong terms, lease collisions,
+work arithmetic overflow, compressed cold replay with empty recent history and
+both integer/floating archive indices, and a later newly authored offer. These
+are lifecycle tests, not natural scheduler decision generation or a new native
+full-world aid run. Scheduler/CLI activation remains explicitly disabled, and
+main/the installed binary remain unchanged.
+
+The remaining scoped feature work still includes the activation baseline and
+complete food-account equation, private pass-scoped replay/local opportunity
+indexes and profiling, natural weighted options, explicit activation and
+scheduler integration with typed refusal receipts, independent ordinary/native
+partial save/reload including all older census, current all-target/legacy/release
+checks and frozen full original-population annuals. Revocation does not complete
+card506 or the wider settlement subsistence work.
+
+Current-source results are recorded at
+`build/food-aid-revocation-tests/final/result.json`: complete library profile
+276 passed, zero failed/ignored, 31.87s test execution / 94.68s with compilation.
+This includes eleven new revocation lifecycle cases. Selected integration
+profiles pass `household_planning` (9 cases, 0.81s), `recovery_active_native`
+(1 case, 9.64s) and `recovery_journal` (12 cases, 1.41s), zero failed/ignored;
+whole integration command 72.97s with compilation. Raw logs, source hashes,
+patch and exact new module are retained alongside the result. The earlier
+55-case focused run predates the extra reopening case and is retained separately,
+not added to current independent counts. Hashes/diff checks pass. The existing
+`leadership.rs:250` unused-mut warning remains unchanged. These are development
+checks, not the outstanding all-target/native aid/release/full-annual acceptance.

@@ -89,7 +89,7 @@ pub(super) fn check_counters(world:&Value,book:&Book)->Result<(),Error>{
 }
 // Read-only match for the real daily action lease. This transaction refuses a
 // future or malformed lease clock rather than resetting it to hide old work.
-fn lease_available(graph:&Value,action:&str,day:i64)->Result<(),Error>{
+pub(super) fn lease_available(graph:&Value,action:&str,day:i64)->Result<(),Error>{
     if !crate::actions::budget_errors(graph).is_empty(){return Err(Error::Action("invalid_action_budget".into()));}
     if graph.get("action_day").is_some_and(|v|v.as_i64().map_or(true,|n|n<0||n>day)){return Err(Error::Frame);}
     let receipts=if graph["action_day"]==day{graph.get("committed_actions")}else{None};
@@ -98,6 +98,15 @@ fn lease_available(graph:&Value,action:&str,day:i64)->Result<(),Error>{
         if rows.contains_key(action){return Err(Error::Action("duplicate_action".into()));}rows.len()
     }else{0};
     if size>=crate::actions::receipt_limit(graph){return Err(Error::Action("action_capacity".into()));}Ok(())
+}
+// Both acceptance and revocation use the same real daily lease/labor commit.
+// Callers must complete read-only checks under the same exclusive world borrow.
+pub(super) fn claim_work(world:&mut Value,action:&str,day:i64,kind:&str,household:&str,actor:&str)->Result<(),Error>{
+    crate::actions::claim_action(&mut world["regional_graph"],action,day).map_err(Error::Action)?;
+    if !crate::residents::reserve_labor_in_state(&mut world["society"],day,action,kind,household,&[actor.into()]){
+        world["rust_execution"]["error"]=json!("Food aid labor changed after preflight");return Err(Error::Work);
+    }
+    Ok(())
 }
 /// Spend only the recipient's current available action. Offers never reserve
 /// food; both fresh balances and the original independent consent are binding.
@@ -131,10 +140,7 @@ pub fn accept(world:&mut Value,donor:&str,action:&str,day:i64)->Result<i64,Error
     let t=&transfer.terms;let actor=transfer.meal.actor_id.clone();
     // All expected refusals precede claims and publication. The exclusive world
     // borrow prevents intervening inventory or permission changes.
-    crate::actions::claim_action(&mut world["regional_graph"],action,day).map_err(Error::Action)?;
-    if !crate::residents::reserve_labor_in_state(&mut world["society"],day,action,"food_aid_accept",&t.recipient,&[actor]){
-        world["rust_execution"]["error"]=json!("Food aid labor changed after preflight");return Err(Error::Work);
-    }
+    claim_work(world,action,day,"food_aid_accept",&t.recipient,&actor)?;
     let envelope=Envelope{version:1,world:book.world.clone(),change:Change::Accept(transfer.clone())};
     let id=crate::history::record(world,"household_aid","food_aid_accepted",&t.recipient,
         json!({"action_id":action,"household_food_aid":MODEL,"aid_event":envelope}),day,&format!("history/{decision_receipt}"),json!(t.chunk));
