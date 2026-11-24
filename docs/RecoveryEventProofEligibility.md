@@ -1,11 +1,11 @@
 # Recovery event validation reuse
 
-Candidate runtime `4c036ee` restores sealed event-block proof eligibility when a
-world declares the supported recovery model. It is Rust-only, separate from
-experimental food sharing, and **not installed on main**. Accepted main remains
-`ac92b12`. Current acceptance: **19/20 positive pairs independently pass**;
-the original opening saved-year publication/reload case and invalid-history
-matrix remain pending on Teros card508.
+Runtime `4c036ee` restores sealed event-block proof eligibility when a world
+declares the supported recovery model. It is Rust-only and separate from
+experimental food sharing. All **20/20 positive acceptance cases, 43 profiled
+trials, nine further native reload days and three invalid-history refusals pass**.
+Three independent final reviews pass. Verified placement on main is the remaining
+step for Teros card 508; this does not accept the separate food-aid feature.
 
 ## Change and invariants
 
@@ -87,8 +87,7 @@ map and Arc overhead. Nested profile scopes must not be summed.
 | seed44-scale256 | 365 | 98 | 122.07/107.60 | 141468/141548 |
 
 The original default control preserves its natural death: both engines go from
-1401 living/57 sites at day100 to1400 living/67 sites at day130. The remaining
-original active R16 month is a separate mandatory case, not replaced by this result.
+1401 living/57 sites at day100 to1400 living/67 sites at day130. The original active R16 month is independently accepted below.
 
 | Full-year recovery case | Final event proofs ref/candidate | Four checkpoint validations ref/candidate s | Final validation ref/candidate s |
 | --- | --- | --- | --- |
@@ -104,28 +103,7 @@ original active R16 month is a separate mandatory case, not replaced by this res
 
 Current resident checks retain the same examined records in each pair. The proof
 counts establish actual eligibility in complete natural recovery runs; they do
-not establish the performance or acceptance of the pending larger cases.
-
-## Remaining acceptance
-
-The original active month is now complete; its evidence is below.
-
-1. Finish the original opening365 saved world; the legacy1000 day200 and
-   original mature365 cases are complete below. Compare one full following
-   day through accepted reference,
-   candidate ordinary publication and candidate reused terminal publication.
-   Fresh-validate every output; compare every checkpoint and all activity, then
-   perform a further actual native reload day on all three sides and compare again.
-2. Preserve invalid day331 refusal on reference/off/on, existing output bytes
-   and absence of newly published checkpoint directories.
-3. Independently review every raw result, full source/build identity, whole output,
-   actual jobs/counters, enabled profiler capture, requested models, checkpoint
-   cadence, phases, publication provenance, reloads, RSS and refusal.
-   Do not install before complete scoped acceptance. Separate full original
-   food-aid annuals remain mandatory for their own feature adoption.
-
-The20-case contract is unchanged. Neither the normal controls nor saved-world
-following days shorten or replace the original food-aid annual horizons.
+not establish a universal performance benefit.
 
 ## Evidence
 
@@ -158,7 +136,7 @@ final reviewer and its frozen registry remain unchanged.
 
 ## Completed original active R16 month
 
-Independent review now verifies17/20 positive pairs. The original1401-resident
+The accepted original active-month case preserves its full scope. The original1401-resident
 input advances all30 days from100→130 with active H1+R16 and10-day checkpoints.
 Both engines end1399 living/65 sites, preserving complete output/history,
 every checkpoint, all actual jobs/model counters and successful fresh validation.
@@ -186,13 +164,12 @@ Frozen review: `build/core-event-proof-release/active-month-complete-review.json
 (SHA256`c21ce818d8bcd0a6df28cabb098b673a612cb109d79e0892cd3d155816507c50`),
 raw snapshot `active-month-complete-result.json`
 (SHA256`72fb7e286af39e85a791084bf703707297edfe5b5e7658d6fd45538e88e25102`).
-The three complete saved-world publication/reload cases and full invalid-history
-matrix remain mandatory. Main is unchanged; independent food-aid annuals remain
-separate and pending.
+The three complete saved-world cases and invalid-history matrix also pass.
+Independent food-aid annuals remain separate and pending.
 
 ## Completed legacy saved-world publication and reload
 
-Independent review now verifies18/20 positive pairs. The complete saved legacy
+The accepted legacy saved-world case preserves its full scope. The complete saved legacy
 world starts at day200 with1000 residents. Reference, candidate ordinary
 publication (`off`) and candidate reused terminal publication (`on`) each execute
 the full next day/all actual jobs. All complete output/checkpoint bytes, summaries
@@ -224,9 +201,9 @@ Frozen review: `build/core-event-proof-release/legacy-publication-complete-revie
 (SHA256`79ac9c97114f0ac1180fb8ab4dcda835cf4f053003f39c5a36d734de3f93e98e`),
 raw snapshot `legacy-publication-complete-result.json`
 (SHA256`d53eacf7530431d6cc4340af77e0792bbbbe906dd4ebd5a558aabcbdfe82314c`).
-Both original saved-year triples and the invalid-history matrix remain mandatory.
-The original20-case protocol and strict final reviewer are unchanged. This partial
-result does not authorize installation or close independent food-aid annual work.
+Both original saved-year triples and the invalid-history matrix also pass.
+The original 20-case protocol and frozen strict final reviewer are unchanged.
+Independent food-aid annual acceptance remains separate.
 
 ## Supplemental execution-scope review
 
@@ -238,17 +215,15 @@ It also confirms no food-aid mode appears in this accepted-core-only protocol.
 This guards against empty-profile or consistently misconfigured paired runs;
 it does not alter the protocol, simulations or frozen strict final reviewer.
 
-The explicit partial mode passes all18 complete cases/37 trials. Its frozen
-runner snapshot SHA256 is `7eaf66a7b95ea5e6f54d304e30097a7edd4dadfd17e20e930258ed31c106ccd4`;
-reviewer SHA256 is `caa5c706d4b4ca56c2aaeed85fdc9789a5d70fa8607dda0b01519823acb49c23`. Partial output is
-`scope-activity-partial-review.json`
-(SHA256`5bd9960f59bbe91754d26d110619618c9baaa7839c6dbe5e8e64bca4337d82bc`).
-The default full mode refuses incomplete20-case results and must pass alongside
-`review_completed.py` before adoption. No simulation is rerun for this review.
+The default full mode passes all 20 completed cases and 43 profiled trials.
+The caller-count reviewer separately verifies matched caller/callee/kind counts,
+with no dropped edges, untracked frames, unfinished scopes, saturated counters or
+frame-ID exhaustion. The graph records nearest instrumented callers; inclusive
+scope times overlap. Historical partial snapshots remain preserved separately.
 
 ## Completed original mature saved-year publication and reload
 
-Independent review now verifies19/20 positive pairs. The complete original mature
+The accepted mature saved-year case preserves its full scope. The complete original mature
 world starts at day365 with1403 living/1410 recorded people and148 sites.
 Reference, ordinary candidate and terminal-reuse candidate each execute the full
 following day/all actual jobs, retain identical complete outputs/checkpoints and
@@ -281,5 +256,55 @@ Frozen review: `build/core-event-proof-release/mature-publication-complete-revie
 (SHA256`fb7eae84644160dab16ade2e098e23d96a6e4990d45c02dfe05d35c000e68bd6`),
 raw snapshot `mature-publication-complete-result.json`
 (SHA256`c28d4d9207ddc7aaeca3c540d0d400dd6ff5205569859655861d54b0737a54ee`).
-The original opening365 triple/reloads and invalid331 refusal matrix remain
-mandatory. No main installation or food-aid annual acceptance is implied.
+The original opening365 triple/reloads and invalid331 refusal matrix also pass.
+Food-aid annual acceptance remains separate.
+
+## Completed opening saved-year publication and reload
+
+The original opening world starts at day365 with 1394 living/1409 recorded people
+and149 sites. All three engines execute the full following day, ending with1393
+living/149 sites. Complete outputs/checkpoints, all jobs and model counters match;
+fresh full validation passes. Each output then completes another actual native
+reload day, with equal complete outputs and fresh validation on all three sides.
+Older owned census rows survive both boundaries.
+
+| Opening trial | Whole advance s | Initial validation s | Checkpoint validation s | Final validation s | Simulation s | Peak RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| reference | 344.01 | 96.17 | 106.21 | 105.08 | 21.26 | 586972 |
+| off | 194.37 | 72.75 | 42.98 | 40.19 | 22.65 | 589380 |
+| on | 149.10 | 71.58 | 40.80 | 0.00 | 22.34 | 589480 |
+
+The candidate retains slightly slower simulation and higher RSS observations.
+Final event proofs are2640 versus0, replay238 on each; retained header payload is
+2065328 versus15152 bytes, excluding allocator/map/Arc overhead. Terminal `on`
+combines this fix with previously accepted publication453. No memory reduction,
+isolated causal speedup or improved resident survival is claimed.
+
+Shared published SHA256:
+`695611a70761e036d42534b2daa2c965beebf979fc1bf32b4425a28d13ac3d60`.
+Shared further reload-day SHA256:
+`3f8f19b5eb445504061c78edc05874c9e31a0923daaad6cfed52ce068314fc1e`.
+
+## Final acceptance review
+
+The frozen strict reviewer passes all20 positive cases, independently rechecking
+whole outputs/checkpoints, jobs/model counters, full validators, source/build/gate
+identity, receipt hash/length and separate checkpoint/final inodes, actual reloads
+and all three invalid331 refusals. Each refusal preserves an existing output and
+creates no checkpoint directory. Scope/activity and caller-count reviews also pass
+all20 cases/43 trials. No source, rules, inputs, actors or horizons were changed to
+obtain acceptance. No food-aid modules or private model-proof API are imported.
+
+Final artifacts remain under `build/core-event-proof-release/` in the candidate
+worktree. The full 236-file manifest excludes documentation, so documenting final
+acceptance does not invalidate the tested source. Placement must preserve this
+manifest and exact pinned executable; entrypoint, reader and refusal checks run
+again at the installed path before closing the card.
+
+| Final evidence | SHA256 |
+| --- | --- |
+| `result.json` | `c55cb6711673c88edf8cf70b4109767e6aa1ec90cb69cffb02bf4a8c9490f6d3` |
+| `acceptance-review.json` | `2d6ee2deda5660fe2f26661b8eba2c520f4a01da25496183c3133a66cfaaaea8` |
+| `scope-activity-review.json` | `0c83a4765874715994a76caeb87ddbfe974ebb4748ebbcc5b6bf84f047f0f5c3` |
+| `caller-count-review.json` | `251fa5ec0c6c1cab10381929113e6a8c08bcca52d5f3e8f433086d5630e691e8` |
+| `final-acceptance-review.json` | `cd3e2d5d7e9ba52ad04b2c5e009235a53c5617bbb02f54ddc8d314555260e9e8` |
