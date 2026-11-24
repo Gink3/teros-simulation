@@ -1,14 +1,15 @@
 # Native food-aid integration
 
-Verified checkpoint: **22/24 original scenarios**, both complete saved-world
-publication/reload components and all six release refusals pass. The two original
-1,401-resident mature100+265 and opening0+365 runs and independent original
-annual evidence remain required. Food aid is experimental;
+Verified checkpoint: **23/24 original scenarios**, both complete saved-world
+publication/reload components and all six release refusals pass. The original
+1,401-resident mature100+265 run is complete and independently matched; the
+opening0+365 run and independent original annual evidence remain required.
+Food aid is experimental;
 the installed main executable remains the accepted validation-only build.
 
 Current priorities and task status live on the production [Teros board](https://dashboard.taylorkhomelab.com/tools/kanban?board=8),
 cards506/507. Live local progress is in `build/native-food-aid-release/`:
-`review-watcher.json`, `result.json`, `result-opening.json`,
+`review-watcher-recovery-20261124.json`, `result.json`, `result-opening.json`,
 `result-controls-and-mature.json`, and `publication-result.json`. Intermediate
 milestones remain in immutable raw snapshots and Git history; they are not
 additional acceptance scenarios.
@@ -370,3 +371,45 @@ Documentation-only updates do not change the tested255-file manifest.
 | Named food-access diagnostic | `cfb9c1bb9177b3fd1ed21e75137a0e033e1e0c8c2bbcd297b628256d192e28a1` |
 | Census-validation diagnostic | `17a4ee07a34fe3d29160f8c04748ec8dcb6f18e05192a1062428af242ebfb2a7` |
 | Main documentation reconciliation | `7605ff33b208dc16f9bb1ff4bf61ef5c2813ebf2e6da36e5e945948bea00c1d5` |
+
+
+## Complete original mature265-day continuation
+
+The unchanged original1401-resident day100 input completes all265 requested days
+to day365 on the combined integration engine. Fresh validation/inspection and all
+three source-bound diagnostic readers complete successfully. All complete files
+and scheduled checkpoints match corrected D SHA256
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`.
+The independent frozen review proves all models,stage jobs,counters,function and
+caller counts equal. Final summary is1403 living and153 sites; this does not
+establish a causal survival benefit or close broader food-access work.
+
+| Phase/cost | Corrected D reference | Combined integration |
+| --- | ---: | ---: |
+| Whole advance,s | 6000.258 | 10172.934 |
+| Simulation,s | 5783.029 | 9763.489 |
+| Setup,s | 4.153 | 6.839 |
+| Initial validation,s | 2.044 | 3.074 |
+| Checkpoint validation,s | 142.988 | 267.983 |
+| Checkpoint writes,s | 16.169 | 26.321 |
+| Final validation,s | 46.535 | 93.806 |
+| Final serialization/write,s | 6.631 | 12.991 |
+| Teardown,s | 0.598 | 1.202 |
+| Peak advance RSS,KiB | 734324 | 730312 |
+
+Retain the slower combined observation. The integration retry includes live
+samples and concurrent load differs; this is not an isolated causal comparison
+of live output,merging or an optimization. Inclusive phase scopes overlap.
+Separate fresh validation takes234.131s; recovery audit330.507s,settlement food
+access21.525s and meal receipts45.174s. Those reader costs are separate from the
+ordinary advance and must not be attributed to engine RSS/time as though nested.
+
+The immutable independent report is
+`build/native-food-aid-release/review-watcher-recovery-20261124/original24-partial-23-24.report.json`,
+SHA256 `cdd64d49b90b93d498e83eb1f5cb19b2bf87f0b262208d11a04be523b2165a61`.
+It lists23 independently reviewed original cases and only `aid-original-opening`
+pending. Worker `result-controls-and-mature.json` is `runs_completed`; the root
+aggregate deliberately stays active waiting for the remaining original full
+opening year. Original A/C full opening retries,all inherited acceptance and
+no-install conditions remain unchanged. No source/kernel/input/actor/horizon or
+rule changed for this result.
