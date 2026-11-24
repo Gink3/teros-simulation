@@ -257,3 +257,17 @@ no compiler uses either cache. Their release-directory receipts are
 `debug-cache-maintenance-politics-20261124.json`,SHA256 respectively
 `8187e6c146a397608336ec14981b8d1c2bf9ee79136e0634f50dda2fdb029977`
 and `ebf402b2639c0072bb5efdfc7cced8fca6b81f450242740b50a92928857baa88`.
+
+The corrected candidate's first read-only monitor hit a startup race: it tried to
+read `build-result.json` before the concurrent pin controller's first write.
+The failed state/source/log prefix remain intact. Recovery checks whether that
+optional file exists while confirming the same pin service is live; a missing
+file is not a failed build. The new monitor uses
+`review-watcher-recovery-20261124.json` and its own matching log directory,leaving
+all original artifacts and frozen reviewers untouched. Only this read-only
+monitor restarts; no model,gate,build or benchmark restarts. Actual recovered
+startup remains live waiting for the pin. Source SHA256 is
+`93bdbd2b3c68cc62b874ff0edf2d667797097ea486d66c8c77a65451aaa85728`;
+`review-watcher-startup-reconciliation.json` SHA256 is
+`d786c26a29315736fe514d00284f19fdee90ad0140e572c265c48c54ef3ca6fc`.
+Syntax,all255 source hashes and all six frozen acceptance-input hashes pass.
