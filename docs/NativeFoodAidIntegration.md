@@ -208,3 +208,33 @@ assistance/cooperation, before a known meal deficit becomes a crisis. Future
 workers, gifts or deliveries remain uncertain; preserve actual consent, finite
 food, meal order and one-action budgets. Current day365 stocks do not establish
 prior rights or causes, and no new rule or seeded-victim calibration is adopted.
+
+## Complete-world changed-declaration result
+
+The Rust-only corruption helper passes on the complete mature365 aid world in
+361.20s. Its warmed native validator and an independent ordinary cold Value
+validator return the same one error after changing only the persisted retained
+meal declaration2→3. Whole-owner serialization retains all365 prior census rows;
+validation leaves both original and invalid file bytes unchanged. The actual
+helper build/source identity matches the pinned combined library. Raw bounded
+report: `changed-declaration/construct-warm-cold-invalid.stdout` under the release
+directory, SHA256
+`937677a51e89bd2c557b614751bc33fec16794d7ca0787f4caac0066fee9fdfa`.
+This is negative-validator evidence, not a simulated survival improvement.
+
+The independent audit-binding companion additionally binds all three actual Rust
+reader binaries, their current sources, report source hashes, input file hashes
+and reported analysis build. Its default full mode requires all24 cases; partial
+mode remains explicitly incomplete. Frozen audit reviewer/source registry:
+`audit-binding-review-inputs.json`, SHA256
+`ef69c3a0f1f2531b3fb9f9b67aa22dd3e0c311956daf85f06cdc7e9dae77df78`.
+The three-reader per-feature checks remain pending until feature runs complete.
+
+The original24 integration controller requests `--live` reporting in addition to
+the common profiler options; historical corrected-D control runs did not request
+those extra sample prints. This does not change any actor/action/job or stored
+outcome, which are compared exactly, but includes extra reporting/serialization
+work in candidate elapsed measurements. Treat that matrix as compatibility and
+descriptive full-cycle cost evidence, not an isolated performance comparison.
+The publication reference/off/on trials all request live reporting. No original
+in-flight run is restarted or shortened to change this instrumentation detail.
