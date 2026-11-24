@@ -90,3 +90,35 @@ release protocol retains25 pairs(original24 plus active month), five triples,
 15actual next-day reloads, six refusal modes and full10000-person readers, with
 two additional public CLI partial-job save/reload comparisons. No candidate
 installation or overall performance claim follows from the focused result.
+
+
+## Frozen full release contract
+
+Protocol SHA256 is
+`78192acb948f1a057c8abe07462387063ecdc76a9259d7c85b3102db05780ca9`;
+the seven-file acceptance registry SHA256 is
+`2c2ca7c4647be7a8b1fddd711bc5a31562b26f2524dd2b9911beff6fb1aff52f`.
+The full source manifest is
+`62dfefbfec8e2a1649ddf7dc68beef4af87346119b7e492eef5dc5e6e543737f`.
+All original24 scope objects are preserved as25 pairs including the additional
+active month; five triples make30 paired/publication scenarios and65 profiled
+trials. The15actual next-day reloads and six refusal modes remain intact. Two
+additional CLI `step --jobs=21` cases use the complete original day100 and aid
+day365 worlds, save actual pending job cursors, fresh-validate and resume into a
+complete next day on both sides; their full files and summaries must match.
+Full10000-person cold/repeated readers keep the original input and wait behind
+older large-memory jobs. These counts describe required scope, not completed work.
+
+Reference engine is corrected census candidate`8bc9d25b`/core`89ef6951`, runtime
+61a35ce, not the held inactive04133 prototype. This parent itself still requires
+full509 acceptance before adoption. All four older506/507 annual engines and
+both509 matrices continue unchanged. New durable registry-pass services wait
+for their own full gate, normal release build and source-bound reader pin; no
+execution/install can bypass those prerequisites. Read-only milestone review
+retains separate reports and never installs anything.
+
+The first protocol preflight failed because the newly added partial input hash
+helper received a string rather than Path. No protocol, simulation or world
+output was created. Its original source/error receipt are retained under the
+release directory. The corrected preflight passed all full input hashes and
+script syntax checks before freezing; no runtime source or input changed.
