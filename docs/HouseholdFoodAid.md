@@ -1390,3 +1390,21 @@ frozen complete runtime/data/build/test/example manifest. A normal release
 prebuild is running; the gated builder then pins the artifact for the same full24
 matched cases and preserved invalid331 refusal (protocol6d617df0). Those checks
 remain pending, with no installation, rule calibration or speedup claim.
+
+The corrected candidate's own `recovery-event-proof-all-targets` gate now passes
+752 cases across89 targets (86 with cases), zero failed/ignored,1368.50s
+including compilation. The complete252-file runtime/data/build/test/example
+manifest matches its frozen inputs. Focused cases above are included in this
+gate, not additional cases. Full logs, source review, original failing regression
+and implementation patch remain under `build/recovery-event-proof-tests/`.
+
+Normal optimized compilation succeeds750.65s. After gate success and complete
+source verification, the artifact is pinned as executable127ab861/core9b914b42
+(126 build inputs), gate digestd360725f and manifestfc38bc01. The corrected
+full24 release protocol6d617df0 is now running its Rust audit-helper compilation,
+then preserved invalid331 validation, all16 controls, six complete feature years
+and both full original1401-person horizons. Independent comparison still requires
+complete baseline outputs; missing reference originals cannot be inferred from
+the other successes. The original506 and first507 trials remain unchanged. Full
+matched behavior/cost acceptance, default calibration and installation are not
+established by this gate or pin.
