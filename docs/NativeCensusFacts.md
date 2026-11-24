@@ -310,3 +310,44 @@ protocol,gate and source hashes match before/after; no raw world/checkpoint/prof
 or release dependency was removed. Receipt
 `build/census-politics-release/debug-cache-maintenance-after-gate.json` SHA256 is
 `4a19806ad83b94b6b13413cd23016e5aaaa106d8cc4ef85894f234fe5e51455e`.
+
+
+## First full mature-world actual-use observation
+
+The original no-aid1401-person day365 saved world completes reference and ordinary
+candidate publication through day366, with fresh validation and inspection on
+both sides. Full final files and scheduled checkpoints match SHA256
+`99c4bade7713b1ee12e471a1d61297aa94d29def11897689dfe5016f3ea12103`.
+Models,stage job counts and every non-designated gameplay function/caller/counter
+match using the unchanged frozen verifier functions. This is a partial observation
+of two completed trials: publication-on and all three actual reloads/full matrix
+remain required; it is not full case acceptance.
+
+| Validation phase | Reference census decodes | Candidate decodes | Verified fact reuses |
+| --- | ---: | ---: | ---: |
+| Initial | 730 | 365 | 365 |
+| Checkpoint | 732 | 1 | 731 |
+| Final | 732 | 0 | 732 |
+| Total | 2,194 | 366 | 1,828 |
+
+Each phase's candidate decodes plus fact reuses exactly equals reference decodes.
+Actual cached prior rows are366. Gameplay cold reads fall1098->367; all other
+function/counter/caller activity remains exact. This demonstrates actual reuse
+on complete production history, unlike the held04133 candidate.
+
+End-to-end244.658s(reference) versus244.060s(candidate) is effectively unchanged
+under concurrent load. Preserve all mixed/slower observations: initial validation
+90.735->97.519s, simulation24.706->32.149s, checkpoint validation53.595->41.604s,
+final validation51.464->42.214s, checkpoint write8.024->8.450s, final write
+6.349->8.797s, read/parse9.194->12.731s, teardown0.401->0.376s; peak RSS
+502268->502932KiB. Inclusive phases overlap. Fewer decodes establish less repeated
+work, not an overall causal or universal speed/memory improvement.
+
+`build/census-politics-release/production-mature-reuse-observation.json` SHA256 is
+`ea8b4bb2d744ea3d3fcd91040324dae84cfd5e17cc157a8cebb1581197e6854e`.
+Its full controller continues running and has advanced since observation; a
+separate preserved controller snapshot rechecks the immutable completed two-trial
+bindings, profile hashes, output hash, costs and successful validation/inspection
+steps. Snapshot reconciliation SHA256 is
+`fdd0dfdbc558f9e7a5a4f26d51e469fac86ce7b255dc3e41132b6f6a6facb380`.
+No protocol/source/engine/input or live run changed. No installation follows.
