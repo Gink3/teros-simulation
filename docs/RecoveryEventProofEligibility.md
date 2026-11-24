@@ -43,3 +43,29 @@ and opening saved-year validation/publication/reload comparisons, and preserved
 invalid-history refusal. Smaller fixtures do not establish long-run performance.
 The separate food-sharing annual trials remain unchanged and mandatory for their
 own feature acceptance. Reference Teros/Python/Godot sources remain unchanged.
+
+## Frozen release review
+
+Candidate `4c036ee` differs from accepted main `ac92b12` in only the two Rust
+validation files, this document and the native integration test. The complete
+236-file source/data/build/test/example manifest is
+`03b53371a8c526bdd145a1ddf3e37200faccb4fa11c7e733844db5a29af04ed6`.
+
+The prepared 20-case protocol preserves all 16 controls' exact inputs, flags and
+horizons; adds the original 1,401-resident mature world's 30-day active R16 month
+with checkpoints every ten days; and compares reference, ordinary publication
+and reused terminal publication on three complete saved worlds. Each saved-world
+output also undergoes a further actual day through native reload. Protocol SHA256:
+`b8ca86c4d515be0ea907949f862db41f9df02a0c3404e15c0d93d15a12dd3c55`.
+The immutable accepted reference binary is
+`899a29b37c6a33ef5bef61b3507827fcfa909db17043347161ef02956f483a9d`.
+
+`build/core-event-proof-release/preflight-review.json` confirms this contract;
+it does not establish completed trials. The independent `review_completed.py`
+recomputes complete output/checkpoint hashes, source/build/gate identity,
+inspection summaries, actual jobs and model counters, reload outputs, publication
+accounting, memory measurements and invalid-history refusal from raw artifacts.
+It refuses incomplete runs. Its frozen input registry SHA256 is
+`3eb19fdb151c13cefd1e71296e80bcf2f8fb7537a8c18f1bda7485792cfdad38`.
+Only Rust reads the simulation documents; the reviewer parses bounded derived
+reports and streams file hashes. All evidence paths are ignored build artifacts.
