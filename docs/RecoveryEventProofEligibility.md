@@ -145,3 +145,40 @@ Frozen evidence: `build/core-event-proof-release/first-five-control-review.json`
 and `first-five-control-result.json` (SHA256`dc2ad877939dd795b1ba3df1e02c69925b191a58b5f08f330021a936a62919a9`).
 The partial reviewer remains separate from the unchanged strict final reviewer.
 This evidence does not authorize installation; main remainsac92b12.
+
+
+The first full R16 recovery-year pair now independently passes, bringing the
+partial matrix to **6/20**. All365 days and original seed42 actors are retained;
+complete outputs/checkpoints and every job/model counter match the immutable
+accepted reference and preserved output hash. Both outputs pass fresh full
+validation. This verifies actual eligibility in a natural accepted-mode run:
+reference retains0 event proofs, candidate139 (both11 replay proofs).
+
+| R16 seed42 full-year measure | Reference | Candidate |
+| --- | --- | --- |
+| Whole advance s | 106.67 | 92.30 |
+| Simulation s | 81.34 | 79.19 |
+| Four checkpoint validations s | 18.10 | 8.92 |
+| Final validation s | 5.46 | 2.37 |
+| Checkpoint decoded blocks | 1255 | 568 |
+| Final decoded blocks | 420 | 142 |
+| Checkpoint reused header rows | 1504 | 40199 |
+| Final reused header rows | 704 | 16506 |
+| Final header payload bytes | 14080 | 140496 |
+| Peak process RSS KiB | 130392 | 130352 |
+
+Proof payload bytes exclude map/Arc/allocator overhead. Current resident checks
+still examine the same361 records across the four checkpoints and91 at final.
+These concurrent single observations retain full pipeline/setup/save/teardown
+costs; they do not establish a universal or isolated speedup. Earlier slightly
+slower default-mode observations remain in the preceding table. No model or
+survival rule changes accompany the validation optimization.
+
+Frozen six-case review:
+`build/core-event-proof-release/first-six-control-review.json`
+(SHA256`e8328d25515c659cb96778f1ab7bdaf7fac892e9980470a320a1834bc71fedb3`),
+raw snapshot `first-six-control-result.json`
+(SHA256`ba2d243e3c8958377e8c4c55eb4e4129a084dc881b5d5ce6dc83b0cd7341ca24`).
+Fourteen positives plus the negative matrix remain pending, including further
+recovery scales/seeds and the original active month and saved-year cases. This
+is not adoption or completion of the independent food-aid annual trials.
