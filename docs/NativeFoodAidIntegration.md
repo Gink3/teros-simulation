@@ -89,3 +89,48 @@ focused review and all255 frozen input hashes before normal release verification
 and pinning. It does not install an executable. Accepted core card508 is now
 independently adopted on main `9598164`; this combined worktree and all original
 feature annuals remain unchanged and isolated from that adoption.
+
+## Original-case runner and independent review
+
+The staged acceptance controller waits for the exact gated release pin. Two
+disjoint workers cover the original24 case objects: the complete opening365-day
+run and the other23 cases, including the full mature100+265-day run. There is no
+split or reduction of an individual simulation. It refuses to overwrite any
+existing runner record. The source/protocol/engine identities are rechecked for
+every case; every output receives fresh full Rust validation, and every feature
+output receives all three Rust physical/named audit readers. No Python helper
+parses a world. This runner does not perform installation.
+
+`review_completed.py` independently checks actual source/build/gate identities,
+all24 complete outputs/checkpoints and initial/final summaries against corrected
+D, every actual stage job/model counter/function call/caller edge, enabled capture,
+full horizons, model flags and checkpoint cadence. It records all phase/RSS costs
+and refuses full acceptance until all24 cases and their reference cases complete.
+The audit-binding review and both publication triples/refusal matrix remain
+additional requirements, rather than being replaced by this reviewer.
+
+Frozen registry `build/native-food-aid-release/review-inputs.json` SHA256:
+`c4f72d1c7e48e3bd5d521910af4b1b341ce468f04de99d3fb803ca05e98298c9`.
+It binds the protocol, builder, runner, strict reviewer, Rust audit source and
+preflight review. Runner/preflight compilation and exact disjoint24-case scope
+checks pass; no release-performance result follows from preflight.
+
+## First optimization: complete original mature result
+
+The first optimization C now independently matches all23 completed original
+reference cases. Only original opening0+365 remains pending. Its mature100+265
+run finishes with identical whole output, summaries, stage jobs, model counters
+and all function-call counts, but takes14136.12s versus baseline12937.31s and
+corrected D6000.26s. C simulation is13613.88s, checkpoint validation346.37s,
+final validation150.23s and peak RSS733504KiB. These are concurrent observations;
+retain the regression and do not infer isolated causality or survival benefit.
+The completed first optimization is evidence, not an adoption candidate.
+
+Frozen first-optimization23-case review:
+`build/food-aid-owner-proof-release/reference-review-completed23.json` in that
+worktree, SHA256
+`2cddb73ad5f349eb1a3cd16225807b2798d6e012b994541eb2cc5f4d2df231e1`.
+All three mature outputs share
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`.
+All original A/C/D opening engines and the combined full gate remain live;
+no existing annual has been restarted or shortened.
