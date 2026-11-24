@@ -55,6 +55,9 @@ fn allocation(stock:&BTreeMap<String,i64>)->Option<BTreeMap<String,i64>> {
 fn delta(before:i64,after:i64,amount:i64)->bool {before>=0 && before.checked_add(amount)==Some(after)}
 
 fn proof_valid(w:&Work,p:&Proposal)->bool {
+    proof_valid_with(w,p,&super::proposal_json::Expected::new(p))
+}
+fn proof_valid_with(w:&Work,p:&Proposal,expected:&super::proposal_json::Expected<'_>)->bool {
     let d=&w.evidence.decision;let h=s(&d["group_id"]);
     let Some(roster)=p.households.get(h) else{return false;};
     let workers:Vec<_>=w.builders.iter().map(|b|b.id.as_str()).collect();
@@ -63,7 +66,7 @@ fn proof_valid(w:&Work,p:&Proposal)->bool {
             && w.evidence.day.saturating_sub(b.born_day)>=16*365 && roster.members.contains(&b.id))
         && d["id"].as_str().is_some_and(|id|!id.is_empty()) && d["day"]==w.evidence.day
         && d["accepted"]==true && d["action"]=="cofounding_build" && d["chosen"]=="cofounding_build"
-        && d["cofounding_context"]["proposal"]==json!(p) && d["cofounding_context"]["unit"]==w.unit
+        && expected.matches(p,&d["cofounding_context"]["proposal"]) && d["cofounding_context"]["unit"]==w.unit
         && d["member_ids"]==json!(workers) && w.evidence.work["workers"]==d["member_ids"]
         && w.evidence.work["kind"]=="cofounding_build" && w.evidence.work["location"]==h
         && w.builders.iter().any(|b| d["actor_id"]==b.id && d["actor_name"]==b.name)
@@ -72,8 +75,12 @@ fn proof_valid(w:&Work,p:&Proposal)->bool {
 /// Rebuild exact material allocation and finished structures from ordered
 /// receipt evidence; no persisted progress/capacity cache is trusted.
 pub fn replay(camp:&Camp,p:&Proposal,through:i64)->Result<Progress,String> {
+    replay_with(camp,p,through,&super::proposal_json::Expected::new(p))
+}
+pub(super) fn replay_with(camp:&Camp,p:&Proposal,through:i64,
+    expected:&super::proposal_json::Expected<'_>)->Result<Progress,String> {
     if !p.valid() || ![BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()){return Err(err("terms_not_signed"));}
-    if camp.started.day>through || !registry::proof_valid(&camp.started,p,"cofounding_camp")
+    if camp.started.day>through || !registry::proof_valid_with(&camp.started,p,"cofounding_camp",expected)
         || !camp.start_labor.valid(&camp.started) {return Err(err("invalid_camp_origin"));}
     enum Event<'a>{Deposit(&'a super::camp::Deposit),Work(&'a Work)}
     let mut events=Vec::new();
@@ -88,14 +95,14 @@ pub fn replay(camp:&Camp,p:&Proposal,through:i64)->Result<Progress,String> {
         if day<r.last_day || day>through{return Err(err("invalid_work_day"));}r.last_day=day;
         match event {
             Event::Deposit(d)=>{
-                if !d.valid(p){return Err(err("invalid_deposit"));}
+                if !d.valid_with(p,expected){return Err(err("invalid_deposit"));}
                 supplied=supplied.checked_add(d.quantity).filter(|n|*n<=p.timber).ok_or_else(||err("material_budget_exceeded"))?;
                 let n=r.escrow.entry(s(&d.evidence.decision["group_id"]).into()).or_default();
                 *n=n.checked_add(d.quantity).ok_or_else(||err("stock_overflow"))?;
             },
             Event::Work(w)=>{
                 let n=w.builders.len() as i64;let h=s(&w.evidence.decision["group_id"]);
-                if !proof_valid(w,p) || !w.labor.valid(&w.evidence) || w.unit!=r.finished.len() as i64
+                if !proof_valid_with(w,p,expected) || !w.labor.valid(&w.evidence) || w.unit!=r.finished.len() as i64
                     || w.unit>=p.structures || w.progress_before!=r.labor || n>8-r.labor
                     || w.progress_after!=r.labor+n || !delta(w.build_labor_before,w.build_labor_after,n)
                     || w.tools.axes<1 || w.tools.before<1 || w.tools.after!=w.tools.before-1

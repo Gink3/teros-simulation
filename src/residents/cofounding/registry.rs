@@ -83,6 +83,10 @@ fn compact(mut decision: Value) -> Value {
 }
 
 pub(super) fn proof_valid(proof: &Evidence, proposal: &Proposal, kind: &str) -> bool {
+    proof_valid_with(proof,proposal,kind,&super::proposal_json::Expected::new(proposal))
+}
+pub(super) fn proof_valid_with(proof: &Evidence, proposal: &Proposal, kind: &str,
+    expected: &super::proposal_json::Expected<'_>) -> bool {
     let decision = &proof.decision;
     let action = s(&decision["id"]);
     let household = s(&decision["group_id"]);
@@ -93,7 +97,7 @@ pub(super) fn proof_valid(proof: &Evidence, proposal: &Proposal, kind: &str) -> 
         && decision["day"] == proof.day && decision["accepted"] == true
         && decision["action"] == kind && decision["chosen"] == kind
         && !s(&decision["actor_name"]).is_empty()
-        && decision["cofounding_context"]["proposal"] == json!(proposal)
+        && expected.matches(proposal, &decision["cofounding_context"]["proposal"])
         && proof.work["kind"] == kind && proof.work["location"] == household
         && proof.work["workers"] == decision["member_ids"]
         && !workers.is_empty() && workers.iter().all(|id|
@@ -155,9 +159,10 @@ impl Registry {
         let mut ballots: BTreeMap<&str,Vec<(i64,i64)>> = BTreeMap::new();
         for (id, entry) in &self.records {
             let proposal = &entry.agreement.proposal;
-            if id != &proposal.id || proposal.seed != self.seed || !entry.agreement.valid() || proposal.issued_day < self.started_day
+            let expected = super::proposal_json::Expected::new(proposal);
+            if id != &proposal.id || proposal.seed != self.seed || !entry.agreement.valid_with(&expected) || proposal.issued_day < self.started_day
                 || proposal.issued_day > through_day || entry.opening.day != proposal.issued_day
-                || !proof_valid(&entry.opening, proposal, "cofounding_propose")
+                || !proof_valid_with(&entry.opening, proposal, "cofounding_propose", &expected)
                 || (entry.opening.decision["cofounding_context"].get("invitation_choice").is_some()
                     && !super::policy::invitation_valid(&entry.opening.decision,proposal))
                 || entry.opening.decision["group_id"] != proposal.proposer
@@ -176,7 +181,7 @@ impl Registry {
                 last_day = last_day.max(response.day);
             }
             if let Some(camp) = &entry.camp {
-                if !camp.valid(entry,through_day) || camp.started.day < last_day { return false; }
+                if !camp.valid_with(entry,through_day,&expected) || camp.started.day < last_day { return false; }
                 for proof in camp.proofs() {
                     if !actions.insert(s(&proof.decision["id"]))
                         || array(&proof.work["workers"]).iter()
@@ -186,7 +191,7 @@ impl Registry {
                 }
             }
             if let Some(foundation)=&entry.foundation {
-                if entry.ending.is_some() || !foundation.valid(entry,through_day)
+                if entry.ending.is_some() || !foundation.valid_with(entry,through_day,&expected)
                     || foundation.evidence.day<last_day || !actions.insert(s(&foundation.evidence.decision["id"]))
                     || array(&foundation.evidence.work["workers"]).iter().any(|person|
                         !workdays.insert((s(person),foundation.evidence.day))) {return false;}
@@ -201,7 +206,7 @@ impl Registry {
                     EndReason::Stale => "cofounding_reconsider",
                 };
                 if proof.day < last_day || proof.day > through_day
-                    || !proof_valid(proof,proposal,kind) || !actions.insert(s(&proof.decision["id"]))
+                    || !proof_valid_with(proof,proposal,kind,&expected) || !actions.insert(s(&proof.decision["id"]))
                     || array(&proof.work["workers"]).iter()
                         .any(|person| !workdays.insert((s(person),proof.day)))
                     || (ending.reason == EndReason::Cancelled && household != proposal.proposer)

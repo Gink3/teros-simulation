@@ -58,14 +58,17 @@ fn charter(pact:&str,foundation:&Foundation)->Value {
 
 impl Foundation {
     pub fn valid(&self,entry:&Entry,through:i64)->bool {
+        self.valid_with(entry,through,&super::proposal_json::Expected::new(&entry.agreement.proposal))
+    }
+    pub(super) fn valid_with(&self,entry:&Entry,through:i64,expected:&super::proposal_json::Expected<'_>)->bool {
         let p=&entry.agreement.proposal;let day=self.evidence.day;
         let Some(camp)=&entry.camp else{return false;};
         if p.terms!=FOUND_TERMS || entry.ending.is_some() || camp.release.is_some() || day>through
-            || !entry.agreement.consent_complete() || !registry::proof_valid(&self.evidence,p,"cofounding_found")
+            || !entry.agreement.consent_complete_with(expected) || !registry::proof_valid_with(&self.evidence,p,"cofounding_found",expected)
             || !self.labor.valid(&self.evidence) || !valid_patch(&self.patch_before,day)
             || self.patch_after!=transferred(&self.patch_before) || !food_support::evidence_errors(&self.support).is_empty()
         {return false;}
-        let Ok(progress)=construction::replay(camp,p,day) else{return false;};
+        let Ok(progress)=construction::replay_with(camp,p,day,expected) else{return false;};
         if progress.finished.len() as i64!=p.structures || progress.labor!=0 || !progress.escrow.is_empty() {return false;}
         let expected:Vec<_>=p.households.keys().cloned().collect();
         if self.transfers.keys().cloned().collect::<Vec<_>>()!=expected{return false;}

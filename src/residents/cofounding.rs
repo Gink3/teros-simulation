@@ -14,6 +14,7 @@ pub mod foundation;
 pub mod daily;
 pub mod policy;
 mod parsed_pass;
+mod proposal_json;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
 pub const CAMP_TERMS: &str = "cofounding_owned_camp_v2";
@@ -218,6 +219,9 @@ impl Proposal {
 impl Agreement {
     /// Independent persisted-evidence checks; this does not trust a cached status.
     pub fn valid(&self) -> bool {
+        self.valid_with(&proposal_json::Expected::new(&self.proposal))
+    }
+    fn valid_with(&self, expected: &proposal_json::Expected<'_>) -> bool {
         if !self.proposal.valid() { return false; }
         let mut actions = BTreeSet::new();
         for (household, response) in &self.responses {
@@ -225,7 +229,7 @@ impl Agreement {
             let action = s(&response.decision["id"]);
             if action.is_empty() || !actions.insert(action) || response.day < self.proposal.issued_day
                 || !decision_matches(&response.decision, action, household, &roster.adults, response.day)
-                || response.decision["cofounding_context"]["proposal"] != serde_json::json!(self.proposal)
+                || !expected.matches(&self.proposal, &response.decision["cofounding_context"]["proposal"])
                 || response.decision["cofounding_context"]["counters"].as_object()
                     .map_or(true, |m| m.len() != roster.adults.len())
                 || response.work["kind"] != "cofounding_consent"
@@ -305,7 +309,10 @@ impl Agreement {
     }
 
     pub fn consent_complete(&self) -> bool {
-        self.valid() && self.responses.len() == self.proposal.households.len()
+        self.consent_complete_with(&proposal_json::Expected::new(&self.proposal))
+    }
+    fn consent_complete_with(&self, expected: &proposal_json::Expected<'_>) -> bool {
+        self.valid_with(expected) && self.responses.len() == self.proposal.households.len()
             && self.proposal.households.keys().all(|id| self.responses.get(id)
                 .is_some_and(|r| !r.votes.is_empty() && r.votes.iter().all(|vote| vote.accepts)))
     }

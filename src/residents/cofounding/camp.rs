@@ -34,8 +34,8 @@ pub struct Deposit {
     pub ledger_after: i64,
 }
 impl Deposit {
-    pub(super) fn valid(&self,p:&super::Proposal)->bool {
-        self.quantity>0 && registry::proof_valid(&self.evidence,p,"cofounding_supply") && self.labor.valid(&self.evidence)
+    pub(super) fn valid_with(&self,p:&super::Proposal,expected:&super::proposal_json::Expected<'_>)->bool {
+        self.quantity>0 && registry::proof_valid_with(&self.evidence,p,"cofounding_supply",expected) && self.labor.valid(&self.evidence)
             && self.evidence.decision["cofounding_context"]["quantity"]==self.quantity
             && self.carried_before>=self.quantity && self.carried_before.checked_sub(self.quantity)==Some(self.carried_after)
             && self.ledger_before>=0 && self.ledger_before.checked_add(self.quantity)==Some(self.ledger_after)
@@ -107,15 +107,18 @@ impl Camp {
     }
 
     pub fn valid(&self, entry:&Entry, through:i64)->bool {
+        self.valid_with(entry,through,&super::proposal_json::Expected::new(&entry.agreement.proposal))
+    }
+    pub(super) fn valid_with(&self,entry:&Entry,through:i64,expected:&super::proposal_json::Expected<'_>)->bool {
         let p=&entry.agreement.proposal;
-        if self.version!=1 || ![CAMP_TERMS,BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()) || !entry.agreement.consent_complete()
-            || self.started.day>through || !registry::proof_valid(&self.started,p,"cofounding_camp")
+        if self.version!=1 || ![CAMP_TERMS,BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()) || !entry.agreement.consent_complete_with(expected)
+            || self.started.day>through || !registry::proof_valid_with(&self.started,p,"cofounding_camp",expected)
             || !self.start_labor.valid(&self.started)
         {return false;}
         let mut total:i64=0;let mut day=self.started.day;
         let mut escrow=BTreeMap::<String,i64>::new();
         for d in &self.deposits {
-            if d.evidence.day<day || d.evidence.day>through || !d.valid(p)
+            if d.evidence.day<day || d.evidence.day>through || !d.valid_with(p,expected)
             {return false;}
             let Some(n)=total.checked_add(d.quantity) else{return false;};total=n;
             if total>p.timber{return false;}
@@ -123,7 +126,7 @@ impl Camp {
             day=d.evidence.day;
         }
         if [BUILD_TERMS,FOUND_TERMS].contains(&p.terms.as_str()) {
-            let Ok(building)=construction::replay(self,p,through) else{return false;};
+            let Ok(building)=construction::replay_with(self,p,through,expected) else{return false;};
             escrow=building.escrow;
             day=day.max(building.last_day);
         } else if !self.construction.is_empty() || self.deposits.iter().any(|d|d.sequence.is_some()) {return false;}
