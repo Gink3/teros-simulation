@@ -1520,3 +1520,29 @@ fresh-validation step at
 The full baseline world output SHA256 is
 `5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`. Only Rust reads simulation documents;
 this cost extraction parsed the bounded profile and streamed hashes.
+
+
+Subsequent baseline audit completion supersedes the pending-reader status above:
+all three independent Rust readers now pass for the original mature full horizon,
+and the baseline review independently verifies **23/24** complete scenarios. The
+original opening year has begun; both candidate full original comparisons still
+remain pending. The mature output has1403 living residents,1410 recorded people
+and153 sites. Current support is1238 full,85 partial and80 zero. The audit records
+60 offers,53 expiries and7 actual accepted transfers, totaling50 given=received
+food units with no unexplained physical accounts. Preserve these mixed outcomes.
+
+Named transfer example: on day231 Edda Flintwood gives6 units to Iona Greymere,
+whose household reserve moves0→6; the donor moves49→43 while retaining the
+required14-unit buffer (event124318, recipient decision receipt124317). This
+verifies a finite receipt-backed transfer. It does not prove starvation relief or
+long-term survival. Total living residents equal the earlier no-aid original
+mature outcome1403, but four previously dead people are now alive and four
+different people die; those whole-run changes do not isolate aid causality.
+
+Frozen completed23 review:
+`build/recovery-event-proof-release/baseline-completed23-review.json`
+(SHA256`1306d7f09d0e4393a2a5dd55cb67eb8c0e3f6e13c4df5baa47549fb9a3f7e626`). It rechecks original
+input/output/profile hashes, exact preserved controls, all Rust audit source and
+build bindings, current physical accounts, named transfers, job evidence and
+phase/process costs. It explicitly reports incomplete overall acceptance and
+retains the original full24 protocol and all opening/candidate horizons.
