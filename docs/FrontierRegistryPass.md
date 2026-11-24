@@ -4,10 +4,10 @@ Tracked on Teros card510; Rust-only isolated candidate, not installed. Parent
 runtime61a35ce includes the production-politics census fix; adoption also requires
 cards506/507/509 and all of this candidate's own acceptance evidence.
 
-Current status: the initial full gate completed771 passed/one failed because its
-profiling test still required decode==load. The corrected test-only epoch below
-preserves all runtime/source-data/binary bytes and reruns the full gate. No prior
-failed gate or original source/protocol artifact has been overwritten.
+Current status: the corrected full gate passes772 cases across92 targets with
+zero failed/ignored after the profiling-contract repair. The original771-pass/
+one-failure gate/source/protocol remains preserved; runtime bytes never changed.
+Own source-bound release comparisons and inherited dependencies remain required.
 
 ## Motivation and boundary
 
@@ -281,3 +281,25 @@ keep the corrected full gate/build/pin/comparison artifacts separately; original
 failed artifacts and all other annual/census engines remain untouched. The entire
 all-target gate and unchanged full release scope are still required; two targeted
 passes do not establish full acceptance or permit installation.
+
+
+## Complete corrected registry gate
+
+`frontier-registry-profile-contract-all-targets` passes772 actual cases across92
+targets (90 nonempty),zero failed/ignored,in2383.194s. Independent reconciliation
+matches every raw row,checks no measured/filtered cases,verifies the exact full
+command and all256 current source/data/build/test/example hashes. It also verifies
+every original inventory file in the preserved failed-source snapshot; only the
+current profiling-test contract differs,and runtime executable bytes remain exact.
+The six focused cases and two telemetry rechecks are included,not added again.
+
+Evidence under `build/registry-pass-profile-tests/` includes
+`gate-independent-review.json`. Gate result SHA256 is
+`9747f578ace64ef6e9cea99dc43c197d4f046cfd59daefa6b775bcd1a2762043`;
+raw log is
+`aa486b493f03f35dcbf3e3b9c29dc16a150311f8abdca73dfa3c0d7ce28a3981`.
+Normal locked release verification after the gate passes0.212s with unchanged
+cached executable; source-bound readers compile before pinning. Passing the own
+complete gate does not establish the original full annual/large comparisons or
+permit installation. All frozen30 positive scenarios/65profiled trials/15reloads,
+six refusals,two actual CLI partial cases and full10000-person readers remain.
