@@ -69,3 +69,46 @@ serialized at the terminal boundary into a separate final file. Compare the
 complete checkpoint/final bytes and independently validate the output. Compare
 phase totals, elapsed time and peak RSS with reuse disabled. Keep the same
 input, executable, horizon, checkpoint cadence and profiler flags across both.
+
+## Native terminal checkpoint publication
+
+The native publication candidate adds `--reuse-final-checkpoint` to `advance`
+when a new checkpoint directory is supplied. It is opt-in; ordinary runs keep
+their final validation and serialization. The terminal boundary always refreshes
+export metadata, validates the complete native owner and writes the whole world,
+including older census rows. When reusing, no world changes follow that boundary;
+its checkpoint supplies a separate final file instead of repeating validation
+and serialization. Initial and earlier checkpoint validation still run. Validate
+the exported file independently before treating a trial as accepted.
+
+A private receipt captures SHA-256 and byte count while serializing the validated
+terminal checkpoint. Publication copies bytes into an atomic temporary file and
+checks that receipt before replacing the final path. Changed, truncated or missing
+checkpoint files refuse publication and preserve an existing final output. The
+checkpoint and final output are separate files, so editing one does not edit the
+other. Receipt data is never written into simulation state or accepted as a
+caller-supplied validity flag.
+
+`capabilities.protocols.terminal_checkpoint_publication` advertises version1.
+With profiling enabled, reused runs add a `publication` record containing the
+source checkpoint, day, digest and byte count. `seconds.validate_final` is zero
+because terminal validation is counted under `checkpoint_validate`; the copy
+and digest check are counted under `serialize_write`. Validation phase counts
+show actual initial/checkpoint calls and no duplicate final call. The digest
+work while writing remains included in terminal checkpoint time. Do not omit
+these costs or add overlapping function timers when comparing runs.
+
+Use the same pinned executable/input/days/checkpoint cadence/profiler flags for
+reuse-off/on comparisons. Compare complete checkpoint/final bytes, actual jobs
+and fresh output validation, then reload both outputs and compare continuation.
+Full matched timing and memory acceptance is separate from focused CLI parity;
+this candidate does not alter installed defaults or the frozen food-aid trials.
+
+Focused candidate checks pass three atomic-file cases (0.01s execution) and two
+CLI cases (1.95s execution), with no failures/ignored cases. CLI coverage includes
+both profiled and ordinary use, exact complete output/checkpoint bytes, a real
+partial-job start, all retained census rows, independent validation and actual
+reload continuation. Missing/changed/truncated checkpoint and partial-write or
+rename failures preserve prior files. These checks do not establish full-gate
+or large-world timing acceptance; the candidate's no-fail-fast gate and pinned
+release comparisons run separately. Sources remain frozen during those checks.

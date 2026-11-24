@@ -98,9 +98,8 @@ fn load_document(value: &str) -> Result<teros_simulation::native_document::Nativ
     teros_simulation::native_document::NativeDocument::read(file)
         .map_err(|e| format!("Parse {value}: {e}"))
 }
-fn save(value: &Value, destination: &str) -> Result<()> {
-    let destination = path(destination);
-    let parent = destination.parent().unwrap_or_else(|| Path::new("."));
+fn publish_atomic<T>(destination: &Path, write: impl FnOnce(&mut fs::File) -> Result<T>) -> Result<T> {
+    let parent = destination.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let temporary = parent.join(format!(".teros-simulation-{}.tmp", std::process::id()));
     let mut file = fs::OpenOptions::new()
@@ -109,23 +108,63 @@ fn save(value: &Value, destination: &str) -> Result<()> {
         .open(&temporary)
         .map_err(|e| e.to_string())?;
     let result = (|| {
-        {
-            let mut buffered = BufWriter::with_capacity(256 * 1024, &mut file);
-            serde_json::to_writer(
-                &mut buffered,
-                &teros_simulation::native_document::portable(value),
-            )
-            .map_err(|e| e.to_string())?;
-            buffered.write_all(b"\n").map_err(|e| e.to_string())?;
-            buffered.flush().map_err(|e| e.to_string())?;
-        }
+        let result = write(&mut file)?;
         file.sync_all().map_err(|e| e.to_string())?;
-        fs::rename(&temporary, &destination).map_err(|e| e.to_string())
+        fs::rename(&temporary, destination).map_err(|e| e.to_string())?;
+        Ok(result)
     })();
     if result.is_err() {
         let _ = fs::remove_file(temporary);
     }
     result
+}
+fn write_export(value: &Value, writer: impl Write) -> Result<()> {
+    let mut buffered = BufWriter::with_capacity(256 * 1024, writer);
+    serde_json::to_writer(&mut buffered, &teros_simulation::native_document::portable(value))
+        .map_err(|e| e.to_string())?;
+    buffered.write_all(b"\n").map_err(|e| e.to_string())?;
+    buffered.flush().map_err(|e| e.to_string())
+}
+fn save(value: &Value, destination: &str) -> Result<()> {
+    publish_atomic(&path(destination), |file| write_export(value, file))
+}
+struct DigestWriter<W> { writer: W, digest: Sha256, bytes: u64 }
+impl<W: Write> DigestWriter<W> {
+    fn new(writer: W) -> Self { Self { writer, digest: Sha256::new(), bytes: 0 } }
+}
+impl<W: Write> Write for DigestWriter<W> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let written = self.writer.write(bytes)?;
+        self.digest.update(&bytes[..written]);
+        self.bytes += written as u64;
+        Ok(written)
+    }
+    fn flush(&mut self) -> std::io::Result<()> { self.writer.flush() }
+}
+/// Private publication receipt for bytes serialized immediately after terminal
+/// validation. Never constructed from an existing file or supplied by a caller.
+struct ValidatedCheckpoint { path: PathBuf, digest: [u8; 32], bytes: u64 }
+impl ValidatedCheckpoint {
+    fn save(world: &Value, destination: &Path) -> Result<Self> {
+        let (digest, bytes) = publish_atomic(destination, |file| {
+            let mut writer = DigestWriter::new(file);
+            write_export(world, &mut writer)?;
+            Ok((writer.digest.finalize().into(), writer.bytes))
+        })?;
+        Ok(Self { path: destination.to_owned(), digest, bytes })
+    }
+    fn publish(&self, destination: &str) -> Result<()> {
+        let mut source = fs::File::open(&self.path).map_err(|e| e.to_string())?;
+        publish_atomic(&path(destination), |file| {
+            let mut writer = DigestWriter::new(file);
+            std::io::copy(&mut source, &mut writer).map_err(|e| e.to_string())?;
+            let digest: [u8; 32] = writer.digest.finalize().into();
+            if writer.bytes != self.bytes || digest != self.digest {
+                return Err("Terminal checkpoint changed after validation; final output was not published".into());
+            }
+            Ok(())
+        })
+    }
 }
 fn required<'a>(opts: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str> {
     opts.get(key)
@@ -154,7 +193,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -419,6 +458,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "profile-validation",
             "checkpoint-directory",
             "checkpoint-interval",
+            "reuse-final-checkpoint",
             "enable-food-support",
             "enable-cooperative-founding",
             "enable-household-planning",
@@ -479,6 +519,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         .get("checkpoint-directory")
         .map(|p| resolved_path(p))
         .transpose()?;
+    let reuse_final = enabled_flag(opts, "reuse-final-checkpoint")?;
+    if reuse_final && checkpoint_directory.is_none() {
+        return Err("Reusing the final checkpoint requires --checkpoint-directory".into());
+    }
     if let Some(directory) = &checkpoint_directory {
         if directory.exists()
             || [
@@ -584,6 +628,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let mut checkpoint_seconds = 0.0;
     let mut checkpoint_validation_seconds = 0.0;
     let mut checkpoint_count = 0;
+    let mut final_checkpoint = None;
     let live = opts.contains_key("live");
     println!(
         "SETTING_ADVANCE_PROGRESS {}",
@@ -623,7 +668,11 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
                 checkpoint_validation_seconds += checking.elapsed().as_secs_f64();
                 let writing = Instant::now();
                 let destination = directory.join(format!("day-{day:010}.json"));
-                save(&world, destination.to_str().ok_or("Checkpoint path is not UTF8")?)?;
+                if reuse_final && completed == days {
+                    final_checkpoint = Some(ValidatedCheckpoint::save(&world, &destination)?);
+                } else {
+                    save(&world, destination.to_str().ok_or("Checkpoint path is not UTF8")?)?;
+                }
                 checkpoint_seconds += writing.elapsed().as_secs_f64();
                 checkpoint_count += 1;
                 println!("SETTING_ADVANCE_CHECKPOINT {}",json!({"day":day,"path":destination}));
@@ -634,16 +683,26 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let loop_seconds = simulate.elapsed().as_secs_f64();
     let function_report = function_profile.map(|profile|profile.finish()).unwrap_or_else(||json!({"enabled":false,"components":{}}));
     let simulation = (loop_seconds - checkpoint_seconds - checkpoint_validation_seconds).max(0.0);
-    refresh_export_metadata(&mut world);
-    let final_checks = Instant::now();
-    let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Final, || validator.validate(&world))??;
-    if !errors.is_empty() {
-        return Err(errors.join("; "));
-    }
-    let validation_seconds = final_checks.elapsed().as_secs_f64();
-    let writing = Instant::now();
-    save(&world, output)?;
-    let save_seconds = writing.elapsed().as_secs_f64();
+    let (validation_seconds, save_seconds, publication) = if let Some(checkpoint) = final_checkpoint {
+        // No world changes after the terminal checkpoint. Its full owner-aware
+        // validation and serialization already happened above. Check the exact
+        // serialized bytes again while copying; disk tampering must fail closed.
+        let writing = Instant::now();
+        checkpoint.publish(output)?;
+        let seconds = writing.elapsed().as_secs_f64();
+        (0.0, seconds, Some(json!({"mode":"validated_terminal_checkpoint_v1",
+            "day":start_day+days,"source":checkpoint.path,"bytes":checkpoint.bytes,
+            "sha256":checkpoint.digest.iter().map(|b|format!("{b:02x}")).collect::<String>(),"independent_file":true})))
+    } else {
+        refresh_export_metadata(&mut world);
+        let final_checks = Instant::now();
+        let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Final, || validator.validate(&world))??;
+        if !errors.is_empty() { return Err(errors.join("; ")); }
+        let validation_seconds = final_checks.elapsed().as_secs_f64();
+        let writing = Instant::now();
+        save(&world, output)?;
+        (validation_seconds, writing.elapsed().as_secs_f64(), None)
+    };
     let event_count = array(&world["setting_history"]["events"]).len();
     let profile_models = if opts.contains_key("profile-output") {
         let state = &world["society"];
@@ -668,6 +727,10 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     } else {Value::Null};
     let reuse_report = if opts.contains_key("profile-output") { validator.report() } else { Value::Null };
     let profile_data=if opts.contains_key("profile-output") {json!({"kind":"teros_rust_pipeline_profile","format_version":1,"start_day":start_day,"end_day":start_day+days,"requested_days":days,"native_total_seconds":0.0,"build_identity":teros_simulation::capabilities::report()["build"],"features":{"pipeline":true,"stages":stage_timings,"functions":function_timings,"callers":caller_timings,"validation":validation_timings},"functions":function_report,"validation":validation_profile.finish(),"validation_reuse":reuse_report,"models":profile_models,"checkpoints":checkpoint_count,"stages":stage_profile.into_iter().map(|(name,(jobs,seconds))|(name.to_owned(),json!({"jobs":jobs,"seconds":seconds}))).collect::<Map<String,Value>>(),"seconds":{"setup":setup,"read_parse":read_seconds,"validate_initial":initial_validation_seconds,"initialize_upgrade":(setup-read_seconds-initial_validation_seconds).max(0.0),"simulate":simulation,"checkpoint_validate":checkpoint_validation_seconds,"checkpoint_write":checkpoint_seconds,"validate_final":validation_seconds,"serialize_write":save_seconds,"teardown":0.0}})} else {Value::Null};
+    let mut profile_data = profile_data;
+    if !profile_data.is_null() {
+        if let Some(publication) = publication { profile_data["publication"] = publication; }
+    }
     Ok((profile_data,start_day,days,event_count))
     })??;
     if !profile_data.is_null() {
@@ -1097,5 +1160,49 @@ fn refresh_export_metadata(world: &mut Value) {
     world["simulated_through_day"] = world["regional_graph"]["simulation_day"].clone();
     if world.get("regional_wildlife").is_some() {
         world["regional_wildlife_version"] = json!(1);
+    }
+}
+
+#[cfg(test)]
+mod terminal_publication_tests {
+    use super::*;
+    fn directory() -> PathBuf {
+        let root=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("build").join(format!(
+            "terminal-publication-unit-{}-{}",std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir_all(&root).unwrap();root
+    }
+    #[test]
+    fn copied_publication_is_byte_exact_and_independent() {
+        let root=directory();let checkpoint=root.join("checkpoint.json");let output=root.join("final.json");
+        let receipt=ValidatedCheckpoint::save(&json!({"number":1.0}),&checkpoint).unwrap();
+        receipt.publish(output.to_str().unwrap()).unwrap();
+        let original=fs::read(&checkpoint).unwrap();assert_eq!(fs::read(&output).unwrap(),original);
+        fs::write(&output,b"changed final file").unwrap();assert_eq!(fs::read(&checkpoint).unwrap(),original);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn changed_missing_or_truncated_checkpoint_never_replaces_existing_output() {
+        let root=directory();let checkpoint=root.join("checkpoint.json");let output=root.join("final.json");
+        let receipt=ValidatedCheckpoint::save(&json!({"number":1.0}),&checkpoint).unwrap();
+        let original=fs::read(&checkpoint).unwrap();fs::write(&output,b"keep existing output").unwrap();
+        let mut changed=original.clone();let digit=changed.iter().position(|b|*b==b'1').unwrap();changed[digit]=b'2';
+        for bytes in [changed,original[..original.len()-1].to_vec()] {
+            fs::write(&checkpoint,bytes).unwrap();assert!(receipt.publish(output.to_str().unwrap()).unwrap_err().contains("changed after validation"));
+            assert_eq!(fs::read(&output).unwrap(),b"keep existing output");
+            assert!(!root.join(format!(".teros-simulation-{}.tmp",std::process::id())).exists());
+        }
+        fs::remove_file(&checkpoint).unwrap();assert!(receipt.publish(output.to_str().unwrap()).is_err());
+        assert_eq!(fs::read(&output).unwrap(),b"keep existing output");fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn partial_write_and_rename_failures_keep_prior_files_and_clean_temporary_output() {
+        let root=directory();let output=root.join("final.json");fs::write(&output,b"keep prior").unwrap();
+        let failure:Result<()> = publish_atomic(&output,|file|{file.write_all(b"partial").unwrap();Err("injected write failure".into())});
+        assert!(failure.is_err());assert_eq!(fs::read(&output).unwrap(),b"keep prior");
+        let checkpoint=root.join("checkpoint.json");let receipt=ValidatedCheckpoint::save(&json!({"number":1.0}),&checkpoint).unwrap();
+        let blocked=root.join("blocked");fs::create_dir(&blocked).unwrap();assert!(receipt.publish(blocked.to_str().unwrap()).is_err());
+        assert!(checkpoint.exists());assert!(!root.join(format!(".teros-simulation-{}.tmp",std::process::id())).exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }
