@@ -351,3 +351,34 @@ bindings, profile hashes, output hash, costs and successful validation/inspectio
 steps. Snapshot reconciliation SHA256 is
 `fdd0dfdbc558f9e7a5a4f26d51e469fac86ce7b255dc3e41132b6f6a6facb380`.
 No protocol/source/engine/input or live run changed. No installation follows.
+
+
+## Complete mature publication/reload case
+
+The unchanged frozen reviewer now verifies all three complete publication trials
+and all three actual day366->367 native reload/continuations for
+`original-mature-saved`. Reference/ordinary/reuse full files and checkpoints match
+`99c4bade7713b1ee12e471a1d61297aa94d29def11897689dfe5016f3ea12103`;
+actual resumed files match
+`610ba2ae7ac4081d1ac5850109b93acc6b1902110d7039d7a43c660f0e6b15f0`.
+All models/jobs/non-designated function/counter/caller work remains exact. Both
+candidate modes prove actual nonempty production fact reuse and strictly fewer
+census decodes on like-for-like validation phases. Reuse mode verifies an actual
+independent terminal-checkpoint copy and omits only final validation as designed.
+
+Ordinary mode's1828 fact reuses correspond to2194->366 validation decodes.
+Reuse mode's1096 fact reuses correspond to1462->366 decodes after excluding the
+reference's final phase. Gameplay cold reads remain1098->367 in both. Observed
+end-to-end reference/ordinary/reuse times are244.658/244.060/196.023s and RSS
+502268/502932/502640KiB. Reuse mode initial validation103.361s is slower than
+reference90.735s; other inclusive costs stay in the raw report. These concurrent
+single observations do not establish a causal/universal speed or memory result.
+
+Immutable milestone
+`build/census-politics-release/review-watcher-recovery-20261124/partial-04.report.json`
+SHA256 is
+`99a8ab66b4e39f502bdcae40e22f2e2e71408f858e87008affafafd2248ad63d`.
+Its overall status is deliberately incomplete: remaining original28-case scope,
+large readers and independent original annual dependencies still apply. This
+closes only this one case's checks,not the card or whole acceptance. No source,
+protocol,input,engine or running comparison changes; no installation follows.
