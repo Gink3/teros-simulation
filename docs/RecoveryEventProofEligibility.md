@@ -4,8 +4,9 @@ Runtime `4c036ee` restores sealed event-block proof eligibility when a world
 declares the supported recovery model. It is Rust-only and separate from
 experimental food sharing. All **20/20 positive acceptance cases, 43 profiled
 trials, nine further native reload days and three invalid-history refusals pass**.
-Three independent final reviews pass. Verified placement on main is the remaining
-step for Teros card 508; this does not accept the separate food-aid feature.
+Three independent final reviews pass. The exact tested executable is now installed
+on main after verified placement for Teros card 508. This does not accept the
+separate food-aid feature.
 
 ## Change and invariants
 
@@ -276,7 +277,7 @@ Older owned census rows survive both boundaries.
 
 The candidate retains slightly slower simulation and higher RSS observations.
 Final event proofs are2640 versus0, replay238 on each; retained header payload is
-2065328 versus15152 bytes, excluding allocator/map/Arc overhead. Terminal `on`
+2065328 versus14640 bytes, excluding allocator/map/Arc overhead. Terminal `on`
 combines this fix with previously accepted publication453. No memory reduction,
 isolated causal speedup or improved resident survival is claimed.
 
@@ -297,9 +298,8 @@ obtain acceptance. No food-aid modules or private model-proof API are imported.
 
 Final artifacts remain under `build/core-event-proof-release/` in the candidate
 worktree. The full 236-file manifest excludes documentation, so documenting final
-acceptance does not invalidate the tested source. Placement must preserve this
-manifest and exact pinned executable; entrypoint, reader and refusal checks run
-again at the installed path before closing the card.
+acceptance does not invalidate the tested source. Placement preserves this manifest and exact pinned executable; entrypoint, reader
+and refusal checks also pass at the installed path.
 
 | Final evidence | SHA256 |
 | --- | --- |
@@ -308,3 +308,22 @@ again at the installed path before closing the card.
 | `scope-activity-review.json` | `0c83a4765874715994a76caeb87ddbfe974ebb4748ebbcc5b6bf84f047f0f5c3` |
 | `caller-count-review.json` | `251fa5ec0c6c1cab10381929113e6a8c08bcca52d5f3e8f433086d5630e691e8` |
 | `final-acceptance-review.json` | `cd3e2d5d7e9ba52ad04b2c5e009235a53c5617bbb02f54ddc8d314555260e9e8` |
+
+## Adopted on main
+
+Main fast-forwarded to acceptance record `027705e`, including runtime `4c036ee`.
+The complete 236-file tested manifest still matches. The pinned executable was
+atomically placed at `target/release/teros-simulation`; its SHA256 and reported
+core build exactly match the accepted candidate above. The previous executable
+is retained at `build/accepted-core-event-proofs/previous-engine`.
+
+Placement checks at the installed path pass: capabilities/help; exact inspection
+summaries for legacy1000, original mature365 and opening365 outputs; and actual
+invalid331 advance with terminal publication enabled. The latter returns the
+expected diagnostic, preserves existing output bytes and creates no checkpoint
+directory. No Rust source changes followed the full gate. Documentation and diff
+checks pass; the gate was not rerun for documentation-only edits. No pushes,
+Python/Godot changes, camp optimization or food-aid promotion are included.
+
+Placement evidence: `build/accepted-core-event-proofs/placement-review.json`
+(SHA256 `afd4815861a11a4b1900802ff831bc4bac789ae69cff3f4a4ca7ca97325e5c07`).

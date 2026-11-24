@@ -96,3 +96,15 @@ jobs, fresh validation and whole native reload continuation. The accepted source
 and installed artifact are recorded in
 [Native checkpoint publication](NativeCheckpointPublication.md). The flag stays
 opt-in. The frozen food-aid and camp trials remain independent.
+
+
+## Recovery event validation reuse
+
+The accepted core also reuses sealed event validation under supported recovery
+models. It binds the recovery declaration separately from the five-field event
+codec; dynamic time, ordering and current-state checks remain fresh. Extended or
+unproved blocks retain full validation. No model decisions or serialized outcomes
+change. See [Recovery event validation reuse](RecoveryEventProofEligibility.md)
+for the 619-case gate, complete 20-case release matrix, mixed timings, memory
+costs and verified installed executable. Food-aid feature acceptance remains
+separate.
