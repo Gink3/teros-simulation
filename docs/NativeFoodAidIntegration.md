@@ -239,15 +239,20 @@ aid excludes established households and never peeks at private neighbor hunger o
 stock. Preserve consent, uncertain future workers/gifts, meal order and action
 budgets; no forced charity, retroactive meal credit or seeded-victim tuning.
 
-Card509 (To do,depends507,related435/450) owns the measured census-validation
-follow-up. Initial/checkpoint/final ordinary mature validation decodes1095/1098/
-1098 rows, three passes over365/366 prior rows; native decode costs12.43/13.15/
-12.49s nested in parent scopes. `native-census-validation-followup.json` binds
-actual profile/input/build and other hot scopes. Proposed owner-private static
-facts require verified actual packed content, fresh actual byte integrity/raw
-metadata, time/order/ownership/current-state checks, full fallback/exact errors,
-bounded memory and complete history. Nothing is implemented or claimed faster.
-Current pinned sources, engines, actors, inputs and horizons remain unchanged.
+Card509 owns the isolated census-validation follow-up, with promotion dependent
+on507 and related435/450. The original ordinary mature profile decodes1095/1098/
+1098 rows over365/366 prior census in initial/checkpoint/final validation;
+12.43/13.15/12.49s native decode scopes are nested in parent timings.
+`native-census-validation-followup.json` binds that actual profile/input/build.
+The separate prototype runtime `c2c49a5` now implements bounded owner-private
+facts in `census-validation-facts-worktree`, documented by its
+`docs/NativeCensusFacts.md`. Its own all-target gate passes765 cases/92 targets
+(90 nonempty),zero failed/ignored,in2160.89s, independently reconciled with raw
+rows and its255-file manifest. Its normal release verification passes; actual
+static readers and full frozen matched release acceptance remain mandatory.
+No measured saving or adoption is established. This integration branch's tested
+source/pinned engine, original inputs/actors/horizons and acceptance remain
+unchanged; the prototype is not part of the current combined candidate.
 
 ## Evidence operations
 
