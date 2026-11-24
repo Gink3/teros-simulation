@@ -14,6 +14,8 @@ pub mod meal;
 pub mod offers;
 #[path = "food_aid/accounts.rs"]
 pub mod accounts;
+#[path = "food_aid/choices.rs"]
+pub mod choices;
 pub const MODEL: &str = "household_food_aid_v1";
 pub(crate) fn ensure_execution_available(world:&Value)->crate::Result<()> {
     if world["generation_settings"].get("food_aid").is_some()

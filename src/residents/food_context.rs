@@ -189,6 +189,18 @@ impl LocalIndex {
         Ok(())
     }
 
+    /// Identities of physically present active households in the same coarse
+    /// cell. Never exposes their carried food, needs, weights or future work.
+    pub(crate) fn local_households(&self,state:&Value,graph:&Value,day:i64,household:&str)->Result<Vec<String>,Error>{
+        self.check(state,graph,day)?;
+        let Some(at)=local_party(household,&state["frontier"]["parties"][household])?else{return Ok(vec![]);};
+        let mut result=Vec::new();
+        if let Some(ids)=self.parties.get(&at){for id in ids{
+            if id!=household && local_party(id,&state["frontier"]["parties"][id])?==Some(at){result.push(id.clone());}
+        }}
+        Ok(result)
+    }
+
     fn check(&self, state: &Value, graph: &Value, day: i64) -> Result<(), Error> {
         frame(state, graph, day)?;
         if self.day != day || self.world != s(&state["world"])

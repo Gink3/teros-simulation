@@ -557,8 +557,15 @@ pub fn choose(
     day: i64,
 ) -> Result<Value, String> {
     choose_indexed(
-        state, plan, graph, party, patch, population, adults, day, None, None, None,
+        state, plan, graph, party, patch, population, adults, day, None, None, None, None,
     )
+}
+
+pub(crate) fn choose_with_aid_query(
+    state:&Value,plan:&Value,graph:&Value,party:&Value,patch:&Value,population:i64,adults:&[String],day:i64,
+    query:&super::food_aid::choices::Query<'_>,
+)->Result<Value,String>{
+    choose_indexed(state,plan,graph,party,patch,population,adults,day,None,None,None,Some(query))
 }
 
 fn choose_indexed(
@@ -573,6 +580,7 @@ fn choose_indexed(
     occupation: Option<&OccupationIndex>,
     food_index: Option<&super::food_context::LocalIndex>,
     recovery: Option<&super::recovery_planning::Session>,
+    aid:Option<&super::food_aid::choices::Query<'_>>,
 ) -> Result<Value, String> {
     let _profile_scope = crate::profiling::scope("frontier.choose");
     if adults.is_empty() {
@@ -588,7 +596,12 @@ fn choose_indexed(
     for (kind,offer) in crate::economy::frontier_farming::offers(state,plan,graph,party,&[speaker.clone()],day)? {
         raw[&kind]=json!(offer.weight);camp_offers.insert(kind,offer);
     }
+    let aid_offers=aid.map(|query|query.offers(state,graph,pid,&speaker,patch,day)).transpose()?.unwrap_or_default();
+    for(kind,offer)in &aid_offers{raw[kind]=json!(offer.weight);}
     let mut opts=survival::prioritize(state,party,population,&raw);
+    // A recipient can consider conditional aid without pretending it fed the
+    // current meal. Voluntary withdrawal must remain a choice under hardship.
+    for kind in ["food_aid_accept","food_aid_revoke"]{if let Some(offer)=aid_offers.get(kind){opts[kind]=json!(offer.weight);}}
     let food_review = super::household_planning::retain_investments(
         state, graph, pid, &speaker, day, &raw, &mut opts, &camp_offers, food_index)?;
     // Every selected action must be performed by its named speaker. A speaker
@@ -625,9 +638,10 @@ fn choose_indexed(
         } else {
             0
         };
-        let weight =
-            integer(&actor["weights"][category], fallback).max(0) * integer(&opts[&option], 0);
-        total += weight;
+        let weight = if aid_offers.contains_key(&option){
+            super::food_aid::choices::actor_weight(state,&speaker,&option)?.checked_mul(integer(&opts[&option],0)).ok_or("food aid choice weight overflow")?
+        }else{integer(&actor["weights"][category], fallback).max(0) * integer(&opts[&option], 0)};
+        total=total.checked_add(weight).ok_or("frontier choice total overflow")?;
         weighted.insert(option, json!(weight));
     }
     let recovery_review = if super::recovery_planning::enabled(state) {
@@ -655,7 +669,8 @@ fn choose_indexed(
             }
         }
     }
-    let crew = camp_offers.get(&chosen).map_or_else(|| capable(state, adults, &chosen), |offer| offer.crew.clone());
+    let crew = if let Some(offer)=aid_offers.get(&chosen){offer.crew.clone()}
+        else{camp_offers.get(&chosen).map_or_else(|| capable(state, adults, &chosen), |offer| offer.crew.clone())};
     crate::profiling::counts(|| {
         [
             ("frontier_choice.evaluations", 1),
@@ -683,6 +698,7 @@ fn choose_indexed(
         if let Some(hint) = hint { choice["recovery_intention"] = hint; }
     }
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
+    if let Some(offer)=aid_offers.get(&chosen){choice["food_aid_context"]=offer.context.clone();choice["survival_priority"]=offer.priority.clone();}
     if let Some(mut review) = food_review {
         review["format_version"] = json!(1);
         review["selection"] = json!({"seed":seed,"counter":integer(&actor["decision_counter"],0)});
@@ -702,6 +718,7 @@ fn choose_indexed(
 /// Advance the mobile founding households for one source scheduler day.
 /// Each household has its own finite patch, stores, labor, and action receipt.
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
+    super::food_aid::ensure_execution_available(world)?;
     let recovery_errors = super::recovery_planning::capability_errors(world);
     if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = super::household_planning::capability_errors(world);
@@ -818,6 +835,7 @@ fn advance_parties(
             Some(&occupation),
             food_index.as_ref(),
             recovery.as_ref(),
+            None,
         )?;
         let action_id = format!("{}/frontier/{}/day/{day}", strv(&graph["world"]), id);
         let speaker = strv(&choice["speaker"]).to_owned();
@@ -837,6 +855,7 @@ fn advance_parties(
         if let Some(review) = choice.get("food_planning") {
             decision["food_planning"] = review.clone();
         }
+        for field in ["food_aid_context","survival_priority"]{if let Some(value)=choice.get(field){decision[field]=value.clone();}}
         for field in ["recovery_review","recovery_intention","recovery_policy"] {
             if let Some(value) = choice.get(field) { decision[field] = value.clone(); }
         }
@@ -2042,4 +2061,12 @@ mod food_aid_meal_tests {
         let row=crate::util::array(&world["setting_history"]["events"]).iter().find(|r|r["kind"]=="food_aid_accepted").unwrap();
         assert_eq!(row["data"]["aid_event"]["change"]["facts"]["meal"]["support"]["recipient/adult"],crate::util::canonical(&old));
     }
+}
+
+#[cfg(test)]
+pub(crate) fn consume_meal_for_aid_test(world:&mut Value,household:&str,day:i64,action:&str){
+    let mut state=world["society"].take();let mut graph=world["regional_graph"].take();
+    let chunk=state["frontier"]["parties"][household]["chunk"].clone();
+    consume_meal(world,&mut state,&mut graph,household,day,Some(action),&chunk);
+    world["society"]=state;world["regional_graph"]=graph;
 }

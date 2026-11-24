@@ -563,3 +563,70 @@ are read-only observations of already completed runs, not newly simulated aid
 years, survival gains, release-performance measurements or full checkpoint
 acceptance. Main and the installed executable remain unchanged; card506 remains
 In Progress pending its full integration and acceptance scope.
+
+## Local opportunities in the shared weighted chooser
+
+`food_aid::choices` now prepares explicit offered/retained-meal and deadline
+rules, local opportunities and a read-only `preview` bridge to the actual
+frontier weighted chooser. This is a component of the upcoming dispatcher,
+not policy activation or a simulated world day. Preview requires a valid anchored
+book, entered frontier choice boundary and prepared current habitat observation.
+It loads history independently; do not call this cold reference once per actor
+inside the production loop. A future private session must load once per pass.
+
+The derived index stores same-cell active household IDs and incoming-offer IDs,
+not private stocks, need scores, permissions, work assignments or forecasts.
+Queries re-read current public presence, named physical rosters and the deciding
+household's own food, labor and fatigue. Targets are selected from sorted visible
+contacts with a recorded current-actor/day/counter draw. No global needy-household
+scan, actor/day sampling or future RNG inspection occurs. Incoming selection uses
+communicated terms and current public presence; donor stock is not inspected
+while deciding whether to accept. Actual transactions still recheck it. The
+index rejects foreign/expired references; an identity refresh is exercised by
+the test-only hook ahead of production session integration. Mechanical expiry
+and index updates must be dispatched before/after their actual lifecycle changes.
+
+A donor may offer only its own post-meal surplus above its declared buffer,
+capped by the offered number of meals for the observed recipient population.
+An offer records no recipient private hunger/food. Acceptance considers only
+its own need and a named communicated conditional offer; original-author
+withdrawal considers the donor's own risk. A specific per-character
+`food_aid_offer`, `food_aid_accept` or `food_aid_revoke` weight can override the
+fallback, including zero. Offer fallback uses the existing current redistribution
+preference; accept/revoke use ordinary work/wait weights. These are proposed
+versioned decision semantics, not a production survival calibration. All three
+retain ordinary weighted alternatives and select only the actual speaker's crew.
+
+The existing shared chooser supplies the same speaker/action draws and sorted
+weighted selection. A selected aid choice retains its before-meal/context and
+nonforage priority; no incoming food is credited to this meal. Existing recovery
+rules still treat the new action effects as unknown, so their versioned timing
+integration remains part of full runtime work. Legacy `choose` calls supply no
+aid query and keep their prior output. Scheduler and direct frontier execution
+both explicitly refuse staged aid state rather than silently execute a reduced
+model. The ordinary job path still supplies no aid query until that integration
+is complete.
+
+Controlled tests drive actual shared weighted choices through published decisions,
+real private frontier meals and the real offer/accept/revoke transactions. They
+cover successful future-meal support, and a recipient who still considers an
+offer after an actual next-day donor meal made it unaffordable. Failure changes
+no work or physical stock. Successful composition uses authored personal weights
+with zero alternatives; separate counter-varied queries keep ordinary actions
+positive and demonstrate multiple choices, personal refusal and value fallback.
+These are controlled component tests, not a naturally generated-world scheduler
+run, survival improvement, or the required full native aid acceptance. Earlier
+post-meal helper fixture equations are not substituted for real meals in these
+new composition tests.
+
+Current profile `food-aid-choices-current` at
+`build/food-aid-choice-tests/current/result.json` passes library301 (32.03s),
+`household_planning`9 (0.79s), `recovery_active_native`1 (9.37s), and
+`recovery_journal`12 (1.39s), zero failed/ignored; 170.27s including compilation.
+The ten new opportunity cases are included in the library total. Raw source
+hashes/patch/module and logs are retained. Initial new-unused warnings and a
+fixture borrow-check error are fixed; their logs and the earlier eight-case
+intermediate pass remain separate and are not added to final counts. Only the
+unchanged `leadership.rs:250` unused-mut warning remains. Source hashes/diff pass.
+No new production defaults, installation, full all-target/release/native aid
+run or original annual feature acceptance is claimed; card506 remains open.
