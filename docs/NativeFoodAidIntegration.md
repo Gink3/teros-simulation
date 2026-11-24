@@ -238,3 +238,28 @@ work in candidate elapsed measurements. Treat that matrix as compatibility and
 descriptive full-cycle cost evidence, not an isolated performance comparison.
 The publication reference/off/on trials all request live reporting. No original
 in-flight run is restarted or shortened to change this instrumentation detail.
+
+## Completed release refusal matrix
+
+All six release refusals pass: invalid331 and the changed saved aid declaration,
+each with corrected reference, integrated ordinary publication and integrated
+terminal reuse. The independent component reviewer rechecks actual input hashes,
+expected exact diagnostics, exit1, unchanged existing output bytes, absence of
+checkpoint directories, helper binary/source/build bindings and the complete
+warm/cold result. Its immutable input snapshot contains only the completed
+negative fields and equals those fields in the continuing controller. It does
+not treat pending positive publication cases as accepted.
+
+Invalid331 refusals take7.77/8.49/8.18s (reference/off/on); changed declarations
+69.71/72.38/83.54s. The latter still performs full initial validation; no early
+skip or proof is trusted to hide the invalid declaration. These are concurrent
+observations, not isolated performance comparisons. All three stderr hashes and
+all preserved output hashes match within each refusal group.
+
+Frozen complete component review: `refusals-complete-review.json`, SHA256
+`c2980ee22bab3e32a2e4dae1456ae81ef59a89ae0c88a96f026abd8c415f32ee`.
+Frozen source snapshot: `refusal-source-snapshot.json`, SHA256
+`787f770313f86d5fc74a7e943d9d11b9885d417b2ff68a10e7a00ca5b1b08978`.
+The mature saved-year reference has started its full following day. The two
+complete publication/reload triples, own24 positive cases and original annual
+acceptance remain mandatory. No main installation or food-aid default change.
