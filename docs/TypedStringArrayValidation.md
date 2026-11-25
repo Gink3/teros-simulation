@@ -44,7 +44,11 @@ until the recorded complete gates and all dependent scenarios finish.
 
 Initial validation: the exact typed-slice oracle test passed (one test, zero
 failures; 355 unrelated library tests filtered). `git diff --check` passed.
-The broader cofounding run has compiled and is executing its natural active
-month/partial-reload case. The complete all-target gate, normal release and
-full-static measurements remain queued behind it; no performance or adoption
-claim follows from this initial result.
+The broader cofounding library selection subsequently passed all11 tests, with
+zero failures/ignored and345 unrelated tests filtered. It includes the natural
+active month/whole-native/partial-reload case and the inherited parsed-data and
+proposal receipt/context checks. Test execution took217.39s; the whole focused
+command, including compilation, took551.650s. This is a focused selection, not
+the complete gate. The complete all-target gate is now running; normal release
+and full-static measurements remain queued behind it. No performance or
+adoption claim follows from these initial results.
