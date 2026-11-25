@@ -138,3 +138,21 @@ unchanged control. All original activity must match. Higher peaks/RSS and
 slower helper times are retained. Its `independent-review.json` is a prerequisite
 for the separate benefit assessment; waiting is not a passing result and no
 engine performance or full acceptance claim follows.
+
+## Complete all-target gate passed; release pending
+
+The original complete command finishes successfully:777 tests across92 targets
+(90 nonempty), zero failed/ignored/measured/filtered, in2661.196s including
+compilation. A separate completed-gate review reparses every target summary,
+checks the successful timing exit and rehashes the exact258-file inventory.
+`build/string-array-validation/gate-only-independent-review.json` SHA256:
+`89a71dab11d5d50b8864274b8e95fc241aacdb710cc647d781d9735f21282480`.
+Raw stdout SHA256:
+`344fe2a60b2efec9a7c5044598684c4ae786e55af380ae052ad480b1fcb4e177`.
+No tests were reduced or added to the count from repeated focused selections.
+
+The original runner has proceeded to the normal release build. The separate
+combined gate/build reviewer, full-static allocation measurements and independent
+allocation review remain pending. Full execution/publication/partial/refusal/
+large-reader acceptance and parent dependencies remain required. A complete
+test gate alone does not authorize adoption, installation or performance claims.
