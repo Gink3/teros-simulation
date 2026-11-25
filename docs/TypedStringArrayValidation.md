@@ -52,3 +52,23 @@ command, including compilation, took551.650s. This is a focused selection, not
 the complete gate. The complete all-target gate is now running; normal release
 and full-static measurements remain queued behind it. No performance or
 adoption claim follows from these initial results.
+
+The initial runner recorded219 Rust/data/config inputs. A supplemental complete
+inventory covers258 files, including example readers and every test fixture.
+The39 supplementary files are byte-exact to the verified parent; all219
+originally captured files remain unchanged. Relative to the parent's complete
+257-file inventory, only the three declared call-site files change and the new
+helper is added. The complete manifest SHA256 is
+`7409f2903582bb5e3a4d05f86c0f3e4e64ba3da6e235cdd84f30e30dbc64df01`.
+This supplement was captured while the all-target gate was active, not at its
+start; the original runner and its capture are preserved.
+
+An independent read-only reviewer, `build/string-array-validation/review_complete.py`,
+waits for the existing gate and normal release to finish. It requires exact
+unchanged complete source inventory, the original complete gate/build commands,
+all92 target summaries with777 passes and zero failed/ignored/filtered tests,
+successful timing exits, and agreement between normal release capabilities,
+binary hash and freshly calculated129-file core build fingerprint. The expected
+test total is the verified parent's776 plus the one new oracle test. Its output
+is `complete-gate-review.json`; waiting is not a passing result. Full simulation,
+allocation and dependent acceptance remain separate requirements.
