@@ -427,3 +427,32 @@ simulation/publication/teardown/RSS,including slower/default observations,are
 preserved in the immutable report. This closes preserved-control compatibility,
 not the whole candidate or a causal performance/survival claim. No source,
 protocol,world,scope,main or installed executable changes.
+
+## Six normal aid years complete
+
+Immutable review-watcher snapshot033 independently verifies22 complete pairs
+and four saved-world triples (12 actual next-day reloads). This includes all six
+unchanged365-day normal aid runs: seeds42/43/44, each with food-work and
+recovery16. Complete files/checkpoints, models, jobs, current validation work
+and all non-designated function/caller/counter activity agree. A separate
+source/build/input/raw-profile/full-output check records this component in
+`build/registry-pass-profile-release/six-normal-aid-years-review.json`, SHA256
+`258cd55ed68ea2c98e35dbbd051599db0dbae79224852eb64c9af01884a53c99`.
+
+| Full year | Reference advance seconds | Candidate advance seconds | Reference RSS KiB | Candidate RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| seed42 food-work | 168.422 | 114.036 | 77700 | 77640 |
+| seed42 recovery16 | 322.525 | 285.085 | 138972 | 140400 |
+| seed43 food-work | 69.766 | 69.661 | 72340 | 72180 |
+| seed43 recovery16 | 215.146 | 173.377 | 127652 | 128908 |
+| seed44 food-work | 114.249 | 93.902 | 80944 | 81084 |
+| seed44 recovery16 | 393.439 | 403.714 | 155136 | 157252 |
+
+The last candidate is slower and several candidate RSS observations are higher.
+Every setup/parse/initial-validation/simulation/checkpoint/final-validation/
+serialization/teardown observation remains in the receipt and raw reports.
+Concurrent measurements do not isolate causal performance or survival benefits.
+This snapshot still lacks both original1401 aid annuals, the active original
+month, the final saved-world triple and complete10000-person readers. Parent
+acceptance remains required. No runtime, protocol, input, installation or Done
+change follows from this component closure.
