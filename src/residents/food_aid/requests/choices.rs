@@ -15,6 +15,18 @@ impl Query<'_>{
     pub(crate) fn unanswered(&self,world:&str,actor:&str,day:i64)->Result<Vec<super::communication::HeardNeed>,String>{
         self.rules.check()?;self.book.unanswered(world,actor,day).map_err(|e|fail(&format!("knowledge:{e:?}")))
     }
+    pub(crate) fn withdrawal(&self,state:&Value,graph:&Value,household:&str,actor:&str,patch:&Value,day:i64)->Result<Option<Opportunity>,String>{
+        if withdrawal_weight(state,actor)?==0{return Ok(None);}
+        let Some((publication,heard))=self.book.withdrawal_view(s(&state["world"]),household,actor,day).map_err(|e|fail(&format!("withdrawal_book:{e:?}")))?else{return Ok(None);};
+        let draft=match super::retraction::observe_known(state,graph,publication,heard,day){
+            Ok(draft)=>draft,
+            Err(super::retraction::Error::Unavailable|super::retraction::Error::Contact(communication::Error::Unavailable)|super::retraction::Error::Meal(super::super::meal::Error::Context(super::super::Refusal::Rest|super::super::Refusal::Labor|super::super::Refusal::Actor)))=>return Ok(None),
+            Err(e)=>return Err(fail(&format!("withdrawal_observation:{e:?}"))),
+        };
+        let population=i64::try_from(draft.before_meal.members.len()).map_err(|_|fail("population_overflow"))?;
+        let priority=crate::residents::survival::observe(state,graph,&state["frontier"]["parties"][household],patch,population,population,false);
+        Ok(Some(Opportunity{weight:1,crew:vec![actor.into()],context:json!(draft),priority}))
+    }
     pub(crate) fn offer(&self,state:&Value,graph:&Value,household:&str,actor:&str,patch:&Value,day:i64)->Result<Option<Opportunity>,String>{
         let _profile=crate::profiling::scope("food_request.choice.opportunity");self.rules.check()?;
         if !self.book.may_request(s(&state["world"]),household,day).map_err(|e|fail(&format!("book:{e:?}")))?{return Ok(None);}
@@ -47,6 +59,10 @@ impl Query<'_>{
         Ok(Some(Opportunity{weight:if request.before_meal.underfed_days>0{12}else{4},crew:vec![actor.into()],
             context:json!({"request":request,"contact":contact,"opportunity_rule":self.rules,"selection":{"rule":"sorted_local_adults_v1","seed":seed,"counter":counter,"draw":draw,"contacts":contacts.keys().collect::<Vec<_>>()}}),priority}))
     }
+}
+/// Missing weights keep saved worlds' action sets and random draws unchanged.
+pub(crate) fn withdrawal_weight(state:&Value,actor:&str)->Result<i64,String>{
+    state["people"][actor]["weights"].get(super::retraction::ACTION).map_or(Ok(0),|v|v.as_i64().filter(|n|*n>=0).ok_or_else(||fail("invalid_withdrawal_weight")))
 }
 pub(crate) fn actor_weight(state:&Value,actor:&str)->Result<i64,String>{
     if let Some(weight)=state["people"][actor]["weights"].get(ACTION){return weight.as_i64().filter(|n|*n>=0).ok_or_else(||fail("invalid_personal_weight"));}

@@ -42,7 +42,7 @@ impl DailyPass<'_>{
         self.requests.as_mut().ok_or("Food request choice without entered request pass")?.remember(world,action)
     }
     pub(crate) fn execute(&mut self,world:&mut Value,action:&str)->Result<Value,String>{
-        if world["society"]["decisions"][action]["chosen"]==requests::ACTION{
+        if [requests::ACTION,requests::retraction::ACTION].contains(&s(&world["society"]["decisions"][action]["chosen"])){
             return self.requests.as_mut().ok_or("Food request action without entered request pass")?.execute(world,action);
         }
         let d=world["society"]["decisions"][action].clone();

@@ -9,7 +9,7 @@ pub enum Error{Book,Frame,Decision,Receipt,Meal,ChangedHousehold,Unavailable}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Evidence{pub intent:Intent,pub meal:PostMeal,pub decision_receipt:Value}
-fn check_source(intent:&Intent,row:&Value)->Result<(),Error>{
+pub(in crate::residents::food_aid::requests) fn check_source(intent:&Intent,row:&Value)->Result<(),Error>{
  intent.check_retained().map_err(|_|Error::Decision)?;let d=&intent.decision;let q=&intent.draft;let n=&q.publication.need;let at=q.before_meal.day.checked_mul(crate::DAY).ok_or(Error::Frame)?;
  let id=row["id"].as_i64().filter(|n|*n>0).ok_or(Error::Receipt)?;
  if !crate::history::valid_event(row,at,id)||row["at"]!=at||row["domain"]!="decision"||row["kind"]!=ACTION||row["subject"]!=n.household

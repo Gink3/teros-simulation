@@ -91,8 +91,10 @@ Development builds advertising `household_food_requests_v1` can also enable
 [resident food requests](docs/ResidentFoodRequests.md): named requests, individual
 hearings and independently chosen responses. Check the selected executable's
 capabilities before using its flags. Explicit library callers can prepare and pay
-for a directly communicated request withdrawal. Automatic withdrawal choices and
-complete feature acceptance remain open.
+for a directly communicated request withdrawal. A positive personal
+`food_request_revoke` weight also enables withdrawal in the normal request-enabled
+scheduler. Missing or zero weights preserve prior behavior. Complete feature
+acceptance remains open.
 
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with

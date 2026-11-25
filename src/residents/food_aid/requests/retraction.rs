@@ -39,11 +39,16 @@ pub fn observe(world:&Value,book:&Book,household:&str,author:&str,publication:i6
  let published=book.public_needs(world,day).map_err(|_|Error::Book)?.into_iter().find(|p|p.receipt==publication).ok_or(Error::Inactive)?;
  if published.need.household!=household||published.need.author!=author{return Err(Error::Authority);}
  let heard=book.known_needs(world,listener,day).map_err(|_|Error::Book)?.into_iter().find(|h|h.publication==published).ok_or(Error::Authority)?;
- let contact=communication::observe(world,household,author,listener,day).map_err(Error::Contact)?;
- let state=&world["society"];
- let before_meal=BeforeMeal::observe(state,&world["regional_graph"],household,day).map_err(Error::Meal)?;
+ observe_known(&world["society"],&world["regional_graph"],published,heard,day)
+}
+/// Exclusive-pass preparation from an already validated book view.
+pub(in crate::residents::food_aid::requests) fn observe_known(state:&Value,graph:&Value,published:PublishedNeed,heard:HeardNeed,day:i64)->Result<Draft,Error>{
+ let household=&published.need.household;let author=&published.need.author;let listener=&heard.listener;
+ let contact=communication::observe_in(state,graph,household,author,listener,day).map_err(Error::Contact)?;
+ let before_meal=BeforeMeal::observe(state,graph,household,day).map_err(Error::Meal)?;
  if before_meal.fatigue>=6||!residents::worker_available_in_state(state,author,household,day,"food_request"){return Err(Error::Unavailable);}
- let draft=Draft{version:1,publication:published,heard,before_meal,household_name:s(&state["frontier"]["parties"][household]["name"]).into(),author_name:s(&state["people"][author]["name"]).into(),contact};draft.check_shape()?;Ok(draft)
+ let household_name=s(&state["frontier"]["parties"][household]["name"]).into();let author_name=s(&state["people"][author]["name"]).into();
+ let draft=Draft{version:1,publication:published,heard,before_meal,household_name,author_name,contact};draft.check_shape()?;Ok(draft)
 }
 impl Intent{
  pub fn check_retained(&self)->Result<(),Error>{

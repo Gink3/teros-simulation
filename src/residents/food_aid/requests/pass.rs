@@ -3,8 +3,9 @@
 use super::*;
 use crate::residents::{food_aid::requests::{self,choices::{Query,Rules}},food_context::LocalIndex};
 pub(crate) struct Pass<'a>{
-    book:&'a mut Book,owner:usize,day:i64,rules:Rules,failed:bool,pending:Option<(Intent,Value)>,
+    book:&'a mut Book,owner:usize,day:i64,rules:Rules,failed:bool,pending:Option<Pending>,
 }
+enum Pending{Request(Intent,Value),Retraction(requests::retraction::Intent,Value)}
 fn fail(e:Error)->String{format!("food_request_daily:{e:?}")}
 impl<'a> Pass<'a>{
     pub(crate) fn begin(world:&Value,book:&'a mut Book,day:i64,rules:&Rules)->Result<Self,String>{
@@ -27,6 +28,13 @@ impl<'a> Pass<'a>{
     /// No fabricated decision or inferred post-meal missing receipt is accepted.
     pub(crate) fn remember(&mut self,world:&mut Value,action:&str)->Result<(),String>{
         self.check(world).map_err(fail)?;
+        if world["society"]["decisions"][action]["chosen"]==requests::retraction::ACTION{
+            if self.pending.is_some(){return Err(self.poison(world,Error::Proof));}
+            return match super::withdrawal_pass::prepare(world,self.book,action,self.day){
+                Ok((intent,row))=>{self.pending=Some(Pending::Retraction(intent,row));crate::profiling::counts(||[("food_request.pass.withdrawal_choices",1)]);Ok(())},
+                Err(e)=>Err(self.poison(world,e)),
+            };
+        }
         let result=(||->Result<(Intent,Value),Error>{
             if self.pending.is_some(){return Err(Error::Proof);}
             let d=&world["society"]["decisions"][action];
@@ -39,12 +47,16 @@ impl<'a> Pass<'a>{
             let row=array(&world["setting_history"]["events"]).iter().rev().find(|row|row["domain"]=="decision"&&row["data"]["action_id"]==action).ok_or(Error::Source)?.clone();
             meal::check_source(&intent,&row).map_err(Error::Meal)?;Ok((intent,row))
         })();
-        match result{Ok(pending)=>{self.pending=Some(pending);crate::profiling::counts(||[("food_request.pass.saved_choices",1)]);Ok(())},Err(e)=>Err(self.poison(world,e))}
+        match result{Ok(pending)=>{self.pending=Some(Pending::Request(pending.0,pending.1));crate::profiling::counts(||[("food_request.pass.saved_choices",1)]);Ok(())},Err(e)=>Err(self.poison(world,e))}
     }
     pub(crate) fn execute(&mut self,world:&mut Value,action:&str)->Result<Value,String>{
         self.check(world).map_err(fail)?;
         let result=(||->Result<Value,Error>{
-            let(intent,source)=self.pending.take().ok_or(Error::Proof)?;
+            let pending=self.pending.take().ok_or(Error::Proof)?;
+            let(intent,source)=match pending{
+                Pending::Request(intent,source)=>(intent,source),
+                Pending::Retraction(intent,source)=>return super::withdrawal_pass::execute(world,self.book,action,intent,source,self.day),
+            };
             if intent.decision["id"]!=action{return Err(Error::Proof);}
             let parent=source["id"].as_i64().ok_or(Error::Source)?;
             match publish_entered(world,self.book,&intent,parent){

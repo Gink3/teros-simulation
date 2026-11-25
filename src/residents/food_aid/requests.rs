@@ -1,6 +1,6 @@
 //! Named household food requests, individual communication and finite responses.
 //! World execution requires an explicit saved policy; absence keeps old behavior.
-//! Withdrawal preparation remains read-only and is not offered by the chooser.
+//! Explicit personal withdrawal weights opt into named withdrawal decisions.
 use super::{meal::BeforeMeal, Refusal};
 use crate::util::{canonical, s};
 use serde::{Deserialize, Serialize};

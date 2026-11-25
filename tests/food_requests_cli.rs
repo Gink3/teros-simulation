@@ -62,3 +62,37 @@ fn generate(p:&Path,active:bool)->Vec<String>{
     }
     assert!(total_requests>0,"No natural request observed in the complete fixed seed battery");
 }
+
+#[test]fn explicitly_weighted_withdrawals_survive_real_scheduler_partial_reload_and_cli(){
+    use teros_simulation::residents::food_aid::requests::{self,retraction};
+    // A new configured scenario. Preferences are declared before the first turn;
+    // the original natural seed battery and annual controls are unchanged.
+    let mut opts=options();opts["food-requests"]=json!(policy::MODEL);opts["food-request-days"]=json!(1);
+    let mut ordinary=geography::generate(&opts).unwrap();scheduler::initialize(&mut ordinary).unwrap();
+    for person in ordinary["society"]["people"].as_object_mut().unwrap().values_mut(){
+        let weights=person["weights"].as_object_mut().unwrap();for value in weights.values_mut(){*value=json!(0);}
+        weights.insert(requests::ACTION.into(),json!(1));weights.insert(retraction::ACTION.into(),json!(1));
+    }
+    history::sample(&mut ordinary,0);teros_simulation::util::canonicalize_in_place(&mut ordinary);
+    let dir=root("weighted-withdrawals");let initial=dir.join("initial.json");let partial=dir.join("partial.json");let complete=dir.join("day18.json");
+    let mut native=NativeDocument::read(serde_json::to_vec(&ordinary).unwrap().as_slice()).unwrap();fs::write(&initial,serde_json::to_vec(&native).unwrap()).unwrap();let saved_initial=fs::read(&initial).unwrap();
+    let mut jobs=0;let mut reloads=0;
+    while i(&ordinary["regional_graph"]["simulation_day"])<18{
+        scheduler::process_job(&mut ordinary).unwrap();native.with_world(scheduler::process_job).unwrap().unwrap();jobs+=1;assert!(jobs<10000);
+        if jobs%17==0{
+            assert!(scheduler::validate_checkpoint(&mut ordinary).is_empty());assert!(native.with_world(scheduler::validate_checkpoint).unwrap().is_empty());
+            native=NativeDocument::read(serde_json::to_vec(&native).unwrap().as_slice()).unwrap();teros_simulation::util::canonicalize_in_place(&mut ordinary);reloads+=1;
+        }
+        if i(&ordinary["regional_graph"]["simulation_day"])==8&&!dir.join("day8-native.json").exists(){fs::write(dir.join("day8-native.json"),serde_json::to_vec(&native).unwrap()).unwrap();}
+    }
+    assert!(reloads>0);assert_eq!(serde_json::to_value(&native).unwrap(),ordinary);assert_eq!(array(&ordinary["setting_history"]["snapshots"]).len(),19);
+    let rows=teros_simulation::chronicle::rows(&ordinary["setting_history"]).unwrap();let withdrawals=rows.iter().filter(|r|r["kind"]=="food_request_revoked").count();
+    fs::write(dir.join("complete-native.json"),serde_json::to_vec(&native).unwrap()).unwrap();
+    fs::write(dir.join("counts.json"),serde_json::to_vec_pretty(&json!({"jobs":jobs,"reloads":reloads,"days":18,"census":19,"weighted_withdrawals":withdrawals,"requests":rows.iter().filter(|r|r["kind"]=="food_requested").count(),"withdrawal_attempts":rows.iter().filter(|r|r["kind"]=="food_request_retraction_unavailable").count()})).unwrap()).unwrap();
+    assert!(withdrawals>0,"Configured whole world produced no actual weighted withdrawal; saved complete world and counts");
+    success(&["step".into(),format!("--input={}",initial.display()),"--jobs=17".into(),format!("--output={}",partial.display())]);let saved_partial=fs::read(&partial).unwrap();
+    success(&["advance".into(),format!("--input={}",partial.display()),"--days=18".into(),format!("--output={}",complete.display())]);
+    success(&["validate".into(),format!("--input={}",complete.display())]);ordinary["simulated_through_day"]=json!(18);assert!(teros_simulation::util::canonical(&read(&complete))==teros_simulation::util::canonical(&ordinary),"Complete CLI world differs from ordinary execution");
+    assert_eq!(fs::read(initial).unwrap(),saved_initial);assert_eq!(fs::read(partial).unwrap(),saved_partial);
+    eprintln!("FOOD_REQUEST_WITHDRAWAL_NATIVE jobs={jobs} reloads={reloads} census=19 withdrawals={withdrawals} artifacts={}",dir.display());
+}

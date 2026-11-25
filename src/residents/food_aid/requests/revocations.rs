@@ -31,7 +31,15 @@ impl Revocation{
     }
 }
 impl Book{
-    fn check_retraction(&self,q:&withdrawal::Draft)->Result<(),Error>{
+    pub(in crate::residents::food_aid::requests) fn withdrawal_view(&self,world:&str,household:&str,author:&str,day:i64)->Result<Option<(PublishedNeed,HeardNeed)>,Error>{
+        if world!=self.baseline.world||day<self.last_day{return Err(Error::Frame);}
+        let Some(active)=self.active.get(household)else{return Ok(None);};let need=&active.opening.need;
+        if need.author!=author||day>need.expires_day{return Ok(None);}
+        let listener=s(&active.opening.evidence.intent.decision["food_request_context"]["contact"]["member"]["id"]);
+        let Some(known)=self.heard.get(listener).and_then(|rows|rows.get(&active.receipt))else{return Ok(None);};
+        Ok(Some((PublishedNeed{receipt:active.receipt,need:need.clone()},known.communication.public_view(known.receipt))))
+    }
+    pub(super) fn check_retraction(&self,q:&withdrawal::Draft)->Result<(),Error>{
         q.check_shape().map_err(|_|Error::Proof)?;let n=&q.publication.need;let day=q.before_meal.day;
         if n.world!=self.baseline.world||day<=self.baseline.day||day<self.last_day{return Err(Error::Frame);}
         let active=self.active.get(&n.household).ok_or(Error::NotOpen)?;

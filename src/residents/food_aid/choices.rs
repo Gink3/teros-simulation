@@ -136,13 +136,17 @@ impl Query<'_>{
                 add("food_aid_revoke",if risk{12}else{1},t,Some(a.journal_id),json!({"rule":"original_author_v1"}),None);
             }
         }
-        if let Some(requests)=&self.requests{if let Some(offer)=requests.offer(state,graph,household,actor,patch,day)?{result.insert(super::requests::ACTION.into(),offer);}}
+        if let Some(requests)=&self.requests{
+            if let Some(offer)=requests.offer(state,graph,household,actor,patch,day)?{result.insert(super::requests::ACTION.into(),offer);}
+            if let Some(offer)=requests.withdrawal(state,graph,household,actor,patch,day)?{result.insert(super::requests::retraction::ACTION.into(),offer);}
+        }
         crate::profiling::counts(||[("food_aid.choice.local_contacts",local.len()as u64),("food_aid.choice.incoming_candidates",incoming.len()as u64)]);
         Ok(result)
     }
 }
 pub(crate) fn actor_weight(state:&Value,actor:&str,kind:&str)->Result<i64,String>{
     if kind==super::requests::ACTION{return super::requests::choices::actor_weight(state,actor);}
+    if kind==super::requests::retraction::ACTION{return super::requests::choices::withdrawal_weight(state,actor);}
     if let Some(weight)=state["people"][actor]["weights"].get(kind){return weight.as_i64().filter(|n|*n>=0).ok_or_else(||fail("invalid_personal_weight"));}
     Ok(match kind{
         super::requests::book::RESPOND=>actor_weight(state,actor,"food_aid_offer")?,

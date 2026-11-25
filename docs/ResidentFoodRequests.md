@@ -302,8 +302,8 @@ public notice to send to listeners.
 
 These preparation operations neither select withdrawal nor claim work, retract
 knowledge, record withdrawal, mutate the book or cancel an offer. They are cold
-preparation/query APIs. Future automatic daily execution must reuse the exclusive
-validated pass rather than cold-replaying the book per resident.
+preparation/query APIs. The daily executor reuses the exclusive validated pass
+rather than cold-replaying the book per resident.
 
 ## Explicit paid withdrawal
 
@@ -331,10 +331,43 @@ remain errors; unexpected failures after mutation mark execution failed. The
 caller must persist the updated typed request book together with the complete
 native owner. A policy-owned serialized book left stale is rejected by validation.
 
-This is an explicit cold transaction, not automatic withdrawal selection or daily
-dispatch. Its component fixtures use controlled withdrawal choices and real source
-meal execution. Automatic weighted withdrawal, complete scheduler continuation,
-annual controls and full feature acceptance remain open on #513.
+This explicit cold transaction is also reused by the entered daily transaction
+without additional per-resident cold replay. Its original component fixtures use
+controlled withdrawal choices and real source meals. Weighted daily execution is
+described below; annual controls and full feature acceptance remain open on #513.
+
+## Weighted daily withdrawal
+
+In a request-enabled world, a character's explicit nonnegative integer
+`weights.food_request_revoke` opts into considering withdrawal. Missing or zero
+values offer no new action, preserving prior action sets and random counters.
+Malformed values fail rather than silently selecting a fallback. No default
+preferences, new food, work or access rights are assigned by loading a world.
+
+Only the original requester can choose to retract their own unexpired published
+request. The actual original individual hearer must still be alive and reachable.
+The prepared opportunity uses public contact facts and the requester's own
+current meal/roster facts; it does not consult the listener's private stock,
+fatigue, preferences or work claims. It can coexist with accepting an already
+published aid offer. A positive weight offers an alternative, not a guaranteed
+outcome: the shared chooser draws among the character's actual weighted options.
+
+The normal complete frontier loop saves that named choice and its draft, retains
+the actual source decision receipt before the meal, then eats and rechecks the
+living roster, contact, finite work and action lease. Success spends work and
+communicates the withdrawal. Ordinary post-choice starvation, changed contact or
+finite action refusal records a named, source-linked
+`food_request_retraction_unavailable` receipt with zero withdrawal labor/transfer,
+preserving the active request and historical ask. Corrupt source/frame/proof
+remains fatal; unexpected execution errors poison the entered pass.
+
+The validated request pass owns both preparation and execution without per-person
+historical replay. Entry and finish retain the two-replay-per-pass bound. The
+saved policy persists both books through the normal scheduler and partial job
+boundaries; no separate CLI withdrawal activation is required. Cold previews
+still require the existing prepared habitat and started household-turn boundary.
+Configured end-to-end tests declare preferences before the first turn; they do
+not alter the original natural seed battery or annual controls.
 
 ## Expiry and replay
 
@@ -483,7 +516,7 @@ Unmet needs are retained. Complete-world outputs and counters also match an
 independent optimized-test compiler run. This is not original full-world annual
 or survival acceptance. Installed engine `909f064d` remains unchanged.
 
-Withdrawal preparation passes all 431 library cases in the main worktree
+Preparation-only validation at `ee3a879`: all 431 library cases passed in the main worktree
 (zero failed, ignored, measured or filtered; 102.51s), including 15 withdrawal
 preflight/meal cases. Selected `history_owned_payload`, `history_port` and
 `native_document_cli` compatibility cases pass 17 cases /3 targets in 2.37s,
@@ -511,7 +544,7 @@ gate/release, original annual controls and matched release profiling/RSS remain
 open on #513.
 
 
-Explicit paid withdrawal validation: all 441 library cases pass (zero failed,
+Cold paid-transaction validation at `603d65c`: all 441 library cases passed (zero failed,
 ignored, measured or filtered;104.56s execution,180.24s whole command). The ten
 paid withdrawal cases and all 85 request cases are included within 441. The five
 selected compatibility targets listed above pass 27 cases (zero failed, ignored,
@@ -533,3 +566,40 @@ manifest remain under `build/food-request-revocation-20261125/`.
 Installed release `909f064d` is unchanged. Automatic weighted withdrawal,
 established reserve mandates, complete feature all-target/release acceptance,
 original annual controls and matched release profiling/RSS remain on #513.
+
+
+Weighted withdrawal integration validation: 449 library cases pass (zero failed,
+ignored, measured or filtered;105.00s execution/180.96s command), including eight
+new withdrawal-choice cases. The five selected compatibility targets pass 27
+cases (zero failed/ignored/measured/filtered;263.68s/273.49s). The new generated
+scheduler/CLI case passes578.74s/581.37s, with four other CLI cases filtered.
+These are 477 cases across seven selected targets, not the full all-target gate.
+
+The configured eighteen-day world retains nineteen census frames. Ordinary and
+complete native execution match across 1,422 real scheduler jobs and 83 actual
+checkpoint reloads, producing sixteen requests and seven paid withdrawals.
+Actual CLI step/advance/validate matches the complete decoded ordinary world;
+initial and partial inputs are preserved. Personal preferences are declared before
+the first turn, with other generation inputs and initial food unchanged. This is
+configured end-to-end execution, not naturally selected withdrawal from the
+original seed battery or evidence of improved survival.
+
+The earlier eight-day scenario had no withdrawals because households begin with
+fourteen days of food. Its input and failure log remain; the extended unchanged
+scenario also saves its complete day-eight checkpoint and terminal world before
+positive assertions. Initial fixture failures exposed missing prepared-turn
+boundaries and native numeric normalization; those logs are retained. Whole
+native-owner comparisons include every census row and normalize only the existing
+whole-number JSON representation.
+
+Evidence: `build/food-request-withdrawal-choice-20261125/validation-review.json`,
+SHA256 `e3e39fb23b4c0f62ac92e17c613853b31e675a9f08773729a383b495ad2c3551`. Its final manifest binds264 runtime/test inputs; only
+this integration test's horizon/evidence handling changed after the passing
+library source snapshot. Compatibility and scheduler checks ran concurrently;
+these debug times are not production benchmarks. Live perf sampling and debugger
+attachment were unavailable; errors remain in the artifact directory.
+
+No new normal release was built or installed. Established reserve mandates,
+complete feature all-target/release, original annual controls and matched release
+phase profiling/RSS remain open on #513. Missing/zero personal withdrawal weights
+preserve old action sets; loading a world adds no new defaults.
