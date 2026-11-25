@@ -350,3 +350,53 @@ release dependency. No raw world, checkpoint or report is deleted. The receipt
 is `build/registry-pass-profile-release/debug-cache-maintenance-after-gate.json`,
 SHA256 `46af789a63243d1c6917c7a491c4014f37f1635a1645eb347ef4f17b864ba79d`.
 This is build-cache maintenance, not a simulation performance improvement.
+
+## Complete partial-job component and first actual parsed reuse
+
+Immutable milestone `build/registry-pass-profile-release/review-watcher/014/review.json`
+SHA256 `8909cfc7f87b7c6d56aae756997e1bf70dfee70225a59487fc5a2e0a741d12fa`
+independently verifies six complete pairs,one complete publication triple/all
+three next-day reloads,all six refusals and both actual21-job partial cases.
+All complete output/checkpoint/job/model/non-designated function/caller/counter
+checks remain exact. The overall status remains incomplete for the rest of the
+full annual/saved/large scope and independent parent dependencies.
+
+The second partial case uses the full mature aid day365 world (1403 living,
+153 sites). Both engines stop after21 jobs at pending366/stage2/zero completed
+days,save,freshly validate,resume366,freshly validate and inspect. Complete
+partial files match
+`ee3f29cd13844856b34d8d5381ca7c500cde90df02e7ebc63fcc10a37006082a`;
+resumed files match
+`b36ac52e14d4a2e2af64f558a4cdee83f412f59af329e3fa195e0409154956e9`.
+Both report1403 living/153 sites and the same actual food-aid policy/11 households
+with transfers. Together with the original day100 case,all20 public commands
+across both sides succeed. The partial component is complete,not full acceptance.
+
+Second-case reference/candidate seconds: step466.445/584.022 (candidate slower),
+first validation256.132/255.604,resume292.887/276.851,second validation214.611/
+260.251 (slower),inspect12.316/20.754 (slower). Step RSS504060/502252KiB; resume
+512352/512472KiB. Concurrent observations do not establish overall speed or
+memory savings; all raw slower/default observations remain in the milestone.
+
+Four completed controls demonstrate actual nonempty parsed-data reuse:
+
+| Case | Loads and validations, each side | Reference decodes | Candidate decodes | Scoped hits | Reused records | Official invalidations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| control-v4-seed42-off | 5323 | 5323 | 1108 | 4215 | 37624 | 43 |
+| control-v4-seed42-on | 5298 | 5298 | 1099 | 4199 | 37480 | 43 |
+| control-original1401-off | 7243 | 7243 | 1528 | 5715 | 668655 | 7 |
+| control-seed42-scale16 | 5298 | 5298 | 1099 | 4199 | 37480 | 43 |
+
+Every decode decrease is exactly accounted by scoped hits. Every original load
+and validation still executes,all other function/caller/counter activity remains
+exact,and complete saved files/checkpoints agree. These are observed mechanism
+counts on these four controls,not substitutes for required active natural/full
+annual cases. A separate raw-profile/snapshot-bound check is
+`build/registry-pass-profile-release/first-completed-parsed-reuse-review.json`,
+SHA256 `2c3f147f438254d95c7bc65c0aaac09b0318c604712c7c38481b7f273c00d260`.
+
+Reference/candidate advances in table order:85.623/59.303s,87.025/70.247s,
+1022.877/610.559s,175.042/135.025s. RSS71424/71404,73356/72804,446212/445844,
+130404/131120KiB respectively (last candidate higher). These concurrent raw
+measurements do not establish isolated causal time or RSS improvement. No
+source/input/rule/horizon changes,installation or Done claim follows.
