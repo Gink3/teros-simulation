@@ -1,6 +1,6 @@
-//! Read-only requester-owned need and actual-choice binding. Not a published
-//! message, work claim, active request book, donor consent or transfer authority.
-//! No scheduler/default opts into this unfinished component.
+//! Named household food requests, individual communication and finite responses.
+//! World execution requires an explicit saved policy; absence keeps old behavior.
+//! Withdrawal preparation remains read-only and is not offered by the chooser.
 use super::{meal::BeforeMeal, Refusal};
 use crate::util::{canonical, s};
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,8 @@ pub mod communication;
 pub mod choices;
 #[path = "requests/policy.rs"]
 pub mod policy;
+#[path = "requests/retraction.rs"]
+pub mod retraction;
 
 pub const ACTION: &str = "food_help_request";
 #[derive(Clone, Debug, PartialEq, Eq)]

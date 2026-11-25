@@ -278,12 +278,41 @@ component example runs request, response,
 acceptance and a later source meal on consecutive frontier days, with physical
 food conserved and no retroactive meal credit.
 
+## Withdrawal preparation
+
+`requests::retraction` provides read-only preparation for a future
+`food_request_revoke` action. `observe` requires an active publication owned by
+the original named requester, the actual individual who heard it, a fresh
+reachable encounter, the current household roster/meal observation and available
+adult work. A different household member or an uninformed bystander cannot inherit
+that authority. The requester can prepare withdrawal after actual food has arrived;
+preparation preserves the separate offer, accepted transfer and historical ask.
+Listener stock, hunger, fatigue and personal preferences are not consulted.
+Preflight errors retain their original contact/meal causes so callers can
+distinguish ordinary unavailability from corrupt frames or unsupported models.
+
+`bind` retains the exact currently saved positive named choice, one-person crew
+and fresh draft. Unknown decision fields survive; serialized validity flags do not
+grant trust. `retraction::meal::capture` checks the actual source decision receipt,
+post-choice meal/support arithmetic, unchanged living roster/name/location/fatigue,
+unspent work and continued contact. A changed/dead household or unavailable actor
+cannot inherit the pending choice; corrupt frame/roster/proof remains an error.
+The private draft/evidence includes own meal facts for validation; it is not a
+public notice to send to listeners.
+
+These operations neither select withdrawal nor claim work, retract knowledge,
+record withdrawal, mutate the book or cancel an offer. Chooser, paid transaction,
+communicated retraction and durable replay integration remain open on #513.
+These are cold preparation/query APIs. Future daily execution must reuse the
+exclusive validated pass rather than cold-replaying the book per resident.
+
 ## Expiry and replay
 
 `expire_due_in` publishes deterministic expiry consequences linked to the original
 request receipt. It creates no new character choice, work, food, refund or action
 slot. Expiry and response are separate; absence of an answer remains possible.
-Request revocation is not implemented yet. Conditional response offers can be
+Executed request revocation is not implemented yet; its read-only preparation
+is described above. Conditional response offers can be
 revoked or expire through the existing aid model; those are separate from
 revocation of the request itself.
 
@@ -404,3 +433,50 @@ are retained. Eligible requests have lower relative weight than urgent forage,
 and a positive opportunity does not guarantee it will be chosen. No rules,
 personal weights, supply or original controls were changed to force charity.
 These negative outcomes do not establish natural response or survival acceptance.
+
+
+Versioned policy integration, commit `266d20e`, passed the locked all-target gate:
+841 cases / 93 targets, zero failed/ignored/measured/filtered, 2561.679s. Its isolated
+normal release built in 494.621s; executable SHA256
+`4625adf06044db48fd96ae608fbef9d170869892fb6748082e0c6cedaf403dff`.
+Review `build/food-request-policy-20261125/independent-review.json`, SHA256
+`bb88f4a1efb25f5163e18219e6002a9f04e09b17d71bfd0118ab3947006f60df`,
+binds source/build and complete ninety-day ordinary/native continuations, each
+with 91 census rows:
+
+| Seed | Jobs | Partial reloads | Requests | Response offers |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 7,748 | 209 | 2 | 0 |
+| 43 | 7,517 | 203 | 0 | 0 |
+| 44 | 7,118 | 192 | 2 | 0 |
+
+Unmet needs are retained. Complete-world outputs and counters also match an
+independent optimized-test compiler run. This is not original full-world annual
+or survival acceptance. Installed engine `909f064d` remains unchanged.
+
+Withdrawal preparation passes all 431 library cases in the main worktree
+(zero failed, ignored, measured or filtered; 102.51s), including 15 withdrawal
+preflight/meal cases. Selected `history_owned_payload`, `history_port` and
+`native_document_cli` compatibility cases pass 17 cases /3 targets in 2.37s,
+zero failed/ignored/filtered. The 15 new cases are included within 431, not
+additional cases. A preceding isolated copy passed 430 library/14 focused cases
+and 17 compatibility cases before typed preflight errors were strengthened.
+Those intermediate checks and the earlier prototype failures remain under
+`build/food-request-retraction-20261125/`.
+
+The CLI compatibility cases exercise existing execution, not withdrawal dispatch.
+New withdrawal choices/meals are controlled fixtures, with minimal owner
+read/clone/reload checks; no natural selected withdrawal or cold-census/year
+claim. The original publication/response fixtures run actual source frontier
+loops; the later withdrawal meals use declared source equations.
+
+The withdrawal component has no new all-target gate or normal release. The
+parent policy gate/release does not cover these additions. Current review
+`build/food-request-retraction-20261125/main-review.json`, SHA256
+`1ccf866365129ddd09aa772523cfed69a2e627474ed88bba7ff2e6fd9b57ba54`,
+binds 265 runtime/test input files and 140 runtime build inputs, core fingerprint
+`850d965ec524e93fa88d31877ecb299095190337c619cf1789fe811ffbf2b29e`.
+Capabilities except build identity remain unchanged; the installed engine is
+unchanged. Complete paid withdrawal, established reserve mandates, full feature
+gate/release, original annual controls and matched release profiling/RSS remain
+open on #513.

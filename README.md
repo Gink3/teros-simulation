@@ -87,6 +87,12 @@ labor. Loading a world does not enable it. The
 [integration adoption record](docs/NativeFoodAidIntegration.md#accepted-rust-release)
 records the installed build, validation evidence and remaining food-access limits.
 
+Development builds advertising `household_food_requests_v1` can also enable
+[resident food requests](docs/ResidentFoodRequests.md): named requests, individual
+hearings and independently chosen responses. Check the selected executable's
+capabilities before using its flags. Withdrawal preparation is a read-only library
+API; paid withdrawal execution and complete feature acceptance remain open.
+
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.
@@ -192,8 +198,8 @@ changing repository-wide test defaults.
 
 At `266d20e`, optimized and normal test builds produced byte-identical complete
 worlds and identical counters for all three seeds, including every partial reload.
-The optimized selected case took382.76s; cold compilation displayed5m02s, and the
-whole command took11m25.45s. The normal four-case CLI target took1414.50s and also
+The optimized selected case took 382.76s; cold compilation displayed 5m02s, and the
+whole command took 11m25.45s. The normal four-case CLI target took 1414.50s and also
 included three additional CLI cases. These were concurrent development runs;
 their whole-target timings have different scopes and do not measure production
 release throughput. Preserve source/build identity, selected/filtered case counts,
