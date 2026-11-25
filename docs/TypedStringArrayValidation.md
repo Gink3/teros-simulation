@@ -104,3 +104,23 @@ simulation parity. Comparator source SHA256:
 `77ce08b6643c4b855dd984d6b00d99f2d04e5f48a0e31593692223e09347c377`.
 The complete gate is still active; no acceptance, installation or performance
 claim follows from preparation.
+
+The paired-run/saved-triple executor is prepared as
+`build/string-array-acceptance/run_matrix.py` (SHA256
+`15c4d181ad6fec2d7d71f64f3741fde0b31f8ee09e9852dd1d8a8d214a30c271`).
+Syntax validation passes; execution has not started. Before executing it requires
+the complete gate/release review, unchanged complete source inventories and
+binaries, allocation results plus an independent allocation review, a recorded
+benefit assessment and documented remaining-artifact/reserve disk headroom.
+
+Historical references must come from completed cases in immutable independently
+reviewed parent snapshots, with exact scopes, builds, files and profiles. An
+unfinished reference may be awaited only while its original producer or reviewer
+has a live service PID; failed/missing producers do not trigger a shortened run
+or automatic restart. Each candidate scope freshly inspects, executes every
+original day with its original flags/checkpoint interval, validates and inspects
+the whole output, compares profiles/checkpoint hashes and records every timing
+and RSS observation. Saved triples also perform actual next-day reloads and
+verify complete resumed files. Successful execution still requires independent
+review. Refusal/partial-job/large-reader components remain separately required;
+this prepared executor does not claim those components are implemented or pass.
