@@ -124,3 +124,17 @@ and RSS observation. Saved triples also perform actual next-day reloads and
 verify complete resumed files. Successful execution still requires independent
 review. Refusal/partial-job/large-reader components remain separately required;
 this prepared executor does not claim those components are implemented or pass.
+
+The independent allocation reviewer is queued as
+`build/string-array-allocation/review_independent.py` (SHA256
+`b21ba8206242f63845da9f9b5f4746b922371ee82079c1f537d03172ceecff6d`).
+Its syntax check passes; no measurement result is available yet. It requires
+the complete gate/build review and exact full source inventory, checks parent
+and candidate helper/library/input/report hashes, full owner/book equality,
+100 complete static calls,96-byte allocator calibration and live-layout
+accounting. Both nonempty books must show actual new string/ref counter use
+and strict allocation-count/gross-byte reduction; the empty book remains an
+unchanged control. All original activity must match. Higher peaks/RSS and
+slower helper times are retained. Its `independent-review.json` is a prerequisite
+for the separate benefit assessment; waiting is not a passing result and no
+engine performance or full acceptance claim follows.
