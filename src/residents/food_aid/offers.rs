@@ -20,7 +20,7 @@ mod revocation;
 pub use revocation::{revoke,Revocation};
 #[path="session.rs"]
 mod session;
-pub use session::{execute_selected,expire_due,advance_frontier};
+pub use session::{execute_selected,expire_due,advance_frontier,advance_frontier_with_requests};
 pub(crate) use session::DailyPass;
 
 #[derive(Clone,Debug,PartialEq,Eq)]

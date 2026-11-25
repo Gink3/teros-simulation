@@ -7,6 +7,9 @@ use serde::{Serialize,Deserialize};
 use serde_json::{json,Value};
 use std::collections::BTreeMap;
 pub const MODEL:&str="household_food_requests_v1";
+#[path="pass.rs"]
+mod pass;
+pub(crate) use pass::Pass;
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error{Frame,Book,Proof,Source,AlreadyOpen,Repeated,Meal(meal::Error),Work,Overflow,History,AlreadyHeard,Contact(communication::Error),Action(String)}
 /// Only ordinary changed availability or finite lease refusals may be handled
@@ -47,7 +50,21 @@ pub struct Book{
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="value",rename_all="snake_case",deny_unknown_fields)]
-enum Change{Open(Opening),Hear(Communication),Expire{household:String,opening_receipt:i64,day:i64}}
+enum Change{Open(Opening),Hear(Communication),Unavailable(Attempt),Expire{household:String,opening_receipt:i64,day:i64}}
+#[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
+#[serde(rename_all="snake_case")]
+enum Reason{ChangedHousehold,Unavailable,DuplicateAction,ActionCapacity}
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Attempt{intent:Intent,decision_receipt:Value,reason:Reason}
+impl Attempt{
+    fn check(&self)->Result<(),Error>{
+        meal::check_source(&self.intent,&self.decision_receipt).map_err(Error::Meal)?;
+        let contact:communication::Contact=serde_json::from_value(self.intent.decision["food_request_context"]["contact"].clone()).map_err(|_|Error::Proof)?;
+        contact.check_shape().map_err(Error::Contact)?;let r=&self.intent.request;
+        if contact.world!=r.world||contact.day!=r.observed_day||contact.chunk!=r.chunk||contact.household==r.household{return Err(Error::Proof);}Ok(())
+    }
+}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Envelope{version:u32,world:String,change:Change}
@@ -103,6 +120,10 @@ impl Book{
             day<=p.need.expires_day&&self.active.get(&p.need.household).is_some_and(|a|a.receipt==p.receipt)
         }).map(|known|known.communication.public_view(known.receipt)).collect())
     }
+    pub(super) fn may_request(&self,world:&str,household:&str,day:i64)->Result<bool,Error>{
+        if self.baseline.world!=world||day<=self.baseline.day||day<self.last_day{return Err(Error::Frame);}
+        Ok(!self.active.contains_key(household)&&!self.last_request_day.get(household).is_some_and(|d|*d>=day))
+    }
     fn preflight_open(&self,opening:&Opening)->Result<(),Error>{
         opening.check()?;let r=&opening.evidence.intent.request;
         if r.world!=self.baseline.world||r.observed_day<=self.baseline.day||r.observed_day<self.last_day{return Err(Error::Book);}
@@ -128,6 +149,11 @@ impl Book{
                 if known.contains_key(&p.receipt){return Err(Error::AlreadyHeard);}
                 known.insert(p.receipt,Knowledge{receipt:id,communication:communication.clone()});
             }
+            Change::Unavailable(attempt)=>{
+                attempt.check()?;let r=&attempt.intent.request;
+                if r.observed_day!=day||!self.may_request(&r.world,&r.household,day)?{return Err(Error::Proof);}
+                self.last_request_day.insert(r.household.clone(),day);
+            }
             Change::Expire{household,opening_receipt,day:expired_day}=>{
                 let old=self.active.get(household).ok_or(Error::Proof)?;
                 if expired_day!=&day||old.receipt!=*opening_receipt||day<=old.opening.need.expires_day{return Err(Error::Proof);}
@@ -146,7 +172,7 @@ impl Book{
 }
 fn envelope(row:&Value)->Result<Envelope,Error>{
     if row["data"]["household_food_requests"]!=MODEL||row["domain"]!="household_requests"
-        ||!["food_requested","food_request_heard","food_request_expired"].contains(&s(&row["kind"])){return Err(Error::Proof);}
+        ||!["food_requested","food_request_heard","food_request_expired","food_request_unavailable"].contains(&s(&row["kind"])){return Err(Error::Proof);}
     let e:Envelope=serde_json::from_value(row["data"]["request_event"].clone()).map_err(|_|Error::Proof)?;
     if e.version!=1||e.world.is_empty(){return Err(Error::Proof);}
     match &e.change{
@@ -167,6 +193,14 @@ fn envelope(row:&Value)->Result<Envelope,Error>{
                 ||row["id"].as_i64().map_or(true,|id|id<=p.receipt)
                 ||row["data"]["effects"]!=json!({"outcome":"food_request_heard","labor":0,"food_transferred":0})
                 ||row["data"]["attribution"]!=json!({"actor_id":n.author,"actor_name":n.author_name,"group_id":n.household,"group_name":n.household_name}){return Err(Error::Proof);}
+        }
+        Change::Unavailable(attempt)=>{
+            attempt.check()?;let r=&attempt.intent.request;let d=&attempt.intent.decision;let parent=attempt.decision_receipt["id"].as_i64().ok_or(Error::Proof)?;
+            if row["kind"]!="food_request_unavailable"||r.world!=e.world||row["subject"]!=r.household
+                ||row["at"].as_i64()!=r.observed_day.checked_mul(crate::DAY)||row["location"]!=json!(r.chunk)
+                ||row["data"]["action_id"]!=d["id"]||row["cause"]!=format!("history/{parent}")||row["id"].as_i64().map_or(true,|id|id<=parent)
+                ||row["data"]["effects"]!=json!({"outcome":"food_request_unavailable","reason":attempt.reason,"labor":0,"food_transferred":0})
+                ||row["data"]["attribution"]!=json!({"actor_id":d["actor_id"],"actor_name":d["actor_name"],"group_id":d["group_id"],"group_name":d["group_name"]}){return Err(Error::Proof);}
         }
         Change::Expire{household,opening_receipt,day}=>{
             if household.is_empty()||*opening_receipt<=0||*day<1||row["kind"]!="food_request_expired"||row["subject"]!=*household
@@ -192,7 +226,7 @@ fn source_equal(a:&Value,b:&Value)->bool{
 /// Decode actual retained receipts, never trust a serialized active map or a
 /// cached valid flag. This cold reader is not a per-resident hot-loop query.
 pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
-    let _scope=crate::profiling::scope("food_request.replay");baseline.check()?;
+    let _scope=crate::profiling::scope("food_request.replay");crate::profiling::counts(||[("food_request.book_replays",1)]);baseline.check()?;
     let sequence=history["sequence"].as_i64().ok_or(Error::Book)?;
     if history["world"]!=baseline.world||now<baseline.day||sequence<baseline.sequence{return Err(Error::Frame);}
     let clock=now.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
@@ -205,8 +239,9 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
         if row["data"].get("household_food_requests").is_none(){continue;}
         if !crate::history::valid_event(row,clock,sequence){return Err(Error::Proof);}
         let e=envelope(row)?;
-        if let Change::Open(opening)=&e.change{
-            let captured=&opening.evidence.decision_receipt;let parent=captured["id"].as_i64().ok_or(Error::Source)?;
+        let captured=match &e.change{Change::Open(o)=>Some(&o.evidence.decision_receipt),Change::Unavailable(a)=>Some(&a.decision_receipt),_=>None};
+        if let Some(captured)=captured{
+            let parent=captured["id"].as_i64().ok_or(Error::Source)?;
             let actual=sources.get(&parent).ok_or(Error::Source)?;
             if !source_equal(actual,captured){return Err(Error::Source);}
         }
@@ -224,8 +259,10 @@ fn frame(world:&Value,book:&Book,day:i64)->Result<(),Error>{
 /// refusals precede all writes; publication failures poison execution instead
 /// of allowing the scheduler to continue with a partial claim.
 pub fn publish_in(world:&mut Value,book:&mut Book,intent:&Intent,decision_receipt:i64)->Result<i64,Error>{
+    frame(world,book,intent.request.observed_day)?;publish_entered(world,book,intent,decision_receipt)
+}
+fn publish_entered(world:&mut Value,book:&mut Book,intent:&Intent,decision_receipt:i64)->Result<i64,Error>{
     let _scope=crate::profiling::scope("food_request.publish");let r=&intent.request;let day=r.observed_day;
-    frame(world,book,day)?;
     let evidence=meal::capture(world,intent,decision_receipt).map_err(Error::Meal)?;
     let need=PublicNeed::prepare(&evidence).map_err(|_|Error::Proof)?;let action=s(&intent.decision["id"]);
     let state=&world["society"];let p=&state["frontier"]["parties"][&r.household];
@@ -262,7 +299,10 @@ pub fn publish_in(world:&mut Value,book:&mut Book,intent:&Intent,decision_receip
 /// No new listener choice/work/action or food is created. Later couriers or
 /// general broadcasts need their own decision/authority and are not this API.
 pub fn communicate_in(world:&mut Value,book:&mut Book,publication:i64,listener:&str,day:i64)->Result<i64,Error>{
-    let _scope=crate::profiling::scope("food_request.communicate");frame(world,book,day)?;
+    frame(world,book,day)?;communicate_entered(world,book,publication,listener,day)
+}
+fn communicate_entered(world:&mut Value,book:&mut Book,publication:i64,listener:&str,day:i64)->Result<i64,Error>{
+    let _scope=crate::profiling::scope("food_request.communicate");
     let active=book.active.values().find(|a|a.receipt==publication).ok_or(Error::Proof)?;
     let selected:communication::Contact=serde_json::from_value(active.opening.evidence.intent.decision["food_request_context"]["contact"].clone()).map_err(|_|Error::Proof)?;
     selected.check_shape().map_err(Error::Contact)?;
@@ -290,7 +330,9 @@ pub fn communicate_in(world:&mut Value,book:&mut Book,publication:i64,listener:&
 /// Expiration is a consequence of a real earlier message, not a new fabricated
 /// character choice. No work, food, refund, action slot or recipient is created.
 pub fn expire_due_in(world:&mut Value,book:&mut Book,day:i64)->Result<Vec<i64>,Error>{
-    frame(world,book,day)?;
+    frame(world,book,day)?;expire_entered(world,book,day)
+}
+fn expire_entered(world:&mut Value,book:&mut Book,day:i64)->Result<Vec<i64>,Error>{
     let due:Vec<_>=book.active.iter().filter(|(_,a)|day>a.opening.need.expires_day).map(|(h,a)|(h.clone(),a.receipt)).collect();
     let count=i64::try_from(due.len()).map_err(|_|Error::Overflow)?;
     world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(count)).ok_or(Error::Overflow)?;

@@ -14,6 +14,8 @@ pub mod public_need;
 pub mod book;
 #[path = "requests/communication.rs"]
 pub mod communication;
+#[path = "requests/choices.rs"]
+pub mod choices;
 
 pub const ACTION: &str = "food_help_request";
 #[derive(Clone, Debug, PartialEq, Eq)]

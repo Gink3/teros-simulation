@@ -30,6 +30,7 @@ impl Index {
         for donor in book.active.keys(){result.update_offer(book,donor);}
         crate::profiling::counts(||[("food_aid.choice.index_builds",1)]);Ok(result)
     }
+    pub(crate) fn local(&self)->&LocalIndex{&self.local}
     pub(crate) fn update_party(&mut self,id:&str,party:&Value)->Result<(),String>{self.local.update_party(id,party).map_err(|e|e.code().to_owned())}
     pub(crate) fn update_offer(&mut self,book:&Book,donor:&str){
         if let Some(old)=self.donors.remove(donor){if let Some(rows)=self.incoming.get_mut(&old){rows.remove(donor);if rows.is_empty(){self.incoming.remove(&old);}}}
@@ -38,7 +39,7 @@ impl Index {
         }
     }
 }
-pub(crate) struct Query<'a>{pub index:&'a Index,pub book:&'a Book,pub rules:&'a Rules}
+pub(crate) struct Query<'a>{pub index:&'a Index,pub book:&'a Book,pub rules:&'a Rules,pub requests:Option<super::requests::choices::Query<'a>>}
 pub(crate) struct Opportunity {pub weight:i64,pub crew:Vec<String>,pub context:Value,pub priority:Value}
 struct Contact {members:Vec<Member>,chunk:[i64;2]}
 // Public encounter facts only. In particular, this function never reads the
@@ -124,11 +125,13 @@ impl Query<'_>{
                 add("food_aid_revoke",if risk{12}else{1},t,Some(a.journal_id),json!({"rule":"original_author_v1"}));
             }
         }
+        if let Some(requests)=&self.requests{if let Some(offer)=requests.offer(state,graph,household,actor,patch,day)?{result.insert(super::requests::ACTION.into(),offer);}}
         crate::profiling::counts(||[("food_aid.choice.local_contacts",local.len()as u64),("food_aid.choice.incoming_candidates",incoming.len()as u64)]);
         Ok(result)
     }
 }
 pub(crate) fn actor_weight(state:&Value,actor:&str,kind:&str)->Result<i64,String>{
+    if kind==super::requests::ACTION{return super::requests::choices::actor_weight(state,actor);}
     if let Some(weight)=state["people"][actor]["weights"].get(kind){return weight.as_i64().filter(|n|*n>=0).ok_or_else(||fail("invalid_personal_weight"));}
     Ok(match kind{
         "food_aid_offer"=>i(&crate::residents::politics::preferences(state,actor)["redistribution"]).clamp(0,100),
@@ -140,9 +143,15 @@ pub(crate) fn actor_weight(state:&Value,actor:&str,kind:&str)->Result<i64,String
 /// Read-only actual weighted selection at an already entered frontier choice
 /// boundary. This neither runs a simulation job nor enables the unfinished policy.
 pub fn preview(world:&Value,household:&str,day:i64,rules:&Rules)->Result<Value,String>{
+    preview_scoped(world,household,day,rules,None)
+}
+pub(super) fn preview_with_requests(world:&Value,household:&str,day:i64,rules:&Rules,requests:&super::requests::book::Book,request_rules:&super::requests::choices::Rules)->Result<Value,String>{
+    preview_scoped(world,household,day,rules,Some((requests,request_rules)))
+}
+fn preview_scoped(world:&Value,household:&str,day:i64,rules:&Rules,requests:Option<(&super::requests::book::Book,&super::requests::choices::Rules)>)->Result<Value,String>{
     rules.check()?;let book=offers::load(world,day).map_err(|e|fail(&format!("invalid_book:{e:?}")))?;
     let state=&world["society"];let graph=&world["regional_graph"];
-    let index=Index::new(state,graph,&book,day)?;let query=Query{index:&index,book:&book,rules};
+    let index=Index::new(state,graph,&book,day)?;let query=Query{index:&index,book:&book,rules,requests:requests.map(|(book,rules)|super::requests::choices::Query{index:index.local(),book,rules})};
     let own=super::household(state,graph,household,day).map_err(|_|fail("invalid_own_household"))?;
     let adults=super::adults(&own.members,day);let p=&state["frontier"]["parties"][household];
     let key=format!("{},{}",own.chunk[0],own.chunk[1]);let patch=&state["frontier"]["patches"][&key];
@@ -178,7 +187,7 @@ pub(crate) mod tests {
     fn quote(w:&Value,h:&str)->BTreeMap<String,Opportunity>{quote_day(w,h,10,&rules())}
     fn quote_day(w:&Value,h:&str,day:i64,r:&Rules)->BTreeMap<String,Opportunity>{
         let book=offers::load(w,day).unwrap();let st=&w["society"];let g=&w["regional_graph"];let index=Index::new(st,g,&book,day).unwrap();
-        Query{index:&index,book:&book,rules:r}.offers(st,g,h,&format!("{h}/adult"),&st["frontier"]["patches"]["1,1"],day).unwrap()
+        Query{index:&index,book:&book,rules:r,requests:None}.offers(st,g,h,&format!("{h}/adult"),&st["frontier"]["patches"]["1,1"],day).unwrap()
     }
     pub(crate) fn choose_only(w:&mut Value,h:&str,kind:&str)->Value{choose_only_at(w,h,kind,10,&rules())}
     pub(crate) fn choose_only_at(w:&mut Value,h:&str,kind:&str,day:i64,r:&Rules)->Value{
@@ -210,7 +219,7 @@ pub(crate) mod tests {
     #[test]fn own_valid_travel_disables_aid_without_aborting_the_shared_chooser(){
         let mut w=world();w["society"]["frontier"]["parties"]["donor"]["travel"]=json!({"remaining":2});
         let book=offers::load(&w,10).unwrap();let state=&w["society"];let graph=&w["regional_graph"];
-        let index=Index::new(state,graph,&book,10).unwrap();let r=rules();let query=Query{index:&index,book:&book,rules:&r};
+        let index=Index::new(state,graph,&book,10).unwrap();let r=rules();let query=Query{index:&index,book:&book,rules:&r,requests:None};
         assert!(query.offers(state,graph,"donor","donor/adult",&state["frontier"]["patches"]["1,1"],10).unwrap().is_empty());
         let choice=crate::residents::frontier_day::choose_with_aid_query(state,&w["regional_plan"],graph,&state["frontier"]["parties"]["donor"],
             &state["frontier"]["patches"]["1,1"],2,&["donor/adult".into()],10,&query).unwrap();
@@ -228,7 +237,7 @@ pub(crate) mod tests {
         // separately requires a financially consistent world before any query.
         let st=&other["society"];let graph=&other["regional_graph"];
         let book=offers::load(&w,10).unwrap();let index=Index::new(st,graph,&book,10).unwrap();
-        let after=Query{index:&index,book:&book,rules:&rules()}.offers(st,graph,"donor","donor/adult",&st["frontier"]["patches"]["1,1"],10).unwrap();
+        let after=Query{index:&index,book:&book,rules:&rules(),requests:None}.offers(st,graph,"donor","donor/adult",&st["frontier"]["patches"]["1,1"],10).unwrap();
         assert_eq!(after["food_aid_offer"].context,before);
     }
     #[test]fn a_communicated_offer_remains_uncertain_when_the_donor_spends_its_stock(){
@@ -300,7 +309,7 @@ pub(crate) mod tests {
         let mut w=world();let book=offers::load(&w,10).unwrap();
         let mut state=w["society"].take();let graph=w["regional_graph"].take();let graph=&graph;let st=&mut state;
         let mut index=Index::new(st,graph,&book,10).unwrap();st["frontier"]["parties"]["recipient"]["chunk"]=json!([3,3]);index.update_party("recipient",&st["frontier"]["parties"]["recipient"]).unwrap();
-        let q=Query{index:&index,book:&book,rules:&rules()};assert!(q.offers(st,graph,"donor","donor/adult",&st["frontier"]["patches"]["1,1"],10).unwrap().is_empty());
+        let q=Query{index:&index,book:&book,rules:&rules(),requests:None};assert!(q.offers(st,graph,"donor","donor/adult",&st["frontier"]["patches"]["1,1"],10).unwrap().is_empty());
         let clone=st.clone();assert!(q.offers(&clone,graph,"donor","donor/adult",&clone["frontier"]["patches"]["1,1"],10).is_err());
         assert!(q.offers(st,graph,"donor","donor/adult",&st["frontier"]["patches"]["1,1"],11).is_err());
     }

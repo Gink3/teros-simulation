@@ -68,8 +68,11 @@ fn member(state:&Value,household:&str,id:&str,day:i64)->Result<Member,Error>{
 /// listener's food, hunger, fatigue, labor, inventory or personal weights.
 pub fn observe(world:&Value,household:&str,author:&str,listener:&str,day:i64)->Result<Contact,Error>{
     let _scope=crate::profiling::scope("food_request.contact");let state=&world["society"];let graph=&world["regional_graph"];
-    super::super::frame(state,graph,day).map_err(|_|Error::Frame)?;
     if world["setting_history"]["world"]!=state["world"]{return Err(Error::Frame);}
+    observe_in(state,graph,household,author,listener,day)
+}
+pub(super) fn observe_in(state:&Value,graph:&Value,household:&str,author:&str,listener:&str,day:i64)->Result<Contact,Error>{
+    super::super::frame(state,graph,day).map_err(|_|Error::Frame)?;
     let(own,_)=party(state,graph,household,day)?;member(state,household,author,day)?;
     let other=s(&state["people"][listener]["household_id"]);
     if other.is_empty()||other==household{return Err(Error::Unavailable);}

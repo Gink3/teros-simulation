@@ -16,17 +16,23 @@ impl MealEvidence{
         let r=&self.intent.request;let d=&self.intent.decision;let m=&self.meal;let e=&self.decision_receipt;
         if canonical(&json!(m.before))!=canonical(&json!(r.before_meal))||m.decision_id!=s(&d["id"])
             ||m.actor_id!=r.author||m.actor_name!=r.author_name{return Err(Error::Meal);}
-        let at=r.observed_day.checked_mul(crate::DAY).ok_or(Error::Frame)?;
-        let id=e["id"].as_i64().filter(|n|*n>0).ok_or(Error::Receipt)?;
-        if !crate::history::valid_event(e,at,id)||e["at"]!=at||e["domain"]!="decision"||e["kind"]!=ACTION
-            ||e["subject"]!=r.household||e["cause"]!="frontier_needs"||e["location"]!=json!(r.chunk)
-            ||e["data"]["action_id"]!=d["id"]||canonical(&e["data"]["decision"])!=canonical(d)
-            ||e["data"]["attribution"]!=json!({"actor_id":d["actor_id"],"actor_name":d["actor_name"],"group_id":d["group_id"],"group_name":d["group_name"]}){
-            return Err(Error::Receipt);
-        }
-        Ok(())
+        check_source(&self.intent,e)
     }
 }
+pub(super) fn check_source(intent:&Intent,e:&Value)->Result<(),Error>{
+    intent.check_retained().map_err(|_|Error::Intent)?;
+    let r=&intent.request;let d=&intent.decision;
+    let at=r.observed_day.checked_mul(crate::DAY).ok_or(Error::Frame)?;
+    let id=e["id"].as_i64().filter(|n|*n>0).ok_or(Error::Receipt)?;
+    if !crate::history::valid_event(e,at,id)||e["at"]!=at||e["domain"]!="decision"||e["kind"]!=ACTION
+        ||e["subject"]!=r.household||e["cause"]!="frontier_needs"||e["location"]!=json!(r.chunk)
+        ||e["data"]["action_id"]!=d["id"]||canonical(&e["data"]["decision"])!=canonical(d)
+        ||e["data"]["attribution"]!=json!({"actor_id":d["actor_id"],"actor_name":d["actor_name"],"group_id":d["group_id"],"group_name":d["group_name"]}){
+        return Err(Error::Receipt);
+    }
+    Ok(())
+}
+
 pub fn capture(world:&Value,intent:&Intent,decision_receipt:i64)->Result<MealEvidence,Error>{
     intent.check_retained().map_err(|_|Error::Intent)?;
     let r=&intent.request;let state=&world["society"];let graph=&world["regional_graph"];let d=&intent.decision;

@@ -5,10 +5,11 @@ a minimal public payload, explicit request publication/expiry primitives, and
 addressed local communication with a receipt-replayed book. This is a low-level
 library component under
 [card #513](https://dashboard.taylorkhomelab.com/tools/kanban?board=8).
-There is no enabled daily request policy, weighted request opportunity, CLI flag,
-automatic communication dispatch or independent donor-response integration yet.
-Existing
-worlds acquire no new defaults or declarations. The installed engine is unchanged.
+Explicit library previews and a request-enabled frontier pass now use the real
+weighted chooser, source meal and communication operations. There is no enabled
+world request policy, CLI flag, world-level request-book persistence or independent
+donor-response integration yet. Existing worlds acquire no new defaults or
+declarations. The installed engine is unchanged.
 
 ## Requester observation and choice
 
@@ -92,7 +93,7 @@ transaction or publish it as a successful world.
 The caller owns the updated book and must persist it with the complete native
 world. Execute through `NativeDocument::with_world`, then serialize/clone the
 whole owner; its borrowed execution Value contains only the latest census.
-World-level declarations/persistence and the actual daily dispatcher are still
+World-level policy declarations/persistence and scheduler activation are still
 unimplemented. These component APIs do not activate them or advertise CLI support.
 
 ## Addressed local communication
@@ -128,7 +129,59 @@ Current message queries reject failed or malformed execution state. The pure
 historical replay reader remains available for audit. The book validates knowledge
 against real source receipts on replay, including archive-only history; a forged
 serialized knowledge map grants no trust. These
-are low-level library operations, not active policy/selector/scheduler integration.
+are low-level library operations. The explicit daily pass below integrates their
+selection and dispatch; world-policy/scheduler activation remains separate.
+
+## Weighted choices and explicit daily execution
+
+`requests::choices::Rules` requires an explicit positive `request_days`, with
+checked expiry arithmetic. `requests::choices::preview` uses the existing frontier
+speaker selection and sorted personal weighted action draw. It is read-only and
+advances no counter. The corresponding daily pass uses that same chooser and
+performs the ordinary decision counter increment and source history recording.
+No request choice is authored or substituted after the draw.
+
+A request opportunity requires an actual own current meal deficit, an available
+adult speaker, no active request or attempt already made that day, and a local
+named adult contact. The shared local index is refreshed after household changes.
+Contacts are sorted and drawn using the existing seed and speaker counter with a
+separate `food-request/contact` domain. Recipient wealth, hunger, fatigue, work
+claims and personal weights do not rank or hide contacts. A contact can hear an
+ask while already working. The saved context retains the selected individual,
+actual request draft, explicit rules and contact-draw evidence.
+
+The opportunity weight is4 for a first observed deficit or12 after prior short
+meals, multiplied by the character's nonnegative integer `food_help_request`
+weight. When absent, its personal multiplier uses the existing work weight.
+Zero allows declining to ask; malformed explicit weights fail. The action remains
+available alongside ordinary urgent choices without pretending it supplies food
+for the current meal. Existing aid actions and their independent weights remain
+separate.
+
+`food_aid::offers::advance_frontier_with_requests` is an explicit library entry
+point taking the world, day, aid rules, caller-owned request book and request
+rules. It runs the complete existing frontier pass. Before the source meal it
+captures the actual saved request decision and original receipt; after the meal
+it rechecks the living roster and availability, claims real work, publishes and
+immediately addresses the chosen contact. Generic frontier effect recording does
+not duplicate its completed action receipt. Entry and finish cold-replay the
+request book; individual entered publication/hearing operations do not rescan
+whole history. Profiling exposes replay, choice/contact and entered-pass counts.
+
+A changed/dead household, newly unavailable speaker or finite duplicate/capacity
+lease refusal retains `food_request_unavailable`, linked to the original real
+choice receipt with named attribution, the original pre-meal dependents, an
+explicit reason and zero work/transfer effects. It creates no request or hearing.
+Attempts also count toward the one-attempt-per-household/day rule. Refusal and
+success are both replayed from actual history. Malformed proof, history or
+arithmetic remains fatal; execution is marked failed and detached world fields
+are restored before returning the error.
+
+The caller must retain the updated request book with the complete native owner.
+This is explicit component execution, not a persisted world-policy activation or
+a new CLI/scheduler mode. Hearing still creates no response, offer, acceptance,
+physical transfer or improved survival claim. Those integrations and their full
+world acceptance remain open on #513.
 
 ## Expiry and replay
 
@@ -149,20 +202,29 @@ uses the history recorder's existing canonical journal representation so zero
 food/support values reload consistently. It does not change snapshot numeric
 storage or the ordinary file-loader rule.
 
-This is a cold reconstruction path, not a per-resident hot-loop query. Daily
-integration still needs an exclusive entered session and refreshed local indices,
-without input-declared validity flags or cross-world/error trust. Profiling,
-bounded-work proof, complete ordinary/native and partial continuation acceptance
-remain required before enabling the full policy.
+This is a cold reconstruction path, not a per-resident hot-loop query. The explicit
+request-enabled daily pass validates the book at entry and finish and reuses the
+existing refreshed local index within its exclusive operation. It has no serialized
+validity flag and cannot be entered against another world address. Complete policy,
+ordinary/native scheduler continuation and long-run acceptance remain required
+before enabling the full workflow.
 
 ## Verification scope
 
-The fixtures use controlled saved choices and source-equation food debits with
-the public source meal observer; they are not naturally selected request days.
-They exercise actual source work reservation, action claims, history recording,
-archive-only replay and expiry. Minimal native-owner no-mutation cases do not
-establish cold-census/year acceptance. Existing native CLI compatibility tests
-exercise older enabled models, not a new request-enabled CLI workflow.
+The earlier observation/book fixtures use controlled saved choices and
+source-equation food debits with the public source meal observer. They exercise
+actual work reservation, action claims, history recording, archive-only replay
+and expiry, but are not naturally selected request days. Their minimal native-owner
+no-mutation cases do not establish cold-census/year acceptance.
+
+The newer selection/pass fixtures configure personal weights and run the actual
+shared chooser, counter increments, source meals and complete frontier loop.
+Whole native-owner read/clone/export is compared with ordinary execution across
+real component census samples and consecutive entered frontier days. These are
+controlled phase20 component worlds, not naturally generated annual worlds,
+completed scheduler days or persisted request-policy partial jobs. Existing native
+CLI compatibility tests exercise older enabled models, not a new request-enabled
+CLI workflow.
 
 Earlier base evidence is scoped to its actual source:
 
@@ -213,3 +275,29 @@ release was built or installed for this component. Full policy integration and
 its integrated, complete-world and annual acceptance remain open on #513.
 The initial29-case and intermediate386-case runs are preserved separately;
 they are not additional final cases.
+
+Weighted-selection/frontier verification: all398 library tests pass (zero failed,
+ignored, measured or filtered;99.83s execution,99.89s whole process). The three
+selected history/native CLI targets pass17 cases (zero failures/ignored/filtered;
+2.41s execution,66.30s including compilation). Five new selection cases and six
+entered-pass cases are included within398; all42 request cases are included,
+not additional tests. The separate focused42-case run passes0.64s with356 other
+library cases filtered.
+
+The entered cases cover real selected choices/counters, source meals and work,
+individual hearing, starvation-caused named refusal with original dependents,
+duplicate lease preservation, expiry/renewal, fatal error restoration and complete
+ordinary/native component census, reload and clone continuation. A measured pass
+performs exactly two request-book replays (entry/finish). This does not establish
+a full-world throughput or RSS improvement.
+
+Raw evidence and the unchanged265-file runtime manifest are retained under
+`build/food-request-selection-20261125/`. Review SHA256:
+`bb4bc13053921724305112b0865178cf848efb854de3b1851c6a993e3acbebe6`.
+The matching debug CLI fingerprint covers136 core inputs; unfinished request
+flags still refuse before file use. The installed909f064d release is unchanged.
+This is415 cases across4 selected targets, not an all-target gate or a normal
+release. World-policy persistence/activation, independent donor responses,
+conserved request-linked transfers and full scheduler/partial/year acceptance
+remain open on #513. Initial module-path/test-loader compilation failures and
+the40/41-case assertion-path failure are preserved with the successful runs.

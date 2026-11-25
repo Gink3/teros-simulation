@@ -160,7 +160,7 @@ pub fn expire_due(world:&mut Value,day:i64)->Result<Vec<i64>,Error>{
 
 #[path="daily.rs"]
 mod daily;
-pub use daily::advance_frontier;
+pub use daily::{advance_frontier,advance_frontier_with_requests};
 pub(crate) use daily::DailyPass;
 pub(super) use daily::attempt_valid;
 
@@ -188,7 +188,7 @@ pub(crate) mod tests {
         // session-owned book, without the public cold-preview replay.
         let state=&session.world["society"];let graph=&session.world["regional_graph"];
         let index=choices::Index::new(state,graph,&session.book,session.day).unwrap();
-        let rules=choice::rules();let query=choices::Query{index:&index,book:&session.book,rules:&rules};
+        let rules=choice::rules();let query=choices::Query{index:&index,book:&session.book,rules:&rules,requests:None};
         let own=super::super::super::household(state,graph,id,session.day).unwrap();
         let adults=super::super::super::adults(&own.members,session.day);
         let p=&state["frontier"]["parties"][id];let mut forecast=p.clone();

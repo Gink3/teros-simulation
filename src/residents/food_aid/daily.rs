@@ -1,7 +1,7 @@
 //! Explicit entered frontier-pass component. Activation/scheduler dispatch and
 //! complete refusal/feature acceptance remain separate from this adapter.
 use super::*;
-use crate::residents::food_aid::choices::{self,Rules};
+use crate::residents::food_aid::{choices::{self,Rules},requests};
 
 fn expected_refusal(e:&Error)->bool{
     match e{
@@ -11,10 +11,11 @@ fn expected_refusal(e:&Error)->bool{
     }
 }
 pub(crate) struct DailyPass<'a>{
-    book:&'a mut Book,failed:&'a mut bool,owner:usize,day:i64,rules:Rules,index:Option<choices::Index>,
+    book:&'a mut Book,failed:&'a mut bool,owner:usize,day:i64,rules:Rules,index:Option<choices::Index>,requests:Option<requests::book::Pass<'a>>,
 }
 impl DailyPass<'_>{
     pub(crate) fn expire_due(&mut self,world:&mut Value)->Result<(),String>{
+        if let Some(requests)=&mut self.requests{requests.expire(world)?;}
         let (result,failed)={
             let mut entered=self.entered(world).map_err(|e|format!("food_aid_daily:{e:?}"))?;
             let due:Vec<_>=entered.book.active.iter().filter(|(_,a)|entered.day>a.opening.evidence.terms.expires_day).map(|(id,_)|id.clone()).collect();
@@ -27,7 +28,7 @@ impl DailyPass<'_>{
         self.index=Some(choices::Index::new(state,graph,self.book,self.day)?);Ok(())
     }
     pub(crate) fn query(&self)->choices::Query<'_>{
-        choices::Query{index:self.index.as_ref().expect("Entered frontier index"),book:self.book,rules:&self.rules}
+        choices::Query{index:self.index.as_ref().expect("Entered frontier index"),book:self.book,rules:&self.rules,requests:self.requests.as_ref().map(|p|p.query(self.index.as_ref().expect("Entered frontier index").local()))}
     }
     pub(crate) fn refresh(&mut self,id:&str,party:&Value)->Result<(),String>{
         self.index.as_mut().ok_or("Missing frontier food aid index")?.update_party(id,party)
@@ -37,7 +38,13 @@ impl DailyPass<'_>{
         if *self.failed{return Err(Error::History);}
         Ok(Session{world,book:BookSlot::Borrowed(self.book),day:self.day,failed:false})
     }
+    pub(crate) fn remember_request(&mut self,world:&mut Value,action:&str)->Result<(),String>{
+        self.requests.as_mut().ok_or("Food request choice without entered request pass")?.remember(world,action)
+    }
     pub(crate) fn execute(&mut self,world:&mut Value,action:&str)->Result<Value,String>{
+        if world["society"]["decisions"][action]["chosen"]==requests::ACTION{
+            return self.requests.as_mut().ok_or("Food request action without entered request pass")?.execute(world,action);
+        }
         let d=world["society"]["decisions"][action].clone();
         let donor=s(&d["food_aid_context"]["terms"]["donor"]).to_owned();let kind=s(&d["chosen"]).to_owned();
         let (result,failed)={
@@ -77,10 +84,27 @@ pub fn advance_frontier(world:&mut Value,day:i64,rules:&Rules)->Result<(),String
     if session.book.policy.as_ref().is_some_and(|policy|policy.rules!=*rules){return Err("food_aid_policy:saved_rules_are_immutable".into());}
     let owner=session.world as *mut Value as usize;
     let result={
-        let mut pass=DailyPass{book:&mut session.book,failed:&mut session.failed,owner,day,rules:rules.clone(),index:None};
+        let mut pass=DailyPass{book:&mut session.book,failed:&mut session.failed,owner,day,rules:rules.clone(),index:None,requests:None};
         crate::residents::frontier_day::advance_with_aid(session.world,day,&mut pass)
     };
     result?;session.finish().map_err(|e|format!("food_aid_daily:{e:?}"))
+}
+
+/// Explicit library integration of request choices into the real daily loop.
+/// Caller owns/persists the request book with the complete NativeDocument.
+/// This does not install a world policy, CLI flag or donor-response behavior.
+pub fn advance_frontier_with_requests(world:&mut Value,day:i64,rules:&Rules,book:&mut requests::book::Book,request_rules:&requests::choices::Rules)->Result<(),String>{
+    rules.check()?;
+    let mut requests=requests::book::Pass::begin(world,book,day,request_rules)?;
+    let mut session=Session::begin(world,day).map_err(|e|format!("food_aid_daily:{e:?}"))?;
+    if session.book.policy.as_ref().is_some_and(|p|p.rules!=*rules){return Err("food_aid_policy:saved_rules_are_immutable".into());}
+    let owner=session.world as *mut Value as usize;
+    {
+        let mut pass=DailyPass{book:&mut session.book,failed:&mut session.failed,owner,day,rules:rules.clone(),index:None,requests:Some(requests)};
+        crate::residents::frontier_day::advance_with_aid(session.world,day,&mut pass)?;
+        requests=pass.requests.take().expect("Entered request pass");
+    }
+    requests.finish(session.world)?;session.finish().map_err(|e|format!("food_aid_daily:{e:?}"))
 }
 
 // A refusal is a retained named attempt, never an offer or transfer. Validate
@@ -213,7 +237,7 @@ mod tests{
     #[test]fn a_pass_cannot_be_entered_with_another_world_even_with_identical_json(){
         let(mut w,a)=super::super::tests::selected_offer();let mut other=w.clone();let old=other.clone();
         let mut session=Session::begin(&mut w,10).unwrap();let owner=session.world as *mut Value as usize;
-        let mut pass=DailyPass{book:&mut session.book,failed:&mut session.failed,owner,day:10,rules:choice::rules(),index:None};
+        let mut pass=DailyPass{book:&mut session.book,failed:&mut session.failed,owner,day:10,rules:choice::rules(),index:None,requests:None};
         assert!(pass.execute(&mut other,&a).unwrap_err().contains("Frame"));assert_eq!(other,old);drop(pass);session.finish().unwrap();
     }
     #[test]fn fatal_preflight_restores_all_detached_world_fields(){

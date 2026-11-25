@@ -601,7 +601,7 @@ fn choose_indexed(
     let mut opts=survival::prioritize(state,party,population,&raw);
     // A recipient can consider conditional aid without pretending it fed the
     // current meal. Voluntary withdrawal must remain a choice under hardship.
-    for kind in ["food_aid_accept","food_aid_revoke"]{if let Some(offer)=aid_offers.get(kind){opts[kind]=json!(offer.weight);}}
+    for kind in ["food_aid_accept","food_aid_revoke",super::food_aid::requests::ACTION]{if let Some(offer)=aid_offers.get(kind){opts[kind]=json!(offer.weight);}}
     let food_review = super::household_planning::retain_investments(
         state, graph, pid, &speaker, day, &raw, &mut opts, &camp_offers, food_index)?;
     // Every selected action must be performed by its named speaker. A speaker
@@ -698,7 +698,10 @@ fn choose_indexed(
         if let Some(hint) = hint { choice["recovery_intention"] = hint; }
     }
     if let Some(offer) = camp_offers.get(&chosen) { choice["cofounding_context"] = offer.context.clone(); }
-    if let Some(offer)=aid_offers.get(&chosen){choice["food_aid_context"]=offer.context.clone();choice["survival_priority"]=offer.priority.clone();}
+    if let Some(offer)=aid_offers.get(&chosen){
+        let field=if chosen==super::food_aid::requests::ACTION{"food_request_context"}else{"food_aid_context"};
+        choice[field]=offer.context.clone();choice["survival_priority"]=offer.priority.clone();
+    }
     if let Some(mut review) = food_review {
         review["format_version"] = json!(1);
         review["selection"] = json!({"seed":seed,"counter":integer(&actor["decision_counter"],0)});
@@ -874,7 +877,7 @@ fn advance_parties(
         if let Some(review) = choice.get("food_planning") {
             decision["food_planning"] = review.clone();
         }
-        for field in ["food_aid_context","survival_priority"]{if let Some(value)=choice.get(field){decision[field]=value.clone();}}
+        for field in ["food_aid_context","food_request_context","survival_priority"]{if let Some(value)=choice.get(field){decision[field]=value.clone();}}
         for field in ["recovery_review","recovery_intention","recovery_policy"] {
             if let Some(value) = choice.get(field) { decision[field] = value.clone(); }
         }
@@ -913,6 +916,10 @@ fn advance_parties(
             );
             std::mem::swap(&mut history_world["regional_graph"], graph);
             std::mem::swap(&mut history_world["society"], state);
+        }
+        if action==super::food_aid::requests::ACTION{
+            let pass=aid.as_deref_mut().ok_or("Food request choice without entered pass")?;
+            with_cofounding_world(history_world,state,plan,graph,|w|pass.remember_request(w,&action_id))?;
         }
         let mut empty_after_meal = false;
         if let Some(session) = recovery.as_mut() {
@@ -957,7 +964,7 @@ fn advance_parties(
             super::household_planning::execution_refusal(state, graph, &decision, day, index));
         let effects = if let Some(reason) = planning_refusal {
             json!({"outcome":"household_investment_unavailable","reason":reason,"labor":0})
-        } else if action.starts_with("food_aid_") {
+        } else if action.starts_with("food_aid_")||action==super::food_aid::requests::ACTION {
             let pass=aid.as_deref_mut().ok_or("Food aid action without entered pass")?;
             with_cofounding_world(history_world,state,plan,graph,|world|pass.execute(world,&action_id))?
         } else if action.starts_with("frontier_farm_") {
@@ -1001,7 +1008,7 @@ fn advance_parties(
                 &chunk,
             );
             empty_after_meal = members(state, &id).is_empty();
-        } else if !action.starts_with("food_aid_") {
+        } else if !action.starts_with("food_aid_")&&action!=super::food_aid::requests::ACTION {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(
                 history_world,
