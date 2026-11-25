@@ -50,3 +50,31 @@ the installed executable before replacement. Keep slower/higher-cost results
 and distinguish measured allocation reduction from causal overall performance.
 Large read-only probes are not a simulated10000-person year. The board remains
 the authority for pending work and acceptance status.
+
+## Accepted integration
+
+All frozen candidate scope and predecessor acceptance now passes. Eight fresh
+read-only reviews cover the complete registry/proposal/typed matrices, typed
+refusals/partial jobs/static allocation/large reader and parsed-data retention.
+Final audit `build/validation-final-audit-20261125/result.json` has SHA256
+`c8a949ed2695388129a217b6f140708d8b87f651c9db3c8b3cd27480857b94bf`.
+The source-chain receipt above records the pre-adoption baseline; it is not the
+current installed-release record.
+
+Adoption proceeds in dependency order with complete source-manifest checks,
+byte-identical normal releases, prior-executable backups, actual capabilities
+and original day0/1401-resident inspection at each step:
+
+| Implementation | Adopted executable | Core fingerprint | Source files |
+|---|---|---|---:|
+| Parsed registry510 |`ca05eb4d`|`fa037587`|256|
+| Proposal JSON511 |`e3e949ca`|`a37e21ed`|257|
+| Typed arrays512 |`909f064d`|`07fe5e4a`|258|
+
+The final installed release is`909f064d`. Per-step receipts, full hashes,
+capabilities and backups are under`build/validation-adoption-20261125/`.
+No model/default/schema/RNG change, horizon/cadence reduction, raw evidence
+deletion, push or history rewrite occurs. The777-test gate and complete frozen
+source remain unchanged; adoption does not rerun already verified model worlds
+or inflate test counts. Physical food-access and broader long-run world scaling
+remain separate work tracked on the board.

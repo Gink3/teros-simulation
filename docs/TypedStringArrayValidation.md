@@ -1,7 +1,9 @@
-# Typed string-array validation experiment
+# Exact typed string-array comparisons
 
-Tracked on Teros card 512, dependent on proposal JSON reuse (511) and its
-acceptance chain. This experiment is isolated from the installed engine.
+Implemented under Teros card512 and accepted on main after510/511 and their
+predecessors. All frozen execution, allocation, reader and dependency acceptance
+has passed. The final record below supersedes intermediate experimental and
+pending-status notes; all failed attempts and original evidence remain preserved.
 
 Five comparisons in cofounding validation previously constructed a temporary
 JSON array from already typed IDs: consent workers, decision members,
@@ -564,3 +566,55 @@ to finish and at least9GiB available memory. A separate observer checks that
 exact producer PID and launches the pinned independent reviewer only after
 successful completion. No recompile or duplicate large-world validation ran.
 Full remaining scope, registry dependency acceptance and adoption remain open.
+
+## Complete acceptance and first adoption
+
+The full frozen25 pairs and five publication triples pass:30 scenarios and
+65 profiled trials, comprising35 new candidate trials and30 bound, completed
+parent references. All15 actual next-day reloads remain covered:10 new and
+five bound reference reloads. Six refusal modes, both actual21-job partial
+saves/fresh validations/next-day resumes and all static allocation cases pass.
+Every original actor, input, flag, rule, horizon and cadence remains unchanged.
+Fresh complete profile comparisons include unknown fields and every original
+job/model/function/caller/counter/validation/storage field, allowing only declared
+clocks/build/publication path and two pure-data counters.
+
+All eight fresh final reviews pass in
+`build/validation-final-audit-20261125/result.json`, SHA256
+`c8a949ed2695388129a217b6f140708d8b87f651c9db3c8b3cd27480857b94bf`.
+The fresh full typed-matrix review SHA256 is
+`57796989b2db11eaee19b4a6763147feba0ca370f72183204d175ddcd48f8a94`.
+The777-test/92-target gate remains source-bound with zero failures, ignored,
+measured or filtered tests (2661.196s). All258 gate-manifest files match main.
+The earlier supplementary-fixture capture timing remains explicitly disclosed;
+adoption does not retroactively claim complete initial capture.
+
+The full original opening annual output matches`2f30fe22…abb3e5` and all
+100/200/300/365 checkpoints. Parent/candidate advance is4935.527/4550.283s,
+with higher candidate RSS783108/783712KiB. The final original month matches
+`fbe57fc3…06205d`; candidate advance is slower250.324/257.150s and RSS higher
+607932/608424KiB. The earlier mature annual is also slower/higher. All setup,
+validation, simulation, publication, teardown and negative observations remain
+preserved. Static allocation-count/gross-request reduction is measured; these
+historical timings do not establish causal overall speed or memory gains.
+
+The actual full10000-resident day210 reader completes genuine cold and repeated
+native validation, retaining every non-designated field and current-state check.
+Complete owner serialization is unchanged before/after,762740067 bytes with
+SHA256`443362604c651bd99c54376e2badc262672d4623d05da0980337aee9b81e446a`.
+Fresh independent reader review SHA256 is
+`943dea38e3521227f91ccbba5fc91d49050cef17a1535be824a37693ba920301`.
+Cold/repeated parent/candidate seconds are53.656/39.939 and33.524/26.410;
+helper peak RSS1113148/1112964KiB. These reader observations are not a
+simulated10000-resident year or a causal engine benchmark. The original failed
+parent-review lookup and placeholder-pin preflight remain preserved; the
+already compiled helper was reused without repeating a failed model command.
+
+First adoption preserves the previous`e3e949ca` executable and installs exact
+normal release`909f064d` (core fingerprint`07fe5e4a`). Installed capabilities,
+all258 source files and actual day0/1401-living-resident inspection pass.
+Receipt `build/validation-adoption-20261125/string-array/receipt.json` has SHA256
+`07d2df1f698acc697c4eb356ab2c86a2585469e7e9de9d7031a06230dfc94649`.
+No model/default/schema/RNG change, new model/gate run, push or history rewrite
+occurs during this byte-identical adoption. Physical food access and longer-run
+scaling remain separate simulation work.
