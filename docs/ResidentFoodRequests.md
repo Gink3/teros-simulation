@@ -1,182 +1,156 @@
-# Resident food-request component
+# Resident food requests
 
-`residents::food_aid::requests` implements read-only requester-owned observations,
-saved-choice/post-meal receipt bindings, and minimal public-need preparation. It is the first component of the request/response work on
-card #513 (related to #317), **not an enabled simulation policy**. No scheduler,
-weighted chooser, CLI option, defaults, active request book, publication, donor
-response or transfer is added by this component. Existing food aid is unchanged.
+`residents::food_aid::requests` now contains observation, choice/meal evidence,
+a minimal public payload, and explicit request publication/expiry primitives with
+a receipt-replayed book. This is a low-level library component under
+[card #513](https://dashboard.taylorkhomelab.com/tools/kanban?board=8).
+There is no enabled daily request policy, weighted request opportunity, CLI flag,
+automatic communication or independent donor-response integration yet. Existing
+worlds acquire no new defaults or declarations. The installed engine is unchanged.
 
-`draft` observes the actual entered frontier pre-meal boundary using the existing
-frame, household, roster and speaker rules and `BeforeMeal::observe`. The named
-author must be a physically present adult with available work, no travel and no
-mandatory rest. The requesting household must be active searching/camped;
-established-site reserves and their withdrawal mandates remain outside this
-frontier component's scope.
+## Requester observation and choice
 
-The requested quantity is exactly one current food unit per living local member
-minus the household's owned carried food. A nonpositive deficit produces no draft.
-No neighboring food, public granary, incoming cargo, intended foraging or future
-harvest funds that quantity. The draft retains its own complete named roster,
-current food/support observation, location and adult author. Children contribute
-to actual meal demand but never become synthetic workers.
+`draft` uses the existing entered frontier frame, household, roster, speaker and
+`BeforeMeal::observe` rules. The named author must be a present adult with
+available work, no travel and no mandatory rest. Searching/camped households are
+in scope; established settlement-reserve rights remain outside this component.
+Children contribute to real meal demand without becoming synthetic workers.
 
-`Draft::check_shape` checks retained arithmetic and identities. It grants no trust
-or permission. `recheck_for_publication` derives a fresh observation at the same
-pre-meal boundary; changed food, hunger, roster, support, location, clock, author
-or availability prevents publication using old facts. It does not publish. The existing frontier loop consumes a meal after choice
-and before most non-forage effects. A later dispatcher therefore needs explicit
-post-meal and roster-change evidence before publication; it cannot reuse this
-pre-meal recheck as a post-meal permission token.
-An expiry field describes intended future message validity; it does not permit
-publishing yesterday's stale draft or grant work on a later day.
+Quantity is exactly one current food unit per living physical household member
+minus its own carried food. Nonpositive deficits produce no draft. Neighboring
+food, granaries, incoming cargo and intended harvest/foraging do not fund it.
+The draft retains its named roster, location, current food/support observation,
+author and expiry. Static shape checks grant no validity trust or authority.
 
-`bind` requires the actual saved decision at the exact world/household/day action
-ID, the named author, a matching household name, accepted/chosen
-`food_help_request`, a positive selected action weight, valid alternative weights,
-an exact one-person speaker crew and the matching saved request context. It
-preserves unknown decision fields. `Intent::check_retained` checks that captured
-structure; it is not proof of archived existence, a naturally generated weighted
-choice, publication, work, recipient knowledge, consent, transfer or a fed meal.
-The component never inserts a decision, draws RNG, claims labor, changes stock,
-adds history or changes a world. Its controlled choice fixtures are explicitly
-hand-authored structural fixtures, not complete simulation scenarios.
+`recheck_for_publication` is the pre-meal preparation check at the same actual
+choice boundary. `bind` requires the saved exact world/household/day decision,
+named author, household name, positive selected `food_help_request` weight,
+nonnegative alternative weights, one-person speaker crew and matching context.
+Unknown decision fields survive. No chooser, RNG, work or history is run here.
+An expiry field never permits publishing yesterday's stale observation.
 
-## Remaining integration
+## The post-choice meal
 
-The future versioned opt-in policy must add request opportunities to the real
-personal weighted chooser without reading private neighbor inventories. The
-actual selected author must spend the appropriate existing action/labor claim,
-publish a durable named request receipt and communicate it to real eligible local
-contacts. The published book must expire/revoke/replay requests and survive native
-partial save/reload with no cross-world or error trust.
+The source frontier order is choice, remembered decision/receipt, ordinary meal,
+then most non-forage effects. `requests::meal::capture` binds that saved intent and
+recorded decision receipt to the actual post-meal state. It reuses source
+`PostMeal` arithmetic for consumption, ledger, hunger and resident food support.
+Current living identities, names, location, fatigue and speaker availability must
+still match. No living members is a changed-roster refusal, not permission to
+invent a new speaker or use an old roster.
 
-Other residents then independently choose whether to respond. A message is neither
-an escrow nor consent to receive food; current finite ownership, rights, retained
-meal buffers, labor, location, roster, acceptance and physical transfer still need
-their actual transactions and receipts. Existing offer/acceptance accounting should
-be reused rather than create a second food balance. Established settlements require
-a separate explicit reserve-authority binding before participating. Survival and
-performance acceptance require complete ordinary/native runs with the original
-controls and honest refusal/negative outcomes, as described in
-[settlement subsistence](SettlementSubsistence.md).
+A pre-meal state is not meal evidence. Changed work/travel or household membership
+cannot inherit a pending publication. Malformed travel/frame/receipt/meal facts
+remain errors. Capture neither performs a meal nor changes the world. Its static
+retained checks do not replace fresh transaction checks or full world validation.
 
-## Publication boundary constraints
+## Published needs and private evidence
 
-The source order in `frontier_day::advance` is decision selection, saved named
-choice/decision receipt, source meal, then most non-forage effects. Preserve that
-order in the opt-in integration; do not move the meal to manufacture a successful
-request. This means the current pre-meal `bind` is an intent capture point, not
-the final publication transaction.
+`PublicNeed::prepare` projects eleven explicit message fields from retained meal
+evidence: version, world, decision ID, household/name, author/name, observed day,
+expiry, chunk and requested quantity. It excludes private carried food, account
+and support history, the full decision and validation payload. Different valid
+private account histories produce the same public payload when their communicated
+facts match. A prepared payload proves no publication or delivery.
 
-| Boundary | Required evidence/check | Permitted effect |
-| --- | --- | --- |
-| Real chooser | Fresh own deficit, eligible actual speaker, actual personal action weights; no private donor query | Select and remember a named intention; no request or food exists yet. |
-| Decision publication | Exact saved choice/context and recorded source decision receipt | Retain which resident actually chose to ask. |
-| Ordinary meal | Original consumption, support, hunger/death and roster effects | Debit only actual owned food; retain any real consequence. |
-| Request commit | Same decision/receipt, verified before-to-after meal arithmetic, current living speaker/roster/location, fatigue and unspent labor/action lease | Claim actual request work, then publish a named request receipt and book entry with zero food transfer. |
-| Communication | Actual reachable contact and dated communicated request | Make the message available as information, not donor consent or knowledge of private reserves. |
-| Response choice | An independently selected named donor decision, current owned available stock and actual retained meal buffer | Conditionally offer finite food using existing offer accounting. |
-| Acceptance/meal | Current unrevoked offer, actual independent recipient choice/work and conserved physical transfer; later source meal | Move only real food; never revise an earlier meal or victim. |
+The book retains private evidence for validation and exposes `PublishedNeed`
+views containing only the actual publication receipt ID and public payload.
+`Book::public_needs` binds the query to the current observed world/day and
+reconstructs actual receipt state; deserializing an active map or reusing a book
+against another history with the same world ID cannot invent published knowledge.
+Expired messages are omitted from current views.
 
-A speaker's survival alone is insufficient: another household member can die
-in the intervening source meal. A request whose named roster has changed must
-be refused or renewed through a new real choice, rather than silently rewriting
-the original observation. A refusal retains the attempt and reason; it is not
-an executed request, a labor claim or a promise that an alternative ran.
+Publication still is not communication. The future donor query must receive
+only a dated message actually communicated through an eligible encounter, not
+the full private evidence or a live read of recipient inventory. A later transfer
+can recheck current rights without making them part of an earlier donor's knowledge.
 
-The request book should own messages and replay positions only. It must not own
-a second food balance or turn a requested quantity into reserved supply. Its
-transition evidence needs an opening version/world/policy binding, the exact
-named decision and real labor/publication receipts, expiry/revocation outcomes,
-and links to communicated observations and any independently executed response.
-Native-owner derived indices may contain local identities and active message IDs;
-they must be refreshed after actual location/roster/book changes and must not
-cache private donor inventories or cross-owner validity.
+## Explicit publication transaction
 
-The original starvation cases are acceptance inputs, not targets to erase.
-A request may be refused, arrive too late or attract no response; a dependent-heavy
-household with one forager must not receive a synthetic second worker. Preserve
-complete ordinary controls and disabled-policy outputs before choosing new policy
-parameters, and report surviving and negative outcomes under the same settings.
+`Baseline::observe` reads a completed boundary without installation or mutation.
+`Book::empty` creates a typed starting book. `publish_in` is an explicit entered
+component operation, not a scheduler or activation API. It checks the current
+book against real retained history, captures the actual post-meal state, checks
+one active request/one request per household/day, and preflights the same source
+action-lease capacity and duplicate rules used by food aid.
 
-A next-component prototype at
-`build/food-request-postmeal-20261125/post_meal.rs` now exercises this meal boundary
-outside the frozen runtime source. Five focused tests pass against the current
-candidate library: pre-meal intent rejection; saved receipt/post-meal arithmetic;
-death/movement/new-work changes; stale receipt/decision/stock/support counters;
-and the third-underfed-meal boundary. It uses controlled choices and a source-equation
-food debit with the public source meal observer, not a naturally chosen request or
-complete frontier-day execution. Its minimal native-owner no-mutation case does
-not establish cold-history or partial-job acceptance. No policy, work claim,
-publication, response or transfer is enabled. Evidence review SHA256:
-`c56efc91121a717da5212ba683c2eb59d0394d730f5b3d4cc8c30d59bb7c4083`.
-The base gate/release subsequently passed. The following section covers the
-source-integrated preparation layer separately from that earlier base gate.
+All expected refusals precede writes. Successful publication claims the real
+person-day and action lease, records `food_requested`, increments the household
+work ledger and fatigue, completes the action receipt and updates the owned book.
+It leaves food and resident meal/support facts unchanged. It creates no food
+balance, reservation, donor consent, promised response or retroactive meal credit.
 
-Retained validation evidence and communicated knowledge must have different
-views. `Draft::before_meal` contains the requester's own private food, ledger and
-member-support facts so a transaction can validate its observation. A donor's
-opportunity query must receive only a communicated message view (message ID,
-author/household, dated requested quantity, expiry and encounter/contact facts),
-not this complete validation payload or a live read of the recipient's private
-inventory. A later commit can recheck both parties' actual rights without
-retroactively making those private facts part of the donor's earlier knowledge.
+`book::is_refusal` distinguishes already-open/repeated requests, changed living
+households/unavailable speakers and finite duplicate/capacity lease refusals from
+corrupt proof, history, frame or arithmetic. Unexpected publication failures mark
+execution as failed; callers must propagate them rather than continue a partial
+transaction or publish it as a successful world.
 
+The caller owns the updated book and must persist it with the complete native
+world. Execute through `NativeDocument::with_world`, then serialize/clone the
+whole owner; its borrowed execution Value contains only the latest census.
+World-level declarations/persistence and the actual daily dispatcher are still
+unimplemented. These component APIs do not activate them or advertise CLI support.
 
-## Draft/binding base verification (`924bd38`), 2026-11-25
+## Expiry and replay
 
-The locked all-target gate passes784 tests across92 targets (90 nonempty), with
-zero failed, ignored, measured or filtered, in1129.893 seconds. The seven new
-request tests run as part of that full gate; their separate focused run passed
-in0.02 seconds with356 other library cases filtered. An isolated normal release
-build passes in441.727 seconds. The complete259-file source manifest is verified
-before/after the checks. Neither the component nor the post-meal prototype is
-advertised as an enabled feature: actual candidate CLI generation/activation
-request flags both fail explicitly before input/output use.
+`expire_due_in` publishes deterministic expiry consequences linked to the original
+request receipt. It creates no new character choice, work, food, refund or action
+slot. Expiry and response are separate; absence of an answer remains possible.
+Revocation/communication/response transitions are not implemented yet.
 
-Independent review:
-`build/food-request-component-20261125/independent-review.json`, SHA256
-`37b0dbe40c787e126f31e1807cb5a1ea6a3119836fba1e7847d0ab5318a91acf`.
-Candidate release SHA256:
-`3604e63f878032ac3acf4b320385dbbbae40501eff081eb747c73d1f970f82fa`.
-The installed engine remains the previously accepted909f064d release. This
-verifies the requester component, not the complete #513 policy, publication,
-independent responses, food transfer or survival outcomes. Those remain open.
+`book::replay` verifies chronicle integrity, decodes actual retained request events
+and binds openings to their real parent decision receipts. World, baseline,
+sequence/day ordering, active state, work/meal arithmetic and expiry must agree.
+Original unknown parent fields remain bound; only the archive's later
+`archive_evidence` annotation is excluded from source-copy equality.
 
+New request receipts are durable major events; event validation checks their
+versioned envelope, causal parent, named attribution and exact effects. The book
+uses the history recorder's existing canonical journal representation so zero
+food/support values reload consistently. It does not change snapshot numeric
+storage or the ordinary file-loader rule.
 
-## Post-meal evidence and public-need preparation
+This is a cold reconstruction path, not a per-resident hot-loop query. Daily
+integration still needs an exclusive entered session and refreshed local indices,
+without input-declared validity flags or cross-world/error trust. Profiling,
+bounded-work proof, complete ordinary/native and partial continuation acceptance
+remain required before enabling the full policy.
 
-`requests::meal::capture` now binds the saved intent and exact recorded decision
-receipt to the current observed meal transition. It reuses the source `PostMeal`
-checks for food debit, consumption ledger, hunger and per-resident support. Current
-living roster, names, location, fatigue, speaker availability, frame and saved
-choice must still match. An unchanged pre-meal state is not meal evidence; changed
-household membership or a third-short-meal boundary cannot inherit a live-roster
-certificate. Capture is read-only. It neither performs the meal nor publishes or
-claims work, and cannot replace a later exclusive transaction's fresh checks.
+## Verification scope
 
-`requests::public_need::PublicNeed` prepares only11 explicit public fields from
-checked retained evidence. It excludes carried food, account/support history,
-complete decision/proof payload and validation flags. The private meal evidence
-remains separate. A payload is not a published/delivered message and creates no
-donor knowledge or transfer permission. The future request book must bind it to
-actual publication and communication before exposing it as a donor opportunity.
+The fixtures use controlled saved choices and source-equation food debits with
+the public source meal observer; they are not naturally selected request days.
+They exercise actual source work reservation, action claims, history recording,
+archive-only replay and expiry. Minimal native-owner no-mutation cases do not
+establish cold-census/year acceptance. Existing native CLI compatibility tests
+exercise older enabled models, not a new request-enabled CLI workflow.
 
-Focused requests suite:15 cases pass, zero failures/ignored/measured,356 other
-library cases filtered,0.04 seconds test execution. Normal `cargo check --locked
---lib -j1` passes. Tests include two valid private account histories producing
-identical public needs, exact source receipt/meal checks, stale state/refusals,
-unknown-field rejection and a minimal native-owner no-mutation fixture. They use
-controlled saved choices and source-equation debits plus the public source meal
-observer, not naturally chosen request execution or cold/partial-year acceptance.
+Earlier base evidence is scoped to its actual source:
 
-Evidence: `build/food-request-meal-20261125/`, with the initial test-helper visibility
-compile failure,14-case predecessor and final15-case/check logs preserved.
-`independent-review.json` binds the complete261-file source manifest and confirms
-no callers outside the request module; installed909f064d remains unchanged.
-No all-target gate or normal release was rerun for this inactive read-only layer.
-The full integrated gate, pinned release and natural ordinary/native acceptance
-remain requirements of the unfinished opt-in execution policy on card #513.
+| Component | Verification |
+| --- | --- |
+| Draft/binding base, `924bd38` | 784 tests / 92 targets, zero failed/ignored/filtered, 1129.893s; isolated release 441.727s. |
+| Meal/public preparation, `dcfd08b` | 15 focused cases, zero failures, 356 filtered, 0.04s; normal library check. |
 
-Targeted review SHA256:
-`f52c341a878100d2f553e624ba2f459f2d41f81a048e6f632de3ac968578822c`.
+The base 784-test gate does not cover the later additions. Raw evidence remains
+under `build/food-request-component-20261125/`,
+`build/food-request-meal-20261125/` and `build/food-request-book-20261125/`.
+Initial visibility failures, intermediate passes and superseded prototypes remain
+preserved. The full all-target gate, normal release, natural request/response,
+complete-world conservation and long-run acceptance of the full opt-in workflow
+remain open on #513. No improved survival is claimed by these component checks.
+
+Current book-component verification: all378 library tests pass (zero failures,
+ignored, measured or filtered;98.86s execution,168.74s including compilation).
+The three selected compatibility targets `history_owned_payload`, `history_port`
+and `native_document_cli` pass17 tests (zero failures/ignored/filtered;2.39s
+execution,64.97s including compilation). Seven book cases and22 request cases are
+included within the378, not additional tests. Current debug CLI probes reject
+both unfinished request generation and activation flags before file use.
+
+`build/food-request-book-20261125/independent-review.json` SHA256:
+`a009e865eacb1c84a38dd42f13696af3a5bb4bc3204b7a937d2130f7ad2c3be2`.
+It binds the262-file source manifest, raw logs, actual debug build fingerprint and
+unchanged installed909f064d executable. This is395 cases across4 selected targets,
+not the all-target gate or a normal release for the complete future policy.

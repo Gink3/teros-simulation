@@ -10,6 +10,11 @@ use std::collections::BTreeMap;
 #[path="transactions.rs"]
 mod transactions;
 pub use transactions::{accept,Transfer,Totals};
+// Shared read-only source action-lease preflight; keeps request publication on
+// the same capacity/duplicate rules rather than maintaining a second journal.
+pub(crate) fn request_lease_preflight(graph:&Value,action:&str,day:i64)->Result<(),Error>{
+    transactions::lease_available(graph,action,day)
+}
 #[path="revocation.rs"]
 mod revocation;
 pub use revocation::{revoke,Revocation};

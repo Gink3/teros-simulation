@@ -470,6 +470,7 @@ pub fn valid_event(row: &Value, now: i64, sequence: i64) -> bool {
         && crate::residents::household_planning::trace::event_valid(row)
         && crate::residents::recovery_intention::journal::event_valid(row)
         && crate::residents::food_aid::offers::event_valid(row)
+        && crate::residents::food_aid::requests::book::event_valid(row)
         && crate::residents::recovery_planning::trace::event_valid(row)
 }
 /// Standalone charts support the configured founder roster, rather than the

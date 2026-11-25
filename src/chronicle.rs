@@ -10,6 +10,7 @@ pub fn empty(first: i64, at: i64) -> Value {
     json!({"version":1,"first_sequence":first,"started_at":at,"through_sequence":first-1,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0})
 }
 pub fn major(row: &Value) -> bool {
+    if row["data"]["household_food_requests"] == crate::residents::food_aid::requests::book::MODEL {return true;}
     if row["data"]["food_aid_attempt"] == crate::residents::food_aid::MODEL {return true;}
     if row["data"]["household_food_aid"] == crate::residents::food_aid::MODEL {return true;}
     if row["data"]["recovery_choice"] == crate::residents::recovery_review::MODEL {

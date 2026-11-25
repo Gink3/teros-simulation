@@ -373,3 +373,12 @@ The request module now also checks post-choice meal/decision-receipt evidence an
 prepares a minimal public-need view without private food/support ledgers. These
 remain read-only preparations: a real request book, publication/communication,
 independent responses and their complete execution acceptance are still pending.
+
+
+The request component now provides an explicit caller-owned receipt book and
+entered publication/expiry primitives. Publication spends source labor/action
+claims and retains a named receipt, without transferring food or granting donor
+knowledge. Cold views replay real parent-linked history. Natural weighted requests,
+world policy persistence, communication and independent responses remain on #513;
+[the component contract](ResidentFoodRequests.md) distinguishes those missing
+execution paths from the tested low-level operations.
