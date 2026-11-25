@@ -1,8 +1,10 @@
 # Conditional food aid between named households
 
 Teros card **506**, related to 317 and dependent on accepted recovery 500, tracks
-this experimental Rust-only `household_food_aid_v1` extension. Nothing in this document
-activates the policy or changes the installed engine. The streaming replay and
+this explicitly opt-in Rust-only `household_food_aid_v1` extension. The
+[verified native integration](NativeFoodAidIntegration.md#accepted-rust-release)
+is accepted on Rust main. Loading a world does not activate the policy.
+The streaming replay and
 camp benchmarks retain their original sources, worlds, ordering and processes.
 
 ## Problem and existing authorities

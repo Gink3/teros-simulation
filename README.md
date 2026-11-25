@@ -80,6 +80,13 @@ its exact identity, checks and mixed survival results.
 The current [streaming replay release](docs/RecoveryStreamingAdoption.md) records
 its measured memory reduction, compatibility checks and installed artifact.
 
+[Conditional household food aid](docs/HouseholdFoodAid.md) is available as an
+explicit opt-in Rust policy. Named households offer and accept actual carried
+food; each transfer rechecks consent, stock, household membership and available
+labor. Loading a world does not enable it. The
+[integration adoption record](docs/NativeFoodAidIntegration.md#accepted-rust-release)
+records the installed build, validation evidence and remaining food-access limits.
+
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.

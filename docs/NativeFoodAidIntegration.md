@@ -3,10 +3,12 @@
 Verified checkpoint: **24/24 original integration scenarios**, both complete
 saved-world publication/reload components,all six release refusals and all
 source-bound audit bindings pass. Both original A/C execution/audit components
-and their independent24-scenario comparison now pass. The final
-source/build/adoption audit remains required.
-Food aid is experimental; the installed main executable remains the accepted
-validation-only build.
+and their independent24-scenario comparison pass. The final source/build/adoption
+audit also passes, and the verified integration is accepted on Rust main.
+Installed executable SHA256 is
+`c84a91e06edfa4b807b97f72641483fcf6e579ae35a0acf389b6ef362b06d97b`.
+Food aid remains explicitly opt-in, with no calibrated default or survival guarantee.
+Intermediate milestones below retain their original pre-adoption boundaries.
 
 Current priorities and task status live on the production [Teros board](https://dashboard.taylorkhomelab.com/tools/kanban?board=8),
 cards506/507. Current component verification is in
@@ -33,12 +35,13 @@ Whole native documents own all historical census rows. Kernels/validators use
 complete world. Private proofs never become serialized authority or caller trust.
 Behavioral rules and invariants are detailed in [Household food aid](HouseholdFoodAid.md).
 
-Main `9598164` is an ancestor after documentation-only merge `14d3d59`; future
-adoption can fast-forward after acceptance. Before/after verification confirms
+Main `9598164` was an ancestor after documentation-only merge `14d3d59`;
+adoption fast-forwarded the verified integration after acceptance.
+Before/after verification confirms
 all255 tested source/data/build/test/example hashes and the pinned executable
 unchanged. Only `DevelopmentCycle.md` and `RecoveryEventProofEligibility.md` were
-merged. Recheck current main and all evidence before adoption; no install or push
-has occurred. `main-doc-reconciliation.json` records that check.
+merged at that earlier reconciliation. `main-doc-reconciliation.json` records
+that check; the accepted-release receipt below records the later local installation.
 
 ## Tests and frozen release contract
 
@@ -569,3 +572,43 @@ their exact sources/differences remain archived; no simulation was restarted.
 This closes original A/C execution/comparison dependencies. Final integration
 source/build/publication/refusal/adoption checks remain separate. Main and the
 installed executable remain unchanged; cards506/507 remain In Progress.
+
+## Accepted Rust release
+
+The final audit independently rechecks the complete255-file source/build/data/
+test/example manifest, pinned optimized executable and capabilities, and the
+raw all-target gate:761 tests across92 targets (90 nonempty), zero failed,
+ignored, measured or filtered,1866.552s. It freshly executes the existing strict
+review logic for all24 integration scenarios, all audit bindings, both full
+saved-year publication triples with six actual next-day reloads, and all six
+release refusals. Inputs and validation logic are unchanged; only output paths
+are relocated. Every earlier report and failed attempt remains byte-preserved.
+
+Final audit completes in45.905s, SHA256
+`2fac7975b797dc113b00eccbed9cc302397f7f371e1d3775dcf1c93895648f32`, at
+`build/aid-final-acceptance-20261125/integration-audit/result.json`.
+It includes the original A/C dependency comparison above. The late four-file
+ancestor coverage and aggregate cold-read caller limitations remain explicit;
+they are not described as stronger historical evidence than was captured.
+
+Local main fast-forwarded from9598164 to the audited integration source tree
+5f46fb0. The installed binary is the same normal optimized artifact, SHA256
+`c84a91e06edfa4b807b97f72641483fcf6e579ae35a0acf389b6ef362b06d97b`,
+core fingerprint
+`c6afae08bd7e3847a10443294299ce5122527d3b70bd8509f4cc1e5e8fbc6e66`.
+After atomic installation, all255 source inputs still match and actual installed
+capabilities confirm food-aid and terminal-publication protocols. Subsequent
+documentation commits do not change that tested runtime tree.
+
+Installation receipt `build/food-aid-adoption-20261125/receipt.json` has SHA256
+`8ae556ff1318e1ee9f52c7195ecacdd1836b9c7fc83ff136f72762457b478a2b`.
+The prior executable is preserved as `previous-engine` in that directory with
+its original hash. There was no push, amendment, history rewrite or Python/Godot
+change. Source controls and policy activation remain explicit; all preserved
+default/control outputs match.
+
+This completes the scoped food-aid506/507 implementation and acceptance.
+Downstream census/registry/proposal/string-array candidates remain separate;
+the zero-reuse census prototype stays held. Broader317 food access and435/450
+long-world acceptance remain open. No causal speed, memory, famine-prevention
+or whole-setting-engine completion claim follows from this release.
