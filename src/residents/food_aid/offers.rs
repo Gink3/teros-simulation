@@ -24,7 +24,7 @@ pub use session::{execute_selected,expire_due,advance_frontier,advance_frontier_
 pub(crate) use session::DailyPass;
 
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, Overflow, Decision, Meal, Work, Action(String), Refused(super::Refusal) }
+pub enum Error { Disabled, Book, Frame, History, Proof, AlreadyOpen, Reopened, Unknown, NotExpired, RequestUnavailable, Overflow, Decision, Meal, Work, Action(String), Refused(super::Refusal) }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Opening { pub evidence:OfferEvidence,pub meal:PostMeal }
@@ -297,13 +297,21 @@ fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
 }
 pub fn publish_open(world:&mut Value,terms:&Terms,action:&str)->Result<i64,Error> {
     let mut book=load(world,terms.offered_day)?;
+    opening_slot_available(&book,terms)?;
+    let decision=&world["society"]["decisions"][action];
+    if let Some(link)=super::requests::book::check_response_choice(terms,decision).map_err(|_|Error::Proof)?{
+        if !super::requests::book::response_current_from_history(&world["setting_history"],&link,terms.offered_day).map_err(|_|Error::Proof)?{return Err(Error::RequestUnavailable);}
+    }
     let id=publish_open_in(world,&mut book,terms,action)?;
     world["society"]["food_aid"]=json!(book);Ok(id)
 }
+fn opening_slot_available(book:&Book,terms:&Terms)->Result<(),Error>{
+    if book.active.contains_key(&terms.donor){return Err(Error::AlreadyOpen);}
+    if book.last_offer_day.get(&terms.donor).is_some_and(|d|*d>=terms.offered_day){return Err(Error::Reopened);}Ok(())
+}
 fn publish_open_in(world:&mut Value,book:&mut Book,terms:&Terms,action:&str)->Result<i64,Error>{
     let day=terms.offered_day;
-    if book.active.contains_key(&terms.donor){return Err(Error::AlreadyOpen);}
-    if book.last_offer_day.get(&terms.donor).is_some_and(|d|*d>=day){return Err(Error::Reopened);}
+    opening_slot_available(book,terms)?;
     let evidence=evidence::capture(world,terms,action).map_err(|_|Error::Proof)?;
     let before:BeforeMeal=serde_json::from_value(evidence.decision["food_aid_context"]["before_meal"].clone()).map_err(|_|Error::Proof)?;
     let meal=PostMeal::capture(&world["society"],&world["regional_graph"],action,&before).map_err(|_|Error::Proof)?;

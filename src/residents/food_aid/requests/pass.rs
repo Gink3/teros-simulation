@@ -21,6 +21,7 @@ impl<'a> Pass<'a>{
     fn poison(&mut self,world:&mut Value,error:Error)->String{
         self.failed=true;world["rust_execution"]["error"]=json!(format!("Food request pass failed: {error:?}"));fail(error)
     }
+    pub(in crate::residents::food_aid) fn response_book(&self)->&Book{&*self.book}
     pub(crate) fn query<'q>(&'q self,index:&'q LocalIndex)->Query<'q>{Query{index,book:self.book,rules:&self.rules}}
     /// Capture the real saved choice and actual receipt BEFORE its source meal.
     /// No fabricated decision or inferred post-meal missing receipt is accepted.

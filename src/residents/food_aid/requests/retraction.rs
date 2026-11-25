@@ -59,12 +59,12 @@ pub fn bind(world:&Value,book:&Book,draft:&Draft,action:&str)->Result<Intent,Err
  let intent=Intent{draft:draft.clone(),decision:decision.clone()};intent.check_retained()?;Ok(intent)
 }
 
-#[cfg(test)]mod tests{
+#[cfg(test)]pub(in crate::residents::food_aid::requests) mod tests{
  use super::*;
  use crate::residents::food_aid::{self,offers,requests::{self,choices::Rules,book::Baseline}};
  fn rules()->food_aid::choices::Rules{food_aid::choices::Rules{offered_meals:1,retained_meals:2,offer_days:1}}
  // A controlled entered component fixture, not a whole generated-world run.
- pub(super) fn ready(funded:bool)->(Value,Book,i64){
+ pub(in crate::residents::food_aid::requests) fn ready(funded:bool)->(Value,Book,i64){
   use crate::residents::food_aid::choices::tests as aid;
   let mut w=aid::world();w["regional_graph"].as_object_mut().unwrap().remove("day_work");
   for household in ["donor","recipient"]{w["society"]["frontier"]["parties"][household]["last_day"]=json!(9);}

@@ -24,9 +24,15 @@ impl Evidence{
  }
 }
 pub fn capture(world:&Value,book:&Book,intent:&Intent,receipt:i64)->Result<Evidence,Error>{
+ intent.check_retained().map_err(|_|Error::Decision)?;let q=&intent.draft;let b=&q.before_meal;
+ if !book.public_needs(world,b.day).map_err(|_|Error::Book)?.contains(&q.publication)||!book.known_needs(world,&q.heard.listener,b.day).map_err(|_|Error::Book)?.contains(&q.heard){return Err(Error::Book);}
+ capture_entered(world,intent,receipt)
+}
+/// Requires the exclusive caller to have freshly checked its request book.
+/// Rechecks source/physical/contact facts without another historical replay.
+pub(in crate::residents::food_aid::requests) fn capture_entered(world:&Value,intent:&Intent,receipt:i64)->Result<Evidence,Error>{
  intent.check_retained().map_err(|_|Error::Decision)?;let q=&intent.draft;let n=&q.publication.need;let b=&q.before_meal;let d=&intent.decision;let state=&world["society"];let graph=&world["regional_graph"];
  if world["setting_history"]["world"]!=n.world||state["world"]!=n.world||graph["world"]!=n.world{return Err(Error::Frame);}
- if !book.public_needs(world,b.day).map_err(|_|Error::Book)?.contains(&q.publication)||!book.known_needs(world,&q.heard.listener,b.day).map_err(|_|Error::Book)?.contains(&q.heard){return Err(Error::Book);}
  if canonical(&state["decisions"][s(&d["id"])])!=canonical(d){return Err(Error::Decision);}
  let members=residents::food_context::members(state,&n.household).map_err(|_|Error::Frame)?;
  if members!=b.members.iter().map(|m|m.id.clone()).collect::<Vec<_>>(){return Err(Error::ChangedHousehold);}

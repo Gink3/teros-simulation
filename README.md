@@ -90,8 +90,9 @@ records the installed build, validation evidence and remaining food-access limit
 Development builds advertising `household_food_requests_v1` can also enable
 [resident food requests](docs/ResidentFoodRequests.md): named requests, individual
 hearings and independently chosen responses. Check the selected executable's
-capabilities before using its flags. Withdrawal preparation is a read-only library
-API; paid withdrawal execution and complete feature acceptance remain open.
+capabilities before using its flags. Explicit library callers can prepare and pay
+for a directly communicated request withdrawal. Automatic withdrawal choices and
+complete feature acceptance remain open.
 
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with

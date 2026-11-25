@@ -13,15 +13,20 @@ pub(crate) use pass::Pass;
 #[path="responses.rs"]
 mod responses;
 pub use responses::{ResponseLink,OfferedResponse,RESPOND,RESPONSE_MODEL};
+#[path="revocations.rs"]
+mod revocations;
+pub use revocations::revoke_in;
+use revocations::Revocation;
+pub(in crate::residents::food_aid) use responses::response_current_from_history;
 pub(crate) use responses::{check_response_choice,check_response_source,is_response_row,is_response_attempt,check_response_attempt_source};
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum Error{Frame,Book,Proof,Source,AlreadyOpen,Repeated,Meal(meal::Error),Work,Overflow,History,AlreadyHeard,Contact(communication::Error),Action(String)}
+pub enum Error{Frame,Book,Proof,Source,AlreadyOpen,Repeated,NotOpen,Meal(meal::Error),Retraction(super::retraction::meal::Error),Work,Overflow,History,AlreadyHeard,Contact(communication::Error),Action(String)}
 /// Only ordinary changed availability or finite lease refusals may be handled
 /// as an unsuccessful chosen action. Corrupt proof/history/frame/arithmetic
 /// remains a scheduler/validation failure, never a silently skipped request.
 pub fn is_refusal(error:&Error)->bool{
     match error{
-        Error::AlreadyOpen|Error::Repeated|Error::AlreadyHeard|Error::Contact(communication::Error::Unavailable)|Error::Meal(meal::Error::ChangedHousehold|meal::Error::Unavailable)=>true,
+        Error::AlreadyOpen|Error::Repeated|Error::NotOpen|Error::Retraction(super::retraction::meal::Error::ChangedHousehold|super::retraction::meal::Error::Unavailable)|Error::AlreadyHeard|Error::Contact(communication::Error::Unavailable)|Error::Meal(meal::Error::ChangedHousehold|meal::Error::Unavailable)=>true,
         Error::Action(reason)=>["duplicate_action","action_capacity"].contains(&reason.as_str()),
         _=>false,
     }
@@ -56,7 +61,7 @@ pub struct Book{
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="value",rename_all="snake_case",deny_unknown_fields)]
-enum Change{Open(Opening),Hear(Communication),Unavailable(Attempt),Expire{household:String,opening_receipt:i64,day:i64}}
+enum Change{Open(Opening),Hear(Communication),Unavailable(Attempt),Revoke(Revocation),Expire{household:String,opening_receipt:i64,day:i64}}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(rename_all="snake_case")]
 enum Reason{ChangedHousehold,Unavailable,DuplicateAction,ActionCapacity}
@@ -160,6 +165,7 @@ impl Book{
                 if r.observed_day!=day||!self.may_request(&r.world,&r.household,day)?{return Err(Error::Proof);}
                 self.last_request_day.insert(r.household.clone(),day);
             }
+            Change::Revoke(revocation)=>self.apply_revocation(revocation,day)?,
             Change::Expire{household,opening_receipt,day:expired_day}=>{
                 let old=self.active.get(household).ok_or(Error::Proof)?;
                 if expired_day!=&day||old.receipt!=*opening_receipt||day<=old.opening.need.expires_day{return Err(Error::Proof);}
@@ -178,7 +184,7 @@ impl Book{
 }
 fn envelope(row:&Value)->Result<Envelope,Error>{
     if row["data"]["household_food_requests"]!=MODEL||row["domain"]!="household_requests"
-        ||!["food_requested","food_request_heard","food_request_expired","food_request_unavailable"].contains(&s(&row["kind"])){return Err(Error::Proof);}
+        ||!["food_requested","food_request_heard","food_request_expired","food_request_unavailable","food_request_revoked"].contains(&s(&row["kind"])){return Err(Error::Proof);}
     let e:Envelope=serde_json::from_value(row["data"]["request_event"].clone()).map_err(|_|Error::Proof)?;
     if e.version!=1||e.world.is_empty(){return Err(Error::Proof);}
     match &e.change{
@@ -208,6 +214,7 @@ fn envelope(row:&Value)->Result<Envelope,Error>{
                 ||row["data"]["effects"]!=json!({"outcome":"food_request_unavailable","reason":attempt.reason,"labor":0,"food_transferred":0})
                 ||row["data"]["attribution"]!=json!({"actor_id":d["actor_id"],"actor_name":d["actor_name"],"group_id":d["group_id"],"group_name":d["group_name"]}){return Err(Error::Proof);}
         }
+        Change::Revoke(revocation)=>revocation.check_row(row,&e.world)?,
         Change::Expire{household,opening_receipt,day}=>{
             if household.is_empty()||*opening_receipt<=0||*day<1||row["kind"]!="food_request_expired"||row["subject"]!=*household
                 ||row["cause"]!=format!("history/{opening_receipt}")||row["at"].as_i64()!=day.checked_mul(crate::DAY)
@@ -258,7 +265,7 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
                 if r.observed_day.checked_add(rules.request_days)!=Some(r.expires_day)||intent.decision["food_request_context"]["opportunity_rule"]!=json!(rules){return Err(Error::Proof);}
             }
         }
-        let captured=match &e.change{Change::Open(o)=>Some(&o.evidence.decision_receipt),Change::Unavailable(a)=>Some(&a.decision_receipt),_=>None};
+        let captured=match &e.change{Change::Open(o)=>Some(&o.evidence.decision_receipt),Change::Unavailable(a)=>Some(&a.decision_receipt),Change::Revoke(r)=>Some(&r.evidence.decision_receipt),_=>None};
         if let Some(captured)=captured{
             let parent=captured["id"].as_i64().ok_or(Error::Source)?;
             let actual=sources.get(&parent).ok_or(Error::Source)?;

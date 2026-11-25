@@ -5,7 +5,7 @@ use crate::residents::food_aid::{choices::{self,Rules},requests};
 
 fn expected_refusal(e:&Error)->bool{
     match e{
-        Error::Refused(_)|Error::Unknown|Error::AlreadyOpen|Error::Reopened|Error::Decision|Error::Meal|Error::Work=>true,
+        Error::RequestUnavailable|Error::Refused(_)|Error::Unknown|Error::AlreadyOpen|Error::Reopened|Error::Decision|Error::Meal|Error::Work=>true,
         Error::Action(reason)=>["duplicate_action","action_capacity"].contains(&reason.as_str()),
         _=>false,
     }
@@ -36,7 +36,7 @@ impl DailyPass<'_>{
     fn entered<'a>(&'a mut self,world:&'a mut Value)->Result<Session<'a>,Error>{
         if world as *mut Value as usize!=self.owner{return Err(Error::Frame);}
         if *self.failed{return Err(Error::History);}
-        Ok(Session{world,book:BookSlot::Borrowed(self.book),day:self.day,failed:false})
+        Ok(Session{world,book:BookSlot::Borrowed(self.book),request_view:self.requests.as_ref().map(|p|p.response_book()),day:self.day,failed:false})
     }
     pub(crate) fn remember_request(&mut self,world:&mut Value,action:&str)->Result<(),String>{
         self.requests.as_mut().ok_or("Food request choice without entered request pass")?.remember(world,action)

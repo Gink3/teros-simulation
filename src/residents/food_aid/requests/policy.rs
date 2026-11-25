@@ -147,7 +147,7 @@ pub(crate) fn advance(world:&mut Value,day:i64,rules:&Rules)->Result<(),String>{
     result
 }
 
-#[cfg(test)]mod tests{
+#[cfg(test)]pub(in crate::residents::food_aid::requests) mod tests{
     use super::*;
     use crate::residents::food_aid::{policy as aid_policy,choices::tests as aid};
     fn completed()->Value{
@@ -158,7 +158,7 @@ pub(crate) fn advance(world:&mut Value,day:i64,rules:&Rules)->Result<(),String>{
     fn rules()->Rules{Rules{request_days:1}}
     fn active()->Value{let mut w=completed();enable(&mut w,&rules()).unwrap();w}
     fn run(w:&mut Value,day:i64){w["regional_graph"]["simulation_day"]=json!(day-1);w["regional_graph"]["day_work"]=json!({"version":15,"day":day,"stage":20});crate::residents::frontier_day::advance(w,day).unwrap();}
-    fn configured()->Value{
+    pub(in crate::residents::food_aid::requests) fn configured()->Value{
         let mut w=active();w["society"]["people"]["donor/adult"]["weights"]=json!({"food_aid_respond":1,"food_aid_offer":0,"work":0,"wait":0,"travel":0,"settle":0,"construction":0,"food_aid_revoke":0,"food_aid_accept":0});
         w["society"]["people"]["recipient/adult"]["weights"]=json!({super::super::ACTION:1,"food_aid_accept":1,"food_aid_offer":0,"work":0,"wait":0,"travel":0,"settle":0,"construction":0,"food_aid_revoke":0});w
     }

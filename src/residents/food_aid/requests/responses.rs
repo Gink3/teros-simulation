@@ -57,7 +57,21 @@ pub(crate) fn is_response_row(row:&Value)->bool{
     row["data"]["household_food_aid"]==food_aid::MODEL&&row["kind"]=="food_aid_opened"
         &&row["data"]["aid_event"]["change"]["facts"]["evidence"]["decision"]["chosen"]==RESPOND
 }
+/// Cold proposal check from actual history. Historical financial offer readers
+/// keep using the original source joins: published offers outlive a request.
+pub(in crate::residents::food_aid) fn response_current_from_history(history:&Value,link:&ResponseLink,day:i64)->Result<bool,Error>{
+    history["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
+    let baseline=if let Some(declaration)=history.get("food_requests_model"){
+        serde_json::from_value(declaration["baseline"].clone()).map_err(|_|Error::Proof)?
+    }else{Baseline{version:1,world:s(&history["world"]).into(),day:0,sequence:0}};
+    let book=replay(history,&baseline,day)?;book.response_current(s(&history["world"]),link,day)
+}
 impl Book{
+    pub(in crate::residents::food_aid) fn response_current(&self,world:&str,link:&ResponseLink,day:i64)->Result<bool,Error>{
+        if link.model!=RESPONSE_MODEL{return Err(Error::Proof);}link.heard.check_shape().map_err(Error::Contact)?;
+        Ok(self.unanswered(world,&link.heard.listener,day)?.contains(&link.heard))
+    }
+
     pub(in crate::residents::food_aid::requests) fn unanswered(&self,world:&str,actor:&str,day:i64)->Result<Vec<HeardNeed>,Error>{
         if self.baseline.world!=world||day<self.last_day{return Err(Error::Frame);}
         Ok(self.heard.get(actor).into_iter().flat_map(|rows|rows.values()).filter(|k|{

@@ -280,7 +280,7 @@ food conserved and no retroactive meal credit.
 
 ## Withdrawal preparation
 
-`requests::retraction` provides read-only preparation for a future
+`requests::retraction` provides read-only preparation for the explicit
 `food_request_revoke` action. `observe` requires an active publication owned by
 the original named requester, the actual individual who heard it, a fresh
 reachable encounter, the current household roster/meal observation and available
@@ -300,19 +300,48 @@ cannot inherit the pending choice; corrupt frame/roster/proof remains an error.
 The private draft/evidence includes own meal facts for validation; it is not a
 public notice to send to listeners.
 
-These operations neither select withdrawal nor claim work, retract knowledge,
-record withdrawal, mutate the book or cancel an offer. Chooser, paid transaction,
-communicated retraction and durable replay integration remain open on #513.
-These are cold preparation/query APIs. Future daily execution must reuse the
-exclusive validated pass rather than cold-replaying the book per resident.
+These preparation operations neither select withdrawal nor claim work, retract
+knowledge, record withdrawal, mutate the book or cancel an offer. They are cold
+preparation/query APIs. Future automatic daily execution must reuse the exclusive
+validated pass rather than cold-replaying the book per resident.
+
+## Explicit paid withdrawal
+
+`book::revoke_in` accepts the bound intent and actual source choice receipt after
+the real source meal. It cold-validates the current book once, recaptures the
+physical meal/roster/contact evidence, then reserves the original requester for
+one person-day, claims the real action slot and increments labor and fatigue.
+The directly addressed original hearer receives the minimal withdrawal notice;
+no listener work, private account details, food or retroactive meal credit are
+added. The named `food_request_revoked` receipt links to the actual choice.
+
+Replay clears that dated active request, its current response metadata and the
+original hearer's current knowledge. The historical ask, hearing, source choice,
+physical transfers and independent financial offers remain intact. An existing
+unaccepted response offer can still be independently accepted after withdrawal.
+A response selected earlier but not yet paid/published must refuse as
+`RequestUnavailable` before claiming work. The cold writer checks actual history;
+the entered financial pass borrows its exclusive current request book, preserving
+two request-book replays per complete frontier pass. Historical financial readers
+continue checking original source joins without requiring an active request.
+
+Expected changes in household/contact/work availability and finite action leases
+refuse before writes. Malformed history, proof, arithmetic and unsupported frames
+remain errors; unexpected failures after mutation mark execution failed. The
+caller must persist the updated typed request book together with the complete
+native owner. A policy-owned serialized book left stale is rejected by validation.
+
+This is an explicit cold transaction, not automatic withdrawal selection or daily
+dispatch. Its component fixtures use controlled withdrawal choices and real source
+meal execution. Automatic weighted withdrawal, complete scheduler continuation,
+annual controls and full feature acceptance remain open on #513.
 
 ## Expiry and replay
 
 `expire_due_in` publishes deterministic expiry consequences linked to the original
 request receipt. It creates no new character choice, work, food, refund or action
 slot. Expiry and response are separate; absence of an answer remains possible.
-Executed request revocation is not implemented yet; its read-only preparation
-is described above. Conditional response offers can be
+Explicit paid request revocation is described above. Conditional response offers can be
 revoked or expire through the existing aid model; those are separate from
 revocation of the request itself.
 
@@ -477,6 +506,30 @@ parent policy gate/release does not cover these additions. Current review
 binds 265 runtime/test input files and 140 runtime build inputs, core fingerprint
 `850d965ec524e93fa88d31877ecb299095190337c619cf1789fe811ffbf2b29e`.
 Capabilities except build identity remain unchanged; the installed engine is
-unchanged. Complete paid withdrawal, established reserve mandates, full feature
+unchanged. Automatic withdrawal execution, established reserve mandates, full feature
 gate/release, original annual controls and matched release profiling/RSS remain
 open on #513.
+
+
+Explicit paid withdrawal validation: all 441 library cases pass (zero failed,
+ignored, measured or filtered;104.56s execution,180.24s whole command). The ten
+paid withdrawal cases and all 85 request cases are included within 441. The five
+selected compatibility targets listed above pass 27 cases (zero failed, ignored,
+measured or filtered;224.10s execution,294.86s whole command). These are 468 cases
+across six selected targets, not the all-target gate or a normal release build.
+The existing unrelated unused-mut warning in leadership.rs is unchanged.
+
+Coverage includes real source meals, finite work/action refusal, starvation after
+choice, independent offer acceptance after withdrawal, both public writers
+rejecting an unpaid response after withdrawal, archive-only replay, complete
+component native census read/clone/reload and changed actual source under warmed
+owner proofs. The explicit transaction performs one cold request-book replay;
+complete entered frontier passes retain two replays. No new choice defaults,
+CLI flags or withdrawal dispatch are installed.
+
+Raw checks, earlier failures and the unchanged 263-file runtime/test-input
+manifest remain under `build/food-request-revocation-20261125/`.
+`validation-review.json` SHA256: `5c06042c3ae262b05fa343b5e45710850946529ca1fe216163cc43a706137701`.
+Installed release `909f064d` is unchanged. Automatic weighted withdrawal,
+established reserve mandates, complete feature all-target/release acceptance,
+original annual controls and matched release profiling/RSS remain on #513.

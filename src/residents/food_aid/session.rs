@@ -19,6 +19,7 @@ impl PartialEq<Book> for BookSlot<'_>{fn eq(&self,b:&Book)->bool{**self==*b}}
 struct Session<'a> {
     world:&'a mut Value,
     book:BookSlot<'a>,
+    request_view:Option<&'a crate::residents::food_aid::requests::book::Book>,
     day:i64,
     failed:bool,
 }
@@ -30,7 +31,7 @@ impl<'a> Session<'a> {
         // accounts. No baseline may be minted from a partial transaction.
         if book.accounts.is_none(){return Err(Error::Book);}
         crate::profiling::counts(||[("food_aid.session.begins",1)]);
-        Ok(Self{world,book:BookSlot::Owned(book),day,failed:false})
+        Ok(Self{world,book:BookSlot::Owned(book),request_view:None,day,failed:false})
     }
     fn check(&self)->Result<(),Error>{
         if self.failed||self.world["rust_execution"].get("error").is_some(){return Err(Error::History);}
@@ -98,6 +99,12 @@ impl<'a> Session<'a> {
         if d["group_name"]!=state["frontier"]["parties"][&t.donor]["name"]{return Err(Error::Decision);}
         if let Some(link)=super::super::requests::book::check_response_choice(t,d).map_err(|_|Error::Proof)?{
             super::super::requests::book::check_response_source(&self.world["setting_history"],&link).map_err(|_|Error::Proof)?;
+            let current=match self.request_view{
+                Some(book)=>book.response_current(s(&state["world"]),&link,self.day),
+                None=>super::super::requests::book::response_current_from_history(&self.world["setting_history"],&link,self.day),
+            }.map_err(|_|Error::Proof)?;
+            if !current{return Err(Error::RequestUnavailable);}
+
         }
         let current=super::super::draft(state,graph,&t.donor,&t.recipient,&t.author,self.day,t.quantity,t.retained_meals,t.expires_day).map_err(Error::Refused)?;
         if current!=*t{return Err(Error::Proof);}
