@@ -72,3 +72,35 @@ binary hash and freshly calculated129-file core build fingerprint. The expected
 test total is the verified parent's776 plus the one new oracle test. Its output
 is `complete-gate-review.json`; waiting is not a passing result. Full simulation,
 allocation and dependent acceptance remain separate requirements.
+
+## Acceptance comparison preparation
+
+`build/string-array-acceptance/protocol.json` preserves all25 paired scopes,
+five saved-world triples/15 next-day reloads, six refusal modes, two actual
+partial-job cases and full10000-person cold/repeated readers from parent511.
+Protocol SHA256:
+`e6c191045f4f6bbd10847dfc0eadadd36091c63b082e9d7a801b5ad4a23b6ab5`.
+It is prepared, not executed. Launching the expensive matrix requires the own
+complete gate/release review, independently reviewed full-static allocation
+evidence and an assessment that its benefit justifies continuing.
+
+Completed exact parent candidate trials may provide historical references only
+after source/build/protocol/input/scope/output/checkpoint/job/model/activity and
+completed-review bindings pass. Candidate off/on execution and reloads retain
+their full original scopes. Incomplete or foreign builds cannot be substituted.
+
+The bounded-report comparator checks the complete profile after removing only
+declared elapsed times, the separately checked build identity, the publication
+source path (which the execution driver must bind to its actual checkpoint),
+and the two declared new pure-data counters. Jobs, models, storage metadata,
+existing diagnostics, validation phases, feature flags and unknown additional
+fields remain exact. It rejects incomplete/duplicate caller observations and
+undeclared or malformed added counters.
+
+Comparator selftest `strict-profile-comparison-negatives-v1` passed seven tests,
+zero failures/errors in0.371458s, using actual bounded parent profiles plus
+deliberate mutations. This tests evidence machinery, not candidate execution or
+simulation parity. Comparator source SHA256:
+`77ce08b6643c4b855dd984d6b00d99f2d04e5f48a0e31593692223e09347c377`.
+The complete gate is still active; no acceptance, installation or performance
+claim follows from preparation.
