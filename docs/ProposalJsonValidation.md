@@ -363,3 +363,26 @@ in the immutable report. All raw costs,including slower individual phases and
 higher/default RSS,are retained; concurrent observations do not establish
 isolated causal engine speed,memory or survival benefits. No installation or
 Done claim follows; full remaining scope and all parent dependencies apply.
+
+## Completed debug-cache cleanup for full export headroom
+
+After own776-case/92-target gate and all four pinned reader builds finish with
+exit0,only this worktree's rebuildable `target/debug` is removed.858 files total
+3596342193 logical bytes; measured free space increases19920113664->23362621440B
+while acceptance continues. This concurrent filesystem delta is not a unique
+block-accounting claim. `lsof +D` reports no users and no warnings; relevant
+Rust/compiler processes show no debug use. Protected desktop process internals
+are not claimed inspected.
+
+Before/after hashes retain all257 source files,clean tracked status,raw full-gate
+log/result/independent review,manifest,protocol,pin,all ten harness files,actual
+allocation review/replay/controller,installed/reference/candidate engines and
+all four source-bound readers/sources. Every own release dependency and both
+allocation readers' side-specific registry source/library files also remain
+exact. No source,raw world,checkpoint,log,report,release dependency or foreign
+worktree is deleted.
+
+Receipt `build/proposal-json-profile-release/debug-cache-maintenance-after-gate.json`
+has SHA256 `fe1cf764711365acde61afa2bf4024a2292c64b0d4f777a295acbd6f6a9a7f99`.
+This provides disk headroom for unchanged full acceptance runs; it is not a
+simulation performance result or adoption claim.
