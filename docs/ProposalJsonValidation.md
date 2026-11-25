@@ -527,3 +527,32 @@ helper source92efc447/binary4c639d0b. Independent raw review SHA256
 Actual nested-site cost and full acceptance are required before any integration
 decision. No runtime/source/model/actor/day/RNG/policy/horizon change,
 installation or new acceptance claim follows.
+
+## Six normal aid years complete
+
+Immutable review-watcher snapshot031 independently verifies22 complete pairs
+and three saved-world triples (nine actual next-day reloads). All six normal
+aid years retain their original365-day horizons, seeds42/43/44 and food-work/
+recovery16 flags. Complete files/checkpoints, models, jobs, validation and every
+original function/caller/counter agree; only declared proposal-data diagnostics
+are added. Separate source/build/input/raw-profile/full-output verification is
+`build/proposal-json-profile-release/six-normal-aid-years-review.json`, SHA256
+`48afbb95c6391980b9259973a1d99a06d63e1885b5588c3e93fd5fd18fa4f3e3`.
+
+| Full year | Reference advance seconds | Candidate advance seconds | Reference RSS KiB | Candidate RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| seed42 food-work | 91.231 | 109.943 | 77928 | 78012 |
+| seed42 recovery16 | 284.179 | 335.402 | 140636 | 140620 |
+| seed43 food-work | 90.614 | 83.604 | 72208 | 72328 |
+| seed43 recovery16 | 177.107 | 144.637 | 129080 | 129132 |
+| seed44 food-work | 86.962 | 79.706 | 81160 | 81440 |
+| seed44 recovery16 | 275.764 | 255.188 | 156888 | 157152 |
+
+Both seed42 candidate advances are slower; five candidate RSS observations are
+higher. All raw default/setup/parse/validation/simulation/checkpoint/publication/
+teardown observations are retained. These concurrent measurements do not
+establish causal overall speed, memory or survival improvement. Both original
+1401-person annuals, the active original month, two saved-world triples,
+complete10000-person readers and parent acceptance remain outstanding in this
+snapshot. This closes one evidence component only; no installation or Done
+claim follows.
