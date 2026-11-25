@@ -368,3 +368,8 @@ The requester-owned observation and saved-choice component is now implemented in
 these read-only preparations from a published request or actual independent aid.
 Card #513 tracks the complete opt-in request/response integration under #317.
 Existing execution and defaults do not call the unfinished component.
+
+The request module now also checks post-choice meal/decision-receipt evidence and
+prepares a minimal public-need view without private food/support ledgers. These
+remain read-only preparations: a real request book, publication/communication,
+independent responses and their complete execution acceptance are still pending.

@@ -6,6 +6,11 @@ use crate::util::{canonical, s};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+#[path = "requests/meal.rs"]
+pub mod meal;
+#[path = "requests/public_need.rs"]
+pub mod public_need;
+
 pub const ACTION: &str = "food_help_request";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error { Context(Refusal), Meal, NoDeficit, Shape, Stale, Decision, Overflow }

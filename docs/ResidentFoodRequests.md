@@ -1,7 +1,7 @@
 # Resident food-request component
 
-`residents::food_aid::requests` implements read-only requester-owned observations
-and bindings to saved decisions. It is the first component of the request/response work on
+`residents::food_aid::requests` implements read-only requester-owned observations,
+saved-choice/post-meal receipt bindings, and minimal public-need preparation. It is the first component of the request/response work on
 card #513 (related to #317), **not an enabled simulation policy**. No scheduler,
 weighted chooser, CLI option, defaults, active request book, publication, donor
 response or transfer is added by this component. Existing food aid is unchanged.
@@ -110,7 +110,8 @@ complete frontier-day execution. Its minimal native-owner no-mutation case does
 not establish cold-history or partial-job acceptance. No policy, work claim,
 publication, response or transfer is enabled. Evidence review SHA256:
 `c56efc91121a717da5212ba683c2eb59d0394d730f5b3d4cc8c30d59bb7c4083`.
-Integration is deferred until the frozen component gate/release is reviewed.
+The base gate/release subsequently passed. The following section covers the
+source-integrated preparation layer separately from that earlier base gate.
 
 Retained validation evidence and communicated knowledge must have different
 views. `Draft::before_meal` contains the requester's own private food, ledger and
@@ -122,7 +123,7 @@ inventory. A later commit can recheck both parties' actual rights without
 retroactively making those private facts part of the donor's earlier knowledge.
 
 
-## Component verification, 2026-11-25
+## Draft/binding base verification (`924bd38`), 2026-11-25
 
 The locked all-target gate passes784 tests across92 targets (90 nonempty), with
 zero failed, ignored, measured or filtered, in1129.893 seconds. The seven new
@@ -141,3 +142,41 @@ Candidate release SHA256:
 The installed engine remains the previously accepted909f064d release. This
 verifies the requester component, not the complete #513 policy, publication,
 independent responses, food transfer or survival outcomes. Those remain open.
+
+
+## Post-meal evidence and public-need preparation
+
+`requests::meal::capture` now binds the saved intent and exact recorded decision
+receipt to the current observed meal transition. It reuses the source `PostMeal`
+checks for food debit, consumption ledger, hunger and per-resident support. Current
+living roster, names, location, fatigue, speaker availability, frame and saved
+choice must still match. An unchanged pre-meal state is not meal evidence; changed
+household membership or a third-short-meal boundary cannot inherit a live-roster
+certificate. Capture is read-only. It neither performs the meal nor publishes or
+claims work, and cannot replace a later exclusive transaction's fresh checks.
+
+`requests::public_need::PublicNeed` prepares only11 explicit public fields from
+checked retained evidence. It excludes carried food, account/support history,
+complete decision/proof payload and validation flags. The private meal evidence
+remains separate. A payload is not a published/delivered message and creates no
+donor knowledge or transfer permission. The future request book must bind it to
+actual publication and communication before exposing it as a donor opportunity.
+
+Focused requests suite:15 cases pass, zero failures/ignored/measured,356 other
+library cases filtered,0.04 seconds test execution. Normal `cargo check --locked
+--lib -j1` passes. Tests include two valid private account histories producing
+identical public needs, exact source receipt/meal checks, stale state/refusals,
+unknown-field rejection and a minimal native-owner no-mutation fixture. They use
+controlled saved choices and source-equation debits plus the public source meal
+observer, not naturally chosen request execution or cold/partial-year acceptance.
+
+Evidence: `build/food-request-meal-20261125/`, with the initial test-helper visibility
+compile failure,14-case predecessor and final15-case/check logs preserved.
+`independent-review.json` binds the complete261-file source manifest and confirms
+no callers outside the request module; installed909f064d remains unchanged.
+No all-target gate or normal release was rerun for this inactive read-only layer.
+The full integrated gate, pinned release and natural ordinary/native acceptance
+remain requirements of the unfinished opt-in execution policy on card #513.
+
+Targeted review SHA256:
+`f52c341a878100d2f553e624ba2f459f2d41f81a048e6f632de3ac968578822c`.
