@@ -349,3 +349,15 @@ performance comparisons. This diagnostic adds no simulation days or new kernel
 gate; the linked accepted census release and its gate remain unchanged.
 Card317 still owns rights/feasibility, resident requests, independently chosen
 responses, finite transfers and actual meals. No survival improvement is claimed.
+
+
+## Retained incident joins
+
+The [food-deficit history diagnostic](FoodDeficitHistory.md) now examines all
+retained frontier starvation and settlement famine events in both complete aid
+annuals. It joins named decisions and actual meal arithmetic, and obtains famine
+victim names from exact-parent population receipts. Twelve actual four-food
+forage receipts accompany dependent meal deficits; two earlier mature losses
+follow different choices. Process-only settlement famine remains explicit.
+This gives the request/response work historical cases to preserve and explain;
+it does not implement requests, grant another household's food or complete317.
