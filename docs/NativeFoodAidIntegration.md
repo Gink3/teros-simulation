@@ -2,8 +2,9 @@
 
 Verified checkpoint: **24/24 original integration scenarios**, both complete
 saved-world publication/reload components,all six release refusals and all
-source-bound audit bindings pass. Independent original A/C opening annual
-comparisons and the final source/build/adoption audit remain required.
+source-bound audit bindings pass. Both original A/C execution/audit components
+and their independent24-scenario comparison now pass. The final
+source/build/adoption audit remains required.
 Food aid is experimental; the installed main executable remains the accepted
 validation-only build.
 
@@ -64,8 +65,8 @@ The frozen original24 case objects exactly equal corrected D's protocol:
 | --- | --- | --- |
 | 16 controls | Legacy1000x30,V1x120,V4/H1/R16/R64/R256 normal seeds365; original1401 default100+30 | All16 exact |
 | Six feature years | Seeds42/43/44,H1 and H1+R16 with explicit aid,365 days each | All6 exact |
-| Original mature | Original1401 day100+265,unchanged flags and100-day checkpoints | Running |
-| Original opening | Original1401 day0+365,unchanged flags and100-day checkpoints | Running |
+| Original mature | Original1401 day100+265,unchanged flags and100-day checkpoints | Complete; exact |
+| Original opening | Original1401 day0+365,unchanged flags and100-day checkpoints | Complete; exact |
 | Two saved-aid-year triples | Complete corrected mature365/opening365 worlds; reference/off/on each full following day and another actual native reload day | Both complete; all six actual reloads |
 | Six refusals | Invalid331 and changed saved declaration,reference/off/on | All6 pass |
 
@@ -516,3 +517,55 @@ This closes the integration's own original24/audit components only. Original
 A/C full opening comparisons,remaining inherited acceptance and final adoption
 checks remain required. Main9598164 and installedc4fcbe14 are unchanged; no
 installation,card-Done or goal-completion claim follows.
+
+## Original A/C annual dependencies complete
+
+Both original runners have completed all24 frozen scenarios, including both
+full1401-person annual horizons, fresh validators, inspections and all three
+Rust readers. Separate immutable execution/audit-binding reviews check each
+runner's whole files, exact scopes, command completion, pinned source/release/
+gate identities and source/build/input bindings of its actual audit reports.
+The original A gate remains739 tests/86 targets; C remains749/88. These are
+previous gates whose identities were rechecked, not newly rerun suites.
+
+Independent full comparison
+`build/aid-final-acceptance-20261125/original-comparison.json` in the primary
+checkout passes24 scenarios in19.168s, SHA256
+`aca853561cb886648a6e13184d25ac028c4bc89112ab4811ad8db6ab7bdbe059`.
+Complete final files, scheduled checkpoints, summaries, every actor/day/flag and
+actual GNU-time command records agree. All non-designated whole-profile fields
+agree, including models, jobs, original function counts, current-state validation
+work and unknown fields. The original mature/opening complete-file hashes remain
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`
+and `2f30fe224b32aa69351a06e76b28aa03c2ea2164a21699177b00257a68abb3e5`.
+
+Explicit diagnostic differences are the added food-aid profiling scopes,
+bounded native proof-cache report, replay-skip counters and nonincreasing codec
+decode counts/bytes/rows. All other validator component counts remain exact.
+Instrumentation combines root/checkpoint and aid-load cold reads into a common
+frame: their combined calls agree, but the previous split cannot be reconstructed
+from these aggregate profiles. Every other caller edge remains exact. Profiler
+depth and edge-payload differences are bounded and retained. Two verifier tests
+pass in.068s, including13 independent mutation checks that reject changed jobs,
+models, old functions/callers, current validation and undeclared diagnostics.
+
+Source-coverage audit found four omitted inputs in each older manifest:
+`build.rs`, `build_support.rs`, culture data and magic data. Original manifest
+counts245/247 are not described as complete initial captures. A supplementary
+post-gate capture establishes249/251 current inputs: all four additional files
+are byte-exact to original committed runtimes34bfb07/b217d4f and the integration's
+complete255-file manifest. Receipt SHA256:
+`b7e056e82a4205957a364e9b255a90eb176fc0d18e063005a930fa909fc6234e`.
+This late capture is disclosed; it does not retroactively expand the old snapshots.
+
+Original A/C mature advance costs are12937.311/14136.123s, RSS733504/733504KiB;
+C is slower. Opening costs are41813.027/41118.081s, RSS776164/774468KiB, with
+slower C setup, initial/checkpoint/final validation, checkpoint writing,
+serialization and teardown. All raw stage/reader costs and failed/interrupted
+evidence remain preserved. Concurrent historical timings do not prove causal
+speed/memory gains or starvation relief. Three read-only preflight failures and
+their exact sources/differences remain archived; no simulation was restarted.
+
+This closes original A/C execution/comparison dependencies. Final integration
+source/build/publication/refusal/adoption checks remain separate. Main and the
+installed executable remain unchanged; cards506/507 remain In Progress.
