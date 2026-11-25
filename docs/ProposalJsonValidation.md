@@ -586,3 +586,37 @@ Both original1401-person aid annual horizons, the active original month,
 complete10000-person readers and parent acceptance remain outstanding. This
 closes the saved-world publication/reload component only; no source/runtime,
 scope, main or installed-executable change or Done claim follows.
+
+## Original 1401-resident mature annual independently passes
+
+Immutable snapshot034 reviews the complete original day100-to365 scenario:
+all 1401 starting residents, all 265 actual days and the original H1/R16/aid
+flags and checkpoint cadence. Snapshot SHA256:
+`a7dc8834733d7c71c128e81a92e1598cd29a30630ec7367a1841754fd5655c8a`.
+The separate fresh complete source/build/input/profile/output/checkpoint binding
+review is `original1401-mature-annual-independent-review.json`, SHA256
+`525c1ab0a8a613376a2fd4bcbe700f1a4af264d4ba9f2481d81ec033b7215157`.
+
+Both whole outputs match SHA256
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`
+(160965069 bytes), with identical day200/300/365 checkpoints. Final summaries
+agree at 1403 living residents, 153 sites and 11 households with food transfers;
+this is an observed outcome, not a universal relief/survival guarantee. Every
+non-designated profile field agrees, including models, jobs, current semantic
+validation, old functions/callers/counters and storage metadata. Actual expected
+data comparisons49569779=6996091 constructions+42573688 reuses; foreign0.
+
+Reference/candidate advance seconds are5296.533/4049.712, simulation
+5060.360/3847.655, checkpoint validation160.643/133.278, checkpoint writes
+20.178/17.109 and final validation39.641/38.962. Candidate RSS is higher,
+732340/733952KiB, and teardown slower,0.605/0.619s. All remaining setup/parse/
+upgrade/serialization costs are retained in the receipt. Historical host load
+differs; these observations do not establish causal overall speed or memory
+improvement. Actual reuse and complete semantic compatibility are established.
+
+This brings independently reviewed scope to23 pairs plus all five saved-world
+triples:28 positive scenarios/61 profiled trials and15 actual reloads. The
+original opening annual, active original month, full10000-person readers and
+all parent acceptance remain pending. The isolated typed-array follow-up can
+now run its own full mature annual against this completed bound reference.
+No source/runtime, input/horizon, main or installed executable changes.
