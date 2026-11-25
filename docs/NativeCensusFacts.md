@@ -382,3 +382,54 @@ Its overall status is deliberately incomplete: remaining original28-case scope,
 large readers and independent original annual dependencies still apply. This
 closes only this one case's checks,not the card or whole acceptance. No source,
 protocol,input,engine or running comparison changes; no installation follows.
+
+## Corrected candidate completes every paired comparison
+
+Corrected8bc9d25b/runtime61a35ce now completes all23 preserved pairs:16 controls,
+six full365-day feature scenarios and the actual original1401-person active
+month. Four saved-world publication triples/all12 actual next-day reloads and
+all six refusal modes also pass independent review. These27 positive scenarios
+cover58 profiled trials. Complete outputs/checkpoints, models/jobs and all
+non-designated functions/callers/counters match. This evidence belongs only to
+the corrected candidate; the sibling04133 prototype remains held for zero use.
+
+Immutable milestone
+`build/census-politics-release/review-watcher-recovery-20261124/partial-08.report.json`
+SHA256 `116e004e4eab34ac18d9544a5bcddebfd1ec1bea0845c02d811159c66ede4ee3`
+takes133.772s and remains incomplete for `aid-original-opening-saved` and full
+large readers. Independent506/507 original annual dependencies remain required.
+No old source/protocol/input/actor/horizon or running job is changed.
+
+The original active month preserves the complete day100 input,1401 people,
+30 days,H1/R16/food-aid rules and10-day checkpoint cadence. Both sides end
+day130 with1399 living residents,64 sites,zero active aid offers and identical
+whole output/checkpoints. Whole output SHA256 is
+`fbe57fc326f5fb5e59ae11f59d7f0ad23aabcabbf3c623b3db570d280e06205d`.
+Population changes are identical,not evidence of improved survival.
+
+Actual production cache contains130 eligible prior rows. Matched validation
+counts retain all original rule checks:
+
+| Phase | Reference decodes | Candidate decodes | Fact reuses | Actual compressed-data integrity checks |
+| --- | ---: | ---: | ---: | ---: |
+| Initial | 100 | 100 | 0 | 0 |
+| Checkpoint | 1080 | 3 | 1077 | 1077 |
+| Final | 390 | 0 | 390 | 390 |
+| Total | 1570 | 103 | 1467 | 1467 |
+
+Every avoided validation decode is accounted by an actual fact reuse and a
+fresh integrity check. Gameplay cold reads reduce4875->390; every other game
+function/caller/counter remains exact. A raw-profile/controller/source/engine
+bound check records all phase arithmetic and source255-file hashes in
+`build/census-politics-release/active-month-actual-reuse-review.json`, SHA256
+`21a8bb3698bf87f59dd700f293eae206cf5d4ad99988ed0c701e41bff6a7f0dd`.
+
+Reference/candidate advance1083.472/1052.342s and RSS607592/607004KiB are single
+concurrent observations,not isolated causal performance claims. Preserve all
+slower costs: setup10.942/19.267s,read3.256/7.520,initial upgrade1.917/2.055,
+initial validation5.768/9.692,simulation949.157/954.991,teardown0.697/1.115.
+Checkpoint validation74.928/47.824,checkpoint write10.839/8.532,final validation
+29.933/17.442 and serialization6.666/2.909 remain in the same raw evidence.
+Nested costs overlap and must not be summed. Actual reuse is now demonstrated
+on the preserved active month; complete remaining saved/large/annual acceptance
+still gates adoption. Main and installed executable remain unchanged.
