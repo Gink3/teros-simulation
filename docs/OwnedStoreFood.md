@@ -1,8 +1,9 @@
 # Owner-authorized settlement food deliveries
 
-This Rust component supports explicit transactions under Teros card #513. It is
-not an automatic response policy or a new generation default. Public municipal
-allowances and shared stores still need their own physical delivery integration.
+This document describes the physical transaction layer under Teros card #513.
+[Automatic private-store responses](StoreFoodResponses.md) add a separately
+enabled policy on that layer. Public municipal allowances and shared stores
+still need their own physical delivery integration.
 See [resident food requests](ResidentFoodRequests.md) for the complete policy.
 
 ## Property and consent
@@ -59,8 +60,9 @@ food support. Only a later ordinary source meal can do that.
 The first paid transaction records an explicit `settlement_food_delivery_v1`
 declaration in both aid book and history header. Old strict readers reject that
 additional field instead of executing a reduced model that ignores the transfer.
-Absent declarations preserve existing serialized behavior. No CLI activation or
-automatic scheduler dispatch is added by this component.
+Absent declarations preserve existing serialized behavior. The physical
+declaration alone activates no dispatcher; the automatic response policy records
+a separate completed-boundary activation and its own explicit CLI flag.
 
 Named decision receipts bind a hash of the entire transfer commitment. Their
 parent-linked effect receipts retain the original source, title, meal, before and
@@ -96,7 +98,7 @@ an already published closing balance; it does not repair or rewrite old reports.
 Full integrated, pinned-release, profiling and original annual acceptance remain
 requirements for the complete enabled policy.
 
-## Component validation
+## Physical-layer validation at commit 069c980
 
 The locked debug component gates pass with zero failed, ignored, measured or
 filtered cases:
@@ -130,5 +132,6 @@ runtime fingerprint covers 148 inputs, SHA-256
 `3a7eefd241e367ed6a2ade095b677f2d0b1d6cba443be08897aa9900699e07c4`.
 No normal release build, all-target gate, release profiling or annual acceptance
 has been rerun for this component. The installed engine is unchanged. Those
-checks, shared/public-store delivery and naturally dispatched store-backed
-request responses remain required for the complete feature on #513.
+checks and shared/public-store delivery remain required for complete #513
+acceptance. The subsequent automatic private-store policy and its validation are
+documented in [Resident requests and private-store responses](StoreFoodResponses.md).

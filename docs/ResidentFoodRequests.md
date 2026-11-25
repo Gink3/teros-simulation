@@ -613,5 +613,7 @@ Actual municipal allowance communication is documented in
 do not supply physical food or recipient acceptance.
 
 The explicit private-store delivery component is described in
-[Owner-authorized settlement food deliveries](OwnedStoreFood.md). It does not
-yet dispatch municipal/shared-store transfers or automatic request responses.
+[Owner-authorized settlement food deliveries](OwnedStoreFood.md). The opt-in
+[automatic private-store response policy](StoreFoodResponses.md) adds actual
+settled contacts and owner/recipient dispatch. Municipal/shared-store physical
+delivery remains separate.

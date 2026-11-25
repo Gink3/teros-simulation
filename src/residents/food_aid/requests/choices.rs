@@ -48,6 +48,17 @@ impl Query<'_>{
                 }
             }
         }
+        if state["food_aid"]["store_food"]["automatic"]["model"]==crate::residents::food_aid::stores::policy::MODEL{
+            for id in self.index.local_settlements(state,graph,day,household).map_err(|e|fail(e.code()))?{
+                let site=crate::util::array(&graph["sites"]).iter().find(|t|t["id"]==id).ok_or_else(||fail("missing_local_site"))?;
+                let owner=s(&site["owner_household"]);if owner.is_empty(){continue;}
+                let roster=state["frontier"]["parties"][owner]["household_members"].as_array().ok_or_else(||fail("invalid_store_roster"))?;
+                for raw in roster{let listener=raw.as_str().filter(|id|!id.is_empty()).ok_or_else(||fail("invalid_store_member"))?.to_owned();
+                    if state["people"][&listener]["household_id"]!=owner{return Err(fail("foreign_store_member"));}
+                    match communication::observe_in(state,graph,household,actor,&listener,day){Ok(c)=>{if contacts.insert(listener,c).is_some(){return Err(fail("duplicate_store_contact"));}},Err(communication::Error::Unavailable)=>{},Err(e)=>return Err(fail(&format!("store_contact:{e:?}")))}
+                }
+            }
+        }
         if contacts.is_empty(){return Ok(None);}
         let seed=state["seed"].as_i64().ok_or_else(||fail("invalid_seed"))?;
         let counter=state["people"][actor]["decision_counter"].as_i64().filter(|n|*n>=0).ok_or_else(||fail("invalid_counter"))?;
@@ -57,7 +68,7 @@ impl Query<'_>{
         let priority=crate::residents::survival::observe(state,graph,party,patch,population,population,false);
         crate::profiling::counts(||[("food_request.choice.local_households",local.len()as u64),("food_request.choice.contact_candidates",contacts.len()as u64),("food_request.choice.contact_draws",1)]);
         Ok(Some(Opportunity{weight:if request.before_meal.underfed_days>0{12}else{4},crew:vec![actor.into()],
-            context:json!({"request":request,"contact":contact,"opportunity_rule":self.rules,"selection":{"rule":"sorted_local_adults_v1","seed":seed,"counter":counter,"draw":draw,"contacts":contacts.keys().collect::<Vec<_>>()}}),priority}))
+            context:json!({"request":request,"contact":contact,"opportunity_rule":self.rules,"selection":{"rule":if state["food_aid"]["store_food"]["automatic"]["model"]==crate::residents::food_aid::stores::policy::MODEL{"sorted_local_adults_and_store_owners_v1"}else{"sorted_local_adults_v1"},"seed":seed,"counter":counter,"draw":draw,"contacts":contacts.keys().collect::<Vec<_>>()}}),priority}))
     }
 }
 /// Missing weights keep saved worlds' action sets and random draws unchanged.

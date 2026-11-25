@@ -8,6 +8,8 @@ use serde_json::{json,Value};
 use std::collections::{BTreeMap,BTreeSet};
 #[path="stores/ownership.rs"]mod ownership;
 pub use ownership::Owner;
+#[path="stores/policy.rs"]pub mod policy;
+#[path="stores/pass.rs"]mod pass;
 #[path="stores/journal.rs"]mod journal;
 pub const MODEL:&str="settlement_food_delivery_v1";
 const FIELD:&str="store_food";
@@ -17,23 +19,30 @@ pub fn is_refusal(e:&Error)->bool{match e{Error::Disabled|Error::Unavailable|Err
 /// Passive explicit-transaction declaration. Old engines reject this additional
 /// field in the aid book/header rather than silently ignoring its food flows.
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
-pub struct Declaration{version:u32,model:String,mode:String,world:String,started_day:i64,first_sequence:i64}
+pub struct Declaration{version:u32,model:String,mode:String,world:String,started_day:i64,first_sequence:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]automatic:Option<policy::Activation>}
 pub(crate) fn declaration_valid(history:&Value,now:i64)->bool{
     let Some(v)=history["food_aid_model"].get(FIELD)else{return true;};
     let Ok(d)=serde_json::from_value::<Declaration>(v.clone())else{return false;};
     d.version==1&&d.model==MODEL&&d.mode=="explicit"&&!d.world.is_empty()&&history["world"]==d.world&&history["food_aid_model"]["world"]==d.world
         &&history["food_aid_model"]["policy"]["model"]==super::MODEL&&d.started_day>=0&&d.started_day<=now/crate::DAY
-        &&d.first_sequence>0&&history["sequence"].as_i64().is_some_and(|n|d.first_sequence<=n)
+        &&d.first_sequence>=0&&history["sequence"].as_i64().is_some_and(|n|d.first_sequence<=n)
+        &&d.automatic.as_ref().map_or(d.first_sequence>0,|a|a.valid(history,now)&& (d.first_sequence>0||d.started_day==a.started_day))
 }
 pub(crate) fn metadata_valid(world:&Value)->bool{
     let a=world["society"]["food_aid"].get(FIELD);let b=world["setting_history"]["food_aid_model"].get(FIELD);
-    match(a,b){(None,None)=>true,(Some(a),Some(b))=>a==b&&day(world).ok().and_then(|d|d.checked_mul(crate::DAY)).is_some_and(|now|declaration_valid(&world["setting_history"],now)),_=>false}
+    match(a,b){(None,None)=>world["generation_settings"].get("store_food_responses").is_none(),(Some(a),Some(b))=>a==b&&policy::metadata_valid(world)&&day(world).ok().and_then(|d|d.checked_mul(crate::DAY)).is_some_and(|now|declaration_valid(&world["setting_history"],now)),_=>false}
 }
 pub(crate) fn event_declared(row:&Value,history:&Value)->bool{
     if row["data"].get(MARKER).is_none(){return true;}
     let Some(at)=row["at"].as_i64()else{return false;};
-    declaration_valid(history,at)&&history["food_aid_model"].get(FIELD).is_some()
-        &&row["id"].as_i64().zip(history["food_aid_model"][FIELD]["first_sequence"].as_i64()).is_some_and(|(a,b)|a>=b)
+    // A later automatic activation must not invalidate older explicit gifts.
+    // Full header validation independently checks activation against the actual
+    // current clock; this per-row check retains the original physical anchor.
+    let declared=&history["food_aid_model"][FIELD];
+    let horizon=declared["automatic"]["started_day"].as_i64().and_then(|d|d.checked_mul(crate::DAY)).map_or(at,|a|a.max(at));
+    declaration_valid(history,horizon)&&declared["started_day"].as_i64().and_then(|d|d.checked_mul(crate::DAY)).is_some_and(|d|d<=at)&&history["food_aid_model"].get(FIELD).is_some()
+        &&row["id"].as_i64().zip(history["food_aid_model"][FIELD]["first_sequence"].as_i64()).is_some_and(|(a,b)|b>0&&a>=b)
 }
 pub(crate) fn errors(world:&Value)->Vec<String>{
     if world["society"]["food_aid"].get(FIELD).is_none()&&world["setting_history"]["food_aid_model"].get(FIELD).is_none(){return Vec::new();}
@@ -52,18 +61,21 @@ fn number(v:&Value)->Result<i64,Error>{v.as_i64().filter(|n|*n>=0).ok_or(Error::
 fn counter(v:&Value,key:&str)->Result<i64,Error>{v.get(key).map_or(Ok(0),number)}
 fn digest(v:&Value)->String{crate::codec::digest(crate::codec::text(&canonical(v)).as_bytes())}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
-pub struct Terms{pub id:String,pub owner:Owner,pub giver:Member,pub recipient:String,pub recipient_name:String,pub holder:Member,pub members:Vec<Member>,pub day:i64,pub expires:i64,pub quantity:i64,pub retained_meals:i64}
+pub struct Terms{pub id:String,pub owner:Owner,pub giver:Member,pub recipient:String,pub recipient_name:String,pub holder:Member,pub members:Vec<Member>,pub day:i64,pub expires:i64,pub quantity:i64,pub retained_meals:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]pub request:Option<super::requests::communication::HeardNeed>}
 impl Terms{
     fn identity(&self)->String{let mut v=json!(self);v.as_object_mut().unwrap().remove("id");digest(&v)}
     fn check(&self)->Result<(),Error>{
         self.owner.check()?;
-        if self.id!=self.identity()||self.day<0||self.expires<=self.day||self.quantity<1||self.retained_meals<1||self.recipient.is_empty()||self.recipient==self.owner.household||self.recipient_name.is_empty()
+        if self.id!=self.identity()||self.day<0||self.expires<self.day||self.quantity<1||self.retained_meals<1||self.recipient.is_empty()||self.recipient==self.owner.household||self.recipient_name.is_empty()
             ||self.members.is_empty()||!self.members.windows(2).all(|m|m[0].id<m[1].id)||!self.members.contains(&self.holder)||!self.owner.members.contains(&self.giver)
             ||[&self.giver,&self.holder].into_iter().any(|m|self.day.checked_sub(m.born_day).map_or(true,|n|n<16*365))
             ||self.members.iter().chain(&self.owner.members).any(|m|m.id.is_empty()||m.name.is_empty()||self.day.checked_sub(m.born_day).map_or(true,|n|n<0)){return Err(Error::Proof);}
+        if let Some(h)=&self.request{h.check_shape().map_err(|_|Error::Proof)?;let n=&h.publication.need;
+            if h.listener!=self.giver.id||h.listener_name!=self.giver.name||n.author!=self.holder.id||n.author_name!=self.holder.name||n.household!=self.recipient||n.world!=self.owner.world||n.chunk!=self.owner.chunk||self.day<h.heard_day||self.expires>n.expires_day||self.quantity>n.quantity{return Err(Error::Proof);}}
         self.expires.checked_mul(crate::DAY).ok_or(Error::Overflow)?;Ok(())
     }
-    pub fn public_view(&self)->Value{json!({"id":self.id,"store":self.owner.store,"store_name":self.owner.store_name,"giver":self.giver.id,"giver_name":self.giver.name,"recipient":self.recipient,"recipient_name":self.recipient_name,"holder":self.holder.id,"holder_name":self.holder.name,"quantity_cap":self.quantity,"day":self.day,"expires":self.expires,"conditional":true})}
+    pub fn public_view(&self)->Value{let mut value=json!({"id":self.id,"store":self.owner.store,"store_name":self.owner.store_name,"giver":self.giver.id,"giver_name":self.giver.name,"recipient":self.recipient,"recipient_name":self.recipient_name,"holder":self.holder.id,"holder_name":self.holder.name,"quantity_cap":self.quantity,"day":self.day,"expires":self.expires,"conditional":true});if let Some(h)=&self.request{value["request"]=json!({"publication":h.publication.receipt,"hearing":h.receipt});}value}
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
 struct Stock{food:i64,population:i64,period:i64,opening:i64,harvested:i64,received:i64,consumed:i64,spoiled:i64,transferred:i64,given:i64,meal:Value}
@@ -147,7 +159,7 @@ fn work_available(world:&Value,actor:&Member,location:&str,d:i64,kind:&str)->Res
 }
 fn choose(world:&Value,t:&Terms,actor:&Member,kind:&str,opening:Option<i64>)->Result<Value,Error>{
     let d=day(world)?;let p=&world["society"]["people"][&actor.id];let mut options=json!({});let names=match kind{"offer"=>["keep","offer"],"reply"=>["accept","decline"],"revoke"=>["keep","revoke"],_=>return Err(Error::Proof)};
-    for k in names{options[k]=p["weights"].get(format!("store_food_{kind}_{k}")).cloned().unwrap_or(json!(0));}
+    for k in names{options[k]=policy::weight(world,p,kind,k);}
     let seed=world["society"]["seed"].as_i64().ok_or(Error::Proof)?;let count=p["decision_counter"].as_i64().ok_or(Error::Proof)?;
     let(draw,chosen)=journal::draw(seed,&actor.id,&t.id,d,count,kind,&options)?;
     let(group,name)=if kind=="reply"{(&t.recipient,&t.recipient_name)}else{(&t.owner.household,&t.owner.household_name)};
@@ -161,12 +173,15 @@ fn offer_in(world:&Value,store:&str,giver:&str,holder:&str,r:&Read)->Result<Offe
     if person["location"]!=recipient||d.checked_sub(holder.born_day).map_or(true,|n|n<16*365){return Err(Error::Unavailable);}
     let h=self::recipient(world,&recipient,d)?;
     if h.chunk!=owner.chunk||!h.members.contains(&holder){return Err(Error::Unavailable);}
-    let rule=rules(world)?;let mut t=Terms{id:String::new(),owner,giver,recipient:recipient.clone(),recipient_name:s(&world["society"]["frontier"]["parties"][&recipient]["name"]).into(),holder,members:h.members,day:d,expires:d.checked_add(rule.offer_days).ok_or(Error::Overflow)?,quantity:1,retained_meals:rule.retained_meals};
+    let rule=rules(world)?;let mut t=Terms{id:String::new(),owner,giver,recipient:recipient.clone(),recipient_name:s(&world["society"]["frontier"]["parties"][&recipient]["name"]).into(),holder,members:h.members,day:d,expires:d.checked_add(rule.offer_days).ok_or(Error::Overflow)?,quantity:1,retained_meals:rule.retained_meals,request:None};
     let stock=Stock::observe(world,&t,d,&r.rows)?;let surplus=stock.food.checked_sub(stock.population.checked_mul(rule.retained_meals).ok_or(Error::Overflow)?).ok_or(Error::Unavailable)?;
     t.quantity=surplus.min(i64::try_from(t.members.len()).ok().and_then(|n|n.checked_mul(rule.offered_meals)).ok_or(Error::Overflow)?);if t.quantity<1{return Err(Error::Unavailable);}t.id=t.identity();t.check()?;
     let decision=choose(world,&t,&t.giver,"offer",None)?;
     if r.book.gifts.contains_key(&t.id)||r.book.actions.contains(s(&decision["id"])){return Err(Error::Closed);}Ok(OfferIntent{terms:t,decision,stock})
 }
+/// Prepare an offer linked to an actual current addressed request. The public
+/// view supplied by a caller is rechecked against the whole world's request book.
+pub fn prepare_response(world:&Value,store:&str,giver:&str,heard:&super::requests::communication::HeardNeed)->Result<OfferIntent,Error>{let r=read(world)?;pass::prepare_response(world,store,giver,heard,&r)}
 pub fn prepare_offer(world:&Value,store:&str,giver:&str,holder:&str)->Result<OfferIntent,Error>{let r=read(world)?;offer_in(world,store,giver,holder,&r)}
 fn gift<'a>(r:&'a Read,id:&str,d:i64)->Result<&'a Gift,Error>{let g=r.book.gifts.get(id).ok_or(Error::Unknown)?;if g.closed.is_some(){return Err(Error::Closed);}if d>g.terms.expires{return Err(Error::Expired);}Ok(g)}
 fn reply_in(world:&Value,id:&str,actor:&str,r:&Read)->Result<ReplyIntent,Error>{
@@ -181,7 +196,7 @@ fn revoke_in(world:&Value,id:&str,actor:&str,r:&Read)->Result<RevokeIntent,Error
 }
 pub fn prepare_revoke(world:&Value,id:&str,actor:&str)->Result<RevokeIntent,Error>{let r=read(world)?;revoke_in(world,id,actor,&r)}
 fn poison(world:&mut Value,e:Error)->Error{world["rust_execution"]["error"]=json!(format!("Settlement food operation failed after mutation: {e:?}"));e}
-fn write(world:&mut Value,mut r:Read,change:journal::Change)->Result<i64,Error>{
+fn write(world:&mut Value,r:&mut Read,change:journal::Change)->Result<i64,Error>{
     let d=change.decision();let date=day(world)?;let action=s(&d["id"]).to_owned();let actor=s(&d["actor_id"]).to_owned();
     let terms=match &change{journal::Change::Offer{intent}=>intent.terms.clone(),_=>r.book.gifts.get(change.key()).ok_or(Error::Source)?.terms.clone()};
     let location=if change.kind()=="reply"{terms.recipient.clone()}else{terms.owner.store.clone()};
@@ -202,14 +217,17 @@ fn write(world:&mut Value,mut r:Read,change:journal::Change)->Result<i64,Error>{
     let id=crate::history::record(world,"decision",&format!("store_food_{kind}"),&group,before_source,date,"store_food_choice",json!(terms.owner.chunk));
     if id!=source||world["rust_execution"].get("error").is_some(){return Err(poison(world,Error::History));}
     let actual=match array(&world["setting_history"]["events"]).iter().find(|v|v["id"]==id){Some(v)=>v.clone(),None=>return Err(poison(world,Error::History))};
-    if r.aid.store_food.is_none(){r.aid.store_food=Some(Declaration{version:1,model:MODEL.into(),mode:"explicit".into(),world:r.book.world.clone(),started_day:date,first_sequence:effect});
+    if r.aid.store_food.is_none(){r.aid.store_food=Some(Declaration{version:1,model:MODEL.into(),mode:"explicit".into(),world:r.book.world.clone(),started_day:date,first_sequence:effect,automatic:None});
         world["setting_history"]["food_aid_model"]=r.aid.declaration();world["society"]["food_aid"]=json!(r.aid);}
-    let envelope=journal::Envelope{version:1,world:r.book.world,change:change.clone(),source:actual};
+    if r.aid.store_food.as_ref().is_some_and(|d|d.first_sequence==0){let d=r.aid.store_food.as_mut().unwrap();d.first_sequence=effect;d.started_day=date;
+        world["setting_history"]["food_aid_model"]=r.aid.declaration();world["society"]["food_aid"]=json!(r.aid);}
+    let envelope=journal::Envelope{version:1,world:r.book.world.clone(),change:change.clone(),source:actual};
     let id=crate::history::record(world,"household_store",&format!("store_food_{kind}"),&group,
         json!({"action_id":action,(MARKER):MODEL,"store_food_event":envelope,"work":work,"effects":effects}),date,&format!("history/{source}"),json!(terms.owner.chunk));
     if id!=effect||world["rust_execution"].get("error").is_some(){return Err(poison(world,Error::History));}
     let Some(row)=array(&world["setting_history"]["events"]).iter().find(|v|v["id"]==id)else{return Err(poison(world,Error::History));};
     if !journal::event_valid(row){return Err(poison(world,Error::Proof));}
+    r.rows.push(envelope.source.clone());r.rows.push(row.clone());
     if let journal::Change::Reply{source_after,after,..}=change{
         let store=&mut world["regional_graph"]["sites"][store_index];store["food_reserve"]=json!(source_after.food);store["ledger_transferred"]=json!(source_after.transferred);
         // Markers are lifetime SUBSETS of existing flows, not new counted food.
@@ -220,16 +238,26 @@ fn write(world:&mut Value,mut r:Read,change:journal::Change)->Result<i64,Error>{
     crate::actions::complete_action(&mut world["regional_graph"],&action,id);crate::profiling::counts(||[("store_food.actions_committed",1)]);Ok(id)
 }
 pub fn publish(world:&mut Value,intent:&OfferIntent)->Result<i64,Error>{
-    let r=read(world)?;let fresh=offer_in(world,&intent.terms.owner.store,&intent.terms.giver.id,&intent.terms.holder.id,&r)?;
-    if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}write(world,r,journal::Change::Offer{intent:intent.clone()})
+    let mut r=read(world)?;let fresh=if let Some(h)=&intent.terms.request{pass::prepare_response(world,&intent.terms.owner.store,&intent.terms.giver.id,h,&r)?}else{offer_in(world,&intent.terms.owner.store,&intent.terms.giver.id,&intent.terms.holder.id,&r)?};
+    if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}write(world,&mut r,journal::Change::Offer{intent:intent.clone()})
 }
 pub fn reply(world:&mut Value,intent:&ReplyIntent)->Result<i64,Error>{
-    let r=read(world)?;let fresh=reply_in(world,&intent.offer,&intent.actor.id,&r)?;if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}
+    let mut r=read(world)?;let fresh=reply_in(world,&intent.offer,&intent.actor.id,&r)?;if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}
     let t=&gift(&r,&intent.offer,day(world)?)?.terms;let before=Stock::observe(world,t,day(world)?,&r.rows)?;
     let release=before.release(t)?;let(outcome,source_after,q)=if intent.decision["chosen"]=="decline"{("declined",before.clone(),0)}else if let Some(after)=release{("transferred",after,t.quantity)}else{("unavailable",before.clone(),0)};
-    let after=intent.receiver.worked(q)?;write(world,r,journal::Change::Reply{intent:intent.clone(),source_before:before,source_after,after,outcome:outcome.into()})
+    let after=intent.receiver.worked(q)?;write(world,&mut r,journal::Change::Reply{intent:intent.clone(),source_before:before,source_after,after,outcome:outcome.into()})
 }
 pub fn revoke(world:&mut Value,intent:&RevokeIntent)->Result<i64,Error>{
-    let r=read(world)?;let fresh=revoke_in(world,&intent.offer,&intent.actor.id,&r)?;if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}write(world,r,journal::Change::Revoke{intent:intent.clone()})
+    let mut r=read(world)?;let fresh=revoke_in(world,&intent.offer,&intent.actor.id,&r)?;if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}write(world,&mut r,journal::Change::Revoke{intent:intent.clone()})
 }
 pub(crate) fn event_valid(row:&Value)->bool{journal::event_valid(row)}
+
+/// Developer-facing aggregate results; permission counts are not funded stock.
+pub fn summary(world:&Value)->Result<Value,Error>{
+    let r=read(world)?;let d=day(world)?;let offers:Vec<_>=r.book.gifts.values().filter(|g|g.terms.request.is_some()).collect();
+    let ids:BTreeSet<_>=offers.iter().map(|g|g.terms.id.as_str()).collect();let mut delivered=0_i64;
+    for row in &r.rows{if row["data"].get(MARKER).is_none(){continue;}let e:journal::Envelope=serde_json::from_value(row["data"]["store_food_event"].clone()).map_err(|_|Error::Proof)?;
+        if let journal::Change::Reply{intent,after,..}=e.change{if ids.contains(intent.offer.as_str()){delivered=delivered.checked_add(after.account.food.checked_sub(intent.receiver.account.food).ok_or(Error::Overflow)?).ok_or(Error::Overflow)?;}}
+    }
+    Ok(json!({"model":policy::MODEL,"offers_made":offers.len(),"open_permissions":offers.iter().filter(|g|g.closed.is_none()&&d<=g.terms.expires).count(),"food_delivered":delivered}))
+}

@@ -243,7 +243,8 @@ fn source_equal(a:&Value,b:&Value)->bool{
 }
 /// Decode actual retained receipts, never trust a serialized active map or a
 /// cached valid flag. This cold reader is not a per-resident hot-loop query.
-pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
+pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{replay_until(history,baseline,now,None)}
+fn replay_until(history:&Value,baseline:&Baseline,now:i64,before:Option<i64>)->Result<Book,Error>{
     let _scope=crate::profiling::scope("food_request.replay");crate::profiling::counts(||[("food_request.book_replays",1)]);baseline.check()?;
     let sequence=history["sequence"].as_i64().ok_or(Error::Book)?;
     if history["world"]!=baseline.world||now<baseline.day||sequence<baseline.sequence{return Err(Error::Frame);}
@@ -255,6 +256,7 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
     let rules:Option<super::choices::Rules>=history.get("food_requests_model").map(|d|serde_json::from_value(d["policy"]["rules"].clone()).map_err(|_|Error::Proof)).transpose()?;
     let mut book=Book::empty(baseline.clone())?;
     for row in &rows{
+        if before.is_some_and(|id|row["id"].as_i64().map_or(true,|n|n>=id)){break;}
         if is_response_attempt(row){check_response_attempt_source(history,row)?;}
         if is_response_row(row){
             let opening=crate::residents::food_aid::offers::response_opening(row).map_err(|_|Error::Proof)?;
@@ -264,6 +266,11 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
         if row["data"].get("household_food_requests").is_none(){continue;}
         if !crate::history::valid_event(row,clock,sequence){return Err(Error::Proof);}
         let e=envelope(row)?;
+        let contact=match &e.change{Change::Open(o)=>Some(&o.evidence.intent.decision),Change::Unavailable(a)=>Some(&a.intent.decision),_=>None};
+        if contact.is_some_and(|d|d["food_request_context"]["contact"]["rule"]==communication::STORE_RULE){
+            let a=&history["food_aid_model"]["store_food"]["automatic"];
+            if a["model"]!=crate::residents::food_aid::stores::policy::MODEL||a["sequence"].as_i64().map_or(true,|n|n>=row["id"].as_i64().unwrap_or(0))||a["started_day"].as_i64().map_or(true,|n|n>=row["at"].as_i64().unwrap_or(0)/crate::DAY){return Err(Error::Proof);}
+        }
         if let Some(rules)=&rules{
             let intent=match &e.change{Change::Open(o)=>Some(&o.evidence.intent),Change::Unavailable(a)=>Some(&a.intent),_=>None};
             if let Some(intent)=intent{let r=&intent.request;
@@ -469,4 +476,12 @@ fn expire_entered(world:&mut Value,book:&mut Book,day:i64)->Result<Vec<i64>,Erro
         let history=&mut w["setting_history"];history["chronicle"]["blocks"]=json!([]);history["chronicle"]["tail"]=json!(rows);history["events"]=json!([]);
         assert!(replay(history,&book.baseline,10).is_err());
     }
+}
+
+pub(in crate::residents::food_aid) fn known_before(history:&Value,h:&HeardNeed,before:i64,day:i64,now:i64)->Result<bool,Error>{
+    let baseline:Baseline=serde_json::from_value(history["food_requests_model"]["baseline"].clone()).map_err(|_|Error::Proof)?;
+    let b=replay_until(history,&baseline,now,Some(before))?;b.response_current(&h.publication.need.world,&ResponseLink::new(h.clone()),day)
+}
+impl Book{
+    pub(in crate::residents::food_aid) fn listeners(&self)->Vec<String>{self.heard.keys().cloned().collect()}
 }

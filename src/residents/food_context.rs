@@ -201,6 +201,12 @@ impl LocalIndex {
         Ok(result)
     }
 
+    /// Public same-cell settlement identities, never their resource accounts.
+    pub(crate) fn local_settlements(&self,state:&Value,graph:&Value,day:i64,household:&str)->Result<Vec<String>,Error>{
+        self.check(state,graph,day)?;let Some(at)=local_party(household,&state["frontier"]["parties"][household])?else{return Ok(vec![]);};
+        Ok(self.sites.get(&at).into_iter().flat_map(|ids|ids.iter()).cloned().collect())
+    }
+
     fn check(&self, state: &Value, graph: &Value, day: i64) -> Result<(), Error> {
         frame(state, graph, day)?;
         if self.day != day || self.world != s(&state["world"])

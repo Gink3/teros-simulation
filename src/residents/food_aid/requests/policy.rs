@@ -100,7 +100,8 @@ pub fn summary(world:&Value)->Option<Value>{
     let active=stored["active"].as_object().map_or(0,|m|m.values().filter(|v|i(&v["opening"]["need"]["expires_day"])>=day).count());
     let hearings=stored["heard"].as_object().map_or(0,|m|m.values().filter_map(Value::as_object).flat_map(|m|m.values()).filter(|v|i(&v["communication"]["publication"]["need"]["expires_day"])>=day).count());
     let offered=stored["offered"].as_object().map_or(0,|m|m.values().filter(|v|i(&v["heard"]["publication"]["need"]["expires_day"])>=day).count());
-    Some(json!({"request":world["generation_settings"]["food_requests"],"baseline":stored["baseline"],"active_requests":active,"recorded_hearings":hearings,"response_offers_made":offered}))
+    let mut summary=json!({"request":world["generation_settings"]["food_requests"],"baseline":stored["baseline"],"active_requests":active,"recorded_hearings":hearings,"response_offers_made":offered});
+    if super::super::stores::policy::enabled(world){summary["store_responses"]=super::super::stores::summary(world).unwrap_or_else(|e|json!({"error":format!("{e:?}")}));}Some(summary)
 }
 fn install(world:&mut Value,request:&Request)->Result<(),String>{
     dependencies(world)?;

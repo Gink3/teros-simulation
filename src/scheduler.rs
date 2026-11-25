@@ -32,6 +32,7 @@ pub const STAGES: [&str; 27] = [
 ];
 pub fn initialize(world: &mut Value) -> Result<()> {
     let new_residents = !world["society"]["people"].is_object();
+    let new_store_food=residents::food_aid::stores::policy::preflight_initialization(world,new_residents)?;
     let new_food_requests=residents::food_aid::requests::policy::preflight_initialization(world,new_residents)?;
     let new_food_aid = residents::food_aid::policy::preflight_initialization(world,new_residents)?;
     let new_recovery = residents::recovery_planning::preflight_initialization(world, new_residents)?;
@@ -46,6 +47,7 @@ pub fn initialize(world: &mut Value) -> Result<()> {
     if new_household_planning { residents::household_planning::initialize_generated(world)?; }
     if new_recovery { residents::recovery_planning::initialize_generated(world)?; }
     if new_food_aid { residents::food_aid::policy::initialize_generated(world)?; }
+    if new_store_food{residents::food_aid::stores::policy::initialize_generated(world)?;}
     if new_food_requests{residents::food_aid::requests::policy::initialize_generated(world)?;}
     Ok(())
 }
@@ -562,6 +564,7 @@ fn process_job_with_indices(
     association_index: Option<&residents::association_rosters::AssociationResidentIndex>,
 ) -> Result<Option<Value>> {
     residents::food_aid::ensure_execution_available(world)?;
+    let store_errors=residents::food_aid::stores::policy::capability_errors(world);if !store_errors.is_empty(){return Err(store_errors.join("; "));}
     let recovery_errors = residents::recovery_planning::capability_errors(world);
     if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }
     let planning_errors = residents::household_planning::capability_errors(world);

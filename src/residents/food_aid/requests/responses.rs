@@ -72,7 +72,7 @@ impl Book{
         Ok(self.unanswered(world,&link.heard.listener,day)?.contains(&link.heard))
     }
 
-    pub(in crate::residents::food_aid::requests) fn unanswered(&self,world:&str,actor:&str,day:i64)->Result<Vec<HeardNeed>,Error>{
+    pub(in crate::residents::food_aid) fn unanswered(&self,world:&str,actor:&str,day:i64)->Result<Vec<HeardNeed>,Error>{
         if self.baseline.world!=world||day<self.last_day{return Err(Error::Frame);}
         Ok(self.heard.get(actor).into_iter().flat_map(|rows|rows.values()).filter(|k|{
             let p=&k.communication.publication;

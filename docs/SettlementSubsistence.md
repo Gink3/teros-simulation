@@ -407,3 +407,9 @@ foundations and unknown historical deeds retain their distinct charter/mandate
 requirements. No natural Town-to-frontier aid is implemented by these diagnostic
 findings. Rust native-owner reports and the unchanged whole-world source/hash
 are preserved in `build/municipal-food-withdrawals-20261125/`.
+
+The subsequent [private-store delivery layer](OwnedStoreFood.md) implements
+finite owner-authorized transfers, and [automatic store responses](StoreFoodResponses.md)
+connect them to actual heard requests under a separate opt-in policy. The original
+charter rule and private/public ownership distinction remain intact. Full feature,
+public/shared-store, annual and release-performance acceptance remain open.

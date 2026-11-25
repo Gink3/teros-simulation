@@ -53,7 +53,10 @@ impl Book{
             Change::Offer{intent}=>{
                 let t=&intent.terms;selection(d,t,"offer",None)?;
                 if intent.stock.given!=*self.given.get(&t.owner.store).unwrap_or(&0){return Err(Error::Proof);}
-                if d["chosen"]=="offer"{if self.gifts.insert(t.id.clone(),Gift{terms:t.clone(),opening:receipt,closed:None,attempts:BTreeSet::new()}).is_some(){return Err(Error::Proof);}}
+                if d["chosen"]=="offer"{
+                    if let Some(h)=&t.request{if self.gifts.values().any(|g|g.terms.request.as_ref().is_some_and(|old|old.publication.receipt==h.publication.receipt&&old.listener==h.listener)){return Err(Error::Proof);}}
+                    if self.gifts.insert(t.id.clone(),Gift{terms:t.clone(),opening:receipt,closed:None,attempts:BTreeSet::new()}).is_some(){return Err(Error::Proof);}
+                }
             },
             Change::Reply{intent,source_before,source_after,after,outcome}=>{
                 let g=self.gifts.get(&intent.offer).ok_or(Error::Source)?;let t=&g.terms;selection(d,t,"reply",Some(g.opening))?;
@@ -84,16 +87,23 @@ pub(super) fn replay(world:&Value,rows:&[Value])->Result<Book,Error>{
         if first{let decl:Declaration=serde_json::from_value(world["setting_history"]["food_aid_model"][FIELD].clone()).map_err(|_|Error::Proof)?;
             if decl.first_sequence!=id||row["at"]!=decl.started_day*crate::DAY{return Err(Error::Proof);}first=false;}
         let t=match &e.change{Change::Offer{intent}=>&intent.terms,_=>&b.gifts.get(e.change.key()).ok_or(Error::Source)?.terms};
-        if t.retained_meals!=rule.retained_meals||t.expires!=t.day.checked_add(rule.offer_days).ok_or(Error::Overflow)?
+        let expiry=t.day.checked_add(rule.offer_days).ok_or(Error::Overflow)?.min(t.request.as_ref().map_or(i64::MAX,|h|h.publication.need.expires_day));
+        if t.retained_meals!=rule.retained_meals||t.expires!=expiry
             ||t.quantity>i64::try_from(t.members.len()).ok().and_then(|n|n.checked_mul(rule.offered_meals)).ok_or(Error::Overflow)?||row["location"]!=json!(t.owner.chunk)||row["data"]["work"]!=e.change.work(t){return Err(Error::Proof);}
         t.owner.bind(rows,parent)?;
         match &e.change{
-            Change::Offer{intent}=>ownership::bind_meal(world,&t.owner.store,&intent.stock.meal,rows)?,
+            Change::Offer{intent}=>{
+                ownership::bind_meal(world,&t.owner.store,&intent.stock.meal,rows)?;
+                if let Some(h)=&t.request{
+                    super::super::requests::book::check_response_source(&world["setting_history"],&super::super::requests::book::ResponseLink::new(h.clone())).map_err(|_|Error::Source)?;
+                    if !super::super::requests::book::known_before(&world["setting_history"],h,parent,t.day,day(world)?).map_err(|_|Error::Source)?{return Err(Error::Source);}
+                }
+            },
             Change::Reply{source_before,..}=>ownership::bind_meal(world,&t.owner.store,&source_before.meal,rows)?,_=>{},
         }
         b.apply(&e,id)?;
     }
-    if first&&world["society"]["food_aid"].get(FIELD).is_some(){return Err(Error::Proof);}
+    if first{if let Some(raw)=world["society"]["food_aid"].get(FIELD){let decl:Declaration=serde_json::from_value(raw.clone()).map_err(|_|Error::Proof)?;if decl.automatic.is_none()||decl.first_sequence!=0{return Err(Error::Proof);}}}
     for t in array(&world["regional_graph"]["sites"]){let expected=*b.given.get(s(&t["id"])).unwrap_or(&0);if t.get("store_aid_given_food").is_some()&&world["society"]["food_aid"].get(FIELD).is_none(){return Err(Error::Proof);}if counter(t,"store_aid_given_food")?!=expected{return Err(Error::Proof);}}
     for (id,p)in world["society"]["frontier"]["parties"].as_object().ok_or(Error::Frame)?{let n=*b.received.get(id).unwrap_or(&0);
         if counter(&p["ledger"],"store_aid_received_food")?!=n||counter(&p["ledger"],"received_food")?<n{return Err(Error::Proof);}}

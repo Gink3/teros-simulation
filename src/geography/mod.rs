@@ -34,7 +34,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "recovery-planning",
         "recovery-danger-scale",
         "food-aid","food-aid-offered-meals","food-aid-retained-meals","food-aid-offer-days",
-        "food-requests","food-request-days",
+        "food-requests","food-request-days","store-food-responses",
         "founding-spacing",
         "founding-households",
         "social-friction",
@@ -131,7 +131,9 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         _=>return Err("Choose recovery-planning=legacy|recovery_planning_v1".into()),
     };
     let food_aid=crate::residents::food_aid::policy::generation_request(options)?;
+    let store_food=crate::residents::food_aid::stores::policy::generation_request(options)?;
     let food_requests=crate::residents::food_aid::requests::policy::generation_request(options)?;
+    if store_food&&(food_requests.is_none()||food_aid.is_none()){return Err("Store food responses require explicit food requests and aid".into());}
     if food_requests.is_some()&&food_aid.is_none(){return Err("Food requests require explicit household_food_aid_v1".into());}
     if food_aid.is_some()&&household_planning!=crate::residents::household_planning::MODEL{
         return Err("Food aid generation requires explicit food_work_v1 dependencies".into());
@@ -179,6 +181,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     if household_planning != "legacy" { settings["household_planning"] = json!(household_planning); }
     if let Some(recovery)=recovery { settings["recovery_planning"] = recovery; }
     if let Some(food_aid)=food_aid { settings["food_aid"]=json!(food_aid); }
+    if store_food{settings["store_food_responses"]=json!({"model":crate::residents::food_aid::stores::policy::MODEL});}
     if let Some(food_requests)=food_requests{settings["food_requests"]=json!(food_requests);}
     settings["initial_residents"] = json!(0);
     if options.get("social-friction").is_some() {settings["social_friction"]=json!(friction);}

@@ -5,6 +5,7 @@ use crate::{residents::food_aid::Member,util::s};
 use serde::{Serialize,Deserialize};
 use serde_json::Value;
 pub const RULE:&str="same_macro_chunk_v1";
+pub const STORE_RULE:&str="same_macro_chunk_store_v1";
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error{Frame,Shape,Unavailable}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
@@ -30,7 +31,7 @@ impl HeardNeed{
 }
 impl Contact{
     pub fn check_shape(&self)->Result<(),Error>{
-        if self.version!=1||self.rule!=RULE||self.world.is_empty()||self.day<1||self.household.is_empty()||self.household_name.is_empty()
+        if self.version!=1||![RULE,STORE_RULE].contains(&self.rule.as_str())||self.world.is_empty()||self.day<1||self.household.is_empty()||self.household_name.is_empty()
             ||self.member.id.is_empty()||self.member.name.is_empty()||self.chunk.iter().any(|n|*n<0)
             ||!self.day.checked_sub(self.member.born_day).is_some_and(|age|age>=16*365){return Err(Error::Shape);}Ok(())
     }
@@ -83,6 +84,15 @@ pub(super) fn observe_in(state:&Value,graph:&Value,household:&str,author:&str,li
     let(own,_)=party(state,graph,household,day)?;member(state,household,author,day)?;
     let other=s(&state["people"][listener]["household_id"]);
     if other.is_empty()||other==household{return Err(Error::Unavailable);}
+    if state["frontier"]["parties"][other]["status"]=="established"{
+        if state["food_aid"]["store_food"]["automatic"]["model"]!=crate::residents::food_aid::stores::policy::MODEL{return Err(Error::Unavailable);}
+        let p=&state["frontier"]["parties"][other];let place=s(&p["settlement_id"]);let person=&state["people"][listener];
+        let site=crate::util::array(&graph["sites"]).iter().find(|t|t["id"]==place).ok_or(Error::Frame)?;
+        if site["kind"]!="settlement"||["ruined","abandoned"].contains(&s(&site["status"]))||site["owner_household"]!=other||site["chunk"]!=serde_json::json!(own)
+            ||person["alive"]!=true||person["id"]!=listener||person["location"]!=place||!crate::util::array(&p["household_members"]).iter().any(|id|*id==listener){return Err(Error::Unavailable);}
+        let born=person["born_day"].as_i64().ok_or(Error::Frame)?;let age=day.checked_sub(born).filter(|n|*n>=0).ok_or(Error::Frame)?;if age<16*365{return Err(Error::Unavailable);}
+        let c=Contact{version:1,rule:STORE_RULE.into(),world:s(&state["world"]).into(),day,household:other.into(),household_name:s(&p["name"]).into(),member:Member{id:listener.into(),name:s(&person["name"]).into(),born_day:born},chunk:own};c.check_shape()?;return Ok(c);
+    }
     let(chunk,name)=party(state,graph,other,day)?;
     if chunk!=own{return Err(Error::Unavailable);}
     let contact=Contact{version:1,rule:RULE.into(),world:s(&state["world"]).into(),day,household:other.into(),household_name:name,
