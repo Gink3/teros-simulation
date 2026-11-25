@@ -397,3 +397,30 @@ saved-world triples without mismatches. This closes the two-case partial-job
 component only. Remaining full matrix cases, full10000-person reader evidence
 and every parent dependency remain mandatory; main and installed engine are
 unchanged.
+
+## Independent full-reader review queued and verification machinery tested
+
+`build/string-array-large-reader/review_independent.py` is queued; source SHA256:
+`a76f55ec2ca86a763eb35ff0a474a9c87ca917fb2cbbf9b4b811461410136e22`.
+It waits only on the confirmed live original reader, then requires independently
+completed parent reader evidence, exact source/build/library/input/report
+identities, both whole-owner digests and both full cold/repeated validators.
+After removing only declared clocks/build identity/two pure-data counters,
+every remaining report field must match, including function/caller/counter/
+validation/storage work and unknown fields. All elapsed and RSS observations
+remain in the reports. The reviewer remains waiting, not passed.
+
+Verifier suite `whole-native-reader-normalizer-controls-v1` passes five tests,
+zero failures/errors in9.961s including two complete read-only controls. It uses
+the exact compiled parent/candidate helpers on the whole original1401-person
+day0 world, with unchanged input SHA256fb17238f, plus deliberate bounded-report
+mutations. Existing semantic work, validation counts, populations, storage,
+full digests, unknown fields and invalid/undeclared diagnostics cannot silently
+disappear. Artifacts are under
+`build/string-array-large-reader/normalizer-selftest/`.
+
+These are verification-machinery checks, with zero simulation days, not the
+full10000-person target or a substitute benchmark. That complete original
+day210 world remains queued behind all required source/producer/memory checks.
+The milestone reviewer currently verifies19 pairs and two saved-world triples
+without mismatches; remaining full cases/readers/parents remain required.
