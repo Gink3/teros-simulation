@@ -59,7 +59,7 @@ enum Change{Open{proposal:Proposal,ballot:Ballot},Cast{proposal:String,opening:i
 #[serde(deny_unknown_fields)]
 struct Envelope{version:u32,world:String,change:Change}
 #[derive(Clone,Debug,PartialEq)]
-struct Agenda{opening:i64,proposal:Proposal,ballots:BTreeMap<String,String>,outcome:Outcome,closing:Option<i64>}
+struct Agenda{opening:i64,proposal:Proposal,ballots:BTreeMap<String,String>,outcome:Outcome,closing:Option<i64>,closing_actor:Option<Member>}
 /// Derived only from actual history; there is no deserializable valid/active map.
 #[derive(Clone,Debug,PartialEq)]
 pub struct Book{world:String,agendas:BTreeMap<String,Agenda>,revoked:BTreeMap<String,i64>}
@@ -73,7 +73,7 @@ fn site<'a>(world:&'a Value,id:&str)->Result<&'a Value,Error>{
     let mut found=array(&world["regional_graph"]["sites"]).iter().filter(|r|r["id"]==id);let row=found.next().ok_or(Error::Unavailable)?;
     if found.next().is_some(){return Err(Error::Proof);}Ok(row)
 }
-fn chunk(world:&Value,location:&str)->Result<[i64;2],Error>{
+pub(super) fn chunk(world:&Value,location:&str)->Result<[i64;2],Error>{
     let graph=&world["regional_graph"];let state=&world["society"];
     let value=if let Ok(town)=site(world,location){
         if town["kind"]!="settlement"||["ruined","abandoned"].contains(&s(&town["status"])){return Err(Error::Unavailable);}town["chunk"].clone()
@@ -162,7 +162,22 @@ fn choose(world:&Value,proposal:&Proposal,voter:&Member,day:i64,opening:Option<i
         "group_id":proposal.authority.settlement,"group_name":proposal.authority.settlement_name,"member_ids":[voter.id],"options":weights,
         "food_grant_context":{"model":MODEL,"proposal":proposal.id,"opening":opening,"seed":seed,"counter":counter,"draw":draw}}))
 }
+/// Internal source-backed approval. Public notices are not authority tokens.
+#[derive(Clone,Debug,PartialEq)]
+pub(super) struct Approval{pub proposal:Proposal,pub receipt:i64,pub closer:Member}
 impl Book{
+    pub(super) fn approved_before(&self,id:&str,before:i64)->Result<Approval,Error>{
+        let a=self.agendas.get(id).ok_or(Error::Unknown)?;
+        let receipt=a.closing.ok_or(Error::Closed)?;
+        if a.outcome!=Outcome::Allowed||!matches!(a.proposal.purpose,Purpose::Issue{..})||receipt>=before
+            ||self.revoked.get(id).is_some_and(|revoked|*revoked<before){return Err(Error::Closed);}
+        Ok(Approval{proposal:a.proposal.clone(),receipt,closer:a.closing_actor.clone().ok_or(Error::Proof)?})
+    }
+    pub(super) fn current_approval(&self,world:&Value,id:&str)->Result<Approval,Error>{
+        if world["regional_graph"]["world"]!=self.world{return Err(Error::Frame);}
+        let before=world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
+        let a=self.approved_before(id,before)?;a.proposal.recheck(world,self)?;Ok(a)
+    }
     fn open_for_vote(&self,p:&Proposal,voter:&str)->Result<Option<i64>,Error>{
         if self.world!=p.authority.world{return Err(Error::Frame);}
         let Some(agenda)=self.agendas.get(&p.id)else{return Ok(None);};
@@ -181,7 +196,7 @@ impl Book{
                     if old.outcome!=Outcome::Allowed||old.closing!=Some(*original)||!matches!(old.proposal.purpose,Purpose::Issue{..})
                         ||old.proposal.authority.settlement!=proposal.authority.settlement||self.revoked.contains_key(grant){return Err(Error::Source);}
                 }
-                self.agendas.insert(proposal.id.clone(),Agenda{opening:receipt,proposal:proposal.clone(),ballots:BTreeMap::new(),outcome:Outcome::Voting,closing:None});(&proposal.id,ballot)
+                self.agendas.insert(proposal.id.clone(),Agenda{opening:receipt,proposal:proposal.clone(),ballots:BTreeMap::new(),outcome:Outcome::Voting,closing:None,closing_actor:None});(&proposal.id,ballot)
             },
             Change::Cast{proposal,opening,ballot}=>{
                 if self.agendas.get(proposal).ok_or(Error::Source)?.opening!=*opening{return Err(Error::Source);}(proposal,ballot)
@@ -193,7 +208,7 @@ impl Book{
         let choice=s(&ballot.source["data"]["decision"]["chosen"]).to_owned();agenda.ballots.insert(ballot.voter.id.clone(),choice);
         let yes=agenda.ballots.values().filter(|v|*v=="approve").count();let possible=yes+agenda.proposal.authority.electorate.len()-agenda.ballots.len();
         agenda.outcome=if yes>=agenda.proposal.authority.required{Outcome::Allowed}else if possible<agenda.proposal.authority.required{Outcome::Refused}else{Outcome::Voting};
-        if agenda.outcome!=Outcome::Voting{agenda.closing=Some(receipt);}
+        if agenda.outcome!=Outcome::Voting{agenda.closing=Some(receipt);agenda.closing_actor=Some(ballot.voter.clone());}
         if agenda.outcome==Outcome::Allowed{if let Purpose::Revoke{grant,..}=&agenda.proposal.purpose{if self.revoked.insert(grant.clone(),receipt).is_some(){return Err(Error::Proof);}}}
         Ok(agenda.outcome)
     }

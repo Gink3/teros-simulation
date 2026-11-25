@@ -383,3 +383,27 @@ annual/profile acceptance remain required. Generated seed42/43/44 day30 runs
 preserved ordinary/native state and census parity but chose zero requests. Those
 negative worlds are retained; neither working component transactions nor CLI
 persistence proves improved survival.
+
+Actual municipal allowance communication is documented in
+[MunicipalFoodNotices.md](MunicipalFoodNotices.md). Approval and hearing alone
+do not supply physical food or recipient acceptance.
+
+### Private founding is distinct from municipal government
+
+The unchanged seed42/16-varied-household source battery at day 90 has four
+settlements, each with two civic adults and no formal polity. The existing
+charter rule requires at least three civic adults. Settlement 6/7 nevertheless
+has 19 food for 3 residents and a nearby searching seven-person household with
+zero food. Its actual day 59 founding receipt 2050 names Bram Brookborne and the
+Brookborne household; it agrees with the site's recorded founding household.
+
+This is a real stock/locality window, not permission to take the stock. The
+private founding/owner consent path must be supported alongside municipal public
+mandates. Do not lower the charter rule, invent a government or treat a nearby
+resident or mutable owner field as authorization. Source ownership, current
+household authority, dependent needs, existing claims and actual independent
+consent still need to be bound to the finite offer/acceptance/withdrawal. Shared
+foundations and unknown historical deeds retain their distinct charter/mandate
+requirements. No natural Town-to-frontier aid is implemented by these diagnostic
+findings. Rust native-owner reports and the unchanged whole-world source/hash
+are preserved in `build/municipal-food-withdrawals-20261125/`.

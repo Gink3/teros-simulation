@@ -607,3 +607,7 @@ No new normal release was built or installed. Established reserve mandates,
 complete feature all-target/release, original annual controls and matched release
 phase profiling/RSS remain open on #513. Missing/zero personal withdrawal weights
 preserve old action sets; loading a world adds no new defaults.
+
+Actual municipal allowance communication is documented in
+[MunicipalFoodNotices.md](MunicipalFoodNotices.md). Approval and hearing alone
+do not supply physical food or recipient acceptance.

@@ -75,9 +75,13 @@ A historical approval is preserved even when it is no longer effective.
 
 Stock availability is deliberately separate from political authority. A quantity
 cap is not funded escrow and does not promise that food will still be present.
+Political approval applies to lawful public reserves; it is not a private
+household's signature or proof that every store at the site is public. A future
+withdrawal must bind the ownership and mandate applicable to its actual source.
 The future withdrawal must recheck unreserved actual stock, the town's own meal
 buffer, current rights, available adult work, receiving ownership and independent
-acceptance. Recipient knowledge of an allowance also needs actual communication.
+acceptance. Recipient knowledge is supplied separately by an actual
+[addressed notice](MunicipalFoodNotices.md).
 None of those physical/knowledge effects is supplied by reading this ledger.
 
 ## Persistence and validation
