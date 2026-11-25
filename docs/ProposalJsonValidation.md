@@ -327,3 +327,39 @@ All original25pairs/five triples/15reloads/six refusals/two partial jobs/full
 10000-person readers and all parent dependencies still require complete
 acceptance. Matched allocation proof does not replace full annual simulation
 or current-world checks. Main and installed executable remain unchanged.
+
+## First complete execution control proves actual expected-data reuse
+
+Immutable `build/proposal-json-profile-release/review-watcher/010/review.json`
+SHA256 `c363325cb8ebc4083b9b2c2fedb529a2f66068971a0071de1132ea625b93e729`
+independently verifies three complete pairs and the first saved-world
+publication triple/all three actual next-day reloads,plus all six refusals.
+Both refusal inputs retain byte-identical errors,exit1,preserved output
+sentinels and no checkpoint publication in all three modes. Overall acceptance
+remains incomplete; allocations are also reverified from their raw evidence.
+
+The completed `control-v4-seed42-off` is the original full365-day seed42
+control,with unchanged input,flags,horizon and expected complete output
+`8430c6ac4481bd36bc301522fda2db0d180a724e13add42a73e6dbdda801c920`.
+It records288898 exact expected-data comparisons=55899 constructions+232999
+reuses,zero foreign constructions. All original function counts,caller edges,
+counters (including parsed-registry activity),models and stage-job counts
+match the parent exactly; only the declared expected-data diagnostics differ.
+Actual complete output bytes agree with both the parent and original expected
+hash. This proves use during real execution,independently of static allocation
+probes. It does not replace required H1/R16/aid/original1401-year acceptance.
+
+A separate raw profile/output/controller/source257-file/engine-bound check is
+`build/proposal-json-profile-release/first-execution-proposal-reuse-review.json`,
+SHA256 `6ba9a2b6b79072e181bd12008c97d97acc17cce6eb0aaa1692e7a25dd946a00d`.
+
+Reference/candidate advance seconds/RSS KiB: legacy1000control148.160/115.985
+and406464/406676 (candidate higher); cooperativecontrol5.416/4.239 and65020/
+65088 (higher); full365v4control66.119/55.434 and71524/71496. The saved legacy
+reference/off/on triple takes57.335/47.820/36.448s with395736/394988/395164KiB.
+Full saved outputfe5e6a48 and actual resumed output2ade0afc match across all
+three modes. Complete checkpoint/inode/copy-receipt/validation checks remain
+in the immutable report. All raw costs,including slower individual phases and
+higher/default RSS,are retained; concurrent observations do not establish
+isolated causal engine speed,memory or survival benefits. No installation or
+Done claim follows; full remaining scope and all parent dependencies apply.
