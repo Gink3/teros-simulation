@@ -400,3 +400,30 @@ Reference/candidate advances in table order:85.623/59.303s,87.025/70.247s,
 130404/131120KiB respectively (last candidate higher). These concurrent raw
 measurements do not establish isolated causal time or RSS improvement. No
 source/input/rule/horizon changes,installation or Done claim follows.
+
+## Every preserved control passes the corrected parsed-data candidate
+
+Immutable `build/registry-pass-profile-release/review-watcher/025/review.json`
+SHA256 `03363dc150bce1f41f9684f4d1f96543f417d3804b329383f15076c0c73d0193`
+independently verifies all16 original preserved control pairs,including legacy
+formats,cooperative/v4 modes,original1401-person control and all original
+seed/scale variants. Their exact name set equals the frozen protocol's first16
+pairs; no actor/input/flag/horizon/cadence is reduced or substituted.
+
+It also verifies two complete saved-world publication triples and all six
+actual next-day reloads,all six refusal modes,and both actual21-job partial
+cases. These18 positive scenarios cover38 profiled trials; partial commands
+remain a separate component,not inflated into the positive matrix count.
+Complete outputs/checkpoints/models/jobs and all non-decode functions/counters/
+caller work match. Every current load/validation/records-examined check remains
+active. Actual nonempty scoped use and invalidations are demonstrated on the
+previously recorded controls. No validity/permission result is memoized.
+
+The frozen independent review takes86.765s and remains incomplete for all six
+normal aid years,both original1401 aid annual horizons,the active original
+month,three remaining saved-world triples and full10000-person readers.
+Independent506/507/509 acceptance also remains required. Raw setup/validation/
+simulation/publication/teardown/RSS,including slower/default observations,are
+preserved in the immutable report. This closes preserved-control compatibility,
+not the whole candidate or a causal performance/survival claim. No source,
+protocol,world,scope,main or installed executable changes.
