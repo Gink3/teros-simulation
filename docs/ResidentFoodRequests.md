@@ -7,8 +7,9 @@ library component under
 [card #513](https://dashboard.taylorkhomelab.com/tools/kanban?board=8).
 Explicit library previews and a request-enabled frontier pass now use the real
 weighted chooser, source meal and communication operations. There is no enabled
-world request policy, CLI flag, world-level request-book persistence or independent
-donor-response integration yet. Existing worlds acquire no new defaults or
+world request policy, CLI flag or world-level request-book persistence yet.
+The explicit frontier pass now includes independently chosen response offers and
+the existing acceptance/transfer/later-meal path. Existing worlds acquire no new defaults or
 declarations. The installed engine is unchanged.
 
 ## Requester observation and choice
@@ -179,16 +180,73 @@ are restored before returning the error.
 
 The caller must retain the updated request book with the complete native owner.
 This is explicit component execution, not a persisted world-policy activation or
-a new CLI/scheduler mode. Hearing still creates no response, offer, acceptance,
-physical transfer or improved survival claim. Those integrations and their full
-world acceptance remain open on #513.
+a new CLI/scheduler mode. Hearing creates only knowledge. Response offers,
+acceptance and transfer are separate real choices and operations described below.
+No full-world survival improvement is claimed by component checks; complete
+policy and annual acceptance remain open on #513.
+
+## Independently chosen responses
+
+`food_aid_respond` is a separate personal choice from unsolicited
+`food_aid_offer`. It appears only for the actual named person who heard an
+unexpired request, while that request has no earlier response offer recorded.
+The donor must have available work and a real surplus after its own imminent
+meal and retained buffer. The original requesting adult must still be present in that locally visible
+household. The local index and public roster are re-read; private
+requester food, hunger, fatigue, inventory and preferences do not rank or fund
+responses. A household does not inherit another member's knowledge.
+
+An explicit nonnegative integer `food_aid_respond` personal weight controls
+willingness. Without an override it falls back to the existing aid-offer personal
+weight/redistribution preference. Zero declines responding; malformed overrides
+fail. Response and unsolicited giving remain separate options alongside ordinary
+activities. The sorted response target draw uses its own existing-seed/counter
+domain. No post-selection override manufactures a response.
+
+The saved `food_aid_context.food_request_response` contains a typed
+`ResponseLink` under `household_food_request_response_v1`: only the dated public
+need, publication/hearing receipts and named listener. It excludes the requester's
+private pre-meal validation evidence. Static checks do not certify delivery.
+Execution and cold offer-source readers bind it to the actual durable hearing,
+publication and original request decision. Source validation remains independent
+of a copied context or warmed native history proof. Rejected response attempts
+receive the same actual-hearing check; sealed blocks containing them cannot use
+an aid-free traversal shortcut.
+
+The response reuses the existing physical offer operation: one real donor work
+claim, finite post-meal surplus and retained buffer, a conditional offer, and
+independently chosen acceptance. Quantity follows the explicit aid rules for
+meals offered against the currently visible family, not a guaranteed promise to
+fill the earlier dated deficit. `food_aid_respond` does not add a food ledger,
+reservation or granary right. Current people, rosters, movement, work, stock and
+buffers are rechecked by the existing offer/acceptance transactions. Established
+settlement reserves still require their own explicit mandate integration.
+
+The request book derives `OfferedResponse` entries directly from actual linked
+aid-opening receipts; it creates no synthetic response event or extra work.
+`Book::offered_responses` reports offers made, not currently available escrow,
+accepted food or fulfilled needs. One offer is recorded per dated request, and
+expiry releases this current entry while preserving historical receipts. Failed
+offers do not set it. A refusal remains a named `food_aid_unavailable` attempt;
+voluntarily choosing another action does not fabricate an explicit refusal vote.
+Unaccepted offers may expire or be withdrawn, and starvation remains possible.
+
+The entered pass keeps both books current. A caller using a separate cold aid
+writer must refresh the caller-owned request book through actual history replay
+before its next current-world query. This book still must be retained alongside
+the complete native owner; world-policy persistence/scheduler activation has not
+been installed. A configured component example now runs request, response,
+acceptance and a later source meal on consecutive frontier days, with physical
+food conserved and no retroactive meal credit.
 
 ## Expiry and replay
 
 `expire_due_in` publishes deterministic expiry consequences linked to the original
 request receipt. It creates no new character choice, work, food, refund or action
 slot. Expiry and response are separate; absence of an answer remains possible.
-Revocation and response transitions are not implemented yet.
+Request revocation is not implemented yet. Conditional response offers can be
+revoked or expire through the existing aid model; those are separate from
+revocation of the request itself.
 
 `book::replay` verifies chronicle integrity, decodes actual retained request events
 and binds openings to their real parent decision receipts. World, baseline,
@@ -226,78 +284,72 @@ completed scheduler days or persisted request-policy partial jobs. Existing nati
 CLI compatibility tests exercise older enabled models, not a new request-enabled
 CLI workflow.
 
-Earlier base evidence is scoped to its actual source:
+Historical evidence is scoped to the source at each commit; counts across
+revisions are not additional current tests. The original all-target gate does not
+cover subsequent additions.
 
-| Component | Verification |
+| Component | Verification at that revision |
 | --- | --- |
-| Draft/binding base, `924bd38` | 784 tests / 92 targets, zero failed/ignored/filtered, 1129.893s; isolated release 441.727s. |
-| Meal/public preparation, `dcfd08b` | 15 focused cases, zero failures, 356 filtered, 0.04s; normal library check. |
+| Draft/binding, `924bd38` | 784 tests /92 targets, zero failed/ignored/filtered,1129.893s; isolated release441.727s. |
+| Meal/public preparation, `dcfd08b` | 15 focused cases, zero failures,356 filtered,0.04s; normal library check. |
+| Publication, `cb27d45` | 378 library tests,98.86s execution/168.74s process;17 compatibility tests/3targets,2.39s/64.97s. Seven book and22 request cases included. |
+| Communication, `7831835` | 387 library tests,99.38s/169.97s;17 compatibility tests/3targets,2.37s/66.39s. Nine communication cases included. |
+| Weighted frontier execution, `b93d119` | 398 library tests,99.83s/99.89s;17 compatibility tests/3targets,2.41s/66.30s. Five selector/six pass cases and42 request cases included. |
 
-The base 784-test gate does not cover the later additions. Raw evidence remains
-under `build/food-request-component-20261125/`,
-`build/food-request-meal-20261125/` and `build/food-request-book-20261125/`.
-Initial visibility failures, intermediate passes and superseded prototypes remain
-preserved. The full all-target gate, normal release, natural request/response,
-complete-world conservation and long-run acceptance of the full opt-in workflow
-remain open on #513. No improved survival is claimed by these component checks.
+The selected compatibility targets for those revisions are
+`history_owned_payload`, `history_port` and `native_document_cli`. Their full
+library/compatibility runs have zero failed, ignored, measured or filtered cases.
+The publication, communication and frontier revisions used4 selected targets
+each, not all targets; no new normal release was built or installed for them.
+A separate focused42-case frontier run passed0.64s with356 others filtered.
+Minimal owner queries are distinct from the later complete component census,
+reload and clone comparisons. Two profiled request-book replays per frontier pass
+establish bounded replay count per pass, not full-world throughput/RSS improvement.
 
-Publication-component verification at `cb27d45`: all378 library tests pass (zero failures,
-ignored, measured or filtered;98.86s execution,168.74s including compilation).
-The three selected compatibility targets `history_owned_payload`, `history_port`
-and `native_document_cli` pass17 tests (zero failures/ignored/filtered;2.39s
-execution,64.97s including compilation). Seven book cases and22 request cases are
-included within the378, not additional tests. Current debug CLI probes reject
-both unfinished request generation and activation flags before file use.
+Raw logs, frozen manifests, initial failures, intermediate passes and superseded
+prototypes remain in the following directories. Each review is
+`independent-review.json`; SHA256s bind its evidence rather than granting validity
+trust to future readers:
 
-`build/food-request-book-20261125/independent-review.json` SHA256:
-`a009e865eacb1c84a38dd42f13696af3a5bb4bc3204b7a937d2130f7ad2c3be2`.
-It binds the262-file source manifest, raw logs, actual debug build fingerprint and
-unchanged installed909f064d executable. That review covers395 cases across4 selected targets,
-not the all-target gate or a normal release for the complete future policy.
+| Artifact directory under `build/` | Review SHA256 |
+| --- | --- |
+| `food-request-component-20261125/` | `37b0dbe40c787e126f31e1807cb5a1ea6a3119836fba1e7847d0ab5318a91acf` |
+| `food-request-meal-20261125/` | `f52c341a878100d2f553e624ba2f459f2d41f81a048e6f632de3ac968578822c` |
+| `food-request-book-20261125/` | `a009e865eacb1c84a38dd42f13696af3a5bb4bc3204b7a937d2130f7ad2c3be2` |
+| `food-request-communication-20261125/` | `8bd0bb46afc029970e667f455f56bb5d5a2d8a79b87a9922f9acd501137f9632` |
+| `food-request-selection-20261125/` | `bb4bc13053921724305112b0865178cf848efb854de3b1851c6a993e3acbebe6` |
 
-Addressed-communication verification: all387 library tests pass (zero failed,
-ignored, measured or filtered;99.38s execution,169.97s including compilation).
-The same three compatibility targets pass17 cases (zero failures/ignored/filtered;
-2.37s execution,66.39s including compilation). Nine communication cases are
-included within387. They cover individual knowledge, public-only contact reads,
-changed/dead/underage/traveling contacts, already-working listeners, paid-action
-binding, failed execution, expiry/renewal, archive-only replay, forged knowledge
-and a complete minimal native-owner no-mutation read. These are controlled
-component fixtures, not natural daily request/response or long-run acceptance.
+Full enabled-policy all-target/release, naturally generated complete-world
+conservation, actual scheduler/partial continuation and original annual controls
+remain required on #513. Existing installed909f064d stays unchanged until that
+acceptance. Unfinished generation/activation flags continue to refuse before
+file use; existing worlds acquire no defaults. Component checks do not establish
+an overall survival, speed or memory improvement.
 
-Raw logs, the263-file frozen manifest and provenance review are retained in
-`build/food-request-communication-20261125/`. Review SHA256:
-`8bd0bb46afc029970e667f455f56bb5d5a2d8a79b87a9922f9acd501137f9632`.
-The current debug CLI fingerprint covers134 core inputs; unfinished request
-flags still fail before file use, and the installed909f064d release is unchanged.
-This is404 cases across4 selected targets, not the all-target gate. No normal
-release was built or installed for this component. Full policy integration and
-its integrated, complete-world and annual acceptance remain open on #513.
-The initial29-case and intermediate386-case runs are preserved separately;
-they are not additional final cases.
+Independent-response component verification: all408 library tests pass (zero
+failed, ignored, measured or filtered;100.34s execution,173.24s whole process).
+Ten response cases and all52 request cases are included within408. The expanded
+five compatibility targets add `food_aid_owner_proofs` and
+`food_aid_terminal_publication` to the three above:27 tests pass (zero failures,
+ignored, measured or filtered;223.11s execution,292.03s including compilation).
+These are435 cases across6 selected targets, not an all-target gate.
 
-Weighted-selection/frontier verification: all398 library tests pass (zero failed,
-ignored, measured or filtered;99.83s execution,99.89s whole process). The three
-selected history/native CLI targets pass17 cases (zero failures/ignored/filtered;
-2.41s execution,66.30s including compilation). Five new selection cases and six
-entered-pass cases are included within398; all42 request cases are included,
-not additional tests. The separate focused42-case run passes0.64s with356 other
-library cases filtered.
+Configured consecutive frontier days verify independent asking/responding/
+acceptance, finite physical transfer and a later actual meal. Negative coverage
+includes no hearing, zero/mixed willingness, unavailable work, insufficient own
+surplus, movement, duplicate leases, unaccepted offer revocation/expiry and
+ordinary/native source tampering. The sealed-source test warms actual native
+proofs, repacks the hearing with a changed name, confirms generic history remains
+valid, and checks that both successful and refused responses still fail the
+independent actual-source join. Complete component census, whole-owner
+read/clone/reload and consecutive frontier continuation match ordinary execution.
+These are not new-policy scheduler partial checkpoints or annual worlds.
 
-The entered cases cover real selected choices/counters, source meals and work,
-individual hearing, starvation-caused named refusal with original dependents,
-duplicate lease preservation, expiry/renewal, fatal error restoration and complete
-ordinary/native component census, reload and clone continuation. A measured pass
-performs exactly two request-book replays (entry/finish). This does not establish
-a full-world throughput or RSS improvement.
-
-Raw evidence and the unchanged265-file runtime manifest are retained under
-`build/food-request-selection-20261125/`. Review SHA256:
-`bb4bc13053921724305112b0865178cf848efb854de3b1851c6a993e3acbebe6`.
-The matching debug CLI fingerprint covers136 core inputs; unfinished request
-flags still refuse before file use. The installed909f064d release is unchanged.
-This is415 cases across4 selected targets, not an all-target gate or a normal
-release. World-policy persistence/activation, independent donor responses,
-conserved request-linked transfers and full scheduler/partial/year acceptance
-remain open on #513. Initial module-path/test-loader compilation failures and
-the40/41-case assertion-path failure are preserved with the successful runs.
+Raw evidence, the266-file frozen manifest, initial49-case failure, corrected51-case
+run, pre-guard408/27 runs and targeted source guard are retained under
+`build/food-request-response-20261125/`. Review SHA256:
+`3fcd5f4c75d59b0420edbbc9e7a9b718a062797a5517e17036c3ea9b1aca64da`.
+The matching debug build covers137 core inputs. Unfinished request CLI flags still
+refuse before file use; no normal release was built or installed. Versioned world
+policy/persistence, request revocation, settlement mandate integration and full
+scheduler/partial/year/release acceptance remain open on #513.

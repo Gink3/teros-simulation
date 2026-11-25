@@ -12,6 +12,9 @@ pub struct Rules{pub request_days:i64}
 impl Rules{pub fn check(&self)->Result<(),String>{if self.request_days<1{return Err(fail("request_days_must_be_positive"));}Ok(())}}
 pub(crate) struct Query<'a>{pub index:&'a LocalIndex,pub book:&'a Book,pub rules:&'a Rules}
 impl Query<'_>{
+    pub(crate) fn unanswered(&self,world:&str,actor:&str,day:i64)->Result<Vec<super::communication::HeardNeed>,String>{
+        self.rules.check()?;self.book.unanswered(world,actor,day).map_err(|e|fail(&format!("knowledge:{e:?}")))
+    }
     pub(crate) fn offer(&self,state:&Value,graph:&Value,household:&str,actor:&str,patch:&Value,day:i64)->Result<Option<Opportunity>,String>{
         let _profile=crate::profiling::scope("food_request.choice.opportunity");self.rules.check()?;
         if !self.book.may_request(s(&state["world"]),household,day).map_err(|e|fail(&format!("book:{e:?}")))?{return Ok(None);}

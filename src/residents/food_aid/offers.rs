@@ -200,12 +200,20 @@ fn durable_row(history:&Value,id:i64)->Result<Value,Error> {
     let mut matches=rows.into_iter().filter(|r|i(&r["id"])==id);
     let source=matches.next().ok_or(Error::Proof)?;if matches.next().is_some(){return Err(Error::Proof);}Ok(source)
 }
+pub(crate) fn request_source_row(history:&Value,id:i64)->Result<Value,Error>{durable_row(history,id)}
+pub(crate) fn response_opening(row:&Value)->Result<Opening,Error>{
+    match decode(row)?.change{Change::Open(o)=>Ok(o),_=>Err(Error::Proof)}
+}
+pub(crate) fn check_response_opening_source(history:&Value,open:&Opening)->Result<(),Error>{check_source(history,open)}
 fn check_source(history:&Value,open:&Opening)->Result<(),Error> {
     let mut source=durable_row(history,i(&open.evidence.receipt["id"]))?;
     let action=s(&open.evidence.decision["id"]);
     if canonical(&source["data"]["archive_evidence"]["decisions"][action])!=canonical(&open.evidence.decision){return Err(Error::Proof);}
     source["data"].as_object_mut().ok_or(Error::Proof)?.remove("archive_evidence");
     if canonical(&source)!=canonical(&open.evidence.receipt){return Err(Error::Proof);}
+    if let Some(link)=super::requests::book::check_response_choice(&open.evidence.terms,&open.evidence.decision).map_err(|_|Error::Proof)?{
+        super::requests::book::check_response_source(history,&link).map_err(|_|Error::Proof)?;
+    }
     Ok(())
 }
 /// Rebuild from all durable marked receipts, using the accepted block visitor
@@ -255,6 +263,9 @@ fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
         let _replay=crate::profiling::scope("food_aid.book.replay");
         crate::residents::recovery_intention::journal::visit_aid_replay_rows(&world["setting_history"],|row|{
             crate::profiling::counts(||[("food_aid.book.rows_seen",1)]);
+            if super::requests::book::is_response_attempt(row){
+                super::requests::book::check_response_attempt_source(&world["setting_history"],row).map_err(|e|format!("{e:?}"))?;
+            }
             if row["data"].get("household_food_aid").is_some(){
                 crate::profiling::counts(||[("food_aid.book.marked_rows",1)]);
                 match decode(row).map_err(|e|format!("{e:?}"))?.change {

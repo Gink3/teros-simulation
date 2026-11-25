@@ -86,14 +86,16 @@ impl Query<'_>{
         let after=before.carried_food.saturating_sub(count).max(0);
         let buffer=count.checked_mul(self.rules.retained_meals).ok_or_else(||fail("overflow"))?;
         let priority=crate::residents::survival::observe(state,graph,&state["frontier"]["parties"][household],patch,count,count,false);
-        let mut add=|kind:&str,weight:i64,terms:&Terms,opening:Option<i64>,selection:Value|{
+        let mut add=|kind:&str,weight:i64,terms:&Terms,opening:Option<i64>,selection:Value,response:Option<super::requests::book::ResponseLink>|{
             let mut context=json!({"terms":terms,"before_meal":before,"opportunity_rule":self.rules,"selection":selection});
             if let Some(id)=opening{context["opening_journal"]=json!(id);}
+            if let Some(link)=response{context["food_request_response"]=json!(link);}
             result.insert(kind.into(),Opportunity{weight,crew:vec![actor.into()],context,priority:priority.clone()});
         };
         if !self.book.active.contains_key(household)&&after>buffer{
             let surplus=after-buffer;let expires=day.checked_add(self.rules.offer_days).ok_or_else(||fail("overflow"))?;
-            let mut candidates=Vec::new();
+            let mut candidates=Vec::new();let mut responses=Vec::new();
+            let known=self.requests.as_ref().map(|q|q.unanswered(s(&state["world"]),actor,day)).transpose()?.unwrap_or_default();
             for id in &local{
                 let Some(contact)=visible(state,graph,id,day)?else{continue;};
                 let contacts=super::adults(&contact.members,day);if contacts.is_empty(){continue;}
@@ -101,9 +103,18 @@ impl Query<'_>{
                 let terms=Terms{version:1,world:self.book.world.clone(),offered_day:day,expires_day:expires,donor:household.into(),recipient:id.clone(),
                     author:actor.into(),author_name:s(&state["people"][actor]["name"]).into(),donor_members:before.members.clone(),recipient_members:contact.members,
                     recipient_contacts:contacts,chunk:own.chunk,quantity:surplus.min(capacity),retained_meals:self.rules.retained_meals};
-                terms.check_shape().map_err(|_|fail("invalid_public_terms"))?;candidates.push((id.clone(),terms));
+                terms.check_shape().map_err(|_|fail("invalid_public_terms"))?;
+                for heard in &known{let n=&heard.publication.need;
+                    if n.household==*id&&n.chunk==own.chunk&&terms.recipient_contacts.contains(&n.author){
+                        responses.push((id.clone(),(terms.clone(),super::requests::book::ResponseLink::new(heard.clone()))));
+                    }
+                }
+                candidates.push((id.clone(),terms));
             }
-            if let Some((terms,selection))=selected(state,actor,day,"offer",&candidates){add("food_aid_offer",1,terms,None,selection);}
+            if let Some((terms,selection))=selected(state,actor,day,"offer",&candidates){add("food_aid_offer",1,terms,None,selection,None);}
+            if let Some(((terms,link),selection))=selected(state,actor,day,"request_response",&responses){
+                add(super::requests::book::RESPOND,1,terms,None,selection,Some(link.clone()));
+            }
         }
         let mut incoming=Vec::new();
         if let Some(donors)=self.index.incoming.get(household){for donor in donors{
@@ -117,12 +128,12 @@ impl Query<'_>{
             incoming.push((donor.clone(),(t.clone(),a.journal_id)));
         }}
         if let Some(((terms,opening),selection))=selected(state,actor,day,"accept",&incoming){
-            add("food_aid_accept",if after<count{12}else if after<buffer{4}else{1},terms,Some(*opening),selection);
+            add("food_aid_accept",if after<count{12}else if after<buffer{4}else{1},terms,Some(*opening),selection,None);
         }
         if let Some(a)=self.book.active.get(household){let t=&a.opening.evidence.terms;
             if t.author==actor&&day>t.offered_day&&day<=t.expires_day{
                 let risk=after.checked_sub(t.quantity).map_or(true,|food|food<buffer)||before.members!=t.donor_members;
-                add("food_aid_revoke",if risk{12}else{1},t,Some(a.journal_id),json!({"rule":"original_author_v1"}));
+                add("food_aid_revoke",if risk{12}else{1},t,Some(a.journal_id),json!({"rule":"original_author_v1"}),None);
             }
         }
         if let Some(requests)=&self.requests{if let Some(offer)=requests.offer(state,graph,household,actor,patch,day)?{result.insert(super::requests::ACTION.into(),offer);}}
@@ -134,6 +145,7 @@ pub(crate) fn actor_weight(state:&Value,actor:&str,kind:&str)->Result<i64,String
     if kind==super::requests::ACTION{return super::requests::choices::actor_weight(state,actor);}
     if let Some(weight)=state["people"][actor]["weights"].get(kind){return weight.as_i64().filter(|n|*n>=0).ok_or_else(||fail("invalid_personal_weight"));}
     Ok(match kind{
+        super::requests::book::RESPOND=>actor_weight(state,actor,"food_aid_offer")?,
         "food_aid_offer"=>i(&crate::residents::politics::preferences(state,actor)["redistribution"]).clamp(0,100),
         "food_aid_accept"=>i(&state["people"][actor]["weights"]["work"]).max(0),
         "food_aid_revoke"=>i(&state["people"][actor]["weights"]["wait"]).max(0),
@@ -197,9 +209,10 @@ pub(crate) mod tests {
     pub(crate) fn remember_and_eat(w:&mut Value,h:&str,c:&Value)->String{remember_and_eat_at(w,h,c,10)}
     pub(crate) fn remember_and_eat_at(w:&mut Value,h:&str,c:&Value,day:i64)->String{
         let a=format!("world/frontier/{h}/day/{day}");let actor=s(&c["speaker"]);
-        let d=json!({"id":a,"day":day,"action":c["chosen"],"chosen":c["chosen"],"accepted":true,"actor_id":actor,
+        let mut d=json!({"id":a,"day":day,"action":c["chosen"],"chosen":c["chosen"],"accepted":true,"actor_id":actor,
             "actor_name":w["society"]["people"][actor]["name"],"group_id":h,"group_name":w["society"]["frontier"]["parties"][h]["name"],
             "member_ids":c["crew"],"options":c["weighted"],"food_aid_context":c["food_aid_context"],"survival_priority":c["survival_priority"]});
+        if let Some(context)=c.get("food_request_context"){d["food_request_context"]=context.clone();}
         w["society"]["people"][actor]["decision_counter"]=json!(i(&w["society"]["people"][actor]["decision_counter"])+1);
         let graph=w["regional_graph"].clone();crate::residents::remember_decision(&mut w["society"],&d,&graph);
         let chunk=w["society"]["frontier"]["parties"][h]["chunk"].clone();

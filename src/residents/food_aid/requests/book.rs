@@ -10,6 +10,10 @@ pub const MODEL:&str="household_food_requests_v1";
 #[path="pass.rs"]
 mod pass;
 pub(crate) use pass::Pass;
+#[path="responses.rs"]
+mod responses;
+pub use responses::{ResponseLink,OfferedResponse,RESPOND,RESPONSE_MODEL};
+pub(crate) use responses::{check_response_choice,check_response_source,is_response_row,is_response_attempt,check_response_attempt_source};
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error{Frame,Book,Proof,Source,AlreadyOpen,Repeated,Meal(meal::Error),Work,Overflow,History,AlreadyHeard,Contact(communication::Error),Action(String)}
 /// Only ordinary changed availability or finite lease refusals may be handled
@@ -47,6 +51,8 @@ pub struct Book{
     active:BTreeMap<String,Active>,last_request_day:BTreeMap<String,i64>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     heard:BTreeMap<String,BTreeMap<i64,Knowledge>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    offered:BTreeMap<i64,OfferedResponse>,
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="value",rename_all="snake_case",deny_unknown_fields)]
@@ -93,7 +99,7 @@ impl Baseline{
 }
 impl Book{
     pub fn empty(baseline:Baseline)->Result<Self,Error>{
-        baseline.check()?;Ok(Self{last_sequence:baseline.sequence,last_day:baseline.day,baseline,active:BTreeMap::new(),last_request_day:BTreeMap::new(),heard:BTreeMap::new()})
+        baseline.check()?;Ok(Self{last_sequence:baseline.sequence,last_day:baseline.day,baseline,active:BTreeMap::new(),last_request_day:BTreeMap::new(),heard:BTreeMap::new(),offered:BTreeMap::new()})
     }
     /// Published information only; not proof of a communicated encounter or
     /// current stock/access. Expired entries never become current messages.
@@ -161,7 +167,7 @@ impl Book{
                 // this publication. Keep expired encounters in history, not
                 // in the current knowledge map of a long-running world.
                 let listener=old.opening.evidence.intent.decision["food_request_context"]["contact"]["member"]["id"].as_str().map(str::to_owned);
-                self.active.remove(household);
+                self.active.remove(household);self.offered.remove(opening_receipt);
                 if let Some(listener)=listener{
                     if let Some(known)=self.heard.get_mut(&listener){known.remove(opening_receipt);if known.is_empty(){self.heard.remove(&listener);}}
                 }
@@ -236,6 +242,12 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
     if sources.len()!=rows.len(){return Err(Error::History);}
     let mut book=Book::empty(baseline.clone())?;
     for row in &rows{
+        if is_response_attempt(row){check_response_attempt_source(history,row)?;}
+        if is_response_row(row){
+            let opening=crate::residents::food_aid::offers::response_opening(row).map_err(|_|Error::Proof)?;
+            crate::residents::food_aid::offers::check_response_opening_source(history,&opening).map_err(|_|Error::Source)?;
+            book.apply_response(row,&opening)?;continue;
+        }
         if row["data"].get("household_food_requests").is_none(){continue;}
         if !crate::history::valid_event(row,clock,sequence){return Err(Error::Proof);}
         let e=envelope(row)?;

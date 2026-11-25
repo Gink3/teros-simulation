@@ -78,6 +78,14 @@ impl<'a> Pass<'a>{
         })();
         result.map_err(|e|self.poison(world,e))
     }
+    pub(crate) fn observe_response(&mut self,world:&mut Value,receipt:i64)->Result<(),String>{
+        self.check(world).map_err(fail)?;
+        let result=(||->Result<(),Error>{
+            let row=array(&world["setting_history"]["events"]).iter().find(|r|r["id"]==receipt).ok_or(Error::Source)?;
+            let opening=crate::residents::food_aid::offers::response_opening(row).map_err(|_|Error::Proof)?;
+            self.book.apply_response(row,&opening)?;crate::profiling::counts(||[("food_request.pass.response_offers",1)]);Ok(())
+        })();result.map_err(|e|self.poison(world,e))
+    }
     pub(crate) fn expire(&mut self,world:&mut Value)->Result<(),String>{
         self.check(world).map_err(fail)?;
         expire_entered(world,self.book,self.day).map(|_|()).map_err(|e|self.poison(world,e))

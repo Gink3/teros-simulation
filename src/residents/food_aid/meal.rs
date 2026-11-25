@@ -92,7 +92,7 @@ impl PostMeal {
         if h.members!=before.members{return Err(Error::Context(Refusal::Roster));}
         let d=&state["decisions"][action];
         if d["id"]!=action || d["day"]!=before.day || d["accepted"]!=true || d["group_id"]!=before.household
-            || !["food_aid_offer","food_aid_accept","food_aid_revoke"].contains(&s(&d["chosen"]))
+            || !["food_aid_offer","food_aid_accept","food_aid_revoke",super::requests::book::RESPOND].contains(&s(&d["chosen"]))
             || d["action"]!=d["chosen"] || d["member_ids"]!=json!([d["actor_id"]])
             || crate::util::canonical(&d["food_aid_context"]["before_meal"])!=crate::util::canonical(&json!(before)){return Err(Error::Decision);}
         let priority=&d["survival_priority"];let population=i64::try_from(before.members.len()).map_err(|_|Error::Overflow)?;

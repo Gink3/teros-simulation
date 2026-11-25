@@ -75,7 +75,7 @@ impl<'a> Session<'a> {
         // recipient's absence, relocation or new needs into a consent lock.
         if kind!="food_aid_revoke"{self.account(&terms.recipient)?;}
         let result=match kind.as_str(){
-            "food_aid_offer"=>self.offer(&terms,action),
+            "food_aid_offer"|super::super::requests::book::RESPOND=>self.offer(&terms,action),
             "food_aid_accept"=>transactions::accept_in(self.world,&mut self.book,&terms.donor,action,self.day),
             "food_aid_revoke"=>revocation::revoke_in(self.world,&mut self.book,&terms.donor,action,self.day),
             _=>Err(Error::Decision),
@@ -92,10 +92,13 @@ impl<'a> Session<'a> {
         evidence::check_choice(t,d).map_err(|_|Error::Decision)?;
         let recorded=array(&self.world["setting_history"]["events"]).iter().rev().find(|row|
             row["domain"]=="decision"&&row["data"]["action_id"]==action).ok_or(Error::Decision)?;
-        if recorded["kind"]!="food_aid_offer"||recorded["subject"]!=t.donor
+        if recorded["kind"]!=d["chosen"]||recorded["subject"]!=t.donor
             ||recorded["at"].as_i64()!=self.day.checked_mul(crate::DAY)
             ||canonical(&recorded["data"]["decision"])!=canonical(d){return Err(Error::Decision);}
         if d["group_name"]!=state["frontier"]["parties"][&t.donor]["name"]{return Err(Error::Decision);}
+        if let Some(link)=super::super::requests::book::check_response_choice(t,d).map_err(|_|Error::Proof)?{
+            super::super::requests::book::check_response_source(&self.world["setting_history"],&link).map_err(|_|Error::Proof)?;
+        }
         let current=super::super::draft(state,graph,&t.donor,&t.recipient,&t.author,self.day,t.quantity,t.retained_meals,t.expires_day).map_err(Error::Refused)?;
         if current!=*t{return Err(Error::Proof);}
         let before:BeforeMeal=serde_json::from_value(d["food_aid_context"]["before_meal"].clone()).map_err(|_|Error::Meal)?;

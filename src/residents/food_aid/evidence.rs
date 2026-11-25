@@ -19,14 +19,15 @@ pub struct OfferEvidence {
 pub(super) fn check_choice(t:&Terms,d:&Value)->Result<(),Error>{
     t.check_shape().map_err(Error::Context)?;let action=s(&d["id"]);
     if action.is_empty() || d["day"]!=t.offered_day || d["accepted"]!=true
-        || d["action"]!="food_aid_offer" || d["chosen"]!="food_aid_offer"
+        || !["food_aid_offer",super::requests::book::RESPOND].contains(&s(&d["chosen"])) || d["action"]!=d["chosen"]
         || d["actor_id"]!=t.author || d["actor_name"]!=t.author_name || d["group_id"]!=t.donor
         || s(&d["group_name"]).is_empty() || d["member_ids"]!=json!([t.author])
         || !d["options"].as_object().is_some_and(|m| !m.is_empty() && m.iter().all(|(k,v)|!k.is_empty()&&v.as_i64().is_some_and(|n|n>=0)))
-        || !d["options"]["food_aid_offer"].as_i64().is_some_and(|n|n>0) {
+        || !d["options"][s(&d["chosen"])].as_i64().is_some_and(|n|n>0) {
         return Err(Error::Decision);
     }
     if d["food_aid_context"]["terms"]!=json!(t) {return Err(Error::Terms);}
+    super::requests::book::check_response_choice(t,d).map_err(|_|Error::Decision)?;
     Ok(())
 }
 impl OfferEvidence {

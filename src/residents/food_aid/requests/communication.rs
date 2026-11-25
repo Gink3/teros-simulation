@@ -21,6 +21,13 @@ pub struct Communication{pub publication:PublishedNeed,pub contact:Contact}
 pub struct HeardNeed{
     pub receipt:i64,pub publication:PublishedNeed,pub listener:String,pub listener_name:String,pub heard_day:i64,
 }
+impl HeardNeed{
+    pub fn check_shape(&self)->Result<(),Error>{
+        self.publication.need.check_shape().map_err(|_|Error::Shape)?;let n=&self.publication.need;
+        if self.publication.receipt<=0||self.receipt<=self.publication.receipt||self.listener.is_empty()||self.listener_name.is_empty()
+            ||self.listener==n.author||self.heard_day!=n.observed_day||self.heard_day>n.expires_day{return Err(Error::Shape);}Ok(())
+    }
+}
 impl Contact{
     pub fn check_shape(&self)->Result<(),Error>{
         if self.version!=1||self.rule!=RULE||self.world.is_empty()||self.day<1||self.household.is_empty()||self.household_name.is_empty()

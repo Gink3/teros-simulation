@@ -54,6 +54,9 @@ impl DailyPass<'_>{
         *self.failed|=failed;
         match result{
             Ok(id)=>{
+                if kind==requests::book::RESPOND{
+                    self.requests.as_mut().ok_or("Response without entered request pass")?.observe_response(world,id)?;
+                }
                 self.index.as_mut().ok_or("Missing frontier food aid index")?.update_offer(self.book,&donor);
                 Ok(json!({"outcome":kind,"labor":1,"food_transferred":if kind=="food_aid_accept"{i(&d["food_aid_context"]["terms"]["quantity"])}else{0},"aid_receipt":id}))
             }
@@ -92,7 +95,7 @@ pub fn advance_frontier(world:&mut Value,day:i64,rules:&Rules)->Result<(),String
 
 /// Explicit library integration of request choices into the real daily loop.
 /// Caller owns/persists the request book with the complete NativeDocument.
-/// This does not install a world policy, CLI flag or donor-response behavior.
+/// This does not install a world policy, CLI flag or persist the request book.
 pub fn advance_frontier_with_requests(world:&mut Value,day:i64,rules:&Rules,book:&mut requests::book::Book,request_rules:&requests::choices::Rules)->Result<(),String>{
     rules.check()?;
     let mut requests=requests::book::Pass::begin(world,book,day,request_rules)?;
@@ -117,9 +120,9 @@ pub(crate) fn attempt_valid(row:&Value)->bool{
     let Ok(t)=serde_json::from_value::<Terms>(d["food_aid_context"]["terms"].clone())else{return false;};
     if t.check_shape().is_err()||!crate::chronicle::decision_proof(d,i(&row["at"]))
         ||d["day"].as_i64().and_then(|day|day.checked_mul(crate::DAY))!=row["at"].as_i64()
-        ||i(&d["day"])<t.offered_day||(kind=="food_aid_offer"&&d["day"]!=t.offered_day)
+        ||i(&d["day"])<t.offered_day||(["food_aid_offer",requests::book::RESPOND].contains(&kind)&&d["day"]!=t.offered_day)
         ||d["id"]!=format!("{}/frontier/{}/day/{}",t.world,s(&d["group_id"]),i(&d["day"]))
-        ||d["action"]!=kind||d["accepted"]!=true||!["food_aid_offer","food_aid_accept","food_aid_revoke"].contains(&kind)
+        ||d["action"]!=kind||d["accepted"]!=true||!["food_aid_offer","food_aid_accept","food_aid_revoke",requests::book::RESPOND].contains(&kind)
         ||d["member_ids"]!=json!([actor])||s(&d["actor_name"]).is_empty()||s(&d["group_name"]).is_empty()
         ||!d["options"].as_object().is_some_and(|options|!options.is_empty()&&options.iter().all(|(k,v)|!k.is_empty()&&v.as_i64().is_some_and(|n|n>=0)))
         ||!d["options"][kind].as_i64().is_some_and(|n|n>0)
@@ -128,6 +131,7 @@ pub(crate) fn attempt_valid(row:&Value)->bool{
         ||row["data"]["attribution"]!=json!({"actor_id":d["actor_id"],"actor_name":d["actor_name"],"group_id":d["group_id"],"group_name":d["group_name"]})
         ||effects.as_object().map(|o|o.len())!=Some(4)||effects["outcome"]!="food_aid_unavailable"
         ||effects["labor"]!=0||effects["food_transferred"]!=0{return false;}
+    if requests::book::check_response_choice(&t,d).is_err(){return false;}
     if (kind=="food_aid_accept"&&!t.recipient_contacts.iter().any(|id|id==actor))||(kind!="food_aid_accept"&&actor!=t.author){return false;}
     let reason=s(&effects["reason"]);
     ["Unknown","AlreadyOpen","Reopened","Decision","Meal","Work","Action(\"duplicate_action\")","Action(\"action_capacity\")"].contains(&reason)
