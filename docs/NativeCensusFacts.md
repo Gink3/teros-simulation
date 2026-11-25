@@ -433,3 +433,53 @@ Checkpoint validation74.928/47.824,checkpoint write10.839/8.532,final validation
 Nested costs overlap and must not be summed. Actual reuse is now demonstrated
 on the preserved active month; complete remaining saved/large/annual acceptance
 still gates adoption. Main and installed executable remain unchanged.
+
+## Complete corrected positive matrix proves production use
+
+Corrected8bc9d25b/runtime61a35ce now independently verifies all28 original
+positive scenarios:23 pairs,five saved-world triples (61 profiled trials),all
+15 actual next-day reloads,and all six refusals. Complete files/checkpoints,
+models/jobs and non-designated functions/callers/counters match. The immutable
+review takes122.662s and is incomplete only for full10000-person readers.
+Independent506/507 original annual acceptance remains mandatory separately.
+
+Report `build/census-politics-release/review-watcher-recovery-20261124/partial-09.report.json`:
+SHA256 `586afb40e4d08b588656303a0a33c82b738e9bb1e41107888b54863c4230f585`.
+Completed triple controller:
+`5e7a7b4b4e64a321532cfbaf5c0298e08925ab098cf14d02ccee2fdec5ac676b`.
+
+All five frozen required production cases prove nonempty eligible census rows,
+positive actual fact reuse and strictly fewer decodes on matched phases:
+
+| Required case,ordinary publication | Reference validation decodes | Candidate decodes | Actual fact reuses |
+| --- | ---: | ---: | ---: |
+| Original active month | 1570 | 103 | 1467 |
+| Original mature saved | 2194 | 366 | 1828 |
+| Original opening saved | 2194 | 366 | 1828 |
+| Aid mature saved | 3291 | 366 | 2925 |
+| Aid opening saved | 3291 | 366 | 2925 |
+
+For the two original no-aid saved cases,terminal-checkpoint publication verifies
+1462->366 decodes/1096 reuses; for the two aid saved cases,2193->366/1827 reuses.
+These compare only matching phases,excluding the reference's final validation
+that the accepted terminal-copy mode deliberately replaces. Actual complete
+checkpoint-copy receipts and independent inodes still pass all publication
+checks. Original native/gameplay data reads retain their required full values.
+
+Final aid-opening triple output
+`e3c7b3287a6acbdfc9a90c77dd3034f0aa1c556b0213f147bb1aae36437d6e15`
+and all actual next-day resumed files
+`6ed5f04cab6776570f4af2275cdd9f9fde760d50b7f8957d8f8d8667e40d6aa5`
+match across reference/ordinary/terminal-copy modes. End-to-end times515.755/
+481.462/378.377s and RSS607300/607384/607552KiB are concurrent observations,
+not isolated causal time/RSS claims (candidate peaks are higher). Preserve
+slower ordinary simulation134.905s versus117.013 reference,and terminal-copy
+initial validation166.827 versus160.415,setup176.726 versus176.366 and
+checkpoint writing11.456 versus10.408. All other raw/default/slower phase costs
+remain in the report; nested times must not be summed.
+
+This establishes complete positive/refusal compatibility and actual use for
+the corrected candidate only. The sibling04133 prototype's successful fallback
+parity remains ineffective and held. Full large-reader/dependency acceptance
+still gates adoption. No source/input/actor/rule/horizon/cadence/protocol or
+installed executable changes; no Done claim follows.
