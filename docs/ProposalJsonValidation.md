@@ -10,8 +10,9 @@ The first gate's775 passed/one failed outcome on the inherited decode==load
 assertion remains preserved with its original257-file archive and failed CLI
 outputs. Only the profiling test contract changed; runtime remainsc79207e.
 Parent510's corrected772-case gate and release pin are available. Own normal
-release verification passes; source-bound readers are compiling. Full matched
-execution and allocations wait for this candidate's own completed release pin.
+release and all four source-bound readers are pinned. Matched full-book allocation
+checks pass independent review/replay; full inherited execution is running. All
+remaining acceptance and parent dependencies still gate promotion.
 
 The measured remaining static registry path allocates885023200 gross requested
 bytes per100 full checks of the original day365105-record book. Source-bound
@@ -257,3 +258,72 @@ not full acceptance, allocation benefit or causal speed/memory improvement.
 Own release pin, matched complete allocation cases, all inherited full annual/
 publication/reload/refusal/partial/large scopes and parent dependencies remain
 required before adoption. Main and installed executable remain unchanged.
+
+## Source-bound release pin and matched allocation evidence
+
+The completed own release pin is
+`40454beb92f8736ec8ecf61cf8eaa8e845e940c0bb52fa3c704f5d3fe8c5cbec`.
+Reference/candidate engines remain ca05eb4d/e3e949ca. All257 source files, own
+full-gate binding, ten critical harness files, both cold readers and both
+allocation readers match their pins. Each allocation reader links its own
+side's four release libraries and records its own registry source hash. All
+inherited pair/triple/refusal/partial/large scopes equal the parent's complete
+scope. Independent pin review is
+`build/proposal-json-profile-release/release-pin-independent-review.json`,
+SHA256 `3b347b8686e757b3eea52e5c0d8ddeb525f72425ac1775cd7165523ba37d95ab`.
+
+Cold reader compilation takes260.020/248.091s, allocation readers68.984/70.297s,
+reference/candidate respectively. These are build observations. Matched
+measurements execute only after the completed pin; no candidate-only preflight
+is substituted for the actual pinned-parent comparison.
+
+Each static loop performs100 full `Registry::valid` checks with profiling
+disabled. The same complete naturally generated books and native owners are
+used on both sides, with current public loader/resource checks outside the
+allocation window. All input/full-owner/typed-book digests match and remain
+unchanged. Known96B allocation/reallocation/free/Rc calibration passes; final
+requested live layout bytes are zero in all six trials.
+
+| Full book | Records | Allocation calls reference → candidate | Gross requested bytes reference → candidate | Peak temporary requested bytes reference → candidate |
+| --- | ---: | ---: | ---: | ---: |
+| Original mature day100 | 117 | 7042100 → 2615800 | 712636500 → 292167300 | 129974 → 130648 |
+| Original opening day0 | 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| Completed opening day365 | 105 | 8962200 → 2593300 | 885023200 → 281406600 | 155317 → 162283 |
+
+Non-reallocation call counts reduce62.85%/71.06% and gross requested bytes
+reduce59.00%/68.20% for the two nonempty books. Reallocations remain462300 for
+day100 and375000 for day365 on both sides. These are repeated requested
+allocations, not retained memory or engine RSS. Peak temporary requested bytes
+increase slightly and are retained in the evidence.
+
+A separate one-call trace keeps all original functions/callers/counters exact.
+Day100 records843 expected-data comparisons=134 constructions+709 reuses;
+day365 records1106=106+1000. Both have zero foreign constructions. Empty control
+has zero comparisons/constructions/reuses. Complete expected JSON values are
+measured/dropped for every actual proposal: maximum retained requested heap
+7571B(day100)/7519B(day365),plus32 inlineValue bytes. This is the measured
+input-specific bound, not a global ceiling or an allocator-overhead estimate.
+
+Whole diagnostic helper seconds reference/candidate: day10018.238/12.311,
+day03.185/2.427,day36550.286/54.949. The day365 candidate is slower overall
+despite its lower static-loop allocation requests. Static-loop seconds are
+5.464/2.698 and5.589/3.270 for nonempty books, with atomic measurement overhead
+and concurrent host load. Helper peak RSS KiB is299648/299828,111120/111108,
+491888/491736 respectively. None of these establishes causal engine speed or
+overall memory savings; nested timings must not be summed.
+
+The frozen verifier independently checks all raw reports, source/library/engine
+identities, full digests, calibration, realloc accounting, actual positive
+reuse and exact original activity. Its deterministic replay repeats raw checks
+and exactly reproduces the report without advancing model days.
+Allocation review SHA256:
+`2d4dcae9611a0d2762651459aa06b1e80a9acc782f33687cc372093a88053ad1`.
+Completed controller SHA256:
+`5b3cd80d8d896ec8571ff283175d82eaa01a5d733328af88e959b4826bf168bc`.
+Replay receipt `build/proposal-json-profile-release/allocation-independent-replay.json`:
+`ccddfd16e792f09b46954be5b7c253699b616dc7ba6d011ff68344450c47a7b6`.
+
+All original25pairs/five triples/15reloads/six refusals/two partial jobs/full
+10000-person readers and all parent dependencies still require complete
+acceptance. Matched allocation proof does not replace full annual simulation
+or current-world checks. Main and installed executable remain unchanged.
