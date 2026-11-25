@@ -108,3 +108,45 @@ change. See [Recovery event validation reuse](RecoveryEventProofEligibility.md)
 for the 619-case gate, complete 20-case release matrix, mixed timings, memory
 costs and verified installed executable. Food-aid feature acceptance remains
 separate.
+
+## Reviewing results while long trials continue
+
+`tools/review_snapshot_watch.py` runs a read-only reviewer against immutable
+copies of the five bounded `result-*.json` reports. It does not execute simulation
+commands or parse world documents. It reviews newly completed cases and producer
+status changes, and checks an actual systemd producer PID while results remain
+incomplete. A partial review cannot establish full acceptance.
+
+Prepare a separate directory containing an audited `review_acceptance.py` that
+accepts `--snapshot DIRECTORY` and writes `DIRECTORY/review.json`, its original
+source, focused `test_review_graphs.py` tests, and a `preparation.json` registry.
+The registry binds `parent_root`, `source_worktree`, `original_source_sha256`,
+`fixed_source_sha256`, `test_source_sha256`, and a `preserved` path/hash map for
+the original failures. Pin its SHA-256 explicitly:
+
+```bash
+python3 tools/review_snapshot_watch.py build/REVIEW_RECOVERY \
+  --preparation-sha256 PREPARATION_SHA256 --producer-unit ORIGINAL_PRODUCER_UNIT
+```
+
+Use a fresh directory; the controller refuses to reuse snapshots or overwrite
+receipts. Each snapshot records captured report hashes, reviewer/test/controller
+identities, command, producer state, exit code, elapsed time and review hash in
+`review-source.json`. Original failed reports remain evidence. Consumers must
+explicitly verify this new provenance before using recovered reviews; changing
+the producer's original source registry or accepting a failed review is invalid.
+
+A caller graph may be empty when there are zero instrumented function calls.
+It must then also have zero components, active-depth high-water mark, edge payload
+and stack capacity, with all loss/saturation/unfinished flags clear. Nonempty
+graphs must retain matching component and edge call totals. A zero-work profile
+does not imply that current-state validators were skipped: check the independent
+validation report and source-backed workload expectations as well.
+
+The November 25 registry/proposal recovery keeps the original failed reviewers
+and snapshots intact under their original paths. Audited adaptations and patches
+live under `build/parent-review-recovery-20261125/{registry,proposal}`. Both graph
+suites pass two tests including eight negative graph mutations. The controller's
+three focused tests cover pinned source/evidence changes, review triggers and
+refusal to overwrite metadata. These Python report-tool checks do not replace
+the candidates' Rust gates or their remaining full-scope simulation trials.
