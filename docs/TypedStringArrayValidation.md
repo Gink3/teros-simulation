@@ -448,3 +448,27 @@ saved-world triples remain pending, along with full 10000-person reader evidence
 and every parent dependency. The paired executor awaits its original-mature
 parent trial; the actual parent Rust child is confirmed live and consuming CPU.
 No model is shortened, restarted or adopted on this milestone alone.
+
+## All five saved-world scenarios reviewed
+
+Immutable matrix snapshot `reviews/006/review.json` independently verifies 22
+pairs and all five saved-world triples. Report SHA256 is
+`3090372f55682e4adfe43ce254d7cefd8654f80ec94c10ac09da223abe1e80ad`.
+These 27 positive scenarios include 32 new profiled trials and 27 bound
+historical reference trials. All 15 actual next-day reloads are covered: ten
+new continuations and five completed historical references. Whole outputs,
+checkpoints, jobs, models and non-designated activity agree; the two declared
+string-array diagnostics are the only new activity fields.
+
+The aid mature saved-world advance is slower with final validation enabled:
+parent/candidate 201.847/213.586s, with RSS 515940/516016KiB. With terminal-mode
+validation it takes 179.918/147.807s and RSS 515860/515988KiB. The aid opening
+saved-world advances take 306.624/247.420s and 241.961/212.132s; terminal-mode
+candidate RSS is higher, 607384/607464KiB. All raw stage timings and memory
+observations remain preserved. Historical host-load differences prevent causal
+overall speed or memory claims.
+
+The reviewer explicitly reports an incomplete matrix: original mature annual,
+original opening annual and original active month remain pending. The actual
+mature annual Rust advance is live. Full 10000-person readers and parent
+dependencies also remain required. This milestone does not authorize adoption.
