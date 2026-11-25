@@ -327,3 +327,26 @@ SHA256 `0e91d9cdd04a5c8521256fd83aac2b4858bf0ea038b7eefc69eda85092ea1c7b`.
 This is one complete partial-job component. The second partial case and all
 original full pair/triple/refusal/large-reader checks remain required before
 acceptance or promotion; no installed executable changes.
+
+## Rebuildable test-cache headroom after the complete gate
+
+After the corrected772-case/92-target gate and both release reader builds are
+terminal with exit0, only this worktree's `target/debug` is removed to leave
+room for full acceptance exports. The cache contains858 files,3594652591 logical
+bytes; measured filesystem free space increases from23452176384 to26934923264B.
+The concurrent filesystem delta is not a unique-block accounting claim.
+
+Both earlier direct `/proc` audit attempts stop before deletion when protected
+desktop processes deny inspection. The final check uses `lsof +D`, which reports
+no cache users and no warnings, plus relevant Rust/compiler process inspection.
+Protected authentication/accessibility process internals are not claimed read.
+No current test/compiler command uses this cache. The proposal candidate's
+live debug cache and all other worktrees remain untouched.
+
+Before/after checks retain all256 source hashes, clean tracked status, full raw
+gate log/result, manifest, protocol, pin, acceptance registry, normal installed
+executable, reference/candidate engines and both static readers, plus every
+release dependency. No raw world, checkpoint or report is deleted. The receipt
+is `build/registry-pass-profile-release/debug-cache-maintenance-after-gate.json`,
+SHA256 `46af789a63243d1c6917c7a491c4014f37f1635a1645eb347ef4f17b864ba79d`.
+This is build-cache maintenance, not a simulation performance improvement.
