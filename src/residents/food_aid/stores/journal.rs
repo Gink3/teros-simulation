@@ -90,7 +90,7 @@ pub(super) fn replay(world:&Value,rows:&[Value])->Result<Book,Error>{
         let expiry=t.day.checked_add(rule.offer_days).ok_or(Error::Overflow)?.min(t.request.as_ref().map_or(i64::MAX,|h|h.publication.need.expires_day));
         if t.retained_meals!=rule.retained_meals||t.expires!=expiry
             ||t.quantity>i64::try_from(t.members.len()).ok().and_then(|n|n.checked_mul(rule.offered_meals)).ok_or(Error::Overflow)?||row["location"]!=json!(t.owner.chunk)||row["data"]["work"]!=e.change.work(t){return Err(Error::Proof);}
-        t.owner.bind(rows,parent)?;
+        t.owner.bind(&world["setting_history"],rows,parent)?;
         match &e.change{
             Change::Offer{intent}=>{
                 ownership::bind_meal(world,&t.owner.store,&intent.stock.meal,rows)?;

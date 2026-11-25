@@ -144,6 +144,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     match stage {
         "open" => {
             initialize(world)?;
+            crate::government::food_stores::advance(world,day)?;
             if crate::util::i(&world["regional_graph"]["day_work"]["version"]) >= 15 {
                 commerce::prepare_mobile_survival_roster(world, day);
             }

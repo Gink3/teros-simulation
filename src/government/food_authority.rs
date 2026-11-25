@@ -172,7 +172,7 @@ pub fn observe(world:&Value,settlement:&str)->Result<Authority,Error>{
 impl Authority{
     /// Bind a historical observation to actual receipts through its recorded
     /// proposal cursor. This does not require the old government to still rule.
-    pub(super) fn check_history(&self,history:&Value,rows:&[Value],through:i64)->Result<(),Error>{
+    pub(crate) fn check_history(&self,history:&Value,rows:&[Value],through:i64)->Result<(),Error>{
         let at=self.observed_day.checked_mul(crate::DAY).filter(|n|*n>=0).ok_or(Error::Overflow)?;
         if self.version!=1||history["world"]!=self.world||self.term_end<self.observed_day||through<0
             ||history["sequence"].as_i64().map_or(true,|n|through>n)||self.constitution["template"]!=self.template

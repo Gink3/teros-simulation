@@ -109,6 +109,7 @@ fn validate_state(world: &Value, day: i64) -> Vec<String> {
 pub(crate) fn validate_food_ledgers(world:&Value)->Vec<String>{
     let mut errors=crate::government::food_grants::errors(world);
     errors.extend(crate::government::food_notices::errors(world));
+    errors.extend(crate::government::food_stores::errors(world));
     errors.extend(residents::food_aid::stores::errors(world));errors
 }
 pub fn validate(world: &Value) -> Vec<String> {

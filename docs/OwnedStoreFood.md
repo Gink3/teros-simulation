@@ -4,6 +4,9 @@ This document describes the physical transaction layer under Teros card #513.
 [Automatic private-store responses](StoreFoodResponses.md) add a separately
 enabled policy on that layer. Public municipal allowances and shared stores
 still need their own physical delivery integration.
+[Voluntary municipal funding](MunicipalFoodStores.md) now defines a separate
+public account funded by actual private-owner contributions; it grants no
+withdrawal rights or recipient food credit.
 See [resident food requests](ResidentFoodRequests.md) for the complete policy.
 
 ## Property and consent

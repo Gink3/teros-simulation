@@ -10,13 +10,14 @@ pub const ACTION:&str="municipal_food_grant_vote";
 const DECLARATION:&str="municipal_food_grants_model";
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Declaration{version:u32,model:String,world:String,started_day:i64,first_sequence:i64}
+struct Declaration{version:u32,model:String,world:String,started_day:i64,first_sequence:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]public_food:Option<super::food_stores::Declaration>}
 fn declaration(history:&Value,now:i64)->Result<Declaration,Error>{
     let d:Declaration=serde_json::from_value(history[DECLARATION].clone()).map_err(|_|Error::Proof)?;
     if d.version!=1||d.model!=MODEL||d.world.is_empty()||history["world"]!=d.world||d.started_day<0||d.started_day>now/crate::DAY
-        ||d.first_sequence<1||history["sequence"].as_i64().map_or(true,|n|d.first_sequence>n){return Err(Error::Proof);}Ok(d)
+        ||d.first_sequence<0||d.first_sequence==0&&d.public_food.is_none()||history["sequence"].as_i64().map_or(true,|n|d.first_sequence>n){return Err(Error::Proof);}Ok(d)
 }
-pub(crate) fn declaration_valid(history:&Value,now:i64)->bool{history.get(DECLARATION).is_none()||declaration(history,now).is_ok()}
+pub(crate) fn declaration_valid(history:&Value,now:i64)->bool{history.get(DECLARATION).is_none()||(declaration(history,now).is_ok()&&super::food_stores::declaration_valid(history,now))}
 pub(crate) fn proof_context(history:&Value)->Option<Value>{history.get(DECLARATION).cloned()}
 pub(crate) fn event_declared(row:&Value,history:&Value)->bool{
     if row["data"].get("municipal_food_grants").is_none(){return true;}
@@ -309,7 +310,7 @@ pub fn load(world:&Value)->Result<Book,Error>{
         if !same_source(indexed.get(&parent).ok_or(Error::Source)?,&ballot.source){return Err(Error::Source);}
         let id=row["id"].as_i64().ok_or(Error::Proof)?;let outcome=book.apply(&e,id)?;
         if row["data"]["effects"]["outcome"]!=json!(outcome){return Err(Error::Proof);}
-    }if first&&history.get(DECLARATION).is_some(){return Err(Error::Proof);}Ok(book)
+    }if first&&history.get(DECLARATION).is_some(){let d=declaration(history,now)?;if d.first_sequence!=0||d.public_food.is_none(){return Err(Error::Proof);}}Ok(book)
 }
 fn poison(world:&mut Value,error:Error)->Error{world["rust_execution"]["error"]=json!(format!("Municipal food grant failed after mutation: {error:?}"));error}
 /// Atomic cold ballot writer. No client-chosen answer, free work or stock move.
@@ -334,7 +335,8 @@ pub fn cast(world:&mut Value,intent:&Intent)->Result<i64,Error>{
     let change=if let Some(opening)=intent.opening{Change::Cast{proposal:intent.proposal.id.clone(),opening,ballot}}else{Change::Open{proposal:intent.proposal.clone(),ballot}};
     let e=Envelope{version:1,world:book.world.clone(),change};
     let outcome=match book.apply(&e,next){Ok(outcome)=>outcome,Err(e)=>return Err(poison(world,e))};
-    if world["setting_history"].get(DECLARATION).is_none(){world["setting_history"][DECLARATION]=json!(Declaration{version:1,model:MODEL.into(),world:book.world.clone(),started_day:day,first_sequence:next});}
+    if world["setting_history"].get(DECLARATION).is_none(){world["setting_history"][DECLARATION]=json!(Declaration{version:1,model:MODEL.into(),world:book.world.clone(),started_day:day,first_sequence:next,public_food:None});}
+    if world["setting_history"][DECLARATION]["first_sequence"]==0{world["setting_history"][DECLARATION]["first_sequence"]=json!(next);world["setting_history"][DECLARATION]["started_day"]=json!(day);}
     let id=crate::history::record(world,"government","municipal_food_grant_ballot",&intent.proposal.authority.settlement,
         json!({"action_id":action,"municipal_food_grants":MODEL,"food_grant_event":e,"work":work,"effects":{"vote":intent.decision["chosen"],"outcome":outcome,"labor":1,"food_transferred":0}}),day,&format!("history/{recorded}"),json!(intent.proposal.chunk));
     if id!=next||world["rust_execution"].get("error").is_some(){return Err(poison(world,Error::History));}
@@ -494,4 +496,9 @@ pub fn cast(world:&mut Value,intent:&Intent)->Result<i64,Error>{
         }assert!(!event_valid(&bad),"{change}");}
         w["setting_history"]["events"]=json!([]);w["setting_history"].as_object_mut().unwrap().remove(DECLARATION);assert!(load(&w).is_err());
     }
+}
+
+pub(super) fn attach_public_food(world:&mut Value,public:super::food_stores::Declaration)->Result<(),Error>{
+    let mut d=if let Some(v)=world["setting_history"].get(DECLARATION){serde_json::from_value::<Declaration>(v.clone()).map_err(|_|Error::Proof)?}else{Declaration{version:1,model:MODEL.into(),world:crate::util::s(&world["society"]["world"]).into(),started_day:super::food_authority::clock(world)?,first_sequence:0,public_food:None}};
+    if d.public_food.is_some(){return Err(Error::Proof);}d.public_food=Some(public);world["setting_history"][DECLARATION]=json!(d);Ok(())
 }

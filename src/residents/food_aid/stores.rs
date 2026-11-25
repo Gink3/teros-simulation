@@ -67,6 +67,7 @@ impl Terms{
     fn identity(&self)->String{let mut v=json!(self);v.as_object_mut().unwrap().remove("id");digest(&v)}
     fn check(&self)->Result<(),Error>{
         self.owner.check()?;
+        if self.owner.municipality().is_some(){return Err(Error::Proof);}
         if self.id!=self.identity()||self.day<0||self.expires<self.day||self.quantity<1||self.retained_meals<1||self.recipient.is_empty()||self.recipient==self.owner.household||self.recipient_name.is_empty()
             ||self.members.is_empty()||!self.members.windows(2).all(|m|m[0].id<m[1].id)||!self.members.contains(&self.holder)||!self.owner.members.contains(&self.giver)
             ||[&self.giver,&self.holder].into_iter().any(|m|self.day.checked_sub(m.born_day).map_or(true,|n|n<16*365))
@@ -261,3 +262,5 @@ pub fn summary(world:&Value)->Result<Value,Error>{
     }
     Ok(json!({"model":policy::MODEL,"offers_made":offers.len(),"open_permissions":offers.iter().filter(|g|g.closed.is_none()&&d<=g.terms.expires).count(),"food_delivered":delivered}))
 }
+
+pub(crate) use ownership::{meal as own_meal,bind_meal as bind_own_meal};

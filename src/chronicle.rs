@@ -10,6 +10,7 @@ pub fn empty(first: i64, at: i64) -> Value {
     json!({"version":1,"first_sequence":first,"started_at":at,"through_sequence":first-1,"count":0,"index":{},"blocks":[],"tail":[],"tail_bytes":0})
 }
 pub fn major(row: &Value) -> bool {
+    if row["data"]["municipal_food_stores"]==crate::government::food_stores::MODEL{return true;}
     if row["data"]["household_food_requests"] == crate::residents::food_aid::requests::book::MODEL {return true;}
     if row["data"]["settlement_food_delivery"]==crate::residents::food_aid::stores::MODEL{return true;}
     if row["data"]["food_aid_attempt"] == crate::residents::food_aid::MODEL {return true;}
@@ -397,7 +398,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         let aid_free = entries.iter().all(|row| row["data"].get("household_food_aid").is_none()
             &&!crate::residents::food_aid::requests::book::is_response_attempt(row));
         for row in entries {
-            if !crate::residents::food_aid::offers::event_declared(&row,history)||!crate::residents::food_aid::requests::policy::event_declared(&row,history)||!crate::government::food_grants::event_declared(&row,history)||!crate::government::food_notices::event_declared(&row,history)||!crate::residents::food_aid::stores::event_declared(&row,history) {
+            if !crate::residents::food_aid::offers::event_declared(&row,history)||!crate::residents::food_aid::requests::policy::event_declared(&row,history)||!crate::government::food_grants::event_declared(&row,history)||!crate::government::food_notices::event_declared(&row,history)||!crate::government::food_stores::event_declared(&row,history)||!crate::residents::food_aid::stores::event_declared(&row,history) {
                 return vec!["Household aid event without history declaration".into()];
             }
             if (crate::residents::recovery_intention::journal::marked(&row)

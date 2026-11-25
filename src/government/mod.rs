@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 pub mod municipal_reform;
 pub mod food_authority;
 pub mod food_grants;
+pub mod food_stores;
 pub mod food_notices;
 mod locations;
 pub(crate) const LIMIT: usize = 128;
@@ -1683,7 +1684,7 @@ fn advance_with_index(
 
 pub fn validate(world: &Value) -> Vec<String> {
     let mut errors=validate_at(&world["society"], &world["regional_graph"], crate::util::i(&world["regional_graph"]["simulation_day"]));
-    errors.extend(food_grants::errors(world));errors.extend(food_notices::errors(world));errors
+    errors.extend(food_grants::errors(world));errors.extend(food_notices::errors(world));errors.extend(food_stores::errors(world));errors
 }
 // Same institutional checks at an actual opened-day boundary. The public
 // validator retains its original completed-day clock and behavior.
@@ -1692,7 +1693,8 @@ pub(crate) fn validate_at(state: &Value, graph: &Value, observed_day: i64) -> Ve
         return Vec::new();
     }
     let root = &state["institutions"];
-    if root.as_object().map_or(0, |m| m.len()) != 9
+    if root.as_object().map_or(0, |m| m.len()) != 9 + usize::from(root.get("food_stores").is_some())
+        || root.get("food_stores").is_some_and(|v| !v.is_object())
         || root["version"] != 1
         || !root["proposals"].is_object()
         || !root["polities"].is_object()
