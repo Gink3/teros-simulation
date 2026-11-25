@@ -478,3 +478,52 @@ Independent receipt `build/proposal-json-profile-release/complete-partial-jobs-i
 This closes the complete two-case partial component only; all full matched
 annual/publication/reload/refusal/large scopes and parent dependencies remain
 required for adoption. No source/input/rule/actor/horizon change or installation.
+
+## Read-only remaining string-list construction diagnostic
+
+Card435 follow-up measures actual stored consent worker/member arrays,
+construction builder IDs and foundation founder/household IDs on the same full
+day0/day100/day365 books,without changing the frozen runtime or any running
+comparison. A standalone Rust helper links the pinned C79207e release library,
+executes the current full public registry/resource checks and100 unchanged
+static checks,and separately measures a flat100-repeat pass over those fields.
+Borrowed projection Vecs are built outside both comparison windows. This is
+not the nested multiplicity of `Registry::valid` and is not a partition or
+subtraction from its remaining allocation.
+
+| Input | Records | Actual stored-field pairs | Comparisons per mode | Fresh JSON allocation calls | Fresh requested bytes | Borrowed comparison allocation calls/bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original mature day100 | 117 | 520 | 52000 | 156500 | 5388600 | 0/0 |
+| Original opening day0 | 0 | 0 | 0 | 0 | 0 | 0/0 |
+| Completed opening day365 | 105 | 618 | 61800 | 194300 | 6819600 | 0/0 |
+
+The pure diagnostic comparison requires exact array length and ordered string
+equality. Numeric/bool/null/object/nonarray values,missing/extra/reordered
+elements,duplicates,empty strings and Unicode fixtures agree with fresh
+`json!(expected)` equality. Day100/day365 exercise11015/13073 oracle comparisons;
+the empty-book control has95 fixture comparisons. These are not independent
+regression test counts. No runtime validator calls this prototype.
+
+Known96B allocation/reallocation/free/Rc calibration passes. All measured
+comparison loops finish with zero live requested layouts. Whole owner,typed
+book,input,source257-file inventory,library/build/registry identity and exact
+original static-loop functions/callers/counters/allocation counts match the
+previous candidate baseline. Nonempty full-static100-check costs remain
+2615800allocations/292167300B and2593300/281406600B respectively. The flat
+projection measurements cannot be summed with or subtracted from those costs.
+
+Diagnostic helper compiles68.557s; whole read-only probes9.033/1.261/31.433s
+and RSS300056/111324/491948KiB for day100/day0/day365. Flat fresh/borrowed
+comparison seconds0.023579/0.002994 and0.029771/0.004043 are instrumented
+micro-observations,not causal engine speed or memory estimates. Original
+preflight fails on missing source-binding environment/wrong serde path; its
+error record is preserved. Corrected linkage comes directly from the frozen
+pin and metadata/type preflight passes0.673s. No model process is restarted.
+
+Artifacts are `build/remaining-string-list-allocation/`. Protocol SHA256
+`ec01fbd4803b7d4eab5d371a55ccdddac2eacd255b596faa83e3c38d393ad610`;
+helper source92efc447/binary4c639d0b. Independent raw review SHA256
+`81388323d9a3baec2fb7facc6af135be9f91e55be70b907b17bd7dcffbba4c04`.
+Actual nested-site cost and full acceptance are required before any integration
+decision. No runtime/source/model/actor/day/RNG/policy/horizon change,
+installation or new acceptance claim follows.
