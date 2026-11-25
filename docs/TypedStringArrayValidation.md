@@ -506,3 +506,61 @@ historical reference trials, with all15 actual next-day reloads. Original
 opening annual and active month remain pending, alongside full10000-person
 readers and all parent dependencies. The paired controller has moved to the
 opening annual; main and installed executable remain unchanged.
+
+## Source-bound controller recovery
+
+The original paired controller stopped before starting the opening trial:
+it encountered a failed parent review while scanning historical snapshots.
+The parent review had incorrectly rejected a legitimate zero-call profiling
+graph in its full-world repeated reader. Original failures, source files,
+snapshots, outputs and logs remain preserved. No simulation command failed
+or was restarted as part of this recovery.
+
+The parent proposal's independent recovered snapshot002 now passes its entire
+scope:30 scenarios/65 profiled trials/15 reloads, six refusals, two actual
+partial-job cases and both10000-person cold/repeated probes. Its review SHA256
+is `eb51db0918067c149399a12bb2b817dec47b845aaffac739e0a18a7ca535e759`.
+The recovered binding checks its source/controller/test hashes, immutable
+result/report hashes, complete capture and successful full review. Failed
+original snapshots are never accepted as references.
+
+The suffix recovery registry is
+`build/string-array-acceptance/controller-recovery-20261125/registry.json`,
+SHA256 `b01f5f183965f7306db7aaf6be650ec3c3d686d34e3c2b0b86a827f705cb45fe`.
+It pins original/new runner and reviewer identities, exact source patches,
+643 preserved files, the archived failed result, the23 completed pair objects
+and the new parent binding. Original assessment, protocol,258-file source
+manifest, Rust gate, release, allocation results and completed triples remain
+unchanged. The mutable latest paired result carries both runner identities
+and the recovery registry hash; the failed original bytes are archived before
+that latest result is updated. No old immutable review is overwritten.
+
+Read-only preflight passes in19.394s with the original latest result unchanged.
+Two focused tests pass in0.041s, including seven prefix/provenance mutations.
+All adapted scripts compile. A fresh immutable recovered matrix review then
+verifies the same23 completed pairs and five triples, retaining every exact
+command, full output/checkpoint, job/model/activity field and15 actual reloads.
+Only the never-started original opening365-day trial and active30-day trial
+are scheduled by `teros-string-array-pairs-suffix-recovery-20261125`.
+The first real opening advance is live; the matrix watcher records subsequent
+completed scopes separately. No horizon, actor, flag, cadence or model changes.
+
+Remaining storage was reassessed from complete exact parent trials:1,679,684,193
+bytes for the two own scopes/diagnostics,3,839,093,718 bytes reserved for
+unfinished original registry trials and a2GiB base reserve, versus9,120,292,864
+bytes free. Estimates include25% margins and256MiB diagnostic allowance;
+capacity is checked again before each full scope. No raw evidence was deleted.
+
+The large-reader recovery uses a separate
+`build/string-array-large-reader-recovery-20261125/` output directory and the
+already successfully compiled original helper. The failed original result and
+review remain untouched. Source registry SHA256 is
+`30ff2e1503fa01ff367841747d025a5e9b8e86bfb993cd172e92c2a900b2ff3f`.
+An initial launch supplied a placeholder source pin and failed before creating
+a result or executing the reader; its journal and launch receipt are preserved.
+The corrected `teros-string-array-large-bound-recovery-20261125` producer
+verifies the actual pin and waits for both current original simulation runs
+to finish and at least9GiB available memory. A separate observer checks that
+exact producer PID and launches the pinned independent reviewer only after
+successful completion. No recompile or duplicate large-world validation ran.
+Full remaining scope, registry dependency acceptance and adoption remain open.
