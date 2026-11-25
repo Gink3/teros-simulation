@@ -169,6 +169,39 @@ Government, conflict, household tools/admissions and office succession share the
 same resident labor and decision contracts. The scheduler, environment, historical
 receipts and map replay integrate these domains through persisted job boundaries.
 
+## Development checks
+
+The integrated Rust gate is `cargo test --locked --all-targets`. For long-running
+simulation integration cases, an optional optimized test build can shorten
+execution while retaining test-profile assertions and overflow checks. Keep a
+separate cached target directory to avoid replacing normal unit-test artifacts:
+
+```sh
+CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_DEV_OPT_LEVEL=1 \
+CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
+cargo test --locked --test food_requests_cli \
+  natural_generated_requests_keep_complete_ninety_day_native_continuation \
+  --target-dir=build/optimized-tests/target -j1 -- --test-threads=1 --nocapture
+```
+
+This selects one case containing three fixed ninety-day worlds and filters three
+other CLI cases. It does not replace the integrated gate. Use the normal profile
+for short unit iterations: optimized compilation has an upfront cost, and source
+edits may rebuild the core. Keep these settings on the command line rather than
+changing repository-wide test defaults.
+
+At `266d20e`, optimized and normal test builds produced byte-identical complete
+worlds and identical counters for all three seeds, including every partial reload.
+The optimized selected case took382.76s; cold compilation displayed5m02s, and the
+whole command took11m25.45s. The normal four-case CLI target took1414.50s and also
+included three additional CLI cases. These were concurrent development runs;
+their whole-target timings have different scopes and do not measure production
+release throughput. Preserve source/build identity, selected/filtered case counts,
+and compilation versus execution times when recording results. Local evidence is
+under `build/food-request-policy-optimized-tests-20261125/`; complete-world/counter
+comparison SHA256 is
+`8026ce13ae8a08fcb98ae45d0d5623661da35bd6c2355ecc6bc8a59e42607aa0`.
+
 Source-backed tests compare full state, named choices and decoded history for a
 complete month, a complete year, a 100-resident month, active military/political
 continuation and partial-day resumes. Separate fixtures cover genetics, admissions,
