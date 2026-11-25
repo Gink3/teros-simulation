@@ -3,7 +3,9 @@
 Verified checkpoint: **23/24 original scenarios**, both complete saved-world
 publication/reload components and all six release refusals pass. The original
 1,401-resident mature100+265 run is complete and independently matched; the
-opening0+365 run and independent original annual evidence remain required.
+opening0+365 execution now matches the reference and passes fresh validation/
+inspection,while its three read-only audits/final review and independent original
+annual evidence remain required.
 Food aid is experimental;
 the installed main executable remains the accepted validation-only build.
 
@@ -413,3 +415,53 @@ aggregate deliberately stays active waiting for the remaining original full
 opening year. Original A/C full opening retries,all inherited acceptance and
 no-install conditions remain unchanged. No source/kernel/input/actor/horizon or
 rule changed for this result.
+
+## Complete original opening execution and fresh validation
+
+The unchanged original1401-person day0+365 integration advance exits0 and
+produces the exact corrected-D reference world and all four checkpoints at
+days100/200/300/365. Whole final output is191724758B,SHA256
+`2f30fe224b32aa69351a06e76b28aa03c2ea2164a21699177b00257a68abb3e5`.
+All H1/R16/aid rules,models,stage jobs,function/caller/counter activity match
+exactly,with no incomplete/untracked profiling scopes or counter saturation.
+The entire original input,all255source files,pins/frozen review inputs and
+actual engine builds are checked. Python stream-hashes worlds,never parses them.
+
+Fresh CLI validation exits0 in286.448s and inspection exits0 in10.026s. The
+inspected final summary exactly matches D: day365,1395 living,146 sites,one
+active conditional offer and nine households with recorded transfers. This is
+not a survival-benefit claim or established-household food-access solution.
+
+| Phase/cost | Corrected D reference | Combined integration |
+| --- | ---: | ---: |
+| Whole advance,s | 13018.226 | 20461.880 |
+| Simulation,s | 12645.896 | 19823.473 |
+| Setup,s | 1.379 | 2.379 |
+| Read/parse,s | 0.280 | 0.498 |
+| Initial validation,s | 1.091 | 1.866 |
+| Checkpoint validation,s | 252.545 | 462.938 |
+| Checkpoint writes,s | 20.388 | 46.420 |
+| Final validation,s | 86.922 | 113.042 |
+| Final serialization/write,s | 9.954 | 11.177 |
+| Teardown,s | 0.979 | 2.105 |
+| Peak advance RSS,KiB | 780540 | 778588 |
+
+Retain every slower combined observation. Integration emits live worker samples;
+the historical D run does not,and concurrent host load differs. This does not
+isolate a causal implementation/live-output speed or RSS effect. Inclusive
+scopes overlap and must not be summed. Read-only audit costs remain separate
+from ordinary advance time/RSS.
+
+Execution receipt `build/native-food-aid-release/opening-annual-execution-independent-review.json`:
+`aaa5d3b1f6f7ca5ebec5cc7cd5942329755d3bca1bab3865529ad05125e19d97`.
+Fresh validation/inspection receipt
+`build/native-food-aid-release/opening-fresh-validation-independent-review.json`:
+`f083996db1ae11efd093bb05d34387bbd5df64e9e637d90cd39585a1ceba10f4`.
+
+The controller is now running the original full recovery audit,then settlement
+food-access and meal-receipt readers. Those and full original24 independent
+review remain mandatory. Keep the verified case count23/24 until the complete
+case is reviewed; the completed advance must not be restarted merely because
+readers are pending. Original A/C full opening runs and all other dependencies
+remain required and unchanged. No kernel/input/actor/day/rule/horizon change,
+installation or Done claim.
