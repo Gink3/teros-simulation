@@ -19,6 +19,15 @@ pub struct PublicNeed {
     pub quantity:i64,
 }
 impl PublicNeed {
+    /// Scalar message consistency only. It proves neither publication nor
+    /// communication, identity authority, consent or available food.
+    pub fn check_shape(&self)->Result<(),Error>{
+        if self.version!=1||self.world.is_empty()||self.household.is_empty()||self.household_name.is_empty()
+            ||self.author.is_empty()||self.author_name.is_empty()||self.observed_day<1||self.expires_day<self.observed_day
+            ||self.quantity<=0||self.chunk.iter().any(|n|*n<0)
+            ||self.decision_id!=format!("{}/frontier/{}/day/{}",self.world,self.household,self.observed_day){return Err(Error::Intent);}Ok(())
+    }
+
     /// Derive the explicit message fields from checked historical evidence;
     /// retain the complete private validation payload elsewhere. The eventual
     /// book must still prove actual publication, communication and currentness.

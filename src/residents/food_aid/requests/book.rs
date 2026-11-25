@@ -1,20 +1,20 @@
 //! Receipt-replayed request messages. This low-level component is not policy
 //! activation or scheduler dispatch. Callers own and must persist the updated
 //! book together with the complete world; no donor learns a request by replay.
-use super::{meal::{self,MealEvidence},public_need::PublicNeed,Intent,ACTION};
+use super::{communication::{self,Communication,HeardNeed},meal::{self,MealEvidence},public_need::PublicNeed,Intent,ACTION};
 use crate::util::{array,canonical,s};
 use serde::{Serialize,Deserialize};
 use serde_json::{json,Value};
 use std::collections::BTreeMap;
 pub const MODEL:&str="household_food_requests_v1";
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum Error{Frame,Book,Proof,Source,AlreadyOpen,Repeated,Meal(meal::Error),Work,Overflow,History,Action(String)}
+pub enum Error{Frame,Book,Proof,Source,AlreadyOpen,Repeated,Meal(meal::Error),Work,Overflow,History,AlreadyHeard,Contact(communication::Error),Action(String)}
 /// Only ordinary changed availability or finite lease refusals may be handled
 /// as an unsuccessful chosen action. Corrupt proof/history/frame/arithmetic
 /// remains a scheduler/validation failure, never a silently skipped request.
 pub fn is_refusal(error:&Error)->bool{
     match error{
-        Error::AlreadyOpen|Error::Repeated|Error::Meal(meal::Error::ChangedHousehold|meal::Error::Unavailable)=>true,
+        Error::AlreadyOpen|Error::Repeated|Error::AlreadyHeard|Error::Contact(communication::Error::Unavailable)|Error::Meal(meal::Error::ChangedHousehold|meal::Error::Unavailable)=>true,
         Error::Action(reason)=>["duplicate_action","action_capacity"].contains(&reason.as_str()),
         _=>false,
     }
@@ -33,16 +33,21 @@ pub struct Opening{
 pub struct Active{receipt:i64,opening:Opening}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Knowledge{receipt:i64,communication:Communication}
+#[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PublishedNeed{pub receipt:i64,pub need:PublicNeed}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Book{
     baseline:Baseline,last_sequence:i64,last_day:i64,
     active:BTreeMap<String,Active>,last_request_day:BTreeMap<String,i64>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    heard:BTreeMap<String,BTreeMap<i64,Knowledge>>,
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="value",rename_all="snake_case",deny_unknown_fields)]
-enum Change{Open(Opening),Expire{household:String,opening_receipt:i64,day:i64}}
+enum Change{Open(Opening),Hear(Communication),Expire{household:String,opening_receipt:i64,day:i64}}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Envelope{version:u32,world:String,change:Change}
@@ -71,17 +76,32 @@ impl Baseline{
 }
 impl Book{
     pub fn empty(baseline:Baseline)->Result<Self,Error>{
-        baseline.check()?;Ok(Self{last_sequence:baseline.sequence,last_day:baseline.day,baseline,active:BTreeMap::new(),last_request_day:BTreeMap::new()})
+        baseline.check()?;Ok(Self{last_sequence:baseline.sequence,last_day:baseline.day,baseline,active:BTreeMap::new(),last_request_day:BTreeMap::new(),heard:BTreeMap::new()})
     }
     /// Published information only; not proof of a communicated encounter or
     /// current stock/access. Expired entries never become current messages.
     pub fn public_needs(&self,world:&Value,day:i64)->Result<Vec<PublishedNeed>,Error>{
+        self.check_current(world,day)?;
+        Ok(self.active.values().filter(|a|day<=a.opening.need.expires_day)
+            .map(|a|PublishedNeed{receipt:a.receipt,need:a.opening.need.clone()}).collect())
+    }
+    fn check_current(&self,world:&Value,day:i64)->Result<(),Error>{
+        if world.get("rust_execution").is_some_and(|v|!v.is_null()&&!v.is_object())||world["rust_execution"].get("error").is_some(){return Err(Error::Book);}
         let graph=&world["regional_graph"];
         let observed=if let Some(work)=graph.get("day_work"){work["day"].as_i64()}else{graph["simulation_day"].as_i64()};
         if graph["world"]!=self.baseline.world||world["society"]["world"]!=self.baseline.world||observed!=Some(day)||day<self.last_day{return Err(Error::Frame);}
-        if replay(&world["setting_history"],&self.baseline,day)?!=*self{return Err(Error::Book);}
-        Ok(self.active.values().filter(|a|day<=a.opening.need.expires_day)
-            .map(|a|PublishedNeed{receipt:a.receipt,need:a.opening.need.clone()}).collect())
+        if replay(&world["setting_history"],&self.baseline,day)?!=*self{return Err(Error::Book);}Ok(())
+    }
+    /// A living named recipient's actual retained observations. Published but
+    /// unheard messages and a different/new publication are never inherited.
+    pub fn known_needs(&self,world:&Value,listener:&str,day:i64)->Result<Vec<HeardNeed>,Error>{
+        self.check_current(world,day)?;let person=&world["society"]["people"][listener];
+        if person["id"]!=listener||s(&person["name"]).is_empty(){return Err(Error::Frame);}
+        let alive=person["alive"].as_bool().ok_or(Error::Frame)?;if !alive{return Ok(vec![]);}
+        Ok(self.heard.get(listener).into_iter().flat_map(|rows|rows.values()).filter(|known|{
+            let p=&known.communication.publication;
+            day<=p.need.expires_day&&self.active.get(&p.need.household).is_some_and(|a|a.receipt==p.receipt)
+        }).map(|known|known.communication.public_view(known.receipt)).collect())
     }
     fn preflight_open(&self,opening:&Opening)->Result<(),Error>{
         opening.check()?;let r=&opening.evidence.intent.request;
@@ -98,10 +118,27 @@ impl Book{
                 self.preflight_open(opening)?;let household=opening.need.household.clone();
                 self.last_request_day.insert(household.clone(),day);self.active.insert(household,Active{receipt:id,opening:opening.clone()});
             }
+            Change::Hear(communication)=>{
+                communication.check_shape().map_err(Error::Contact)?;let p=&communication.publication;let c=&communication.contact;
+                let active=self.active.get(&p.need.household).ok_or(Error::Proof)?;
+                if active.receipt!=p.receipt||active.opening.need!=p.need||c.day!=day{return Err(Error::Proof);}
+                let selected:communication::Contact=serde_json::from_value(active.opening.evidence.intent.decision["food_request_context"]["contact"].clone()).map_err(|_|Error::Proof)?;
+                if selected!=*c{return Err(Error::Proof);}
+                let known=self.heard.entry(c.member.id.clone()).or_default();
+                if known.contains_key(&p.receipt){return Err(Error::AlreadyHeard);}
+                known.insert(p.receipt,Knowledge{receipt:id,communication:communication.clone()});
+            }
             Change::Expire{household,opening_receipt,day:expired_day}=>{
                 let old=self.active.get(household).ok_or(Error::Proof)?;
                 if expired_day!=&day||old.receipt!=*opening_receipt||day<=old.opening.need.expires_day{return Err(Error::Proof);}
+                // Only the originally addressed individual can have heard
+                // this publication. Keep expired encounters in history, not
+                // in the current knowledge map of a long-running world.
+                let listener=old.opening.evidence.intent.decision["food_request_context"]["contact"]["member"]["id"].as_str().map(str::to_owned);
                 self.active.remove(household);
+                if let Some(listener)=listener{
+                    if let Some(known)=self.heard.get_mut(&listener){known.remove(opening_receipt);if known.is_empty(){self.heard.remove(&listener);}}
+                }
             }
         }
         self.last_sequence=id;self.last_day=day;Ok(())
@@ -109,7 +146,7 @@ impl Book{
 }
 fn envelope(row:&Value)->Result<Envelope,Error>{
     if row["data"]["household_food_requests"]!=MODEL||row["domain"]!="household_requests"
-        ||!["food_requested","food_request_expired"].contains(&s(&row["kind"])){return Err(Error::Proof);}
+        ||!["food_requested","food_request_heard","food_request_expired"].contains(&s(&row["kind"])){return Err(Error::Proof);}
     let e:Envelope=serde_json::from_value(row["data"]["request_event"].clone()).map_err(|_|Error::Proof)?;
     if e.version!=1||e.world.is_empty(){return Err(Error::Proof);}
     match &e.change{
@@ -122,6 +159,14 @@ fn envelope(row:&Value)->Result<Envelope,Error>{
                 ||row["id"].as_i64().map_or(true,|id|id<=parent)
                 ||row["data"]["effects"]!=json!({"outcome":"food_requested","labor":1,"food_transferred":0})
                 ||row["data"]["attribution"]!=json!({"actor_id":d["actor_id"],"actor_name":d["actor_name"],"group_id":d["group_id"],"group_name":d["group_name"]}){return Err(Error::Proof);}
+        }
+        Change::Hear(communication)=>{
+            communication.check_shape().map_err(Error::Contact)?;let p=&communication.publication;let n=&p.need;let c=&communication.contact;
+            if row["kind"]!="food_request_heard"||n.world!=e.world||row["subject"]!=c.household||row["data"]["action_id"]!=n.decision_id
+                ||row["at"].as_i64()!=c.day.checked_mul(crate::DAY)||row["location"]!=json!(c.chunk)||row["cause"]!=format!("history/{}",p.receipt)
+                ||row["id"].as_i64().map_or(true,|id|id<=p.receipt)
+                ||row["data"]["effects"]!=json!({"outcome":"food_request_heard","labor":0,"food_transferred":0})
+                ||row["data"]["attribution"]!=json!({"actor_id":n.author,"actor_name":n.author_name,"group_id":n.household,"group_name":n.household_name}){return Err(Error::Proof);}
         }
         Change::Expire{household,opening_receipt,day}=>{
             if household.is_empty()||*opening_receipt<=0||*day<1||row["kind"]!="food_request_expired"||row["subject"]!=*household
@@ -212,6 +257,35 @@ pub fn publish_in(world:&mut Value,book:&mut Book,intent:&Intent,decision_receip
     crate::actions::complete_action(&mut world["regional_graph"],action,id);
     let row=array(&world["setting_history"]["events"]).iter().find(|r|r["id"]==id).expect("Just published request");
     if book.apply(row,&e).is_err(){world["rust_execution"]["error"]=json!("Food request book publication failed");return Err(Error::History);}Ok(id)
+}
+/// Immediate continuation of the same selected, already-paid targeted ask.
+/// No new listener choice/work/action or food is created. Later couriers or
+/// general broadcasts need their own decision/authority and are not this API.
+pub fn communicate_in(world:&mut Value,book:&mut Book,publication:i64,listener:&str,day:i64)->Result<i64,Error>{
+    let _scope=crate::profiling::scope("food_request.communicate");frame(world,book,day)?;
+    let active=book.active.values().find(|a|a.receipt==publication).ok_or(Error::Proof)?;
+    let selected:communication::Contact=serde_json::from_value(active.opening.evidence.intent.decision["food_request_context"]["contact"].clone()).map_err(|_|Error::Proof)?;
+    selected.check_shape().map_err(Error::Contact)?;
+    let need=&active.opening.need;
+    if selected.member.id!=listener||selected.day!=day||need.observed_day!=day{return Err(Error::Proof);}
+    if book.heard.get(listener).is_some_and(|rows|rows.contains_key(&publication)){return Err(Error::AlreadyHeard);}
+    let contact=communication::observe(world,&need.household,&need.author,listener,day).map_err(Error::Contact)?;
+    if contact!=selected||world["society"]["people"][&need.author]["name"]!=need.author_name{return Err(Error::Contact(communication::Error::Unavailable));}
+    let action=&need.decision_id;
+    if canonical(&world["society"]["decisions"][action])!=canonical(&active.opening.evidence.intent.decision){return Err(Error::Proof);}
+    if world["regional_graph"]["action_day"]!=day||world["regional_graph"]["committed_actions"][action]!=publication
+        ||world["society"]["labor"]["day"]!=day||world["society"]["labor"]["claims"][&need.author]!=*action
+        ||world["society"]["labor"]["actions"][action]!=active.opening.work{return Err(Error::Work);}
+    let communication=Communication{publication:PublishedNeed{receipt:publication,need:need.clone()},contact};communication.check_shape().map_err(Error::Contact)?;
+    let action=action.clone();let subject=communication.contact.household.clone();let chunk=communication.contact.chunk;
+    let e=Envelope{version:1,world:book.baseline.world.clone(),change:Change::Hear(communication)};
+    let next=world["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
+    let id=crate::history::record(world,"household_requests","food_request_heard",&subject,
+        json!({"action_id":action,"household_food_requests":MODEL,"request_event":e,"effects":{"outcome":"food_request_heard","labor":0,"food_transferred":0}}),
+        day,&format!("history/{publication}"),json!(chunk));
+    if id!=next||world["rust_execution"].get("error").is_some(){world["rust_execution"]["error"]=json!("Food request communication failed");return Err(Error::History);}
+    let row=array(&world["setting_history"]["events"]).iter().find(|r|r["id"]==id).expect("Just published hearing");
+    if book.apply(row,&e).is_err(){world["rust_execution"]["error"]=json!("Food request knowledge publication failed");return Err(Error::History);}Ok(id)
 }
 /// Expiration is a consequence of a real earlier message, not a new fabricated
 /// character choice. No work, food, refund, action slot or recipient is created.
