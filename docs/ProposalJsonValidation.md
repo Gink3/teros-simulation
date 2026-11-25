@@ -556,3 +556,33 @@ establish causal overall speed, memory or survival improvement. Both original
 complete10000-person readers and parent acceptance remain outstanding in this
 snapshot. This closes one evidence component only; no installation or Done
 claim follows.
+
+## All five saved-world triples and15 actual reloads complete
+
+Immutable review-watcher snapshot033 independently verifies all five original
+saved-world triples and15 actual next-day reloads. Together with22 paired
+scenarios,27 positive scenarios/59 profiled trials are reviewed. Snapshot SHA256:
+`47a6cda1bc49ed6536093b4572554c81abf6e62443fe362831adaae8ffceffe3`.
+An additional fresh full source/build/input/profile/output/checkpoint/reload
+review passes in
+`build/proposal-json-profile-release/all-five-saved-triples-independent-review.json`,
+SHA256 `a62a933d60cdb47ffee152b2915784570b81d647d1c7b8dd9058c518cf74a949`.
+
+Every original semantic/decode/function/caller/counter and current validation
+check agrees. Only declared expected-proposal-data diagnostics are added, plus
+the original terminal-on final-validation omission. All15 reloads actually
+execute advance/fresh-validation/inspection, preserving complete resumed files.
+Final aid-opening saved-world activity on each candidate mode records185342
+comparisons=17994 constructions+167348 reuses, zero foreign constructions.
+
+Reference/off/on advances are363.503/306.624/241.961s; RSS606980/607448/
+607384KiB is higher on both candidates. Actual next-day resumes209.323/194.446/
+227.621s and fresh validations195.024/194.164/212.697s retain the slower on
+observations. Inspections7.326/8.880/9.222s are slower on both candidates. All
+stage/RSS/raw observations remain in the receipt. Concurrent costs do not
+establish causal overall speed or memory improvements.
+
+Both original1401-person aid annual horizons, the active original month,
+complete10000-person readers and parent acceptance remain outstanding. This
+closes the saved-world publication/reload component only; no source/runtime,
+scope, main or installed-executable change or Done claim follows.
