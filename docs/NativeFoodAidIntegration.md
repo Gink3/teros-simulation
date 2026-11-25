@@ -1,20 +1,19 @@
 # Native food-aid integration
 
-Verified checkpoint: **23/24 original scenarios**, both complete saved-world
-publication/reload components and all six release refusals pass. The original
-1,401-resident mature100+265 run is complete and independently matched; the
-opening0+365 execution now matches the reference and passes fresh validation/
-inspection,while its three read-only audits/final review and independent original
-annual evidence remain required.
-Food aid is experimental;
-the installed main executable remains the accepted validation-only build.
+Verified checkpoint: **24/24 original integration scenarios**, both complete
+saved-world publication/reload components,all six release refusals and all
+source-bound audit bindings pass. Independent original A/C opening annual
+comparisons and the final source/build/adoption audit remain required.
+Food aid is experimental; the installed main executable remains the accepted
+validation-only build.
 
 Current priorities and task status live on the production [Teros board](https://dashboard.taylorkhomelab.com/tools/kanban?board=8),
-cards506/507. Live local progress is in `build/native-food-aid-release/`:
-`review-watcher-recovery-20261124.json`, `result.json`, `result-opening.json`,
-`result-controls-and-mature.json`, and `publication-result.json`. Intermediate
-milestones remain in immutable raw snapshots and Git history; they are not
-additional acceptance scenarios.
+cards506/507. Current component verification is in
+`build/native-food-aid-release/final24-readonly-review-20261125/run-result.json`;
+completed execution is in `result.json`, `result-opening.json`,
+`result-controls-and-mature.json` and `publication-result.json` under the same
+release directory. The prior failed watcher and every raw failure remain
+preserved. Intermediate milestones are not additional acceptance scenarios.
 
 ## Runtime and ownership boundary
 
@@ -465,3 +464,55 @@ case is reviewed; the completed advance must not be restarted merely because
 readers are pending. Original A/C full opening runs and all other dependencies
 remain required and unchanged. No kernel/input/actor/day/rule/horizon change,
 installation or Done claim.
+
+## All original24 scenarios and audit bindings complete
+
+All original16 preserved controls,six complete normal feature years and both
+full original1401-person horizons now pass the unchanged full independent
+reference reviewer. All complete output/checkpoint/model/job/function/caller/
+counter checks match corrected D. The separate full audit-binding review also
+passes all24 cases,including each feature case's actual recovery,food-access
+and meal-receipt Rust reports bound to its whole input/build/source. This is
+one24-case component checked twice for different properties,not48 independent
+scenarios. No original scope,actor,day,cadence,rule,input or frozen reviewer
+changes. Publication/reload and all six refusal receipts remain passed and
+byte-identical to their earlier verified evidence.
+
+The original read-only watcher encounters a partial/full aggregation race: it
+starts a partial review before the root aggregate finishes,verifies all24
+completed worker cases,then its final summary assertion sees the earlier
+`running` aggregate snapshot. The failure is preserved as failed; it is not
+rewritten or treated as a simulation failure. After aggregate reaches actual
+`runs_completed`,a new durable read-only driver executes the same frozen full
+reviewers without `--partial`. No simulation job or annual advance is restarted.
+Archived failure/controller snapshots and before/after source/engine/protocol/
+reviewer/report checks remain under `final24-readonly-review-20261125/`.
+
+Full original24 review passes32.199s,report SHA256
+`2e666eabdd7c3452b9434db16ded461a42038509724ab7a4dcd04cb046a5b0df`.
+Full audit binding review passes19.579s,report SHA256
+`b84c0c16f0b92bed595df29c5e655295c1a0baf08cb93e48456fe6bdfd56c315`.
+Read-only driver result SHA256
+`e243cd2bf838e4db8fb26eea652a3c43a22e3f3c35724c6ab797f24de71f27d2`;
+aggregate controller SHA256
+`89bbfa3bd717d53cd5fe83b9a378c9b263de257774ad20c10f46ac8f0a5fc3dc`.
+Prior publication reviewedc22b7c and refusal reviewc2980ee2 remain unchanged.
+
+Opening audit observes1407 recorded people,12 dead and1395 living. Current
+living support observations are1272 full/67 partial/56 zero,not future meals
+or a causal survival guarantee. The actual finite book records91 opened
+conditional offers,82 expiries,two revocations,six acceptances and one still
+active. Actual40 units given exactly equal40 received,with zero unexplained
+accounts. Consent remains conditional; an open offer is not reserved food.
+This does not close broader317 or established-household shortages.
+
+Read-only opening recovery audit takes349.996s and peaks7856076KiB; food-access
+reader16.765s/466112KiB; meal reader63.107s/457236KiB. Keep these separate from
+ordinary engine advance20461.880s/778588KiB and fresh validation286.448s. The
+large recovery-audit peak is not the engine peak. All earlier slower/default
+phase observations and failed/interrupted attempts remain preserved.
+
+This closes the integration's own original24/audit components only. Original
+A/C full opening comparisons,remaining inherited acceptance and final adoption
+checks remain required. Main9598164 and installedc4fcbe14 are unchanged; no
+installation,card-Done or goal-completion claim follows.
