@@ -128,6 +128,8 @@ Measured acceptance, compatibility limits and repeatable comparison commands are
 integrated background sessions without restarting the executor every100 days.
 Measured [resident scaling](docs/ResidentScaling.md) records default-model comparisons
 and the current limits of larger-population evidence.
+The [native storage acceptance audit](docs/NativeStorageAcceptance.md) maps lossless
+history requirements to source, complete-world comparisons and measured memory costs.
 Use the [capabilities handshake](docs/Capabilities.md) to identify the selected
 executable before experiments; package version alone does not identify a development build.
 
