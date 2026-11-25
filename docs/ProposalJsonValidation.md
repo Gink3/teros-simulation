@@ -4,13 +4,14 @@ Teros card511 follows435/510. This is an isolated Rust candidate based on510
 source runtimeaf0a5c2 (documentation parented7ffe2). It does not alter the frozen
 510 source,engines,inputs or comparisons;510 acceptance gates promotion.
 
-Current status: the first complete gate finishes775 passed/one failed on the
-same inherited decode==load profiling assertion. The original257-file source,
-failed CLI data and all results are preserved. A test-only repair now repeats
-the complete gate under a new epoch; runtime implementation remainsc79207e.
-Parent510's corrected full gate now passes772 tests across92 targets; its normal
-release and both source-bound readers are pinned. This candidate's corrected full
-gate is still running, and all matched execution waits for its own release pin.
+Current status: the corrected complete gate passes776 tests across92 targets,
+zero failed or ignored,2882.922s. Independent raw-log/source reconciliation passes.
+The first gate's775 passed/one failed outcome on the inherited decode==load
+assertion remains preserved with its original257-file archive and failed CLI
+outputs. Only the profiling test contract changed; runtime remainsc79207e.
+Parent510's corrected772-case gate and release pin are available. Own normal
+release verification passes; source-bound readers are compiling. Full matched
+execution and allocations wait for this candidate's own completed release pin.
 
 The measured remaining static registry path allocates885023200 gross requested
 bytes per100 full checks of the original day365105-record book. Source-bound
@@ -229,3 +230,30 @@ SHA256 `07faf58260e13fed4764a29201a6e1a3159956b5b48c8d92b1c9fd17f5682cc1`.
 This proves preparation and provenance only. Own full gate, own release pin,
 matched allocations, complete execution and all parent acceptance remain
 required before promotion. Main and installed executable remain unchanged.
+
+## Complete corrected proposal gate
+
+Profile `frontier-proposal-profile-contract-all-targets` finishes776 passed,
+zero failed/ignored/measured/filtered across92 targets (90 nonempty), with the
+complete locked single-thread command and2882.921753s elapsed. Independent
+reparsing reconciles every raw target/status/count/time with the gate result,
+verifies the exact257-file current inventory, all257 archived original files,
+and the sole test-contract difference. Existing focused cases overlap this
+gate and are not additional distinct tests. All ten frozen release-harness
+files retain their hashes.
+
+Raw log SHA256:
+`402cf6ed0c65946ade928e9190f97279d12da679fa5c470281ffee700a912c85`.
+Gate result SHA256:
+`7e0d7c2b2541e8f96913cfb7af76fb43c9d3e55efecf967d092b627f00d7c01b`.
+Independent review `build/proposal-json-profile-tests/gate-independent-review.json`:
+`d3c68ae61872fbe9a063da6766917cf384512f71c77971cf5c481c8807879c0c`.
+The corrected inventory remains f4300dfe and the normal release executable
+remains e3e949ca. The original failed gate/logs/archive remain intact.
+
+Normal locked release verification passes0.403458s; the four source-bound
+readers then compile. This gate establishes integrated correctness coverage,
+not full acceptance, allocation benefit or causal speed/memory improvement.
+Own release pin, matched complete allocation cases, all inherited full annual/
+publication/reload/refusal/partial/large scopes and parent dependencies remain
+required before adoption. Main and installed executable remain unchanged.
