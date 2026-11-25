@@ -620,3 +620,40 @@ original opening annual, active original month, full10000-person readers and
 all parent acceptance remain pending. The isolated typed-array follow-up can
 now run its own full mature annual against this completed bound reference.
 No source/runtime, input/horizon, main or installed executable changes.
+
+## Complete candidate scope after independent review recovery
+
+The immutable recovered review at
+`../parent-review-recovery-20261125/proposal/snapshots/002/review.json`
+(relative to this worktree's parent `build/` directory) passes all 25 pairs,
+five publication triples, 65 profiled trials and 15 actual next-day reloads,
+six refusals, two actual partial-job save/resume cases and both full10000-person
+cold/repeated reader probes. Review SHA256 is
+`eb51db0918067c149399a12bb2b817dec47b845aaffac739e0a18a7ca535e759`.
+Its `review-source.json` binds captured result files, audited reviewer/tests,
+controller and source registry. The original 776-test/92-target Rust gate
+(2882.921753s), release, source manifest and protocol remain unchanged.
+
+The original reviewer incorrectly required a nonempty caller graph during
+repeated native validation. The real report has no instrumented function calls
+on that path; independent current-state validation activity remains present.
+The recovered reviewer permits empty components/edges only with zero graph
+metadata, clear loss/saturation/unfinished flags and matching call totals.
+Two focused tests pass, including eight malformed graph mutations. Original
+failed reviewers/reports/snapshots are preserved; the correction executes no
+simulation again and changes no model, input, actor, RNG, horizon or cadence.
+
+The full original opening annual output is
+`2f30fe224b32aa69351a06e76b28aa03c2ea2164a21699177b00257a68abb3e5`.
+Reference/candidate advance is6363.066/4935.527s, with higher candidate RSS
+781200/783108KiB. The active original month output is
+`fbe57fc326f5fb5e59ae11f59d7f0ad23aabcabbf3c623b3db570d280e06205d`;
+advance282.317/250.324s and RSS608008/607932KiB. All other stage costs,
+including slower observations, remain in the raw reports. These concurrent
+historical measurements establish no causal overall speed or memory benefit.
+Large read-only validation is not a simulated10000-person year.
+
+This completes the candidate's scoped evidence, not dependency acceptance or
+adoption. Registry candidate510 still has live original scope. Keep511
+In Progress and the installed engine unchanged until all dependencies and
+the integration/adoption checks pass.
