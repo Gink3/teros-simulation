@@ -311,3 +311,28 @@ review remains required; this is not a simulated10000-person year.
 
 No runtime, original source, model, actor/day, policy or installed-engine change
 occurs. All remaining component and parent acceptance remains mandatory.
+
+## All refusal modes independently pass
+
+The refusal controller exits successfully. A separate read-only review rechecks
+the complete258-file source inventory, own gate/build, parent release/source/
+protocol and immutable independently reviewed parent component snapshot. Exact
+new command arguments, expected exit1, raw errors, unchanged sentinel output,
+absent checkpoint directories and unchanged full input hashes all pass.
+`build/string-array-acceptance/refusals-independent-review.json` SHA256:
+`e73db4dd6ef107ce942a27f94de94f39a0ac2e642cd868fba888254170f6a91b`.
+
+All six required modes are covered: four actual new candidate commands and two
+bound completed parent511 reference modes. This count does not imply six new
+executions. Candidate off/on seconds are9.558/8.837 for the first invalid input
+and96.412/94.960 for the changed-declaration input. RSS is413116/413432 and
+497108/496704KiB. Corresponding parent costs and all raw errors/timing files
+remain in the receipt; concurrent costs do not establish causal performance.
+
+The first six paired cases are executor-complete without mismatches; independent
+matrix review remains pending. The first partial case and legacy saved-world
+triple are executor-complete. The large-world helper compiles successfully and
+waits for its declared original/parent/candidate dependencies and memory window;
+it has not read the10000-person world yet. These observations close only the
+refusal component. All remaining full scopes and parent dependencies remain
+required, with main and installed engine unchanged.
