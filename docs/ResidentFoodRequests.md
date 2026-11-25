@@ -260,7 +260,9 @@ reservation or granary right. Current people, rosters, movement, work, stock and
 buffers are rechecked by the existing offer/acceptance transactions. Established
 settlement reserves still require their own explicit mandate integration. The
 [municipal authority observer](MunicipalFoodAuthority.md) supplies current
-political approval evidence; it grants no food rights by itself.
+political approval evidence; it grants no food rights by itself. The
+[explicit allowance ledger](MunicipalFoodGrants.md) adds independent municipal
+votes and revocation; it does not fund a household response offer or deliver food.
 
 The request book derives `OfferedResponse` entries directly from actual linked
 aid-opening receipts; it creates no synthetic response event or extra work.

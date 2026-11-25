@@ -2,8 +2,9 @@
 
 `government::food_authority` observes who could approve a purpose-specific grant
 from a settlement's public food reserve. It does not grant permission to take
-food. Actual grant voting, quantity/expiry terms, withdrawal rights, delivery and
-acceptance remain separate work on Teros Kanban #513/#317.
+food. [Explicit allowance voting](MunicipalFoodGrants.md) records actual grant
+approval and revocation with quantity/expiry terms. Physical withdrawal, delivery,
+acceptance and automatic request-response integration remain on #513/#317.
 
 The existing municipal mandates pay for road work. They carry no food rights.
 Likewise a charter, office title, public request, draft or authority witness is

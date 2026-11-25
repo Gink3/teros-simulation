@@ -319,8 +319,11 @@ pub fn rows(history: &Value) -> Result<Vec<Value>> {
 
 pub fn validate(history: &Value, now: i64) -> Vec<String> {
     if !crate::residents::food_aid::requests::policy::declaration_valid(history,now){return vec!["Invalid food request history declaration".into()];}
+    if !crate::government::food_grants::declaration_valid(history,now){return vec!["Invalid municipal food grant declaration".into()];}
     let request_context=crate::residents::food_aid::requests::policy::proof_context(history);
     let aid_context=request_context.as_ref().or_else(||history.get("food_aid_model"));
+    let grant_context=crate::government::food_grants::proof_context(history).map(|grants|json!({"aid_present":aid_context.is_some(),"aid":aid_context,"food_grants":grants}));
+    let aid_context=grant_context.as_ref().or(aid_context);
     let recovery = history.get("recovery_model");
     if recovery.is_some_and(|v| v != crate::residents::recovery_review::MODEL) {
         return vec!["Unsupported recovery history model".into()];
@@ -390,7 +393,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         let aid_free = entries.iter().all(|row| row["data"].get("household_food_aid").is_none()
             &&!crate::residents::food_aid::requests::book::is_response_attempt(row));
         for row in entries {
-            if !crate::residents::food_aid::offers::event_declared(&row,history)||!crate::residents::food_aid::requests::policy::event_declared(&row,history) {
+            if !crate::residents::food_aid::offers::event_declared(&row,history)||!crate::residents::food_aid::requests::policy::event_declared(&row,history)||!crate::government::food_grants::event_declared(&row,history) {
                 return vec!["Household aid event without history declaration".into()];
             }
             if (crate::residents::recovery_intention::journal::marked(&row)

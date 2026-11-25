@@ -374,7 +374,10 @@ privacy and cold-caller obligations.
 Card #513 remains In Progress. Weighted request withdrawal is implemented;
 established-settlement mandates remain open. The read-only
 [municipal authority observer](MunicipalFoodAuthority.md) binds actual current
-political approval evidence without granting food access. Complete feature
+political approval evidence without granting food access.
+[Explicit allowance voting](MunicipalFoodGrants.md) now records issue/revoke
+decisions and quantity/expiry terms; finite withdrawal/transfer integration is
+still separate. Complete feature
 gate/release and original
 annual/profile acceptance remain required. Generated seed42/43/44 day30 runs
 preserved ordinary/native state and census parity but chose zero requests. Those

@@ -471,6 +471,7 @@ pub fn valid_event(row: &Value, now: i64, sequence: i64) -> bool {
         && crate::residents::recovery_intention::journal::event_valid(row)
         && crate::residents::food_aid::offers::event_valid(row)
         && crate::residents::food_aid::requests::book::event_valid(row)
+        && crate::government::food_grants::event_valid(row)
         && crate::residents::recovery_planning::trace::event_valid(row)
 }
 /// Standalone charts support the configured founder roster, rather than the
@@ -510,6 +511,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         || census_len > 512
         || !crate::residents::food_aid::offers::declaration_valid(history,now)
         || !crate::residents::food_aid::requests::policy::declaration_valid(history,now)
+        || !crate::government::food_grants::declaration_valid(history,now)
     {
         return vec!["Invalid setting history envelope".into()];
     }
@@ -517,7 +519,8 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
     for row in array(&history["events"]) {
         if !valid_event(row, now, i(&history["sequence"])) || i(&row["id"]) <= previous
             || !crate::residents::food_aid::offers::event_declared(row,history)
-            || !crate::residents::food_aid::requests::policy::event_declared(row,history) {
+            || !crate::residents::food_aid::requests::policy::event_declared(row,history)
+            || !crate::government::food_grants::event_declared(row,history) {
             return vec!["Invalid setting diagnostic receipts".into()];
         }
         previous = i(&row["id"]);

@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 pub mod municipal_reform;
 pub mod food_authority;
+pub mod food_grants;
 mod locations;
 pub(crate) const LIMIT: usize = 128;
 const BILL_DAYS: i64 = 30;
@@ -1680,7 +1681,8 @@ fn advance_with_index(
 }
 
 pub fn validate(world: &Value) -> Vec<String> {
-    validate_at(&world["society"], &world["regional_graph"], crate::util::i(&world["regional_graph"]["simulation_day"]))
+    let mut errors=validate_at(&world["society"], &world["regional_graph"], crate::util::i(&world["regional_graph"]["simulation_day"]));
+    errors.extend(food_grants::errors(world));errors
 }
 // Same institutional checks at an actual opened-day boundary. The public
 // validator retains its original completed-day clock and behavior.

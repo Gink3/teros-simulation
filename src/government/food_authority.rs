@@ -15,7 +15,7 @@ pub struct Authority{
     // Internal validation material, not a public request or food-access token.
     sources:Vec<Value>,decision_sources:BTreeMap<String,Value>,
 }
-fn clock(world:&Value)->Result<i64,Error>{
+pub(super) fn clock(world:&Value)->Result<i64,Error>{
     let graph=&world["regional_graph"];let completed=graph["simulation_day"].as_i64().filter(|n|*n>=0).ok_or(Error::Frame)?;
     if world.get("rust_execution").is_some_and(|v|!v.is_null()&&!v.is_object())||world["rust_execution"].get("error").is_some(){return Err(Error::Frame);}
     if let Some(work)=graph.get("day_work"){
@@ -49,6 +49,20 @@ fn embedded_decisions(row:&Value)->Vec<&Value>{
         out.extend(data["attempt"]["responses"].as_object().into_iter().flat_map(|m|m.values()).map(|response|&response["signature"]["decision"]));
     }out
 }
+fn decision_in_rows<'a>(rows:impl IntoIterator<Item=&'a Value>,decision:&Value)->Result<(),Error>{
+        if !decision["accepted"].is_boolean()||s(&decision["id"]).is_empty()||s(&decision["actor_id"]).is_empty()||s(&decision["actor_name"]).is_empty(){return Err(Error::Source);}
+        let action=s(&decision["id"]);let expected=canonical(decision);let mut found=false;let mut originals=0;
+        for row in rows{
+            if row["domain"]=="decision"&&row["data"]["action_id"]==action{
+                originals+=1;if canonical(&row["data"]["decision"])!=expected{return Err(Error::Source);}found=true;
+            }
+            for proof in embedded_decisions(row).into_iter().filter(|proof|proof["id"]==action){
+                if !crate::chronicle::decision_proof(proof,row["at"].as_i64().ok_or(Error::Source)?)||canonical(proof)!=expected{return Err(Error::Source);}found=true;
+            }
+        }
+        if !found||originals>1{return Err(Error::Source);}
+    Ok(())
+}
 struct Evidence<'a>{rows:Vec<Value>,retained:BTreeMap<i64,Value>,decisions:BTreeMap<String,Value>,state:&'a Value}
 impl<'a> Evidence<'a>{
     fn new(history:&Value,state:&'a Value,day:i64)->Result<Self,Error>{
@@ -69,19 +83,9 @@ impl<'a> Evidence<'a>{
         if found.next().is_some(){return Err(Error::Source);}self.keep(&row)?;Ok(row)
     }
     fn decision(&mut self,decision:&Value)->Result<(),Error>{
-        if !decision["accepted"].is_boolean()||s(&decision["id"]).is_empty()||s(&decision["actor_id"]).is_empty()||s(&decision["actor_name"]).is_empty(){return Err(Error::Source);}
-        let action=s(&decision["id"]);let expected=canonical(decision);let mut found=false;let mut originals=0;
-        for row in &self.rows{
-            if row["domain"]=="decision"&&row["data"]["action_id"]==action{
-                originals+=1;if canonical(&row["data"]["decision"])!=expected{return Err(Error::Source);}found=true;
-            }
-            for proof in embedded_decisions(row).into_iter().filter(|proof|proof["id"]==action){
-                if !crate::chronicle::decision_proof(proof,row["at"].as_i64().ok_or(Error::Source)?)||canonical(proof)!=expected{return Err(Error::Source);}found=true;
-            }
-        }
-        if !found||originals>1{return Err(Error::Source);}
-        self.decisions.insert(action.into(),expected);Ok(())
+        decision_in_rows(&self.rows,decision)?;self.decisions.insert(s(&decision["id"]).into(),canonical(decision));Ok(())
     }
+
     fn enacted(&mut self,kind:&str,subject:&str,predicate:impl Fn(&Value)->bool)->Result<Value,Error>{
         let row=self.unique(|r|r["domain"]=="government"&&r["kind"]==kind&&r["subject"]==subject&&predicate(r))?;
         let action=s(&row["cause"]).strip_prefix("decision/").filter(|s|!s.is_empty()).ok_or(Error::Source)?;
@@ -166,6 +170,41 @@ pub fn observe(world:&Value,settlement:&str)->Result<Authority,Error>{
         constitution:super::municipal_reform::constitution(polity),selection:polity["selection"].clone(),electorate,required,sources:evidence.retained.into_values().collect(),decision_sources:evidence.decisions})
 }
 impl Authority{
+    /// Bind a historical observation to actual receipts through its recorded
+    /// proposal cursor. This does not require the old government to still rule.
+    pub(super) fn check_history(&self,history:&Value,rows:&[Value],through:i64)->Result<(),Error>{
+        let at=self.observed_day.checked_mul(crate::DAY).filter(|n|*n>=0).ok_or(Error::Overflow)?;
+        if self.version!=1||history["world"]!=self.world||self.term_end<self.observed_day||through<0
+            ||history["sequence"].as_i64().map_or(true,|n|through>n)||self.constitution["template"]!=self.template
+            ||self.selection["candidate"]!=self.leader.id||self.term_end!=crate::households::handover::selection_term(&self.selection){return Err(Error::Source);}
+        let mut ids=std::collections::BTreeSet::new();
+        for member in &self.electorate{
+            if member.id.is_empty()||member.name.is_empty()||self.observed_day.checked_sub(member.born_day).map_or(true,|n|n<16*365)||!ids.insert(member.id.clone()){return Err(Error::Source);}
+        }
+        if self.electorate.is_empty()||self.required!=self.electorate.len()/2+1||!self.electorate.contains(&self.leader)
+            ||self.template=="personal_rule"&&self.electorate!=vec![self.leader.clone()]
+            ||!["personal_rule","assembly"].contains(&self.template.as_str()){return Err(Error::Source);}
+        let prefix:Vec<_>=rows.iter().filter(|r|r["id"].as_i64().is_some_and(|id|id<=through)).collect();
+        let indexed:BTreeMap<_,_>=prefix.iter().copied().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();
+        for source in &self.sources{
+            if source["at"].as_i64().map_or(true,|n|n>at){return Err(Error::Source);}
+            let id=source["id"].as_i64().ok_or(Error::Source)?;let mut actual=(*indexed.get(&id).ok_or(Error::Source)?).clone();
+            if let Some(data)=actual["data"].as_object_mut(){data.remove("archive_evidence");}
+            if canonical(&actual)!=*source{return Err(Error::Source);}
+        }
+        if self.sources.is_empty()||self.decision_sources.is_empty(){return Err(Error::Source);}
+        for decision in self.decision_sources.values(){decision_in_rows(prefix.iter().copied(),decision)?;}
+        let polity_rows:Vec<_>=prefix.iter().copied().filter(|r|r["domain"]=="government"&&r["subject"]==self.polity&&r["at"].as_i64().is_some_and(|n|n<=at)).collect();
+        let constitution=polity_rows.iter().rev().find_map(|r|match s(&r["kind"]){"charter_enacted"=>Some(&r["data"]["polity"]["charter"]),"constitution_reformed"=>Some(&r["data"]["proposal"]),_=>None}).ok_or(Error::Source)?;
+        if canonical(constitution)!=canonical(&self.constitution){return Err(Error::Source);}
+        let selection=polity_rows.iter().rev().find_map(|r|match s(&r["kind"]){
+            "charter_enacted"=>Some(r["data"]["polity"]["selection"].clone()),"office_accepted"=>Some(r["data"]["selection"].clone()),
+            "office_vacant"=>Some(Value::Null),
+            "office_handover_enacted"=>{let v=&r["data"]["handover"];Some(json!({"bill_kind":"handover","id":v["id"],"polity":v["polity"],"site":v["site"],"candidate":v["candidate"],"status":"enacted","closed_day":v["closed_day"],"term_end":v["term_end"]}))},
+            "office_seizure_resolved" if r["data"]["office_changed"]==true=>{let v=&r["data"]["attempt"];Some(json!({"bill_kind":"seizure","id":v["id"],"polity":v["basis"]["polity"],"site":v["site"],"candidate":v["basis"]["candidate"],"status":"enacted","closed_day":r["at"].as_i64().map(|n|n/crate::DAY),"term_end":v["basis"]["term_end"]}))},_=>None,
+        }).ok_or(Error::Source)?;
+        if canonical(&selection)!=canonical(&self.selection){return Err(Error::Source);}Ok(())
+    }
     /// Fresh reconstruction even after deserialize/native reload. Changes to
     /// office, electorate, constitution, control or actual sources make it stale.
     pub fn recheck(&self,world:&Value)->Result<(),Error>{
@@ -183,16 +222,19 @@ impl Authority{
     }
 }
 
-#[cfg(test)]mod tests{
+#[cfg(test)]pub(super) mod tests{
     use super::*;use std::io::Read;
-    fn enacted(name:&str)->(Value,String){
+    pub(in crate::government) fn before(name:&str)->(Value,Value){
         let bytes:&[u8]=match name{
             "charter"=>include_bytes!("../../tests/fixtures/government-charter-enact.json.gz"),
             "reform"=>include_bytes!("../../tests/fixtures/government-reform-accept.json.gz"),
             _=>unreachable!(),
         };
         let mut raw=String::new();flate2::read::GzDecoder::new(bytes).read_to_string(&mut raw).unwrap();let mut f:Value=serde_json::from_str(&raw).unwrap();crate::util::canonicalize_in_place(&mut f);
-        let mut w=f["before"].clone();let p=&f["proposal"];assert_eq!(super::super::commit(&mut w,p).unwrap()["committed"],true);
+        (f["before"].clone(),f["proposal"].clone())
+    }
+    pub(in crate::government) fn enacted(name:&str)->(Value,String){
+        let(mut w,p)=before(name);assert_eq!(super::super::commit(&mut w,&p).unwrap()["committed"],true);
         w["regional_graph"]["simulation_day"]=p["day"].clone();w["regional_graph"].as_object_mut().unwrap().remove("day_work");let site=s(&p["place"]).to_owned();(w,site)
     }
     #[test]fn actual_charter_ballots_and_enactment_bind_a_read_only_current_council(){
