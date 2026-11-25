@@ -284,3 +284,68 @@ release performance comparisons. Build/library/source/executable identities,
 focused tests, CLI refusals, complete reports and comparison remain under
 `build/settlement-labor-access-tests/`. No new whole-runtime gate, policy
 activation, installed binary change or resolved meal safety is claimed.
+
+## Dated support coverage by household status
+
+The standalone Rust diagnostic [food_access_coverage.rs](../tools/food_access_coverage.rs)
+groups every living named resident by recorded household and the existing
+frontier-only aid policy's status boundary. It distinguishes current full,
+partial and zero accumulated support from stale, missing and uninterpretable
+observations. A rounded score100 with a fraction below1 remains partial.
+Recorded observer location/cause stays separate from current physical location.
+It never substitutes a stale or missing observation for current zero support.
+
+The tool reads through `NativeDocument::with_world` and streams complete-owner
+serialization digests before/after observation. It does not export the borrowed
+execution Value, write a world, advance time, reset labor, preview a choice,
+draw randomness or grant access. Household status alone is not aid eligibility:
+the actual speaker, roster, travel, fatigue, labor, locality, consent, stock,
+book and execution-boundary checks still apply. The report is not a semantic
+checkpoint validator or a historical explanation of earlier meals/deaths.
+
+The verified standalone executable can inspect a complete checkpoint:
+
+```sh
+build/food-access-coverage-bound-20261125/food-access-coverage \
+  /path/to/world.json > build/food-access-coverage.json
+```
+
+`build/food-access-coverage-bound-20261125/protocol.json` records the exact
+source/library/build bindings and both full input files. Its `run.py` records
+reproducible rustc arguments and outputs. Runtime dependency fingerprints select
+the exact linked libraries; modification times and arbitrary duplicate rlibs
+are not used. The first preflight refused duplicate sha2 artifacts before
+compilation; its original script and observation are preserved separately.
+No Cargo target, frozen candidate inventory or simulation implementation changes.
+
+Four focused tests pass (zero failed/ignored/measured/filtered,0.007s command
+wall time), including actual public `reproduction::meal` accumulation, movement
+without rewriting observer location, absent household/dead resident coverage,
+future/malformed/stale support, and foreign identity rejection. Both invalid
+CLI arities refuse explicitly. Complete accepted aid annual worlds give:
+
+| Day365 observation | Living | Full | Partial | Zero | Stale/missing/uninterpretable |
+|---|---:|---:|---:|---:|---:|
+| Original mature annual |1403|1238|85|80|0|
+| Original opening annual |1395|1272|67|56|0|
+
+All250 household groups are represented in each world. In the mature world,
+154 residents with partial/zero support are in searching/camped households,
+and11 are in established households outside frontier aid. In the opening
+world, all123 partial/zero observations are in searching/camped households;
+none are in established households. This is a current support observation,
+not proof of permissions, private knowledge, a feasible donation, physical
+food quantities or an earlier death's cause. Expanding aid to established
+households alone does not address most of these observed gaps.
+
+Independent bounded-report review reproduces every aggregate, household and
+scope partition, checks unique complete living coverage, and matches both
+previous independently produced Rust recovery-audit totals exactly. All input,
+source/library/executable/report hashes and complete-owner immutability pass.
+Review receipt `build/food-access-coverage-bound-20261125/independent-review.json`
+has SHA256 `00da696c51397137aaea80de2a233c35b36feebe91e968168d3e5d26a0c877ae`.
+Read/observe/two-digest wall times are14.383s mature and16.092s opening, not
+performance comparisons. This diagnostic adds no simulation days or new kernel
+gate; the linked accepted census release and its gate remain unchanged.
+Card317 still owns rights/feasibility, resident requests, independently chosen
+responses, finite transfers and actual meals. No survival improvement is claimed.
