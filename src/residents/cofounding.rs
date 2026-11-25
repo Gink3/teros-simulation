@@ -15,6 +15,7 @@ pub mod daily;
 pub mod policy;
 mod parsed_pass;
 mod proposal_json;
+mod string_arrays;
 
 const TERMS: &str = "cofounding_shelter_consent_v1";
 pub const CAMP_TERMS: &str = "cofounding_owned_camp_v2";
@@ -234,7 +235,7 @@ impl Agreement {
                     .map_or(true, |m| m.len() != roster.adults.len())
                 || response.work["kind"] != "cofounding_consent"
                 || response.work["location"] != *household
-                || response.work["workers"] != serde_json::json!(roster.adults)
+                || !string_arrays::strings_equal(&response.work["workers"], &roster.adults)
                 || response.votes.len() != roster.adults.len()
             { return false; }
             for (person, vote) in roster.adults.iter().zip(&response.votes) {
@@ -321,6 +322,6 @@ impl Agreement {
 fn decision_matches(decision: &Value, action: &str, household: &str, adults: &[String], day: i64) -> bool {
     decision["id"] == action && decision["day"] == day && decision["accepted"] == true
         && decision["action"] == "cofounding_consent" && decision["chosen"] == "cofounding_consent"
-        && decision["group_id"] == household && decision["member_ids"] == serde_json::json!(adults)
+        && decision["group_id"] == household && string_arrays::strings_equal(&decision["member_ids"], adults)
         && adults.iter().any(|id| decision["actor_id"] == *id)
 }

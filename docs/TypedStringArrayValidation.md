@@ -1,0 +1,50 @@
+# Typed string-array validation experiment
+
+Tracked on Teros card 512, dependent on proposal JSON reuse (511) and its
+acceptance chain. This experiment is isolated from the installed engine.
+
+Five comparisons in cofounding validation previously constructed a temporary
+JSON array from already typed IDs: consent workers, decision members,
+construction builders, foundation founders and foundation households.
+`cofounding::string_arrays` compares the actual JSON array directly with those
+typed slices. Array length, ordered elements and string types must all match.
+Duplicates, empty strings and Unicode remain significant. Nonarrays and
+nonstring elements fail exactly as with fresh `serde_json::json!` equality.
+
+Expected rosters, builder vectors, founder sets and household vectors are still
+constructed by their original callers. The helper retains no expected data,
+validation result, world identity or permission. All surrounding predicates and
+their short-circuit order remain unchanged. Live labor reservation's independent
+worker comparison and proposal JSON comparisons are unchanged.
+
+The only new diagnostics are `cofounding.string_arrays.strings` and
+`cofounding.string_arrays.refs`. They use the existing lazy optional counters;
+disabled profiling reads no clocks and creates no diagnostic rows. Existing
+function, caller and counter activity must remain exact in matched runs.
+
+The unit oracle compares both helpers against freshly serialized typed slices,
+including removals, additions, reordering, duplicate IDs, empty strings, Unicode
+and malformed element/container types. Oracle iterations are not separate test
+cases. The inherited complete Rust gate and normal release build are required,
+along with full ordinary/native execution, publication, partial-job, reload,
+refusal and large-reader acceptance from card 512.
+
+The prior flat-loop diagnostic establishes only that the temporary arrays can
+be avoided. It does not measure nested validator multiplicity or engine speed.
+Before considering adoption, measure full static day-0/day-100/day-365 registry
+validation on the exact original whole documents, with source/build/input and
+owner/book binding, an allocation control and exact existing activity. Preserve
+peak-memory increases and slower timings. Hold the experiment if the measured
+whole-validator effect does not justify the change. No adoption is authorized
+by a focused test or a microbenchmark alone.
+
+Generated validation logs, timing files and exact source manifests live under
+`build/string-array-validation/` in this worktree. Acceptance remains pending
+until the recorded complete gates and all dependent scenarios finish.
+
+Initial validation: the exact typed-slice oracle test passed (one test, zero
+failures; 355 unrelated library tests filtered). `git diff --check` passed.
+The broader cofounding run has compiled and is executing its natural active
+month/partial-reload case. The complete all-target gate, normal release and
+full-static measurements remain queued behind it; no performance or adoption
+claim follows from this initial result.

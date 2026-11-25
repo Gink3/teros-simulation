@@ -90,8 +90,8 @@ impl Foundation {
         let needed=p.planned_places;
         self.site["id"]==format!("settlement/{}/{}",p.chunk[0],p.chunk[1]) && !s(&self.site["name"]).is_empty()
             && self.site["kind"]=="settlement" && self.site["chunk"]==json!(p.chunk)
-            && self.site["founding_day"]==day && self.site["founder_ids"]==json!(ids)
-            && self.site["founder_households"]==json!(expected) && self.site["owner_household"]==""
+            && self.site["founding_day"]==day && super::string_arrays::strings_equal(&self.site["founder_ids"], &ids)
+            && super::string_arrays::strings_equal(&self.site["founder_households"], &expected) && self.site["owner_household"]==""
             && self.site["population"]==self.founders.len() as i64 && self.site["housing_capacity"]==progress.capacity()
             && self.site["structures"]==structures(&progress) && self.site["food_reserve"]==total.food
             && total.food>=needed*4 && self.support["adults"]==adults && self.support["labor_milli"]==willingness

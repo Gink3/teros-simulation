@@ -67,7 +67,7 @@ fn proof_valid_with(w:&Work,p:&Proposal,expected:&super::proposal_json::Expected
         && d["id"].as_str().is_some_and(|id|!id.is_empty()) && d["day"]==w.evidence.day
         && d["accepted"]==true && d["action"]=="cofounding_build" && d["chosen"]=="cofounding_build"
         && expected.matches(p,&d["cofounding_context"]["proposal"]) && d["cofounding_context"]["unit"]==w.unit
-        && d["member_ids"]==json!(workers) && w.evidence.work["workers"]==d["member_ids"]
+        && super::string_arrays::strs_equal(&d["member_ids"], &workers) && w.evidence.work["workers"]==d["member_ids"]
         && w.evidence.work["kind"]=="cofounding_build" && w.evidence.work["location"]==h
         && w.builders.iter().any(|b| d["actor_id"]==b.id && d["actor_name"]==b.name)
 }
