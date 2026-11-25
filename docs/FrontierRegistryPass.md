@@ -489,3 +489,32 @@ Both original1401-person aid annual horizons, the active original month,
 full10000-person readers and parent acceptance remain outstanding. This closes
 the publication/reload component only. No runtime, scope, main or installed
 executable change, whole-candidate acceptance or Done claim follows.
+
+## Original mature annual independently reviewed
+
+Immutable snapshot035 includes the complete original mature annual: 1401 living
+residents at day100, 265 actual simulated days through day365, unchanged
+household/recovery16/food-aid flags and checkpoints at days200,300,365. Its
+reference and candidate complete files agree at SHA256
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`
+(160965069 bytes), ending with1403 living residents and153 sites.
+
+A further raw-evidence review passes in
+`build/registry-pass-profile-release/original1401-mature-annual-independent-review.json`,
+SHA256 `72aa080b89a1d952f7ce55a99ebbcbee03e7b381c1936b1e0c22f053d6231a5a`.
+It freshly binds input/source/build/profile/output/checkpoint identities and
+compares every whole-profile field, including unknown fields, after only
+declared clocks/build identity/four scoped-data counters and registry decode
+function/caller counts. Decode counts fall49399 to9138, exactly40261 scoped
+hits, with4710537 reused records and142 invalidations. Each decode caller count
+is independently checked for nonincrease; all other activity is unchanged.
+World files are streamed for hashing; only bounded derived reports are parsed.
+
+Reference/candidate advance times are7234.385/4326.414s and RSS734060/733476KiB.
+Candidate setup is slower,5.853/6.685s, as are initialization,.454/.735s,
+initial validation,2.928/3.558s, and serialization,9.839/10.886s. Raw costs remain
+retained; concurrent historical measurements do not prove causal speed gains.
+The additional read-only review command succeeds in8.396s without rerunning
+the world. Snapshot035 now covers23 pairs and five triples; original opening
+annual, active month, full10000-person readers and parent dependencies remain
+required. Main and the installed executable remain unchanged.
