@@ -273,3 +273,41 @@ parent references. Syntax and source preflight pass. Both
 are live, beginning actual legacy1000 scopes. No original day/actor/flag/cadence
 or reload is shortened. Full independent matrix review, refusal/partial-job/
 large-reader components and every parent dependency still remain required.
+
+## Refusal, partial-job and large-reader components started
+
+`build/string-array-acceptance/run_components.py` syntax/preflight passes;
+source SHA256:
+`ff3538580bb005cce6e89a912f4d85cc7873c3b3dde03f0cce7893d093807b17`.
+The refusal and partial-job services are live. They bind completed independently
+reviewed parent component snapshots, exact full source inventories and binaries,
+the successful gate/allocation/benefit assessment and unchanged original scopes.
+Partial cases execute the original21 jobs, freshly validate their whole partial
+documents, actually resume the next day, freshly validate and inspect. They
+require identical parent step summaries and complete partial/resumed hashes.
+Refusals require identical parent errors, unchanged preexisting output sentinels,
+absent checkpoint directories and unchanged inputs in both publication modes.
+Four new candidate refusals plus two bound historical reference modes retain
+all six original modes; no complete parent trial is redundantly reexecuted.
+
+At this checkpoint, the first four control pairs and legacy saved-world triple
+are executor-complete without mismatches, with independent review still pending.
+The original day100 partial case is also executor-complete, and three candidate
+refusals have completed. The second partial case and final refusal are active.
+These component observations are not full candidate acceptance.
+
+The full large-reader component is prepared and compiling from the exact parent
+Rust helper source and the candidate's verified release libraries, using the
+parent thin-LTO flags. Controller
+`build/string-array-large-reader/run.py` SHA256:
+`6734bf907135a0cc2c2499e8000d5f04f5fcbdb786e127c6c442d65f5173f646`.
+Syntax/preflight passes. Actual reading waits for the original annual, older
+large-reader and candidate execution services, independently completed parent
+reader evidence, and at least9GiB available memory. It must read the complete
+original10000-person day210 world, perform both cold and repeated checkpoint
+validation, and preserve complete owner serialization digests. It emits bounded
+reports, not replacement world files. Full independent diagnostic/activity
+review remains required; this is not a simulated10000-person year.
+
+No runtime, original source, model, actor/day, policy or installed-engine change
+occurs. All remaining component and parent acceptance remains mandatory.
