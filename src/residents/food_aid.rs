@@ -18,6 +18,8 @@ pub mod accounts;
 pub mod choices;
 #[path = "food_aid/policy.rs"]
 pub mod policy;
+#[path = "food_aid/requests.rs"]
+pub mod requests;
 pub const MODEL: &str = "household_food_aid_v1";
 pub(crate) fn ensure_execution_available(world:&Value)->crate::Result<()> {
     let bad=policy::capability_errors(world);

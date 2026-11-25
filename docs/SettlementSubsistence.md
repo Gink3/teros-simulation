@@ -361,3 +361,10 @@ forage receipts accompany dependent meal deficits; two earlier mature losses
 follow different choices. Process-only settlement famine remains explicit.
 This gives the request/response work historical cases to preserve and explain;
 it does not implement requests, grant another household's food or complete317.
+
+
+The requester-owned observation and saved-choice component is now implemented in
+`residents::food_aid::requests`; [its contract](ResidentFoodRequests.md) distinguishes
+these read-only preparations from a published request or actual independent aid.
+Card #513 tracks the complete opt-in request/response integration under #317.
+Existing execution and defaults do not call the unfinished component.
