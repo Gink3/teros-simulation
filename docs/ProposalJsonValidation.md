@@ -527,3 +527,133 @@ helper source92efc447/binary4c639d0b. Independent raw review SHA256
 Actual nested-site cost and full acceptance are required before any integration
 decision. No runtime/source/model/actor/day/RNG/policy/horizon change,
 installation or new acceptance claim follows.
+
+## Six normal aid years complete
+
+Immutable review-watcher snapshot031 independently verifies22 complete pairs
+and three saved-world triples (nine actual next-day reloads). All six normal
+aid years retain their original365-day horizons, seeds42/43/44 and food-work/
+recovery16 flags. Complete files/checkpoints, models, jobs, validation and every
+original function/caller/counter agree; only declared proposal-data diagnostics
+are added. Separate source/build/input/raw-profile/full-output verification is
+`build/proposal-json-profile-release/six-normal-aid-years-review.json`, SHA256
+`48afbb95c6391980b9259973a1d99a06d63e1885b5588c3e93fd5fd18fa4f3e3`.
+
+| Full year | Reference advance seconds | Candidate advance seconds | Reference RSS KiB | Candidate RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| seed42 food-work | 91.231 | 109.943 | 77928 | 78012 |
+| seed42 recovery16 | 284.179 | 335.402 | 140636 | 140620 |
+| seed43 food-work | 90.614 | 83.604 | 72208 | 72328 |
+| seed43 recovery16 | 177.107 | 144.637 | 129080 | 129132 |
+| seed44 food-work | 86.962 | 79.706 | 81160 | 81440 |
+| seed44 recovery16 | 275.764 | 255.188 | 156888 | 157152 |
+
+Both seed42 candidate advances are slower; five candidate RSS observations are
+higher. All raw default/setup/parse/validation/simulation/checkpoint/publication/
+teardown observations are retained. These concurrent measurements do not
+establish causal overall speed, memory or survival improvement. Both original
+1401-person annuals, the active original month, two saved-world triples,
+complete10000-person readers and parent acceptance remain outstanding in this
+snapshot. This closes one evidence component only; no installation or Done
+claim follows.
+
+## All five saved-world triples and15 actual reloads complete
+
+Immutable review-watcher snapshot033 independently verifies all five original
+saved-world triples and15 actual next-day reloads. Together with22 paired
+scenarios,27 positive scenarios/59 profiled trials are reviewed. Snapshot SHA256:
+`47a6cda1bc49ed6536093b4572554c81abf6e62443fe362831adaae8ffceffe3`.
+An additional fresh full source/build/input/profile/output/checkpoint/reload
+review passes in
+`build/proposal-json-profile-release/all-five-saved-triples-independent-review.json`,
+SHA256 `a62a933d60cdb47ffee152b2915784570b81d647d1c7b8dd9058c518cf74a949`.
+
+Every original semantic/decode/function/caller/counter and current validation
+check agrees. Only declared expected-proposal-data diagnostics are added, plus
+the original terminal-on final-validation omission. All15 reloads actually
+execute advance/fresh-validation/inspection, preserving complete resumed files.
+Final aid-opening saved-world activity on each candidate mode records185342
+comparisons=17994 constructions+167348 reuses, zero foreign constructions.
+
+Reference/off/on advances are363.503/306.624/241.961s; RSS606980/607448/
+607384KiB is higher on both candidates. Actual next-day resumes209.323/194.446/
+227.621s and fresh validations195.024/194.164/212.697s retain the slower on
+observations. Inspections7.326/8.880/9.222s are slower on both candidates. All
+stage/RSS/raw observations remain in the receipt. Concurrent costs do not
+establish causal overall speed or memory improvements.
+
+Both original1401-person aid annual horizons, the active original month,
+complete10000-person readers and parent acceptance remain outstanding. This
+closes the saved-world publication/reload component only; no source/runtime,
+scope, main or installed-executable change or Done claim follows.
+
+## Original 1401-resident mature annual independently passes
+
+Immutable snapshot034 reviews the complete original day100-to365 scenario:
+all 1401 starting residents, all 265 actual days and the original H1/R16/aid
+flags and checkpoint cadence. Snapshot SHA256:
+`a7dc8834733d7c71c128e81a92e1598cd29a30630ec7367a1841754fd5655c8a`.
+The separate fresh complete source/build/input/profile/output/checkpoint binding
+review is `original1401-mature-annual-independent-review.json`, SHA256
+`525c1ab0a8a613376a2fd4bcbe700f1a4af264d4ba9f2481d81ec033b7215157`.
+
+Both whole outputs match SHA256
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`
+(160965069 bytes), with identical day200/300/365 checkpoints. Final summaries
+agree at 1403 living residents, 153 sites and 11 households with food transfers;
+this is an observed outcome, not a universal relief/survival guarantee. Every
+non-designated profile field agrees, including models, jobs, current semantic
+validation, old functions/callers/counters and storage metadata. Actual expected
+data comparisons49569779=6996091 constructions+42573688 reuses; foreign0.
+
+Reference/candidate advance seconds are5296.533/4049.712, simulation
+5060.360/3847.655, checkpoint validation160.643/133.278, checkpoint writes
+20.178/17.109 and final validation39.641/38.962. Candidate RSS is higher,
+732340/733952KiB, and teardown slower,0.605/0.619s. All remaining setup/parse/
+upgrade/serialization costs are retained in the receipt. Historical host load
+differs; these observations do not establish causal overall speed or memory
+improvement. Actual reuse and complete semantic compatibility are established.
+
+This brings independently reviewed scope to23 pairs plus all five saved-world
+triples:28 positive scenarios/61 profiled trials and15 actual reloads. The
+original opening annual, active original month, full10000-person readers and
+all parent acceptance remain pending. The isolated typed-array follow-up can
+now run its own full mature annual against this completed bound reference.
+No source/runtime, input/horizon, main or installed executable changes.
+
+## Complete candidate scope after independent review recovery
+
+The immutable recovered review at
+`../parent-review-recovery-20261125/proposal/snapshots/002/review.json`
+(relative to this worktree's parent `build/` directory) passes all 25 pairs,
+five publication triples, 65 profiled trials and 15 actual next-day reloads,
+six refusals, two actual partial-job save/resume cases and both full10000-person
+cold/repeated reader probes. Review SHA256 is
+`eb51db0918067c149399a12bb2b817dec47b845aaffac739e0a18a7ca535e759`.
+Its `review-source.json` binds captured result files, audited reviewer/tests,
+controller and source registry. The original 776-test/92-target Rust gate
+(2882.921753s), release, source manifest and protocol remain unchanged.
+
+The original reviewer incorrectly required a nonempty caller graph during
+repeated native validation. The real report has no instrumented function calls
+on that path; independent current-state validation activity remains present.
+The recovered reviewer permits empty components/edges only with zero graph
+metadata, clear loss/saturation/unfinished flags and matching call totals.
+Two focused tests pass, including eight malformed graph mutations. Original
+failed reviewers/reports/snapshots are preserved; the correction executes no
+simulation again and changes no model, input, actor, RNG, horizon or cadence.
+
+The full original opening annual output is
+`2f30fe224b32aa69351a06e76b28aa03c2ea2164a21699177b00257a68abb3e5`.
+Reference/candidate advance is6363.066/4935.527s, with higher candidate RSS
+781200/783108KiB. The active original month output is
+`fbe57fc326f5fb5e59ae11f59d7f0ad23aabcabbf3c623b3db570d280e06205d`;
+advance282.317/250.324s and RSS608008/607932KiB. All other stage costs,
+including slower observations, remain in the raw reports. These concurrent
+historical measurements establish no causal overall speed or memory benefit.
+Large read-only validation is not a simulated10000-person year.
+
+This completes the candidate's scoped evidence, not dependency acceptance or
+adoption. Registry candidate510 still has live original scope. Keep511
+In Progress and the installed engine unchanged until all dependencies and
+the integration/adoption checks pass.

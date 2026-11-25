@@ -80,6 +80,13 @@ its exact identity, checks and mixed survival results.
 The current [streaming replay release](docs/RecoveryStreamingAdoption.md) records
 its measured memory reduction, compatibility checks and installed artifact.
 
+[Conditional household food aid](docs/HouseholdFoodAid.md) is available as an
+explicit opt-in Rust policy. Named households offer and accept actual carried
+food; each transfer rechecks consent, stock, household membership and available
+labor. Loading a world does not enable it. The
+[integration adoption record](docs/NativeFoodAidIntegration.md#accepted-rust-release)
+records the installed build, validation evidence and remaining food-access limits.
+
 New CLI worlds use [atlas-scaled settlement capacity](docs/AtlasCapacity.md).
 Existing worlds keep their saved bounds unless explicitly upgraded with
 `advance --enable-atlas-capacity` at a completed-day boundary.
@@ -148,6 +155,10 @@ current retirement decisions and live samples. Core calls run through
 `NativeDocument::with_world`; serialize or clone the document rather than its
 borrowed execution Value, which contains only the latest census. The ordinary
 Value-based library path remains available for independent comparisons.
+
+Repeated native census validation reuses bounded owner-private facts certified
+from verified packed rows. See the [corrected release and large-world evidence](docs/NativeCensusFacts.md#accepted-corrected-release)
+for integrity checks, cache bounds and measured costs.
 
 Geography covers climate, hydrology, names and wildlife. Residents cover household
 founding, weighted decisions, migration, reproduction and political organization.

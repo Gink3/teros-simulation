@@ -4,6 +4,11 @@ Tracked on Teros card510; Rust-only isolated candidate, not installed. Parent
 runtime61a35ce includes the production-politics census fix; adoption also requires
 cards506/507/509 and all of this candidate's own acceptance evidence.
 
+Current status: the corrected full gate passes772 cases across92 targets with
+zero failed/ignored after the profiling-contract repair. The original771-pass/
+one-failure gate/source/protocol remains preserved; runtime bytes never changed.
+Own source-bound release comparisons and inherited dependencies remain required.
+
 ## Motivation and boundary
 
 The original complete1401-person opening year records76251 founding-registry loads
@@ -241,3 +246,275 @@ requested allocations minus frees and replaced realloc layouts is exactly zero.
 The registry candidate's normal locked release prebuild passes in1401.406s with
 the frozen256-file manifest unchanged. Its full gate is still running; release
 pinning/execution continue waiting for that gate. No candidate is installed.
+
+
+## Corrected telemetry contract after the first full gate
+
+Initial `frontier-registry-pass-all-targets` finishes771 passed,one failed,zero
+ignored across92 targets in3414.683s. The sole failure is the shared-camp profiling
+assertion that every load must decode. Actual captured profile is29 loads,
+29 validations,16 decodes and13 hits,with18 examined records,six reused records,
+six stores and five invalidations. Both measured/unmeasured complete files match
+`e1f05bbdd3c6654969ac754a3f27e0fff791628b9c41af946ee719d07ee784bc`.
+
+All old gate/build/pin/worker handles were terminal before correction. Every
+original256 inventory file is byte-preserved in
+`build/registry-pass-profile-tests/original-source/`,with the old Git branch and
+original failed gate/log/protocol files retained. The failed temporary CLI input,
+profiles and complete outputs are copied as raw files under `original-failure/`.
+`failure-reconciliation.json` binds the original source/gate/log/executable and
+captured files. This is an explicit new test epoch; the original inventory remains
+historical and is verified against its preserved source snapshot.
+
+Only `tests/function_profiling.rs` changes. It now requires validate==load and
+decode+hits==load,positive fresh decoding/nonempty reuse/stores,stores<=decode,
+complete caller-edge count reconciliation,balanced trace and nonnegative timings.
+Existing model/disabled-profile/full-state/input/fresh-validator checks remain.
+Runtime `src`,data,Cargo/build inputs and executable bytes remain exact.
+
+Both profiling cases pass in6.28s execution/9.237s including test compilation.
+Normal locked release cache verification passes0.596s with exactly the original
+executable bytes. New256-file inventory SHA256 is
+`e47f95b825f852e8f388cb3975230e28cf372f16e5497d899e5386e59d72ffbb`.
+`build/registry-pass-profile-tests/` and `build/registry-pass-profile-release/`
+keep the corrected full gate/build/pin/comparison artifacts separately; original
+failed artifacts and all other annual/census engines remain untouched. The entire
+all-target gate and unchanged full release scope are still required; two targeted
+passes do not establish full acceptance or permit installation.
+
+
+## Complete corrected registry gate
+
+`frontier-registry-profile-contract-all-targets` passes772 actual cases across92
+targets (90 nonempty),zero failed/ignored,in2383.194s. Independent reconciliation
+matches every raw row,checks no measured/filtered cases,verifies the exact full
+command and all256 current source/data/build/test/example hashes. It also verifies
+every original inventory file in the preserved failed-source snapshot; only the
+current profiling-test contract differs,and runtime executable bytes remain exact.
+The six focused cases and two telemetry rechecks are included,not added again.
+
+Evidence under `build/registry-pass-profile-tests/` includes
+`gate-independent-review.json`. Gate result SHA256 is
+`9747f578ace64ef6e9cea99dc43c197d4f046cfd59daefa6b775bcd1a2762043`;
+raw log is
+`aa486b493f03f35dcbf3e3b9c29dc16a150311f8abdca73dfa3c0d7ce28a3981`.
+Normal locked release verification after the gate passes0.212s with unchanged
+cached executable; source-bound readers compile before pinning. Passing the own
+complete gate does not establish the original full annual/large comparisons or
+permit installation. All frozen30 positive scenarios/65profiled trials/15reloads,
+six refusals,two actual CLI partial cases and full10000-person readers remain.
+
+## First pinned CLI partial-job component
+
+The corrected release's first actual public CLI partial case passes independent
+review on the complete original1401-person day100 input. Both reference and
+candidate execute21 jobs, stop at pending day101/stage2 with zero completed days,
+save, freshly validate, resume day101, freshly validate again and inspect. All
+ten command exits and raw success markers agree. Complete partial files hash
+`25bbd02ee9921edddd9e1a21d70db4ae6a099a256944fb82b40bf6046aa2df9f`;
+complete resumed files hash
+`b0335f1d69a84fb95a193bfee1007cb2a7354042c33e12b9eb2f1f03b35a3c2b`.
+Final summaries agree: day101,1401 living residents,57 sites,seed42.
+
+Reference/candidate seconds respectively: step14.151/10.689, first fresh
+validation9.550/9.703, resume42.976/29.204, second fresh validation6.645/7.459,
+inspection2.833/4.653. The slower validation/inspection observations are retained;
+concurrent runs do not establish isolated causal speed or memory improvements.
+Step peak RSS is448728/446712 KiB; resume453248/452048 KiB. Exact per-command
+RSS and all raw artifact hashes remain in
+`build/registry-pass-profile-release/first-partial-independent-review.json`,
+SHA256 `0e91d9cdd04a5c8521256fd83aac2b4858bf0ea038b7eefc69eda85092ea1c7b`.
+This is one complete partial-job component. The second partial case and all
+original full pair/triple/refusal/large-reader checks remain required before
+acceptance or promotion; no installed executable changes.
+
+## Rebuildable test-cache headroom after the complete gate
+
+After the corrected772-case/92-target gate and both release reader builds are
+terminal with exit0, only this worktree's `target/debug` is removed to leave
+room for full acceptance exports. The cache contains858 files,3594652591 logical
+bytes; measured filesystem free space increases from23452176384 to26934923264B.
+The concurrent filesystem delta is not a unique-block accounting claim.
+
+Both earlier direct `/proc` audit attempts stop before deletion when protected
+desktop processes deny inspection. The final check uses `lsof +D`, which reports
+no cache users and no warnings, plus relevant Rust/compiler process inspection.
+Protected authentication/accessibility process internals are not claimed read.
+No current test/compiler command uses this cache. The proposal candidate's
+live debug cache and all other worktrees remain untouched.
+
+Before/after checks retain all256 source hashes, clean tracked status, full raw
+gate log/result, manifest, protocol, pin, acceptance registry, normal installed
+executable, reference/candidate engines and both static readers, plus every
+release dependency. No raw world, checkpoint or report is deleted. The receipt
+is `build/registry-pass-profile-release/debug-cache-maintenance-after-gate.json`,
+SHA256 `46af789a63243d1c6917c7a491c4014f37f1635a1645eb347ef4f17b864ba79d`.
+This is build-cache maintenance, not a simulation performance improvement.
+
+## Complete partial-job component and first actual parsed reuse
+
+Immutable milestone `build/registry-pass-profile-release/review-watcher/014/review.json`
+SHA256 `8909cfc7f87b7c6d56aae756997e1bf70dfee70225a59487fc5a2e0a741d12fa`
+independently verifies six complete pairs,one complete publication triple/all
+three next-day reloads,all six refusals and both actual21-job partial cases.
+All complete output/checkpoint/job/model/non-designated function/caller/counter
+checks remain exact. The overall status remains incomplete for the rest of the
+full annual/saved/large scope and independent parent dependencies.
+
+The second partial case uses the full mature aid day365 world (1403 living,
+153 sites). Both engines stop after21 jobs at pending366/stage2/zero completed
+days,save,freshly validate,resume366,freshly validate and inspect. Complete
+partial files match
+`ee3f29cd13844856b34d8d5381ca7c500cde90df02e7ebc63fcc10a37006082a`;
+resumed files match
+`b36ac52e14d4a2e2af64f558a4cdee83f412f59af329e3fa195e0409154956e9`.
+Both report1403 living/153 sites and the same actual food-aid policy/11 households
+with transfers. Together with the original day100 case,all20 public commands
+across both sides succeed. The partial component is complete,not full acceptance.
+
+Second-case reference/candidate seconds: step466.445/584.022 (candidate slower),
+first validation256.132/255.604,resume292.887/276.851,second validation214.611/
+260.251 (slower),inspect12.316/20.754 (slower). Step RSS504060/502252KiB; resume
+512352/512472KiB. Concurrent observations do not establish overall speed or
+memory savings; all raw slower/default observations remain in the milestone.
+
+Four completed controls demonstrate actual nonempty parsed-data reuse:
+
+| Case | Loads and validations, each side | Reference decodes | Candidate decodes | Scoped hits | Reused records | Official invalidations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| control-v4-seed42-off | 5323 | 5323 | 1108 | 4215 | 37624 | 43 |
+| control-v4-seed42-on | 5298 | 5298 | 1099 | 4199 | 37480 | 43 |
+| control-original1401-off | 7243 | 7243 | 1528 | 5715 | 668655 | 7 |
+| control-seed42-scale16 | 5298 | 5298 | 1099 | 4199 | 37480 | 43 |
+
+Every decode decrease is exactly accounted by scoped hits. Every original load
+and validation still executes,all other function/caller/counter activity remains
+exact,and complete saved files/checkpoints agree. These are observed mechanism
+counts on these four controls,not substitutes for required active natural/full
+annual cases. A separate raw-profile/snapshot-bound check is
+`build/registry-pass-profile-release/first-completed-parsed-reuse-review.json`,
+SHA256 `2c3f147f438254d95c7bc65c0aaac09b0318c604712c7c38481b7f273c00d260`.
+
+Reference/candidate advances in table order:85.623/59.303s,87.025/70.247s,
+1022.877/610.559s,175.042/135.025s. RSS71424/71404,73356/72804,446212/445844,
+130404/131120KiB respectively (last candidate higher). These concurrent raw
+measurements do not establish isolated causal time or RSS improvement. No
+source/input/rule/horizon changes,installation or Done claim follows.
+
+## Every preserved control passes the corrected parsed-data candidate
+
+Immutable `build/registry-pass-profile-release/review-watcher/025/review.json`
+SHA256 `03363dc150bce1f41f9684f4d1f96543f417d3804b329383f15076c0c73d0193`
+independently verifies all16 original preserved control pairs,including legacy
+formats,cooperative/v4 modes,original1401-person control and all original
+seed/scale variants. Their exact name set equals the frozen protocol's first16
+pairs; no actor/input/flag/horizon/cadence is reduced or substituted.
+
+It also verifies two complete saved-world publication triples and all six
+actual next-day reloads,all six refusal modes,and both actual21-job partial
+cases. These18 positive scenarios cover38 profiled trials; partial commands
+remain a separate component,not inflated into the positive matrix count.
+Complete outputs/checkpoints/models/jobs and all non-decode functions/counters/
+caller work match. Every current load/validation/records-examined check remains
+active. Actual nonempty scoped use and invalidations are demonstrated on the
+previously recorded controls. No validity/permission result is memoized.
+
+The frozen independent review takes86.765s and remains incomplete for all six
+normal aid years,both original1401 aid annual horizons,the active original
+month,three remaining saved-world triples and full10000-person readers.
+Independent506/507/509 acceptance also remains required. Raw setup/validation/
+simulation/publication/teardown/RSS,including slower/default observations,are
+preserved in the immutable report. This closes preserved-control compatibility,
+not the whole candidate or a causal performance/survival claim. No source,
+protocol,world,scope,main or installed executable changes.
+
+## Six normal aid years complete
+
+Immutable review-watcher snapshot033 independently verifies22 complete pairs
+and four saved-world triples (12 actual next-day reloads). This includes all six
+unchanged365-day normal aid runs: seeds42/43/44, each with food-work and
+recovery16. Complete files/checkpoints, models, jobs, current validation work
+and all non-designated function/caller/counter activity agree. A separate
+source/build/input/raw-profile/full-output check records this component in
+`build/registry-pass-profile-release/six-normal-aid-years-review.json`, SHA256
+`258cd55ed68ea2c98e35dbbd051599db0dbae79224852eb64c9af01884a53c99`.
+
+| Full year | Reference advance seconds | Candidate advance seconds | Reference RSS KiB | Candidate RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| seed42 food-work | 168.422 | 114.036 | 77700 | 77640 |
+| seed42 recovery16 | 322.525 | 285.085 | 138972 | 140400 |
+| seed43 food-work | 69.766 | 69.661 | 72340 | 72180 |
+| seed43 recovery16 | 215.146 | 173.377 | 127652 | 128908 |
+| seed44 food-work | 114.249 | 93.902 | 80944 | 81084 |
+| seed44 recovery16 | 393.439 | 403.714 | 155136 | 157252 |
+
+The last candidate is slower and several candidate RSS observations are higher.
+Every setup/parse/initial-validation/simulation/checkpoint/final-validation/
+serialization/teardown observation remains in the receipt and raw reports.
+Concurrent measurements do not isolate causal performance or survival benefits.
+This snapshot still lacks both original1401 aid annuals, the active original
+month, the final saved-world triple and complete10000-person readers. Parent
+acceptance remains required. No runtime, protocol, input, installation or Done
+change follows from this component closure.
+
+## All saved-world triples and actual reloads complete
+
+The original triple producer exits successfully. Immutable review-watcher
+snapshot034 now verifies all five saved-world triples and15 actual next-day
+reloads: legacy1000, original mature/opening and aid mature/opening. Together
+with22 complete pairs,27 positive scenarios/59 profiled trials are reviewed.
+Snapshot review SHA256:
+`eb73788e0c8e848a539354134b560c912ba9ee40f59297dce9592c59c84346eb`.
+
+An additional complete source/build/input/profile/checkpoint/final-file/reload
+check passes in
+`build/registry-pass-profile-release/all-five-saved-triples-independent-review.json`,
+SHA256 `a39033bfff319f23302731a154d6044f2a20c175b39c1c6b9919a5021737a071`.
+It freshly streams all actual complete files, verifies all15 successful
+advance/fresh-validation/inspection reload command sequences, and rechecks
+models/jobs/current validation counts and every non-designated function/caller/
+counter. Terminal publication alone omits its declared final validation;
+checkpoint validation and independent copied-output identity remain required.
+
+For the final aid-opening saved world, reference/candidate-off/candidate-on
+advance seconds are314.317/344.126/505.985; both candidate observations are
+slower. RSS is607640/607380/606480KiB. Registry decodes fall167 to7 on both
+candidate modes, while every other original function/caller/counter agrees.
+Actual next-day resume seconds are295.895/265.452/238.939; fresh validations
+257.941/231.412/225.639 and inspections12.927/8.610/8.830. All stage and reload
+costs, including slower observations, remain in the receipt and raw reports.
+Concurrent costs do not establish causal overall speed or memory improvements.
+
+Both original1401-person aid annual horizons, the active original month,
+full10000-person readers and parent acceptance remain outstanding. This closes
+the publication/reload component only. No runtime, scope, main or installed
+executable change, whole-candidate acceptance or Done claim follows.
+
+## Original mature annual independently reviewed
+
+Immutable snapshot035 includes the complete original mature annual: 1401 living
+residents at day100, 265 actual simulated days through day365, unchanged
+household/recovery16/food-aid flags and checkpoints at days200,300,365. Its
+reference and candidate complete files agree at SHA256
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`
+(160965069 bytes), ending with1403 living residents and153 sites.
+
+A further raw-evidence review passes in
+`build/registry-pass-profile-release/original1401-mature-annual-independent-review.json`,
+SHA256 `72aa080b89a1d952f7ce55a99ebbcbee03e7b381c1936b1e0c22f053d6231a5a`.
+It freshly binds input/source/build/profile/output/checkpoint identities and
+compares every whole-profile field, including unknown fields, after only
+declared clocks/build identity/four scoped-data counters and registry decode
+function/caller counts. Decode counts fall49399 to9138, exactly40261 scoped
+hits, with4710537 reused records and142 invalidations. Each decode caller count
+is independently checked for nonincrease; all other activity is unchanged.
+World files are streamed for hashing; only bounded derived reports are parsed.
+
+Reference/candidate advance times are7234.385/4326.414s and RSS734060/733476KiB.
+Candidate setup is slower,5.853/6.685s, as are initialization,.454/.735s,
+initial validation,2.928/3.558s, and serialization,9.839/10.886s. Raw costs remain
+retained; concurrent historical measurements do not prove causal speed gains.
+The additional read-only review command succeeds in8.396s without rerunning
+the world. Snapshot035 now covers23 pairs and five triples; original opening
+annual, active month, full10000-person readers and parent dependencies remain
+required. Main and the installed executable remain unchanged.
