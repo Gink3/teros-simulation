@@ -192,3 +192,38 @@ simulation restart occurs. Allocation review, benefit assessment, full matrix
 and every parent dependency remain required. The old prepared matrix executor
 still names the failed initial measurement directory and must be separately
 updated/bound to reviewed recovery evidence before any launch.
+
+## All full-static allocation probes independently pass
+
+The link-corrected controller completes all three original full-book probes.
+Execution result SHA256:
+`d91943ed53e28c5830e501169296e14787250743415c343f7db4381031f93725`.
+Independent review passes (SHA256
+`e414de17c3c0ce8d1b3bd7a610a985aed825ea5049b3dda3f51f367c3a2f8b58`).
+Each populated input executes100 complete static checks with diagnostics
+disabled, plus a separate instrumented check. Full owner/book/input identity,
+build/library/source hashes,96-byte allocator control, zero final live layouts
+and every original diagnostic count agree. Both typed helpers have actual
+positive use on the populated books. The empty book remains unchanged.
+
+| Full input | Parent allocations | Candidate allocations | Parent requested bytes | Candidate requested bytes | Parent/candidate peak requested layouts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original day100,117 records | 2615800 | 2390900 | 292167300 | 284425100 | 130648/130648 |
+| Original day0,empty book | 0 | 0 | 0 | 0 | 0/0 |
+| Completed opening day365,105 records | 2593300 | 2320400 | 281406600 | 271885800 | 162283/162283 |
+
+The populated books reduce allocation calls by8.60%/10.52% and gross requested
+bytes by2.65%/3.38%. Their peak requested layouts do not decrease. Whole-helper
+parent/candidate seconds are12.311/8.114,2.427/1.207,54.949/29.715 in table
+order. RSS is299828/300180,111108/111256,491736/492112KiB: every candidate
+observation is higher. These comparisons reuse exact completed parent evidence
+and run under different concurrent host load; neither helper timings nor RSS
+establish causal engine speed or memory savings. Requested bytes are cumulative
+allocation traffic, not retained world memory.
+
+This is a measured modest reduction in temporary allocation work, not full
+candidate acceptance. Before launching the preserved full matrix, explicitly
+assess benefit and remaining disk/memory requirements and bind a separate
+executor to the successful recovery directory. Preserve both failed tool
+attempts. All original execution/refusal/partial/publication/reload/large scopes
+and every parent dependency still apply. Main and installed engine are unchanged.
