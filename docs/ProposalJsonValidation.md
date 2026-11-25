@@ -386,3 +386,23 @@ Receipt `build/proposal-json-profile-release/debug-cache-maintenance-after-gate.
 has SHA256 `fe1cf764711365acde61afa2bf4024a2292c64b0d4f777a295acbd6f6a9a7f99`.
 This provides disk headroom for unchanged full acceptance runs; it is not a
 simulation performance result or adoption claim.
+
+## Read-only main promotion preview
+
+A point-in-time merge preview compares main9598164 and candidate083f23a.
+The candidate already contains that main commit as an ancestor,so its eventual
+promotion can be a fast-forward if current tips and complete acceptance still
+qualify. `git merge-tree` reports no conflict and produces only an unreferenced
+tree object; no ref,worktree,index or installed executable changes.
+
+All257 source/data/test/example/Cargo/build files in the preview tree exactly
+match the frozen f4300dfe manifest and776-case/92-target passing gate. This is
+byte-level source provenance,not replacement acceptance or permission to skip
+remaining whole-world comparisons/parent dependencies. Candidate/main tips and
+source must be checked again before any actual adoption.
+
+Receipt `build/proposal-json-profile-release/main-merge-preview-source-review.json`
+has SHA256 `468ad46382725fcee5e2f30259c4b650adb9d37dee6c990d57654d8373b1317a`,
+preview treec9d8db7d,exact candidate083f23ab6dbbd643920b7c1b67ff595079660085.
+Later documentation commits do not retrospectively change that recorded tip.
+Main remains9598164 and installed executablec4fcbe14. No adoption claim follows.
