@@ -178,3 +178,9 @@ source/input/build hashes and explicitly invalid diagnostics are retained under
 ignored `build/border-party-year/`. The corrected day161 case does not establish
 a completed day180 continuation or a fresh365-day run; card 445 remains In Progress
 until its longer acceptance is verified. Broad 375/435 also remain open.
+
+
+The [border-party lifecycle acceptance audit](BorderPartyAcceptance.md) reconciles
+the original long-run failure with the ownership fix, qualified release comparison
+and subsequently completed fresh10,000-resident year. It preserves the explicit
+inference and native/ordinary reference limits.
