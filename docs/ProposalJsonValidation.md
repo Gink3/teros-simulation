@@ -406,3 +406,34 @@ has SHA256 `468ad46382725fcee5e2f30259c4b650adb9d37dee6c990d57654d8373b1317a`,
 preview treec9d8db7d,exact candidate083f23ab6dbbd643920b7c1b67ff595079660085.
 Later documentation commits do not retrospectively change that recorded tip.
 Main remains9598164 and installed executablec4fcbe14. No adoption claim follows.
+
+## Original1401-person preserved control
+
+Immutable milestone `build/proposal-json-profile-release/review-watcher/012/review.json`
+SHA256 `fe39f3daa3cbefa7e01de7fd219847ffb1c24c166889b761c4a014e88e2f02cd`
+verifies five complete pairs,one full saved triple/all three reloads,six refusals
+and matched allocations. Overall acceptance remains incomplete.
+
+The completed `control-original1401-off` retains the entire original1401-person
+day100 input and30-day horizon,with no added activation flags. Both engines
+end day130 and match original expected complete output
+`79a27b96e40d7ad2d9f8b92ebc87dc1f32cd000291eddd6384d1ac63f2fb19a5`.
+All original function/caller/counter activity (including parsed registry and
+native history),models and stage jobs remain exact. Actual expected-data
+comparisons6472593=1102937 constructions+5369656 reuses; foreign constructions0.
+This demonstrates use at the full original actor count,not a reduced actor
+fixture. It does not replace the separate H1/R16/aid active month or original
+full annual/large requirements.
+
+The raw profile/input/output/controller/source257-file/engine check is
+`build/proposal-json-profile-release/original1401-control-execution-review.json`,
+SHA256 `48c0bdad94cec4c57ffb17be5db9fa8c87f005517b582a2441394a5a35d570d4`.
+
+Reference/candidate advance508.573/427.905s and RSS446120/446188KiB are single
+concurrent observations,not isolated causal speed/memory claims. Preserve slower
+final validation3.190/4.564s,teardown0.442/0.459 and initialization0.000059/
+0.000062. Other costs remain in the same raw reports: setup7.152/6.700,read
+2.886/2.798,simulation493.930/412.572,serialization3.726/3.385s. There are no
+checkpoints in this unchanged control. Nested costs overlap; do not sum them.
+All remaining original scopes and parent dependencies still gate promotion.
+No runtime/source/input/rule/horizon change,installation or Done claim follows.
