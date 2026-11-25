@@ -424,3 +424,27 @@ full10000-person target or a substitute benchmark. That complete original
 day210 world remains queued behind all required source/producer/memory checks.
 The milestone reviewer currently verifies19 pairs and two saved-world triples
 without mismatches; remaining full cases/readers/parents remain required.
+
+## All preserved controls and six normal aid years reviewed
+
+Immutable matrix snapshot `reviews/005/review.json` independently verifies all
+22 original control/normal-year pairs and three saved-world triples. Its SHA256
+is `1574c6efdc3b15aedb700ba1d74a203fdeeba34708ac9f684a3dd5ecc593f182`.
+The paired name set equals the prepared protocol's first 22 cases: all 16
+preserved controls plus all six complete 365-day aid years. Source/build/input,
+full actor/day/flag/cadence, complete files/checkpoints/reloads and every
+non-designated diagnostic field agree.
+
+These 25 positive scenarios cover 28 new profiled trials and 25 bound historical
+reference trials. Nine actual next-day reloads comprise six new continuations
+and three completed bound references; references are not new executions.
+Seed44 recovery16 parent/candidate advance costs are 255.188/241.409s and RSS
+157152/157056KiB. Original-opening saved-world off/on candidate RSS is higher:
+589696/590220 and 589520/590108KiB for parent/candidate. All raw stage costs and
+memory observations remain retained; no causal overall speed/memory claim.
+
+The original mature/opening annual pairs, original active month and two aid
+saved-world triples remain pending, along with full 10000-person reader evidence
+and every parent dependency. The paired executor awaits its original-mature
+parent trial; the actual parent Rust child is confirmed live and consuming CPU.
+No model is shortened, restarted or adopted on this milestone alone.
