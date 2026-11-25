@@ -7,9 +7,11 @@ That candidate remains under its original complete protocol, but its real curren
 rows fall back without reuse because its known-field list omitted `politics`.
 Its successful validity/parity checks do not prove the optimization applies.
 
-Experimental Rust-only card509 prototype, isolated from the unchanged506/507
-acceptance worktrees and binaries. Promotion remains dependent on their complete
-acceptance. No release performance or adoption claim is established yet.
+The corrected Rust-only card509 candidate is accepted on main after full scoped
+acceptance and the completed506/507 dependency review. Its installed executable
+is `8bc9d25b382fed062791a2625af17beb03b4561a7c05c2fc6ea414d11f0a79b2`.
+The earlier04133 prototype remains held. Intermediate observations below retain
+their original boundaries; the final adoption evidence appears at the end.
 
 The measured mature365→366 reference performs1095/1098/1098 native census decodes
 in initial/checkpoint/final validation: three passes over365/366 prior rows.
@@ -480,6 +482,61 @@ remain in the report; nested times must not be summed.
 
 This establishes complete positive/refusal compatibility and actual use for
 the corrected candidate only. The sibling04133 prototype's successful fallback
-parity remains ineffective and held. Full large-reader/dependency acceptance
-still gates adoption. No source/input/actor/rule/horizon/cadence/protocol or
-installed executable changes; no Done claim follows.
+parity remains ineffective and held. At this earlier milestone, full large-reader
+and dependency acceptance still gated adoption; no installation followed from
+that partial result alone.
+
+## Accepted corrected release
+
+All frozen scoped requirements pass:23 preserved/feature pairs, five saved-year
+triples,61 profiled trials,15 actual next-day reloads, six refusals and both full
+10000-person read-only validation probes. Whole files/checkpoints, models, jobs
+and all non-designated function/caller/counter work agree. The required actual
+production cases demonstrate nonempty eligible rows and strict decode reductions.
+Original506/507 annual dependencies are complete and accepted separately.
+
+Fresh full review at
+`build/census-politics-review-recovery-20261125/acceptance-review.json` in the
+primary checkout has SHA256
+`09fc4918cf76a3119f4b0f5a236b2c3d3ae0e370af2c2f3dfa528067790071ae`.
+The original reviewer failed on an assumption that caller graphs must always
+be nonempty. The repeated large-world check legitimately performs zero
+instrumented function calls after reusing facts. The corrected reviewer accepts
+only a completely empty component/edge graph with zero depth/payload/stack
+metadata; nonempty graphs retain matching total calls, and dropped/saturated/
+unfinished/untracked observations still fail. Two verifier tests pass in.002s,
+including eight negative mutations. The original failed report, watcher, stderr
+and source remain byte-preserved. Runtime, protocol, inputs and probes are unchanged.
+
+The entire762780952-byte day210 input with10000 recorded people is read. Both
+builds export the complete762740067-byte native owner before and after validation,
+with SHA256 `443362604c651bd99c54376e2badc262672d4623d05da0980337aee9b81e446a`.
+The corrected candidate begins with zero cached facts. Its cold pass decodes all
+210 rows; its repeated pass decodes zero and performs210 verified fact reuses.
+Both passes still validate all10000 current resident records. Cache slots are
+112 bytes each; reported row-vector inline storage is53248 bytes including those
+slots, not an additional decoded-history allocation or total process-memory claim.
+
+Reference/candidate cold validation costs are52.496/52.313s, repeated validation
+52.664/33.739s, and whole helper commands197.078/175.726s. RSS is1112564/1112704KiB:
+the candidate peak is slightly higher. All setup/export/teardown and slower
+pipeline observations remain retained; these historical concurrent observations
+do not establish causal overall speed or memory gains. This read-only evidence
+does not establish a fully simulated10000-person year or survival calibration.
+
+Final source/large/dependency audit passes in3.042s, SHA256
+`48dec4f11a28194aadade893f1b218ee65c60fc318037fc30901fd72be348a05`.
+All255 source/build/data/test/example inputs match the pinned766-test/92-target
+gate (zero failed/ignored,2764.349s) and normal release. Merging accepted main
+documentation into the isolated branch changes none of those inputs.
+
+Main fast-forwarded to179d476, then atomically installed the same verified
+optimized artifact8bc9d25b, core fingerprint
+`89ef695107cbd251d3f705be91df8cd12cca875eb2443bbc39093a13612e875b`.
+Actual installed capabilities and all255 current inputs match. Installation
+receipt `build/census-facts-adoption-20261125/receipt.json` has SHA256
+`2b9f625989d8a65298b51fc71f8fb590bbd805c3f12c3a7563ca057f749a8822`.
+The prior food-aid executable remains preserved as `previous-engine` there.
+Subsequent documentation commits leave the tested runtime unchanged. No Python UI/
+Godot changes, push, amendment or history rewrite occurred. Downstream registry,
+proposal and string-array trials and broader435/450 work remain independent.

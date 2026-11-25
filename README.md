@@ -156,6 +156,10 @@ current retirement decisions and live samples. Core calls run through
 borrowed execution Value, which contains only the latest census. The ordinary
 Value-based library path remains available for independent comparisons.
 
+Repeated native census validation reuses bounded owner-private facts certified
+from verified packed rows. See the [corrected release and large-world evidence](docs/NativeCensusFacts.md#accepted-corrected-release)
+for integrity checks, cache bounds and measured costs.
+
 Geography covers climate, hydrology, names and wildlife. Residents cover household
 founding, weighted decisions, migration, reproduction and political organization.
 Economy covers food, farming, resource connections, trade, knowledge and travel.
