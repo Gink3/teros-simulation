@@ -1,13 +1,13 @@
 # Parsed founding data in a frontier operation
 
-Tracked on Teros card510; Rust-only isolated candidate, not installed. Parent
-runtime61a35ce includes the production-politics census fix; adoption also requires
-cards506/507/509 and all of this candidate's own acceptance evidence.
+Implemented under Teros card510 and accepted on main after complete frozen-scope
+and predecessor validation. The operation-local parsed data grants no authority;
+all original current-world and semantic checks remain fresh.
 
-Current status: the corrected full gate passes772 cases across92 targets with
-zero failed/ignored after the profiling-contract repair. The original771-pass/
-one-failure gate/source/protocol remains preserved; runtime bytes never changed.
-Own source-bound release comparisons and inherited dependencies remain required.
+The corrected full gate passes772 tests across92 targets in2383.194s, with zero
+failed/ignored/measured/filtered. The original771-pass/one-failure profiling
+contract epoch is preserved. The final acceptance and adoption record below
+supersedes intermediate pending-status notes in the measurement history.
 
 ## Motivation and boundary
 
@@ -518,3 +518,45 @@ The additional read-only review command succeeds in8.396s without rerunning
 the world. Snapshot035 now covers23 pairs and five triples; original opening
 annual, active month, full10000-person readers and parent dependencies remain
 required. Main and the installed executable remain unchanged.
+
+## Complete acceptance and first adoption
+
+The independent recovered full review passes25 paired scenarios and five
+publication triples:30 scenarios,65 profiled trials and15 actual next-day
+reloads, six refusal modes, two actual21-job partial saves/resumes and both
+full10000-resident cold/repeated native-reader probes. All original actors,
+inputs, rules, flags, horizons and checkpoint cadence remain unchanged.
+Every required active case proves actual parsed-record reuse, official
+invalidation and strict decode reduction without reducing other semantic work.
+The full reader probes do not establish a simulated10000-resident year.
+
+All eight fresh final reviews pass, including the complete registry/proposal/
+typed matrices, typed refusal/partial/allocation/large components and retained
+parsed-copy accounting. Their combined receipt is
+`build/validation-final-audit-20261125/result.json`, SHA256
+`c8a949ed2695388129a217b6f140708d8b87f651c9db3c8b3cd27480857b94bf`.
+The fresh registry full review SHA256 is
+`60729d04e9b5d7dbc79bb312612ea58b1342372dce169bcd464ad3357afbb3a7`.
+Original failed reviews/sources and every raw world/checkpoint/log remain
+preserved. Separate strict whole-profile annual reviews also retain unknown
+fields, with only declared clocks/build/data counters and decode calls omitted.
+
+The complete opening annual matches world hash`2f30fe22…abb3e5` and all
+day100/200/300/365 checkpoints. Decodes76251→12180 correspond to64071 scoped
+hits,6633641 reused records and761 invalidations. Reference/candidate advance
+is10676.955/4806.542s, with higher candidate RSS780900/783396KiB. The final
+original month matches`fbe57fc3…06205d`: decodes7090→1455,5635 hits and17
+invalidations; advance366.961/247.639s and RSS606488/607600KiB, also higher.
+All setup/validation/publication/teardown and slower observations remain in
+the reports. These historical concurrent measurements are not causal speed or
+net memory claims; the extra retained book scales with actual stored evidence.
+
+First adoption fast-forwards main to the reviewed branch, preserves the previous
+`8bc9d25b` executable, and installs the exact normal release`ca05eb4d`
+(core fingerprint`fa037587`). The complete256-file gate manifest matches main
+after promotion. Installed capabilities and an actual inspection of the original
+day0/1401-living-resident input match the pinned reference. Receipt
+`build/validation-adoption-20261125/registry/receipt.json` has SHA256
+`b68263037b4666545fd5328cf7cee6214c646911630526fa10ce5ec5338d4122`.
+No model/default/schema/RNG change, new simulation run, push or history rewrite
+occurs during adoption. Later accepted descendants retain this implementation.
