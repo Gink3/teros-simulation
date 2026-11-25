@@ -472,3 +472,37 @@ The reviewer explicitly reports an incomplete matrix: original mature annual,
 original opening annual and original active month remain pending. The actual
 mature annual Rust advance is live. Full 10000-person readers and parent
 dependencies also remain required. This milestone does not authorize adoption.
+
+## Original mature annual reviewed
+
+The complete original mature annual passes advance, fresh validation and final
+inspection:1401 initial living residents at day100,265 actual days through365,
+unchanged household/recovery16/food-aid flags and100-day checkpoint cadence.
+Independent immutable snapshot `build/string-array-mature-annual-review/`
+freshly verifies23 pairs and all five triples in82.463s. Its review SHA256 is
+`36a6eb7f2dfb4bf1b45f2814d73f66487d050bfc698775f89ef7e6d96d3f60ad`.
+This supplementary snapshot uses the unchanged frozen matrix reviewer and does
+not alter the live milestone watcher or rerun any simulation.
+
+The annual complete output agrees at SHA256
+`5ba1de4d870b302e5ddd7eb0f56bf6688784569a4712c289508881c8f99fb916`;
+days200/300/365 checkpoints also agree. Complete source/build/input/argument/
+profile bindings and every non-designated field, including unknown fields,
+match. New diagnostic counts are13207325 reference-list comparisons and31136600
+owned-string-list comparisons. This proves actual use without changing jobs,
+models, validation or original function/caller/counter work.
+
+Parent/candidate advance costs are4049.712/4252.993s and RSS733952/734160KiB:
+the candidate is slower and slightly higher in this observation. All measured
+stages are slower, including setup3.890/6.229s, initial validation2.083/3.240s,
+simulation3847.655/3998.149s, checkpoint validation133.278/157.925s, final
+validation38.962/57.288s, serialization8.052/11.432s and teardown.619/.659s.
+All raw costs remain retained. Historical concurrent timings do not establish
+causal overall performance; the earlier modest allocation-count reduction is
+not a speed or retained-memory claim.
+
+The reviewed total is28 positive scenarios:33 new profiled trials and28 bound
+historical reference trials, with all15 actual next-day reloads. Original
+opening annual and active month remain pending, alongside full10000-person
+readers and all parent dependencies. The paired controller has moved to the
+opening annual; main and installed executable remain unchanged.
