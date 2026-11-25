@@ -2,6 +2,7 @@
 use serde_json::{json, Value};
 
 pub mod municipal_reform;
+pub mod food_authority;
 mod locations;
 pub(crate) const LIMIT: usize = 128;
 const BILL_DAYS: i64 = 30;
@@ -1679,8 +1680,11 @@ fn advance_with_index(
 }
 
 pub fn validate(world: &Value) -> Vec<String> {
-    let state = &world["society"];
-    let graph = &world["regional_graph"];
+    validate_at(&world["society"], &world["regional_graph"], crate::util::i(&world["regional_graph"]["simulation_day"]))
+}
+// Same institutional checks at an actual opened-day boundary. The public
+// validator retains its original completed-day clock and behavior.
+fn validate_at(state: &Value, graph: &Value, observed_day: i64) -> Vec<String> {
     if !state["institutions"].is_object() {
         return Vec::new();
     }
@@ -1694,12 +1698,12 @@ pub fn validate(world: &Value) -> Vec<String> {
         || !crate::util::whole(
             &root["started_day"],
             0,
-            crate::util::i(&graph["simulation_day"]),
+            observed_day,
         )
         || !crate::util::whole(
             &root["last_day"],
             crate::util::i(&root["started_day"]),
-            crate::util::i(&graph["simulation_day"]),
+            observed_day,
         )
         || !crate::util::whole(&root["sequence"], 0, 100_000_000)
         || !root["autonomous"].is_boolean()
@@ -1756,7 +1760,7 @@ pub fn validate(world: &Value) -> Vec<String> {
             return vec!["Invalid municipality".into()];
         }
         let charter = &p["charter"];
-        if !bill_errors(state, charter, crate::util::i(&graph["simulation_day"])).is_empty()
+        if !bill_errors(state, charter, observed_day).is_empty()
             || charter["status"] != "enacted"
             || charter["bill_kind"] != "charter"
             || charter["site"] != p["seat"]
@@ -1773,7 +1777,7 @@ pub fn validate(world: &Value) -> Vec<String> {
             return vec!["Invalid constitutional history".into()];
         }
         for (index, amendment) in amendments.iter().enumerate() {
-            if !bill_errors(state, amendment, crate::util::i(&graph["simulation_day"])).is_empty()
+            if !bill_errors(state, amendment, observed_day).is_empty()
                 || amendment["bill_kind"] != "reform"
                 || amendment["status"] != "enacted"
                 || amendment["polity"] != p["id"]
@@ -1795,7 +1799,7 @@ pub fn validate(world: &Value) -> Vec<String> {
             && !crate::util::whole(
                 &p["last_reform_day"],
                 crate::util::i(&charter["closed_day"]),
-                crate::util::i(&graph["simulation_day"]),
+                observed_day,
             )
         {
             return vec!["Invalid reform review cursor".into()];
@@ -1803,7 +1807,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         let selection_errors = crate::households::handover::selection_errors(
             state,
             &p["selection"],
-            crate::util::i(&graph["simulation_day"]),
+            observed_day,
             0,
         );
         if !selection_errors.is_empty() {
@@ -1836,7 +1840,7 @@ pub fn validate(world: &Value) -> Vec<String> {
                 || !crate::util::whole(
                     day,
                     crate::util::i(&charter["closed_day"]),
-                    crate::util::i(&graph["simulation_day"]),
+                    observed_day,
                 )
             {
                 return vec!["Invalid contribution history".into()];
@@ -1854,7 +1858,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         }
     }
     for (id, b) in root["proposals"].as_object().unwrap() {
-        if !bill_errors(state, b, crate::util::i(&graph["simulation_day"])).is_empty()
+        if !bill_errors(state, b, observed_day).is_empty()
             || crate::util::s(&b["id"]) != id
             || !record_id(id, "civic-bill/", crate::util::i(&root["sequence"]))
         {
@@ -1878,20 +1882,20 @@ pub fn validate(world: &Value) -> Vec<String> {
             || !crate::util::whole(
                 &m["issued_day"],
                 0,
-                crate::util::i(&graph["simulation_day"]),
+                observed_day,
             )
             || crate::util::i(&m["expires"]) != crate::util::i(&m["issued_day"]) + MANDATE_DAYS
             || !crate::util::whole(
                 &m["closed_day"],
                 -1,
-                crate::util::i(&graph["simulation_day"]),
+                observed_day,
             )
             || (m["status"] == "active") != (crate::util::i(&m["closed_day"]) == -1)
         {
             return vec!["Invalid funded mandate".into()];
         }
         let approval = &m["approval"];
-        if !bill_errors(state, approval, crate::util::i(&graph["simulation_day"])).is_empty()
+        if !bill_errors(state, approval, observed_day).is_empty()
             || approval["status"] != "enacted"
             || approval["bill_kind"] != "road_repair"
             || approval["polity"] != m["polity"]

@@ -371,8 +371,11 @@ partial continuation, native-owner export and inspection. Existing worlds acquir
 no defaults. [The request contract](ResidentFoodRequests.md) describes activation,
 privacy and cold-caller obligations.
 
-Card #513 remains In Progress. Request revocation and established-settlement
-mandates remain to be implemented; complete policy gate/release and original
+Card #513 remains In Progress. Weighted request withdrawal is implemented;
+established-settlement mandates remain open. The read-only
+[municipal authority observer](MunicipalFoodAuthority.md) binds actual current
+political approval evidence without granting food access. Complete feature
+gate/release and original
 annual/profile acceptance remain required. Generated seed42/43/44 day30 runs
 preserved ordinary/native state and census parity but chose zero requests. Those
 negative worlds are retained; neither working component transactions nor CLI
