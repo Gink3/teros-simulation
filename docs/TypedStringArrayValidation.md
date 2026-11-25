@@ -156,3 +156,39 @@ combined gate/build reviewer, full-static allocation measurements and independen
 allocation review remain pending. Full execution/publication/partial/refusal/
 large-reader acceptance and parent dependencies remain required. A complete
 test gate alone does not authorize adoption, installation or performance claims.
+
+## Normal release and complete build review passed
+
+The normal release completes in851.086s. Executable SHA256:
+`909f064d77e18d5c9e545b2259fe117083b548872bf737483ca4a27c7f9d8487`.
+Its129-file core fingerprint is
+`07fe5e4ad8db5f41a178931cd7346e5de7355322aca16b510abad23f674afe1e`.
+The independent complete gate/build reviewer passes, including all258 source
+inputs and777 tests/92 targets. Review SHA256:
+`970669fb446cb5f825c41d140ad14078fab73e47a36d818fe87828481e8ef83e`.
+The installed engine remains unchanged.
+
+The initial allocation preflight fails before any probe: the release directory
+contains both host-build and runtime `sha2` libraries. A separate recovery
+selects dependencies using the actual library Cargo fingerprint and confirms
+their bytes equal the pinned parent's runtime dependencies. Runtime SHA2's
+fingerprint ID17170804498340034746 selects `sha2-ad28c849255cd71b`;
+the other fingerprint7685851202884074421 is not a runtime dependency. This
+recovery then fails at helper link time because its command omitted the
+parent's thin-LTO settings. Neither failed attempt executes a world probe.
+All original sources, results, stderr and failed reviewer reports are retained.
+
+The current separate attempt is
+`build/string-array-allocation-link-recovery-20261125/`. It preserves the exact
+helper bytes86c7c1bb, the original complete inputs/repeats/activity checks and
+the frozen normal runtime. It uses the parent's actual helper flags:
+opt-level3, debuginfo0, thin LTO and codegen-units1. Controller SHA256:
+`b56b8156131bb1f1093a5c4a04622de9401b71c3a9d2df934f9b8c32d6d541a6`;
+independent reviewer SHA256:
+`07b89eab30a5394ef054aa5e17e97e7547b45cbfc37cfb9afc662c4c621b0bf3`.
+Both syntax checks pass; the helper compilation is active, not a measurement
+pass. No release rebuild, source/model/rule/input/horizon change or existing
+simulation restart occurs. Allocation review, benefit assessment, full matrix
+and every parent dependency remain required. The old prepared matrix executor
+still names the failed initial measurement directory and must be separately
+updated/bound to reviewed recovery evidence before any launch.
