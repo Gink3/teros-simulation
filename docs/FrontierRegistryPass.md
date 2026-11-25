@@ -456,3 +456,36 @@ This snapshot still lacks both original1401 aid annuals, the active original
 month, the final saved-world triple and complete10000-person readers. Parent
 acceptance remains required. No runtime, protocol, input, installation or Done
 change follows from this component closure.
+
+## All saved-world triples and actual reloads complete
+
+The original triple producer exits successfully. Immutable review-watcher
+snapshot034 now verifies all five saved-world triples and15 actual next-day
+reloads: legacy1000, original mature/opening and aid mature/opening. Together
+with22 complete pairs,27 positive scenarios/59 profiled trials are reviewed.
+Snapshot review SHA256:
+`eb73788e0c8e848a539354134b560c912ba9ee40f59297dce9592c59c84346eb`.
+
+An additional complete source/build/input/profile/checkpoint/final-file/reload
+check passes in
+`build/registry-pass-profile-release/all-five-saved-triples-independent-review.json`,
+SHA256 `a39033bfff319f23302731a154d6044f2a20c175b39c1c6b9919a5021737a071`.
+It freshly streams all actual complete files, verifies all15 successful
+advance/fresh-validation/inspection reload command sequences, and rechecks
+models/jobs/current validation counts and every non-designated function/caller/
+counter. Terminal publication alone omits its declared final validation;
+checkpoint validation and independent copied-output identity remain required.
+
+For the final aid-opening saved world, reference/candidate-off/candidate-on
+advance seconds are314.317/344.126/505.985; both candidate observations are
+slower. RSS is607640/607380/606480KiB. Registry decodes fall167 to7 on both
+candidate modes, while every other original function/caller/counter agrees.
+Actual next-day resume seconds are295.895/265.452/238.939; fresh validations
+257.941/231.412/225.639 and inspections12.927/8.610/8.830. All stage and reload
+costs, including slower observations, remain in the receipt and raw reports.
+Concurrent costs do not establish causal overall speed or memory improvements.
+
+Both original1401-person aid annual horizons, the active original month,
+full10000-person readers and parent acceptance remain outstanding. This closes
+the publication/reload component only. No runtime, scope, main or installed
+executable change, whole-candidate acceptance or Done claim follows.
