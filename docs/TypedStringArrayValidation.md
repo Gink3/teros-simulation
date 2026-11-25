@@ -227,3 +227,49 @@ assess benefit and remaining disk/memory requirements and bind a separate
 executor to the successful recovery directory. Preserve both failed tool
 attempts. All original execution/refusal/partial/publication/reload/large scopes
 and every parent dependency still apply. Main and installed engine are unchanged.
+
+## Benefit assessment and full matrix execution started
+
+The measured8.60%/10.52% allocation-count reduction is sufficient to continue
+isolated acceptance for this small cache-free change; its2.65%/3.38% requested-
+byte reduction remains modest. Unchanged requested peaks and higher helper RSS
+are retained. No overall runtime/memory benefit or adoption is inferred.
+Benefit assessment SHA256:
+`e166dea32a47fb436e914413aa7a40c424d17d87ac26474bce7063afebdb7362`.
+
+Five completed unused debug caches are removed only after exact source/Git,
+full-gate, retained normal-release and no-open-handle checks.3846 rebuildable
+files total14642531273 logical bytes;3492 retained source/release/raw-artifact
+file entries remain byte-exact. Their receipts live in the primary checkout:
+
+- `build/string-array-debug-cache-maintenance/receipt.json`:01ab512c.
+- `build/completed-control-cache-maintenance/receipt.json`:bbd7b51d.
+- `build/camp-cache-maintenance/receipt.json`:8286c7f8.
+- `build/local-facts-cache-maintenance/receipt.json`:e354dbeb.
+
+An attempted older cofounding-cache preflight finds its current release binary
+differs from its recorded release hash; that cache remains untouched and its
+failure receipt is preserved. No raw input/world/checkpoint/log/report, release
+library or failed attempt is removed. Logical-byte totals are not exclusive
+filesystem block savings under concurrent writers.
+
+The initial full forecast is insufficient and remains preserved. After verified
+cleanup, the complete forecast includes10162331163 bytes for this candidate's
+remaining artifacts and11624770071 bytes reserved for pending parent work and
+base safety allowance, with25% forecast margins.22974439424 bytes are available.
+Forecast SHA256:
+`4f50d017a829814a207b06fffe5722385868e9b4fd7932a3354f5d1344b09a13`.
+Available memory9065852928 bytes exceeds the two-engine plus base allowance
+3785883648 bytes. These are forecasts, not hard resource reservations.
+
+The separate `build/string-array-acceptance/run_matrix_recovery.py` binds the
+successful allocation directory and unchanged prepared full protocol. Original
+prepared executors and failed attempts remain preserved. Source SHA256:
+`1819e16b25b4cc108fda4eeda1e8ccaeff0436b48f25517aac042c9be8238afb`.
+It checks full-scope storage at preflight and fresh next-trial capacity, exact
+source/binary/protocol/assessment hashes, and completed independently reviewed
+parent references. Syntax and source preflight pass. Both
+`teros-string-array-pairs-20261125` and `teros-string-array-triples-20261125`
+are live, beginning actual legacy1000 scopes. No original day/actor/flag/cadence
+or reload is shortened. Full independent matrix review, refusal/partial-job/
+large-reader components and every parent dependency still remain required.
