@@ -1,18 +1,14 @@
 # Expected proposal JSON during founding validation
 
-Teros card511 follows435/510. This is an isolated Rust candidate based on510
-source runtimeaf0a5c2 (documentation parented7ffe2). It does not alter the frozen
-510 source,engines,inputs or comparisons;510 acceptance gates promotion.
+Implemented under Teros card511 and accepted on main after510 acceptance.
+Only the immutable expected JSON representation is reused; actual receipt
+equality and every original semantic/current-world validator still execute.
 
-Current status: the corrected complete gate passes776 tests across92 targets,
-zero failed or ignored,2882.922s. Independent raw-log/source reconciliation passes.
-The first gate's775 passed/one failed outcome on the inherited decode==load
-assertion remains preserved with its original257-file archive and failed CLI
-outputs. Only the profiling test contract changed; runtime remainsc79207e.
-Parent510's corrected772-case gate and release pin are available. Own normal
-release and all four source-bound readers are pinned. Matched full-book allocation
-checks pass independent review/replay; full inherited execution is running. All
-remaining acceptance and parent dependencies still gate promotion.
+The corrected complete gate passes776 tests across92 targets in2882.922s,
+zero failed/ignored/measured/filtered. The first775-pass/one-failure profiling
+contract epoch,257-file archive and failed CLI outputs remain preserved.
+The final acceptance and adoption record below supersedes intermediate
+pending-status notes. Original source/engines/inputs/protocols remain frozen.
 
 The measured remaining static registry path allocates885023200 gross requested
 bytes per100 full checks of the original day365105-record book. Source-bound
@@ -657,3 +653,40 @@ This completes the candidate's scoped evidence, not dependency acceptance or
 adoption. Registry candidate510 still has live original scope. Keep511
 In Progress and the installed engine unchanged until all dependencies and
 the integration/adoption checks pass.
+
+## Complete acceptance and first adoption
+
+The full frozen25 pairs/five triples pass:30 scenarios,65 profiled trials,
+15 actual next-day reloads, six refusal modes, two actual21-job partial saves/
+resumes, both10000-resident cold/repeated native readers and matched full-static
+allocation cases. All predecessor acceptance is satisfied. No original input,
+resident, day, flag, rule or cadence was replaced or shortened.
+
+The fresh final proposal review has SHA256
+`0dfed719a5d6e0a7d2772bf2e6d37c9a3fb353442fc3c4968371c200d73e25b5`.
+All eight final component/dependency reviews pass in
+`build/validation-final-audit-20261125/result.json`, SHA256
+`c8a949ed2695388129a217b6f140708d8b87f651c9db3c8b3cd27480857b94bf`.
+Original failed graph reviews, sources, raw worlds/checkpoints, command logs
+and slower/higher-cost results remain preserved. A supplemental opening
+annual whole-profile review also checks unknown fields, allowing only declared
+clocks/build and four pure-data counters; SHA256
+`6737020d588f4d70ba1ad90357eae5f044fd145b108a98ed68996c12949942e4`.
+It proves71949998 actual comparisons=10052541 constructions+61897457 reuses,
+with no foreign constructions. Complete output and all checkpoints agree.
+
+The immutable-proposal representation has measured allocation savings in
+complete static books and bounded per-call retention. This does not establish
+causal overall engine speed or lower peak memory: the opening annual RSS is
+higher783108 versus781200KiB, and every stage/teardown observation remains in
+the report. Large read-only probes are not a10000-resident simulated year.
+
+First adoption preserves the prior`ca05eb4d` executable and installs the exact
+normal release`e3e949ca` (core fingerprint`a37e21ed`). All257 frozen gate files
+match main after promotion. Actual installed capabilities and inspection of
+the original day0/1401-living-resident world match the pinned reference.
+Receipt `build/validation-adoption-20261125/proposal/receipt.json` has SHA256
+`f01b25b6ba76b9732a15df75219b45359f4ad6a97e9be5c6009ebd4bae6ba9bf`.
+No model/default/schema/RNG change, new gate/model run, push or history rewrite
+occurs during this byte-identical adoption. Later accepted descendants retain
+this implementation.
