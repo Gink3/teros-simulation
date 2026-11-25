@@ -12,6 +12,8 @@ pub mod evidence;
 pub mod meal;
 #[path = "food_aid/offers.rs"]
 pub mod offers;
+#[path = "food_aid/stores.rs"]
+pub mod stores;
 #[path = "food_aid/accounts.rs"]
 pub mod accounts;
 #[path = "food_aid/choices.rs"]

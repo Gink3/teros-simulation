@@ -61,10 +61,11 @@ pub fn capability_errors(world:&Value)->Vec<String>{
         dependencies(world)?;
         let request:Request=serde_json::from_value(world["generation_settings"]["food_aid"].clone()).map_err(|_|fail("invalid_request"))?;request.check()?;
         let book=&world["society"]["food_aid"];let header=&world["setting_history"]["food_aid_model"];let accounts=&book["accounts"];
-        if book.as_object().map(|o|o.len())!=Some(8)||book["version"]!=1||book["world"]!=world["society"]["world"]
+        let extra=usize::from(book.get("store_food").is_some());
+        if book.as_object().map(|o|o.len())!=Some(8+extra)||!super::stores::metadata_valid(world)||book["version"]!=1||book["world"]!=world["society"]["world"]
             ||book["started_day"].as_i64().map_or(true,|d|d<0||d>i(&world["regional_graph"]["simulation_day"]))
             ||book["policy"]!=json!(request)||header["policy"]!=book["policy"]
-            ||header.as_object().map(|o|o.len())!=Some(5)||header["version"]!=1||header["world"]!=book["world"]||header["started_day"]!=book["started_day"]
+            ||header.as_object().map(|o|o.len())!=Some(5+extra)||header["version"]!=1||header["world"]!=book["world"]||header["started_day"]!=book["started_day"]
             ||!header["accounts_sha256"].as_str().is_some_and(|h|h.len()==64&&h.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)))
             ||accounts["version"]!=1||accounts["world"]!=book["world"]||accounts["day"]!=book["started_day"]||!accounts["accounts"].is_object()
             ||["active","last_offer_day","transfers"].iter().any(|key|!book[key].is_object()){

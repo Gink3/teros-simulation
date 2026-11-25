@@ -65,7 +65,7 @@ fn validate_state(world: &Value, day: i64) -> Vec<String> {
     }
     {
         let _scope = crate::validation_profile::scope("government.validate");
-        errors.extend(crate::government::validate(world));
+        errors.extend(crate::government::validate_at(&world["society"],&world["regional_graph"],day));
     }
     {
         let _scope = crate::validation_profile::scope("households.handover.errors");
@@ -102,6 +102,13 @@ fn validate_state(world: &Value, day: i64) -> Vec<String> {
     }
     errors
 }
+// These replay readers need the real completed/pending clocks. Never call
+// them from validate_state's temporarily advanced observed-day calendar.
+pub(crate) fn validate_food_ledgers(world:&Value)->Vec<String>{
+    let mut errors=crate::government::food_grants::errors(world);
+    errors.extend(crate::government::food_notices::errors(world));
+    errors.extend(residents::food_aid::stores::errors(world));errors
+}
 pub fn validate(world: &Value) -> Vec<String> {
     let _scope = crate::validation_profile::scope("scheduler.validate");
     let mut errors = Vec::new();
@@ -119,6 +126,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         world,
         i(&world["regional_graph"]["simulation_day"]),
     ));
+    errors.extend(validate_food_ledgers(world));
     errors
 }
 /// Validate an atomic job boundary without copying the entire resident registry.
@@ -168,6 +176,7 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
     errors.extend(residents::recovery_planning::errors(world));
     errors.extend(residents::food_aid::policy::errors(world));
     errors.extend(residents::food_aid::requests::policy::errors(world));
+    errors.extend(validate_food_ledgers(world));
     if world.get("regional_wildlife").is_some() {
         let _scope = crate::validation_profile::scope("geography.wildlife.errors");
         errors.extend(geography::wildlife::errors(

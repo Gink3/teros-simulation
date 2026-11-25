@@ -57,6 +57,8 @@ pub struct Book {
     pub accounts:Option<super::accounts::Baseline>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub policy:Option<super::policy::Request>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub store_food:Option<super::stores::Declaration>,
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(tag="kind",content="facts",rename_all="snake_case",deny_unknown_fields)]
@@ -77,12 +79,15 @@ struct Declaration {
     accounts_sha256:Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     policy:Option<super::policy::Request>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    store_food:Option<super::stores::Declaration>,
 }
 pub(crate) fn declaration_valid(history:&Value,now:i64)->bool {
     let Some(raw)=history.get("food_aid_model")else{return true;};
     serde_json::from_value::<Declaration>(raw.clone()).is_ok_and(|d|d.version==1 && !d.world.is_empty()
         && history["world"]==d.world && d.started_day>=0 && d.started_day<=now/crate::DAY && history["chronicle"].is_object()
         && d.policy.as_ref().map_or(true,|p|p.check().is_ok())
+        &&super::stores::declaration_valid(history,now)
         && d.accounts_sha256.as_ref().map_or(true,|h|h.len()==64&&h.bytes().all(|c|c.is_ascii_digit()||(b'a'..=b'f').contains(&c))))
 }
 pub(crate) fn event_declared(row:&Value,history:&Value)->bool {
@@ -139,7 +144,7 @@ impl Book {
     /// Empty typed book only; not a policy activation or a resource grant.
     pub fn new(world:&str,started_day:i64)->Result<Self,Error> {
         if world.is_empty()||started_day<0{return Err(Error::Book);}
-        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new(),accounts:None,policy:None})
+        Ok(Self{version:1,world:world.into(),started_day,active:BTreeMap::new(),last_offer_day:BTreeMap::new(),transfers:BTreeMap::new(),accounts:None,policy:None,store_food:None})
     }
     /// Stage a physically balanced opening from a completed world. This returns
     /// data only: no policy activation, declaration, inventory or job mutation.
@@ -161,7 +166,7 @@ impl Book {
     }
     pub(super) fn declaration(&self)->Value {
         json!(Declaration{version:1,world:self.world.clone(),started_day:self.started_day,
-            accounts_sha256:self.accounts.as_ref().map(|a|a.digest()),policy:self.policy.clone()})
+            accounts_sha256:self.accounts.as_ref().map(|a|a.digest()),policy:self.policy.clone(),store_food:self.store_food.clone()})
     }
     fn apply(&mut self,row:&Value)->Result<(),Error> {
         let e=decode(row)?;if e.world!=self.world{return Err(Error::Book);}
@@ -244,7 +249,7 @@ fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
             ||world["setting_history"].get("food_aid_model").is_none(){return Err(Error::Book);}
     }else if world["generation_settings"].get("food_aid").is_some(){return Err(Error::Book);}
     if let Some(header)=world["setting_history"].get("food_aid_model") {
-        if *header!=book.declaration(){return Err(Error::Book);}
+        if *header!=book.declaration()||!super::stores::metadata_valid(world){return Err(Error::Book);}
     }
     let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
     {
@@ -258,7 +263,7 @@ fn read_book_at(world:&Value,day:i64,entered:bool)->Result<Book,Error>{
         accounts.check(world).map_err(|_|Error::Book)?;
     }
     let mut expected=Book::new(&book.world,book.started_day)?;
-    expected.accounts=book.accounts.clone();expected.policy=book.policy.clone();
+    expected.accounts=book.accounts.clone();expected.policy=book.policy.clone();expected.store_food=book.store_food.clone();
     {
         let _replay=crate::profiling::scope("food_aid.book.replay");
         crate::residents::recovery_intention::journal::visit_aid_replay_rows(&world["setting_history"],|row|{

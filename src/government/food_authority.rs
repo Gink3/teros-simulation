@@ -15,7 +15,7 @@ pub struct Authority{
     // Internal validation material, not a public request or food-access token.
     sources:Vec<Value>,decision_sources:BTreeMap<String,Value>,
 }
-pub(super) fn clock(world:&Value)->Result<i64,Error>{
+pub(crate) fn clock(world:&Value)->Result<i64,Error>{
     let graph=&world["regional_graph"];let completed=graph["simulation_day"].as_i64().filter(|n|*n>=0).ok_or(Error::Frame)?;
     if world.get("rust_execution").is_some_and(|v|!v.is_null()&&!v.is_object())||world["rust_execution"].get("error").is_some(){return Err(Error::Frame);}
     if let Some(work)=graph.get("day_work"){

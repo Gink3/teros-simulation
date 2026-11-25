@@ -353,6 +353,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     }
     if let Some(sites) = graph["sites"].as_array() {
         for site in sites {
+            if site.get("store_aid_given_food").is_some()&&world["society"]["food_aid"].get("store_food").is_none(){errors.push("Store aid counter without delivery declaration".into());}
             for key in [
                 "food_reserve",
                 "forage_stock",

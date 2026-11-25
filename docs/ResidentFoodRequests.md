@@ -611,3 +611,7 @@ preserve old action sets; loading a world adds no new defaults.
 Actual municipal allowance communication is documented in
 [MunicipalFoodNotices.md](MunicipalFoodNotices.md). Approval and hearing alone
 do not supply physical food or recipient acceptance.
+
+The explicit private-store delivery component is described in
+[Owner-authorized settlement food deliveries](OwnedStoreFood.md). It does not
+yet dispatch municipal/shared-store transfers or automatic request responses.

@@ -321,4 +321,15 @@ pub fn deliver(world:&mut Value,intent:&Intent)->Result<i64,Error>{
             let result=owner.with_world(|v|with_aid_history_proofs(v,||load(v))).unwrap();assert!(result.is_err(),"{change}");assert!(!is_refusal(&result.unwrap_err()),"{change}");
         }
     }
+    #[test]fn scheduler_checks_food_ledgers_on_the_saved_calendar_not_the_projection(){
+        let(mut w,p,_)=setup(false);let intent=prepare(&w,&p.id).unwrap();deliver(&mut w,&intent).unwrap();
+        assert!(crate::scheduler::validate_food_ledgers(&w).is_empty());let saved=w["regional_graph"]["simulation_day"].clone();
+        w["regional_graph"]["simulation_day"]=w["regional_graph"]["day_work"]["day"].clone();
+        // Public transaction clocks remain strict. The scheduler's state-only
+        // validator can check institutional records in its projected calendar.
+        assert_eq!(food_authority::clock(&w),Err(food_authority::Error::Frame));
+        assert!(crate::government::validate_at(&w["society"],&w["regional_graph"],crate::util::i(&w["regional_graph"]["simulation_day"])).is_empty());
+        w["regional_graph"]["simulation_day"]=saved;assert!(crate::scheduler::validate_food_ledgers(&w).is_empty());
+    }
+
 }

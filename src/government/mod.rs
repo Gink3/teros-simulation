@@ -1687,7 +1687,7 @@ pub fn validate(world: &Value) -> Vec<String> {
 }
 // Same institutional checks at an actual opened-day boundary. The public
 // validator retains its original completed-day clock and behavior.
-fn validate_at(state: &Value, graph: &Value, observed_day: i64) -> Vec<String> {
+pub(crate) fn validate_at(state: &Value, graph: &Value, observed_day: i64) -> Vec<String> {
     if !state["institutions"].is_object() {
         return Vec::new();
     }

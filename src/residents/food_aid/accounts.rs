@@ -19,10 +19,15 @@ fn fail(id:&str,reason:&str)->String {format!("household_food_account:{id}:{reas
 fn number(v:&Value,id:&str,field:&str)->Result<i64,String>{
     v.as_i64().filter(|n|*n>=0).ok_or_else(||fail(id,&format!("missing_negative_or_noninteger_{field}")))
 }
+fn read_received(ledger:&Value,id:&str)->Result<i64,String>{ledger.get("received_food").map_or(Ok(0),|v|number(v,id,"received_food"))}
 impl Account {
     pub fn observe(state:&Value,id:&str)->Result<Self,String>{
         let p=&state["frontier"]["parties"][id];
         if s(&state["world"]).is_empty()||id.is_empty()||p["id"]!=id||!p["ledger"].is_object(){return Err(fail(id,"missing_or_foreign_party_ledger"));}
+        if let Some(marker)=p["ledger"].get("store_aid_received_food"){
+            let quantity=number(marker,id,"store_aid_received_food")?;
+            if state["food_aid"].get("store_food").is_none()||read_received(&p["ledger"],id)?<quantity{return Err(fail(id,"undeclared_or_excess_store_aid_subset"));}
+        }
         let read=|field:&str|->Result<i64,String>{match p["ledger"].get(field){None=>Ok(0),Some(v)=>number(v,id,field)}};
         Ok(Self{world:s(&state["world"]).into(),household:id.into(),name:s(&p["name"]).into(),food:number(&p["food"],id,"food")?,
             initial_food:number(&p["ledger"]["initial_food"],id,"initial_food")?,
