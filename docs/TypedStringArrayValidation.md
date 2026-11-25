@@ -369,3 +369,31 @@ change. It checks actual service PIDs while awaiting incomplete producers.
 Reviews never execute/restart simulations or shorten their horizons. Successful
 completion of this watcher closes only the full matrix component; partial-job,
 large-reader and all parent acceptance still require their own evidence.
+
+## Both actual partial-job cases independently pass
+
+The original partial-job controller exits successfully. Independent review of
+both original day100 and aid day365 inputs passes exact source/build/protocol/
+parent-snapshot/command binding, all complete partial/resumed files,21 jobs with
+zero completed days at the saved boundary, pending next-day/stage summaries,
+fresh public validations and actual next-day continuations/inspections.
+`build/string-array-acceptance/partial-independent-review.json` SHA256:
+`cc1fed1eca4c916bafe0098b2e41401031d1efcdd93e8e82757846a58868c5ed`.
+This covers ten actual new commands and ten bound completed parent reference
+commands, not20 new executions. Inputs and complete source inventories remain
+unchanged. No actor/job/day sampling or replacement world is used.
+
+For aid day365, parent/candidate step seconds are465.010/362.308; partial fresh
+validation228.514/168.519; resume281.014/175.935; resumed fresh validation
+232.997/158.661; inspection16.955/8.139. Every corresponding candidate RSS
+observation is higher:502164/502692,498288/499248,512184/512700,
+501808/502176,349848/349924KiB. All costs for both cases are retained, including
+the original day100 step RSS446320/447484KiB and resume RSS452728/452916KiB.
+Historical reference timing/load differs; these costs do not establish causal
+overall speed or memory benefits.
+
+The milestone reviewer has also independently checked15 pairs and two
+saved-world triples without mismatches. This closes the two-case partial-job
+component only. Remaining full matrix cases, full10000-person reader evidence
+and every parent dependency remain mandatory; main and installed engine are
+unchanged.
