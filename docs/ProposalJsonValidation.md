@@ -437,3 +437,44 @@ final validation3.190/4.564s,teardown0.442/0.459 and initialization0.000059/
 checkpoints in this unchanged control. Nested costs overlap; do not sum them.
 All remaining original scopes and parent dependencies still gate promotion.
 No runtime/source/input/rule/horizon change,installation or Done claim follows.
+
+## Both actual CLI partial-job continuations complete
+
+Both original public CLI partial cases independently pass: the complete original
+1401-person day100 world and completed1403-person aid day365 world. Reference
+and candidate each execute21 jobs,stop at stage2 with zero completed days and
+pending next day,save,freshly validate,resume one actual day,freshly validate
+and inspect. All20 commands exit0 and every raw success marker/time exit agrees.
+Complete source257-file inventory,pin,engines and all ten critical harness
+files match. Python hashes full world bytes but never parses world JSON.
+
+Day100 partial files match25bbd02ee9921edddd9e1a21d70db4ae6a099a256944fb82b40bf6046aa2df9f;
+actual day101 resumed files match
+`b0335f1d69a84fb95a193bfee1007cb2a7354042c33e12b9eb2f1f03b35a3c2b`.
+Both retain1401 living/57 sites. Day365 partial files match
+`ee3f29cd13844856b34d8d5381ca7c500cde90df02e7ebc63fcc10a37006082a`;
+actual day366 resumed files match
+`b36ac52e14d4a2e2af64f558a4cdee83f412f59af329e3fa195e0409154956e9`.
+Both retain1403 living/153 sites,the exact aid policy and11 households with
+transfers. All old native-owned history remains in the exact complete files.
+
+| Case/side | Step s | Fresh partial validation s | Resume s | Fresh resumed validation s | Inspect s | Step RSS KiB | Resume RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| day100 reference | 16.203 | 8.399 | 38.087 | 8.108 | 4.790 | 448700 | 452856 |
+| day100 candidate | 23.241 | 8.600 | 34.032 | 11.312 | 5.431 | 446320 | 452728 |
+| aid365 reference | 464.634 | 220.987 | 253.051 | 255.303 | 17.474 | 502228 | 512308 |
+| aid365 candidate | 465.010 | 228.514 | 281.014 | 232.997 | 16.955 | 502164 | 512184 |
+
+Several candidate commands are slower. Full per-command RSS,raw artifact hashes
+and all default observations remain in the independent receipt; for example,
+aid resumed-validation RSS increases501728->501808KiB and inspection349452->
+349848KiB. Lower static requested allocations do not establish an overall
+engine speed or memory benefit from these concurrent observations.
+
+Completed controller SHA256:
+`93de395270ee392fdb38f92d0582c74212db8f6c3c09402fef47054ab4c23cb9`.
+Independent receipt `build/proposal-json-profile-release/complete-partial-jobs-independent-review.json`:
+`ef4646fdbb36bf4a3ca7c01d993a83205fdd8272d340f8d5a62d602980502ec7`.
+This closes the complete two-case partial component only; all full matched
+annual/publication/reload/refusal/large scopes and parent dependencies remain
+required for adoption. No source/input/rule/actor/horizon change or installation.
