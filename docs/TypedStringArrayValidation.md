@@ -336,3 +336,36 @@ waits for its declared original/parent/candidate dependencies and memory window;
 it has not read the10000-person world yet. These observations close only the
 refusal component. All remaining full scopes and parent dependencies remain
 required, with main and installed engine unchanged.
+
+## Initial matrix milestone independently reviewed
+
+Immutable `build/string-array-acceptance/reviews/001/` captures eight completed
+pairs and the legacy saved-world triple. Fresh read-only review passes every
+completed case;21 original positive scenarios remain pending in this snapshot.
+Report SHA256:
+`b1682981ae85cea1c5ce5300121e1ea8c27173e1bb562cf66cc872d46e7792c2`.
+This covers10 new profiled trials plus nine bound reference trials, and two
+actual new next-day reloads plus one complete bound reference reload. Historical
+references are not counted as new executions.
+
+The reviewer freshly verifies exact source/build/assessment/protocol/controller
+bindings, independently completed immutable parent snapshots, every original
+command/day/actor/flag/cadence, complete files/checkpoints/resumed files, actual
+reload commands and all non-designated profile data. Original models/jobs/
+function/caller/counters/storage and validation work agree; only declared clock,
+build/path and two pure-data diagnostic changes are allowed. Every raw profile
+and timing file remains retained. The original1401 control advances427.905/
+349.734s for parent/candidate; RSS446188/446400KiB is higher on the candidate.
+Those concurrent observations do not isolate a causal runtime/memory benefit.
+
+Reviewer `build/string-array-acceptance/review_matrix.py` source SHA256:
+`d51d9e4c5a8cfbc74b07e67a1924bda8106c7b9c3f78371b3cb6b6e5274d7fe0`.
+Its syntax and first actual immutable review pass. The separate milestone
+watcher source SHA256 is
+`46d72bdd82dbbf2a386d1f64ed07aa90331509329ead599d537761b30b7c7a69`.
+It is live and verifies the source registry before each review, taking immutable
+snapshots after at least four additional completed cases or a producer status
+change. It checks actual service PIDs while awaiting incomplete producers.
+Reviews never execute/restart simulations or shorten their horizons. Successful
+completion of this watcher closes only the full matrix component; partial-job,
+large-reader and all parent acceptance still require their own evidence.
