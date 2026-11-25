@@ -240,6 +240,7 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
     let rows=crate::chronicle::rows(history).map_err(|_|Error::History)?;
     let sources:BTreeMap<_,_>=rows.iter().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();
     if sources.len()!=rows.len(){return Err(Error::History);}
+    let rules:Option<super::choices::Rules>=history.get("food_requests_model").map(|d|serde_json::from_value(d["policy"]["rules"].clone()).map_err(|_|Error::Proof)).transpose()?;
     let mut book=Book::empty(baseline.clone())?;
     for row in &rows{
         if is_response_attempt(row){check_response_attempt_source(history,row)?;}
@@ -251,6 +252,12 @@ pub fn replay(history:&Value,baseline:&Baseline,now:i64)->Result<Book,Error>{
         if row["data"].get("household_food_requests").is_none(){continue;}
         if !crate::history::valid_event(row,clock,sequence){return Err(Error::Proof);}
         let e=envelope(row)?;
+        if let Some(rules)=&rules{
+            let intent=match &e.change{Change::Open(o)=>Some(&o.evidence.intent),Change::Unavailable(a)=>Some(&a.intent),_=>None};
+            if let Some(intent)=intent{let r=&intent.request;
+                if r.observed_day.checked_add(rules.request_days)!=Some(r.expires_day)||intent.decision["food_request_context"]["opportunity_rule"]!=json!(rules){return Err(Error::Proof);}
+            }
+        }
         let captured=match &e.change{Change::Open(o)=>Some(&o.evidence.decision_receipt),Change::Unavailable(a)=>Some(&a.decision_receipt),_=>None};
         if let Some(captured)=captured{
             let parent=captured["id"].as_i64().ok_or(Error::Source)?;
@@ -275,6 +282,9 @@ pub fn publish_in(world:&mut Value,book:&mut Book,intent:&Intent,decision_receip
 }
 fn publish_entered(world:&mut Value,book:&mut Book,intent:&Intent,decision_receipt:i64)->Result<i64,Error>{
     let _scope=crate::profiling::scope("food_request.publish");let r=&intent.request;let day=r.observed_day;
+    if let Some(rules)=super::policy::saved_rules(world).map_err(|_|Error::Proof)?{
+        if r.observed_day.checked_add(rules.request_days)!=Some(r.expires_day)||intent.decision["food_request_context"]["opportunity_rule"]!=json!(rules){return Err(Error::Proof);}
+    }
     let evidence=meal::capture(world,intent,decision_receipt).map_err(Error::Meal)?;
     let need=PublicNeed::prepare(&evidence).map_err(|_|Error::Proof)?;let action=s(&intent.decision["id"]);
     let state=&world["society"];let p=&state["frontier"]["parties"][&r.household];

@@ -24,6 +24,7 @@ pub fn summary(world: &Value) -> Value {
             "active_offers":world["society"]["food_aid"]["active"].as_object().map(|m|m.len()),
             "households_with_transfers":world["society"]["food_aid"]["transfers"].as_object().map(|m|m.len())});
     }
+    if let Some(requests)=crate::residents::food_aid::requests::policy::summary(world){summary["food_requests"]=requests;}
     summary
 }
 struct Snapshot {

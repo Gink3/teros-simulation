@@ -27,7 +27,8 @@ pub(crate) fn ensure_execution_available(world:&Value)->crate::Result<()> {
         if world["society"]["food_aid"]["policy"].is_null(){return Err("Household food aid execution is not integrated".into());}
         return Err(bad.join("; "));
     }
-    Ok(())
+    let bad=requests::policy::capability_errors(world);
+    if !bad.is_empty(){return Err(bad.join("; "));}Ok(())
 }
 
 

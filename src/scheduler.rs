@@ -32,6 +32,7 @@ pub const STAGES: [&str; 27] = [
 ];
 pub fn initialize(world: &mut Value) -> Result<()> {
     let new_residents = !world["society"]["people"].is_object();
+    let new_food_requests=residents::food_aid::requests::policy::preflight_initialization(world,new_residents)?;
     let new_food_aid = residents::food_aid::policy::preflight_initialization(world,new_residents)?;
     let new_recovery = residents::recovery_planning::preflight_initialization(world, new_residents)?;
     let new_household_planning = residents::household_planning::preflight_initialization(world, new_residents)?;
@@ -45,6 +46,7 @@ pub fn initialize(world: &mut Value) -> Result<()> {
     if new_household_planning { residents::household_planning::initialize_generated(world)?; }
     if new_recovery { residents::recovery_planning::initialize_generated(world)?; }
     if new_food_aid { residents::food_aid::policy::initialize_generated(world)?; }
+    if new_food_requests{residents::food_aid::requests::policy::initialize_generated(world)?;}
     Ok(())
 }
 fn validate_state(world: &Value, day: i64) -> Vec<String> {
@@ -112,6 +114,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     }
     errors.extend(residents::recovery_planning::errors(world));
     errors.extend(residents::food_aid::policy::errors(world));
+    errors.extend(residents::food_aid::requests::policy::errors(world));
     errors.extend(validate_state(
         world,
         i(&world["regional_graph"]["simulation_day"]),
@@ -164,6 +167,7 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
     // temporary observed-day calendar above is only for ordinary state receipts.
     errors.extend(residents::recovery_planning::errors(world));
     errors.extend(residents::food_aid::policy::errors(world));
+    errors.extend(residents::food_aid::requests::policy::errors(world));
     if world.get("regional_wildlife").is_some() {
         let _scope = crate::validation_profile::scope("geography.wildlife.errors");
         errors.extend(geography::wildlife::errors(

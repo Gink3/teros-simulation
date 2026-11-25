@@ -509,13 +509,15 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         || !history["snapshots"].is_array()
         || census_len > 512
         || !crate::residents::food_aid::offers::declaration_valid(history,now)
+        || !crate::residents::food_aid::requests::policy::declaration_valid(history,now)
     {
         return vec!["Invalid setting history envelope".into()];
     }
     let mut previous = 0;
     for row in array(&history["events"]) {
         if !valid_event(row, now, i(&history["sequence"])) || i(&row["id"]) <= previous
-            || !crate::residents::food_aid::offers::event_declared(row,history) {
+            || !crate::residents::food_aid::offers::event_declared(row,history)
+            || !crate::residents::food_aid::requests::policy::event_declared(row,history) {
             return vec!["Invalid setting diagnostic receipts".into()];
         }
         previous = i(&row["id"]);

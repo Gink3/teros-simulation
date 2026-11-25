@@ -1,16 +1,54 @@
 # Resident food requests
 
-`residents::food_aid::requests` now contains observation, choice/meal evidence,
-a minimal public payload, explicit request publication/expiry primitives, and
-addressed local communication with a receipt-replayed book. This is a low-level
-library component under
-[card #513](https://dashboard.taylorkhomelab.com/tools/kanban?board=8).
-Explicit library previews and a request-enabled frontier pass now use the real
-weighted chooser, source meal and communication operations. There is no enabled
-world request policy, CLI flag or world-level request-book persistence yet.
-The explicit frontier pass now includes independently chosen response offers and
-the existing acceptance/transfer/later-meal path. Existing worlds acquire no new defaults or
-declarations. The installed engine is unchanged.
+`residents::food_aid::requests` implements separately versioned, opt-in
+`household_food_requests_v1` under [card #513](https://dashboard.taylorkhomelab.com/tools/kanban?board=8).
+Named residents choose requests and independent responses through the actual
+weighted frontier chooser. Asking and hearing create no food or consent;
+responses reuse finite offers, acceptance, transfer and subsequent source meals.
+The Rust scheduler and CLI persist the request book with the complete world.
+Absent declarations retain existing behavior. The installed engine is unchanged;
+full feature acceptance, including annual controls, remains open.
+
+## Explicit world policy
+
+Generation requires an explicit enabled aid policy and a positive integer request
+lifetime; no parameters are selected automatically:
+
+```sh
+teros-simulation generate --seed=42 --scope=region --width=8 --height=8 \
+  --initialization=settlers --settler-parties=16 \
+  --founding-communities=cofounding_v4 --frontier-farming=household_v1 \
+  --household-planning=food_work_v1 \
+  --food-aid=household_food_aid_v1 --food-aid-offered-meals=1 \
+  --food-aid-retained-meals=2 --food-aid-offer-days=1 \
+  --food-requests=household_food_requests_v1 --food-request-days=1 \
+  --output=build/request-world.json
+```
+
+To activate on an existing aid-enabled world at a completed day boundary, use
+`advance --input=FILE --days=N --output=FILE --enable-food-requests
+--food-request-days=1`. The aid policy may also be explicitly enabled in that
+command with its own required parameters. Activation installs only generation
+policy, a typed request book and a historical declaration/baseline. It creates no
+actors, choices, food, work or historical request receipts. Partial-day activation
+and changes to saved rules are rejected. A repeated identical activation is
+idempotent. Subsequent `advance` and `step` calls resume saved rules without flags.
+
+The three declarations must agree on world, version, baseline and rules. Unknown,
+missing, null, extra or inconsistent metadata fails execution rather than falling
+back to the old model. Activation baseline cannot lie in an unfinished day.
+Historical request quotes bind the actual lifetime rule, so consistently rewriting
+headers cannot change already recorded choices. Chronicle and aid-block proof
+contexts include the exact request declaration, including during native cache reuse.
+Full checkpoint validation reconstructs the book from actual retained receipts;
+serialized maps grant no validity trust.
+
+`capabilities` advertises request protocol1 and explicit dependencies/defaults.
+`inspect` includes current active request, hearing and response-offer counts only
+when the policy is declared. An offered response is not fulfilled need or current
+escrow. Function profiles include request pass/replay/contact scopes and saved
+policy metadata. Ordinary execution and the complete `NativeDocument` owner use
+the same scheduler; save/clone/export the owner to retain all prior census rows.
 
 ## Requester observation and choice
 
@@ -94,8 +132,8 @@ transaction or publish it as a successful world.
 The caller owns the updated book and must persist it with the complete native
 world. Execute through `NativeDocument::with_world`, then serialize/clone the
 whole owner; its borrowed execution Value contains only the latest census.
-World-level policy declarations/persistence and scheduler activation are still
-unimplemented. These component APIs do not activate them or advertise CLI support.
+The policy-owned daily pass persists this book automatically. Standalone component
+APIs retain their explicit caller-owned contract; they do not activate a policy.
 
 ## Addressed local communication
 
@@ -178,9 +216,9 @@ success are both replayed from actual history. Malformed proof, history or
 arithmetic remains fatal; execution is marked failed and detached world fields
 are restored before returning the error.
 
-The caller must retain the updated request book with the complete native owner.
-This is explicit component execution, not a persisted world-policy activation or
-a new CLI/scheduler mode. Hearing creates only knowledge. Response offers,
+The explicit library caller must retain the updated request book with the complete
+native owner; the saved world policy does this in the scheduler. Hearing creates
+only knowledge. Response offers,
 acceptance and transfer are separate real choices and operations described below.
 No full-world survival improvement is claimed by component checks; complete
 policy and annual acceptance remain open on #513.
@@ -233,9 +271,10 @@ Unaccepted offers may expire or be withdrawn, and starvation remains possible.
 
 The entered pass keeps both books current. A caller using a separate cold aid
 writer must refresh the caller-owned request book through actual history replay
-before its next current-world query. This book still must be retained alongside
-the complete native owner; world-policy persistence/scheduler activation has not
-been installed. A configured component example now runs request, response,
+before its next current-world query. A cold caller must persist both updated books
+when a world policy is active; it cannot leave the policy-owned map stale. The
+normal scheduler maintains both books through the entered pass. A configured
+component example runs request, response,
 acceptance and a later source meal on consecutive frontier days, with physical
 food conserved and no retroactive meal credit.
 
@@ -322,8 +361,8 @@ trust to future readers:
 Full enabled-policy all-target/release, naturally generated complete-world
 conservation, actual scheduler/partial continuation and original annual controls
 remain required on #513. Existing installed909f064d stays unchanged until that
-acceptance. Unfinished generation/activation flags continue to refuse before
-file use; existing worlds acquire no defaults. Component checks do not establish
+acceptance. Malformed/incomplete generation or activation flags refuse before file use;
+existing worlds acquire no defaults. Component checks do not establish
 an overall survival, speed or memory improvement.
 
 Independent-response component verification: all408 library tests pass (zero
@@ -353,3 +392,15 @@ The matching debug build covers137 core inputs. Unfinished request CLI flags sti
 refuse before file use; no normal release was built or installed. Versioned world
 policy/persistence, request revocation, settlement mandate integration and full
 scheduler/partial/year/release acceptance remain open on #513.
+
+
+Policy integration validation is recorded under
+`build/food-request-policy-20261125/`. Its generated seed42/43/44 worlds at day30
+retained complete ordinary/native parity and31 census samples, including repeated
+partial-job reloads, but produced zero requests and zero responses. There were32,
+zero and46 retained decisions respectively with asking among the options. The
+fixed-battery positive-request assertion failed; all resulting worlds and logs
+are retained. Eligible requests have lower relative weight than urgent forage,
+and a positive opportunity does not guarantee it will be chosen. No rules,
+personal weights, supply or original controls were changed to force charity.
+These negative outcomes do not establish natural response or survival acceptance.

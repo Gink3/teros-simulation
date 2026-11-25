@@ -203,7 +203,8 @@ pub(crate) fn candidate(block: &Value, world: Option<&str>) -> Option<Key> {
     serde_json::to_writer(&mut writer, block).expect("JSON values serialize");
     Some(writer.0.finalize().into())
 }
-/// A sealed event block is proved under the exact optional food-aid declaration.
+/// A sealed event block is proved under the exact optional aid declaration
+/// context, including the request-policy declaration when present.
 /// Removing or changing that declaration must never reuse the old proof. Legacy
 /// histories retain their original key and block eligibility rules.
 pub(crate) fn event_candidate(block: &Value, recovery: Option<&str>, aid: Option<&Value>) -> Option<Key> {

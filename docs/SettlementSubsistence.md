@@ -363,22 +363,17 @@ This gives the request/response work historical cases to preserve and explain;
 it does not implement requests, grant another household's food or complete317.
 
 
-The requester-owned observation and saved-choice component is now implemented in
-`residents::food_aid::requests`; [its contract](ResidentFoodRequests.md) distinguishes
-these read-only preparations from a published request or actual independent aid.
-Card #513 tracks the complete opt-in request/response integration under #317.
-Existing execution and defaults do not call the unfinished component.
+The Rust request/response integration now has a separately versioned, explicit
+`household_food_requests_v1` policy. It retains own-need evidence, named weighted
+choices, paid publication, addressed individual knowledge and independently chosen
+finite aid offers. The saved request book participates in actual scheduler jobs,
+partial continuation, native-owner export and inspection. Existing worlds acquire
+no defaults. [The request contract](ResidentFoodRequests.md) describes activation,
+privacy and cold-caller obligations.
 
-The request module now also checks post-choice meal/decision-receipt evidence and
-prepares a minimal public-need view without private food/support ledgers. These
-remain read-only preparations: a real request book, publication/communication,
-independent responses and their complete execution acceptance are still pending.
-
-
-The request component now provides an explicit caller-owned receipt book and
-entered publication/expiry primitives. Publication spends source labor/action
-claims and retains a named receipt, without transferring food or granting donor
-knowledge. Cold views replay real parent-linked history. Natural weighted requests,
-world policy persistence, communication and independent responses remain on #513;
-[the component contract](ResidentFoodRequests.md) distinguishes those missing
-execution paths from the tested low-level operations.
+Card #513 remains In Progress. Request revocation and established-settlement
+mandates remain to be implemented; complete policy gate/release and original
+annual/profile acceptance remain required. Generated seed42/43/44 day30 runs
+preserved ordinary/native state and census parity but chose zero requests. Those
+negative worlds are retained; neither working component transactions nor CLI
+persistence proves improved survival.

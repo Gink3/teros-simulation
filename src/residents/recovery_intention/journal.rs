@@ -292,13 +292,15 @@ fn visit_selected_rows(history: &Value, aid_only: bool, mut visit: impl FnMut(&V
         return Ok(());
     };
     let archive = &history["chronicle"];
+    let request_context=crate::residents::food_aid::requests::policy::proof_context(history);
+    let aid_context=request_context.as_ref().or_else(||history.get("food_aid_model"));
     let blocks = array(&archive["blocks"]);
     let mut recent = array(&history["events"]).iter().peekable();
     for position in order {
         let absent = if aid_only {
             blocks.get(position).and_then(|block| crate::validation_reuse::event_candidate(
                 block, history.get("recovery_model").map(|_| crate::residents::recovery_review::MODEL),
-                history.get("food_aid_model")))
+                aid_context))
                 .and_then(|key| crate::validation_reuse::aid_free_events(&key))
         } else { None };
         if let Some(headers) = absent {
