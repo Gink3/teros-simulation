@@ -1,8 +1,10 @@
 # Voluntary municipal food funding
 
 `government::food_stores` implements private-owner contributions to a separate,
-perishable municipal food account. Automatic civic participation, shared-store
-consent and complete public-delivery acceptance remain on Teros card #513. The
+perishable municipal food account. The explicit
+[collective contribution API](MunicipalCollectiveFood.md) adds paid individual
+consent for shared private reserves. Automatic civic participation and complete
+public-delivery acceptance remain on Teros card #513. The
 explicit [collection API](MunicipalFoodDelivery.md) has separate validation. See
 [municipal allowances](MunicipalFoodGrants.md) and
 [addressed notices](MunicipalFoodNotices.md) for the separate approval and
@@ -15,7 +17,7 @@ municipal authority and the private household's actual founding receipt. The
 constitution must preserve private household ownership. A legacy site without
 `owner_household` can establish title through its unique original named building
 receipt; a present conflicting owner field cannot. Shared foundations and mixed
-household settlements require their own consent contract.
+household settlements use the separate collective consent contract.
 
 A present adult owner chooses `give` or `keep` from saved `public_food_give` and
 `public_food_keep` weights. Missing preferences do not imply consent. Preparation
@@ -95,7 +97,7 @@ API. Public collection binds original approval/knowledge, independent receiving
 choice and work, finite public stock, cumulative allowance usage and actual
 receiving accounts. Settled incoming food credits `food_reserve` and
 `ledger_received`; ordinary later subsistence supplies nutrition. Complete frontier
-collection, collective funding and automatic orchestration still require the
+collection and automatic orchestration still require the
 acceptance described in [public food collection](MunicipalFoodDelivery.md).
 
 Admission entry preserves actual adult votes, before/after stocks and carried

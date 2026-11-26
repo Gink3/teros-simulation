@@ -7,22 +7,23 @@ use serde::{Serialize,Deserialize};use serde_json::{json,Value};use std::collect
 #[path="food_stores/storage.rs"]pub mod storage;
 #[path="food_stores/incoming.rs"]mod incoming;
 #[path="food_stores/delivery.rs"]pub mod delivery;
+#[path="food_stores/collective.rs"]pub mod collective;
 pub const MODEL:&str="municipal_food_stores_v1";
 pub const MARKER:&str="municipal_food_stores";
 const FIELD:&str="public_food";
 #[derive(Clone,Debug,PartialEq,Eq)]pub enum Error{Grant(food_grants::Error),Notice(super::food_notices::Error),Frame,History,Proof,Source,Unavailable,Stale,NoPreference,Work,Overflow,Owner(crate::residents::food_aid::stores::Error),Authority(food_authority::Error),Action(String)}
 pub fn is_refusal(e:&Error)->bool{match e{Error::Grant(e)=>food_grants::is_refusal(e),Error::Notice(e)=>super::food_notices::is_refusal(e),Error::Unavailable|Error::Stale|Error::NoPreference=>true,Error::Owner(e)=>crate::residents::food_aid::stores::is_refusal(e),Error::Authority(food_authority::Error::Unavailable|food_authority::Error::Stale)=>true,Error::Action(e)=>["duplicate_action","action_capacity"].contains(&e.as_str()),_=>false}}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
-pub struct Declaration{version:u32,model:String,world:String,started_day:i64,first_sequence:i64,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<storage::Activation>,#[serde(default,skip_serializing_if="Option::is_none")]delivery:Option<delivery::Declaration>}
+pub struct Declaration{version:u32,model:String,world:String,started_day:i64,first_sequence:i64,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<storage::Activation>,#[serde(default,skip_serializing_if="Option::is_none")]delivery:Option<delivery::Declaration>,#[serde(default,skip_serializing_if="Option::is_none")]collective:Option<collective::Declaration>}
 fn declaration(history:&Value)->Option<Declaration>{
     let d:Declaration=serde_json::from_value(history["municipal_food_grants_model"][FIELD].clone()).ok()?;
     let sequence=history["sequence"].as_i64()?;
     if d.version!=1||d.model!=MODEL||d.world.is_empty()||history["world"]!=d.world||d.started_day<0||d.first_sequence<1||d.first_sequence>sequence
-        ||d.storage.as_ref().is_some_and(|a|a.check().is_err()||a.started_day<d.started_day||a.after_sequence>sequence)||d.delivery.as_ref().is_some_and(|a|!a.valid(&d,sequence)){return None;}Some(d)
+        ||d.storage.as_ref().is_some_and(|a|a.check().is_err()||a.started_day<d.started_day||a.after_sequence>sequence)||d.delivery.as_ref().is_some_and(|a|!a.valid(&d,sequence))||d.collective.as_ref().is_some_and(|a|!a.valid(&d,sequence)){return None;}Some(d)
 }
 pub(crate) fn declaration_valid(history:&Value,now:i64)->bool{
     if history["municipal_food_grants_model"].get(FIELD).is_none(){return true;}
-    declaration(history).is_some_and(|d|d.started_day<=now/crate::DAY&&d.storage.as_ref().map_or(true,|a|a.started_day<=now/crate::DAY)&&d.delivery.as_ref().map_or(true,|a|a.started_day<=now/crate::DAY))
+    declaration(history).is_some_and(|d|d.started_day<=now/crate::DAY&&d.storage.as_ref().map_or(true,|a|a.started_day<=now/crate::DAY)&&d.delivery.as_ref().map_or(true,|a|a.started_day<=now/crate::DAY)&&d.collective.as_ref().map_or(true,|a|a.started_day<=now/crate::DAY))
 }
 pub(crate) fn event_declared(row:&Value,h:&Value)->bool{
     if row["data"].get(MARKER).is_none(){return true;}
@@ -30,6 +31,7 @@ pub(crate) fn event_declared(row:&Value,h:&Value)->bool{
     // A completed-boundary storage upgrade must not invalidate older receipts.
     at/crate::DAY>=d.started_day&&row["id"].as_i64().is_some_and(|id|id>=d.first_sequence)
         &&(row["kind"]!=delivery::ACTION||d.delivery.as_ref().is_some_and(|a|at/crate::DAY>=a.started_day&&row["id"].as_i64().is_some_and(|id|id>=a.first_sequence)))
+        &&((row["kind"]!=collective::ACTION&&row["kind"]!=collective::deposits::ACTION)||d.collective.as_ref().is_some_and(|a|at/crate::DAY>=a.started_day&&row["id"].as_i64().is_some_and(|id|id>=a.first_sequence)))
 }
 pub(crate) fn errors(world:&Value)->Vec<String>{
     if world["setting_history"]["municipal_food_grants_model"].get(FIELD).is_none()&&world["society"]["institutions"].get("food_stores").is_none(){
@@ -66,7 +68,7 @@ impl Stock{
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
 pub struct Intent{pub owner:Owner,pub authority:Authority,pub actor:Member,pub quantity:i64,pub retained_meals:i64,pub decision:Value,stock:Stock,pool:Option<Pool>,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<storage::Activation>}
-#[derive(Clone,Debug,PartialEq)]pub struct Book{world:String,pools:BTreeMap<String,Pool>,given:BTreeMap<String,i64>,actions:BTreeSet<String>,used:BTreeMap<String,i64>,received:BTreeMap<String,i64>}
+#[derive(Clone,Debug,PartialEq)]pub struct Book{world:String,pools:BTreeMap<String,Pool>,given:BTreeMap<String,i64>,actions:BTreeSet<String>,used:BTreeMap<String,i64>,received:BTreeMap<String,i64>,collective:collective::BallotBook}
 fn choose(w:&Value,a:&Authority,p:&Member,q:i64,retained:i64)->Result<Value,Error>{
     let d=day(w)?;let person=&w["society"]["people"][&p.id];let options=json!({"give":person["weights"].get("public_food_give").cloned().unwrap_or(json!(0)),"keep":person["weights"].get("public_food_keep").cloned().unwrap_or(json!(0))});
     let seed=w["society"]["seed"].as_i64().ok_or(Error::Proof)?;let counter=person["decision_counter"].as_i64().ok_or(Error::Proof)?;let(draw,chosen)=journal::draw(seed,&p.id,&a.polity,d,counter,&options)?;

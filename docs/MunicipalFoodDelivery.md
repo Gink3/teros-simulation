@@ -120,8 +120,11 @@ required. The retained civic fixture has two established families and no frontie
 recipient. The cooperative day120 world has a distant camp and an exhausted,
 traveling local household, plus mixed private ownership in its municipalities.
 Preserve those constraints rather than inventing a recipient or using a ruler's
-title to take shared private stores. Collective contribution consent and automatic
-civic dispatch remain unfinished.
+title to take shared private stores. The explicit
+[collective contribution API](MunicipalCollectiveFood.md) provides new paid owner
+consent and finite funding. Automatic civic dispatch and the complete frontier
+handoff remain unfinished. The delivery validation below predates this separate
+collective extension and does not establish its acceptance.
 
 Integrated evidence is root-gate-review.json, root-cross-profile-review.json and
 matched-normal-release-review.json. The validated runtime has 158 source inputs,
