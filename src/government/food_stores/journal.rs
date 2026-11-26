@@ -1,6 +1,6 @@
 use super::*;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(tag="kind",rename_all="snake_case",deny_unknown_fields)]
-pub(super) enum Change{Deposit{intent:Intent,after:Stock,pool_after:Option<Pool>},Decay{before:Pool,after:Pool,previous:i64,previous_sha256:String,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<super::storage::Step>}}
+pub(super) enum Change{Deposit{intent:Intent,after:Stock,pool_after:Option<Pool>},Delivery{intent:delivery::Intent,after:Pool,receiver:incoming::Incoming},Decay{before:Pool,after:Pool,previous:i64,previous_sha256:String,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<super::storage::Step>}}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
 pub(super) struct Envelope{pub version:u32,pub world:String,pub change:Change,pub source:Value}
 fn stripped(r:&Value)->Value{let mut r=r.clone();if let Some(o)=r["data"].as_object_mut(){o.remove("archive_evidence");}canonical(&r)}
@@ -44,6 +44,7 @@ fn envelope(row:&Value)->Result<Envelope,Error>{
                 ||row["kind"]!="public_food_contribution"||row["subject"]!=intent.authority.polity||row["at"]!=at||row["location"]!=json!(intent.owner.chunk)||row["cause"]!=format!("history/{parent}")||row["data"]["action_id"]!=d["id"]||row["id"].as_i64().map_or(true,|n|n<=parent)
                 ||row["data"]["effects"]!=json!({"labor":1,"food_transferred":q})||row["data"]["attribution"]!=json!({"actor_id":intent.actor.id,"actor_name":intent.actor.name,"group_id":intent.authority.polity,"group_name":intent.authority.polity_name}){return Err(Error::Proof);}
         },
+        Change::Delivery{intent,after,receiver}=>delivery::validate_event(row,&e,intent,after,receiver)?,
         Change::Decay{before,after,previous,previous_sha256,storage}=>{
             before.check()?;let d=after.last_day;let at=d.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
             if e.world!=before.world||*after!=if let Some(storage)=storage{storage.apply(before,d)?}else{before.decay(d)?}||!e.source.is_null()||*previous<1||previous_sha256.len()!=64||!previous_sha256.bytes().all(|c|c.is_ascii_hexdigit())
@@ -55,12 +56,14 @@ fn envelope(row:&Value)->Result<Envelope,Error>{
 pub(crate) fn event_valid(row:&Value)->bool{row["data"].get(MARKER).is_none()||envelope(row).is_ok()}
 pub(super) fn declare(w:&mut Value,d:i64,seq:i64,storage:Option<super::storage::Activation>)->Result<(),Error>{
     if w["setting_history"]["municipal_food_grants_model"].get(FIELD).is_some(){return Ok(());}
-    let decl=Declaration{version:1,model:MODEL.into(),world:s(&w["society"]["world"]).into(),started_day:d,first_sequence:seq,storage};super::super::food_grants::attach_public_food(w,decl).map_err(|_|Error::History)
+    let decl=Declaration{version:1,model:MODEL.into(),world:s(&w["society"]["world"]).into(),started_day:d,first_sequence:seq,storage,delivery:None};super::super::food_grants::attach_public_food(w,decl).map_err(|_|Error::History)
 }
 pub(super) fn load(w:&Value)->Result<Book,Error>{
-    let _scope=crate::profiling::scope("public_food.replay");food_grants::load(w).map_err(|_|Error::History)?;
+    let _scope=crate::profiling::scope("public_food.replay");let grants=food_grants::load(w).map_err(|_|Error::History)?;
     let d=day(w)?;let h=&w["setting_history"];let rows=crate::chronicle::rows(h).map_err(|_|Error::History)?;let index:BTreeMap<_,_>=rows.iter().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();if rows.len()!=index.len(){return Err(Error::History);}
-    let mut b=Book{world:s(&w["society"]["world"]).into(),pools:BTreeMap::new(),given:BTreeMap::new(),actions:BTreeSet::new()};let mut last=BTreeMap::<String,(i64,String)>::new();let mut first=true;
+    let mut b=Book{world:s(&w["society"]["world"]).into(),pools:BTreeMap::new(),given:BTreeMap::new(),actions:BTreeSet::new(),used:BTreeMap::new(),received:BTreeMap::new()};let mut last=BTreeMap::<String,(i64,String)>::new();let mut first=true;let mut first_delivery=true;
+    let delivery_decl=declaration(h).and_then(|d|d.delivery);
+    let notices=if delivery_decl.is_some(){Some(super::super::food_notices::load_in(w,&grants).map_err(Error::Notice)?)}else{None};
     for row in &rows{
         if row["data"].get(MARKER).is_none(){continue;}let e=envelope(row)?;let id=row["id"].as_i64().ok_or(Error::Proof)?;if e.world!=b.world||!event_declared(row,h){return Err(Error::Proof);}
         if first{let decl:Declaration=serde_json::from_value(h["municipal_food_grants_model"][FIELD].clone()).map_err(|_|Error::Proof)?;if id!=decl.first_sequence||row["at"]!=decl.started_day*crate::DAY{return Err(Error::Proof);}first=false;}
@@ -73,6 +76,17 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
                 b.given.insert(intent.owner.store.clone(),after.given);
                 if let Some(p)=pool_after{b.pools.insert(p.polity.clone(),p.clone());if intent.decision["chosen"]=="give"{last.insert(p.polity.clone(),(id,hash(&stripped(row))));}}
             },
+            Change::Delivery{intent,after,receiver}=>{
+                let parent=e.source["id"].as_i64().ok_or(Error::Proof)?;
+                let decl=delivery_decl.as_ref().ok_or(Error::Proof)?;
+                if first_delivery{if id!=decl.first_sequence||row["at"]!=decl.started_day.checked_mul(crate::DAY).ok_or(Error::Overflow)?{return Err(Error::Proof);}first_delivery=false;}
+                if super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?!=Some(intent.storage().clone())
+                    ||stripped(index.get(&parent).ok_or(Error::Source)?)!=stripped(&e.source)||!b.actions.insert(s(&intent.decision["id"]).into()){return Err(Error::Proof);}
+                intent.bind(w,&rows,parent,&grants,notices.as_ref().ok_or(Error::Proof)?,&b)?;
+                let(_,_,used)=intent.transition()?;let q=used-intent.used;
+                if q>0{b.used.insert(intent.grant.clone(),used);b.received.insert(receiver.key(),receiver.received());last.insert(after.polity.clone(),(id,hash(&stripped(row))));}
+                b.pools.insert(after.polity.clone(),after.clone());
+            },
             Change::Decay{before,after,previous,previous_sha256,storage}=>{
                 if storage.as_ref().map(|s|s.activation().clone())!=super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?{return Err(Error::Proof);}
                 if let Some(step)=storage{let already=b.pools.values().filter(|p|p.location==before.location&&p.polity!=before.polity&&p.last_day==after.last_day).try_fold(0_i64,|n,p|n.checked_add(p.food).ok_or(Error::Overflow))?;step.recheck(w,&before.location,after.last_day,already)?;}
@@ -81,11 +95,21 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
         }
     }
     let declared=h["municipal_food_grants_model"].get(FIELD).is_some();let stored=w["society"]["institutions"].get("food_stores");
-    if first&&declared||!declared&&stored.is_some(){return Err(Error::Proof);}
+    if first&&declared||!declared&&stored.is_some()||delivery_decl.is_some()&&first_delivery{return Err(Error::Proof);}
     if declared&&stored!=Some(&json!(b.pools)){return Err(Error::Proof);}
     for p in b.pools.values(){if p.food==0&&p.last_day<=d{continue;}if p.last_day!=d&&!(w["regional_graph"]["day_work"]["stage"]==0&&p.last_day==w["regional_graph"]["simulation_day"].as_i64().unwrap_or(-1)){return Err(Error::Frame);}}
     for t in array(&w["regional_graph"]["sites"]){if count(t,"public_food_given")?!=*b.given.get(s(&t["id"])).unwrap_or(&0)||t.get("public_food_given").is_some()&&!declared{return Err(Error::Proof);}}
-    if b.given.keys().any(|id|town(w,id).is_err()){return Err(Error::Proof);}Ok(b)
+    if b.given.keys().any(|id|town(w,id).is_err()){return Err(Error::Proof);}
+    let mut targets=BTreeSet::new();
+    for t in array(&w["regional_graph"]["sites"]){
+        let key=format!("settlement/{}",s(&t["id"]));targets.insert(key.clone());
+        if count(t,"public_food_received")?!=*b.received.get(&key).unwrap_or(&0)||t.get("public_food_received").is_some()&&delivery_decl.is_none(){return Err(Error::Proof);}
+    }
+    if let Some(parties)=w["society"]["frontier"]["parties"].as_object(){for(id,p)in parties{
+        let key=format!("household/{id}");targets.insert(key.clone());let received=count(&p["ledger"],"public_food_received")?;
+        if received!=*b.received.get(&key).unwrap_or(&0)||received>count(&p["ledger"],"received_food")?||p["ledger"].get("public_food_received").is_some()&&delivery_decl.is_none(){return Err(Error::Proof);}
+    }}
+    if b.received.keys().any(|key|!targets.contains(key)){return Err(Error::Proof);}Ok(b)
 }
 pub(super) fn advance(w:&mut Value,d:i64)->Result<(),Error>{
     let b=super::load(w)?;if day(w)?!=d||w["regional_graph"]["day_work"]["stage"]!=0{return Err(Error::Frame);}

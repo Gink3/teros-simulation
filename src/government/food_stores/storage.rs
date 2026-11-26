@@ -7,7 +7,7 @@ impl Activation{
     pub(super) fn check(&self)->Result<(),Error>{if self.model!=MODEL||self.started_day<0||self.after_sequence<0{return Err(Error::Proof);}Ok(())}
     fn capture(w:&Value)->Result<Self,Error>{Ok(Self{model:MODEL.into(),started_day:day(w)?,after_sequence:number(&w["setting_history"]["sequence"])?})}
 }
-fn current(w:&Value)->Result<Option<Activation>,Error>{
+pub(super) fn current(w:&Value)->Result<Option<Activation>,Error>{
     let Some(raw)=w["setting_history"]["municipal_food_grants_model"].get(FIELD)else{return Ok(None);};
     let d:Declaration=serde_json::from_value(raw.clone()).map_err(|_|Error::Proof)?;
     if let Some(a)=&d.storage{a.check()?;if a.started_day<d.started_day||a.started_day>day(w)?||a.after_sequence>number(&w["setting_history"]["sequence"])?{return Err(Error::Proof);}}Ok(d.storage)
@@ -43,9 +43,9 @@ pub(crate) fn totals(w:&Value)->Result<Option<BTreeMap<String,i64>>,String>{
     for p in b.pools.values(){let n=out.entry(p.location.clone()).or_default();*n=n.checked_add(p.food).ok_or("Public storage total overflow")?;}Ok(Some(out))
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(tag="rule",rename_all="snake_case",deny_unknown_fields)]
-enum Capacity{Housing{places:i64},Legacy{population:i64,private_food:i64,public_food:i64}}
+pub(super) enum Capacity{Housing{places:i64},Legacy{population:i64,private_food:i64,public_food:i64}}
 impl Capacity{
-    fn limit(&self)->Result<i64,Error>{match self{
+    pub(super) fn limit(&self)->Result<i64,Error>{match self{
         Self::Housing{places}=>places.checked_mul(90).filter(|n|*n>=0).ok_or(Error::Overflow),
         Self::Legacy{population,private_food,public_food}=>{if [*population,*private_food,*public_food].iter().any(|n|*n<0){return Err(Error::Proof);}Ok(population.checked_mul(450).ok_or(Error::Overflow)?.max(private_food.checked_add(*public_food).ok_or(Error::Overflow)?))},
     }}

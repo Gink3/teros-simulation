@@ -2,7 +2,8 @@
 
 `government::food_stores` implements private-owner contributions to a separate,
 perishable municipal food account. Automatic civic participation, shared-store
-consent and public withdrawals remain on Teros card #513. See
+consent and complete public-delivery acceptance remain on Teros card #513. The
+explicit [collection API](MunicipalFoodDelivery.md) has separate validation. See
 [municipal allowances](MunicipalFoodGrants.md) and
 [addressed notices](MunicipalFoodNotices.md) for the separate approval and
 communication contracts.
@@ -89,13 +90,13 @@ before scheduler work mutates. Readers lacking the contract must reject it.
 
 ## Remaining physical integration
 
-Existing private-store receivers support searching/camped frontier households.
-Settled residents instead need an explicit receiving settlement store. Future
-public delivery must bind effective original approval and actual addressed
-knowledge, independently choose acceptance, spend receiving work, recheck current
-rights/location/roster/stock, debit finite public food and consume its allowance
-cap once. Settled incoming food credits `food_reserve` and `ledger_received`;
-ordinary later subsistence supplies nutrition effects.
+Existing private-store aid remains separate from the explicit public collection
+API. Public collection binds original approval/knowledge, independent receiving
+choice and work, finite public stock, cumulative allowance usage and actual
+receiving accounts. Settled incoming food credits `food_reserve` and
+`ledger_received`; ordinary later subsistence supplies nutrition. Complete frontier
+collection, collective funding and automatic orchestration still require the
+acceptance described in [public food collection](MunicipalFoodDelivery.md).
 
 Admission entry preserves actual adult votes, before/after stocks and carried
 food deposited into the settlement in durable `frontier.household_admitted`

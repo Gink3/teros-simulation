@@ -118,7 +118,7 @@ pub fn event_valid(row:&Value)->bool{row["data"].get("municipal_food_notices").i
 fn same_source(a:&Value,b:&Value)->bool{
     let mut a=a.clone();let mut b=b.clone();for r in [&mut a,&mut b]{if let Some(data)=r["data"].as_object_mut(){data.remove("archive_evidence");}}canonical(&a)==canonical(&b)
 }
-fn load_in(world:&Value,grants:&food_grants::Book)->Result<Book,Error>{
+pub(super) fn load_in(world:&Value,grants:&food_grants::Book)->Result<Book,Error>{
     let _scope=crate::profiling::scope("food_notice.replay");crate::profiling::counts(||[("food_notice.book_replays",1)]);
     let day=day(world)?;let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
     let history=&world["setting_history"];let world_id=s(&world["regional_graph"]["world"]);
@@ -141,6 +141,14 @@ fn load_in(world:&Value,grants:&food_grants::Book)->Result<Book,Error>{
         if d["chosen"]=="tell"{book.heard.insert(p.id.clone(),(e.intent.recipient.person.id.clone(),id));}
     }
     if first&&history.get(DECLARATION).is_some(){return Err(Error::Proof);}Ok(book)
+}
+impl Book{
+    pub(super) fn known_before(&self,a:&Approval,person:&str,before:i64)->Result<Option<i64>,Error>{
+        if self.world!=a.proposal.authority.world{return Err(Error::Frame);}
+        if beneficiary(a)?.person.id!=person{return Ok(None);}
+        let receipt=if a.closer.id==person{Some(a.receipt)}else{self.heard.get(&a.proposal.id).filter(|(id,_)|id==person).map(|(_,r)|*r)};
+        Ok(receipt.filter(|id|*id<before))
+    }
 }
 pub fn load(world:&Value)->Result<Book,Error>{let grants=food_grants::load(world)?;load_in(world,&grants)}
 /// Current knowledge of a still-effective allowance. A closing voter already
