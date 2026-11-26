@@ -565,6 +565,7 @@ fn process_job_with_indices(
     association_index: Option<&residents::association_rosters::AssociationResidentIndex>,
 ) -> Result<Option<Value>> {
     residents::food_aid::ensure_execution_available(world)?;
+    crate::government::food_stores::storage::preflight(world)?;
     let store_errors=residents::food_aid::stores::policy::capability_errors(world);if !store_errors.is_empty(){return Err(store_errors.join("; "));}
     let recovery_errors = residents::recovery_planning::capability_errors(world);
     if !recovery_errors.is_empty() { return Err(recovery_errors.join("; ")); }

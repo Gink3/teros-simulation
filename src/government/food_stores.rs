@@ -4,20 +4,29 @@ use crate::{residents::food_aid::{Member,stores::Owner},util::{array,canonical,s
 use super::{food_authority::{self,Authority},food_grants};
 use serde::{Serialize,Deserialize};use serde_json::{json,Value};use std::collections::{BTreeMap,BTreeSet};
 #[path="food_stores/journal.rs"]mod journal;
+#[path="food_stores/storage.rs"]pub mod storage;
 pub const MODEL:&str="municipal_food_stores_v1";
 pub const MARKER:&str="municipal_food_stores";
 const FIELD:&str="public_food";
 #[derive(Clone,Debug,PartialEq,Eq)]pub enum Error{Frame,History,Proof,Source,Unavailable,Stale,NoPreference,Work,Overflow,Owner(crate::residents::food_aid::stores::Error),Authority(food_authority::Error),Action(String)}
 pub fn is_refusal(e:&Error)->bool{match e{Error::Unavailable|Error::Stale|Error::NoPreference=>true,Error::Owner(e)=>crate::residents::food_aid::stores::is_refusal(e),Error::Authority(food_authority::Error::Unavailable|food_authority::Error::Stale)=>true,Error::Action(e)=>["duplicate_action","action_capacity"].contains(&e.as_str()),_=>false}}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
-pub struct Declaration{version:u32,model:String,world:String,started_day:i64,first_sequence:i64}
+pub struct Declaration{version:u32,model:String,world:String,started_day:i64,first_sequence:i64,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<storage::Activation>}
+fn declaration(history:&Value)->Option<Declaration>{
+    let d:Declaration=serde_json::from_value(history["municipal_food_grants_model"][FIELD].clone()).ok()?;
+    let sequence=history["sequence"].as_i64()?;
+    if d.version!=1||d.model!=MODEL||d.world.is_empty()||history["world"]!=d.world||d.started_day<0||d.first_sequence<1||d.first_sequence>sequence
+        ||d.storage.as_ref().is_some_and(|a|a.check().is_err()||a.started_day<d.started_day||a.after_sequence>sequence){return None;}Some(d)
+}
 pub(crate) fn declaration_valid(history:&Value,now:i64)->bool{
-    let Some(raw)=history["municipal_food_grants_model"].get(FIELD)else{return true;};let Ok(d)=serde_json::from_value::<Declaration>(raw.clone())else{return false;};
-    d.version==1&&d.model==MODEL&&!d.world.is_empty()&&history["world"]==d.world&&d.started_day>=0&&d.started_day<=now/crate::DAY&&d.first_sequence>0&&history["sequence"].as_i64().is_some_and(|n|n>=d.first_sequence)
+    if history["municipal_food_grants_model"].get(FIELD).is_none(){return true;}
+    declaration(history).is_some_and(|d|d.started_day<=now/crate::DAY&&d.storage.as_ref().map_or(true,|a|a.started_day<=now/crate::DAY))
 }
 pub(crate) fn event_declared(row:&Value,h:&Value)->bool{
-    if row["data"].get(MARKER).is_none(){return true;}let Some(at)=row["at"].as_i64()else{return false;};
-    h["municipal_food_grants_model"].get(FIELD).is_some()&&declaration_valid(h,at)&&row["id"].as_i64().zip(h["municipal_food_grants_model"][FIELD]["first_sequence"].as_i64()).is_some_and(|(id,start)|id>=start)
+    if row["data"].get(MARKER).is_none(){return true;}
+    let Some(at)=row["at"].as_i64()else{return false;};let Some(d)=declaration(h)else{return false;};
+    // A completed-boundary storage upgrade must not invalidate older receipts.
+    at/crate::DAY>=d.started_day&&row["id"].as_i64().is_some_and(|id|id>=d.first_sequence)
 }
 pub(crate) fn errors(world:&Value)->Vec<String>{
     if world["setting_history"]["municipal_food_grants_model"].get(FIELD).is_none()&&world["society"]["institutions"].get("food_stores").is_none(){
@@ -52,7 +61,7 @@ impl Stock{
     fn release(&self,q:i64,retained:i64)->Result<Self,Error>{if q<0||retained<1{return Err(Error::Proof);}let buffer=self.population.checked_mul(retained).ok_or(Error::Overflow)?;let mut p=self.clone();p.food=p.food.checked_sub(q).filter(|n|*n>=buffer).ok_or(Error::Unavailable)?;p.transferred=p.transferred.checked_add(q).ok_or(Error::Overflow)?;p.given=p.given.checked_add(q).ok_or(Error::Overflow)?;Ok(p)}
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
-pub struct Intent{pub owner:Owner,pub authority:Authority,pub actor:Member,pub quantity:i64,pub retained_meals:i64,pub decision:Value,stock:Stock,pool:Option<Pool>}
+pub struct Intent{pub owner:Owner,pub authority:Authority,pub actor:Member,pub quantity:i64,pub retained_meals:i64,pub decision:Value,stock:Stock,pool:Option<Pool>,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<storage::Activation>}
 #[derive(Clone,Debug,PartialEq)]pub struct Book{world:String,pools:BTreeMap<String,Pool>,given:BTreeMap<String,i64>,actions:BTreeSet<String>}
 fn choose(w:&Value,a:&Authority,p:&Member,q:i64,retained:i64)->Result<Value,Error>{
     let d=day(w)?;let person=&w["society"]["people"][&p.id];let options=json!({"give":person["weights"].get("public_food_give").cloned().unwrap_or(json!(0)),"keep":person["weights"].get("public_food_keep").cloned().unwrap_or(json!(0))});
@@ -73,7 +82,7 @@ pub fn prepare(w:&Value,site:&str,actor:&str,quantity:i64,retained_meals:i64)->R
     let opening=pool.clone().unwrap_or_else(||Pool::empty(&authority.world,&authority.polity,site,d));opening.deposit(quantity,d)?;
     let decision=choose(w,&authority,&actor,quantity,retained_meals)?;
     if b.actions.contains(s(&decision["id"]))||w["society"]["decisions"].get(s(&decision["id"])).is_some(){return Err(Error::Action("duplicate_action".into()));}
-    Ok(Intent{owner,authority,actor,quantity,retained_meals,decision,stock,pool})
+    Ok(Intent{owner,authority,actor,quantity,retained_meals,decision,stock,pool,storage:storage::preview(w)?})
 }
 pub fn load(w:&Value)->Result<Book,Error>{crate::native_document::with_aid_history_proofs(w,||journal::load(w))}
 fn poison(w:&mut Value,e:Error)->Error{w["rust_execution"]["error"]=json!(format!("Public food store failed after mutation: {e:?}"));e}
@@ -92,7 +101,7 @@ pub fn contribute(w:&mut Value,intent:&Intent)->Result<i64,Error>{
     w["society"]["people"][&intent.actor.id]["decision_counter"]=json!(counter);let limit=crate::actions::receipt_limit(&w["regional_graph"]);crate::residents::remember_decision_with_limit(&mut w["society"],&intent.decision,limit);
     let id=crate::history::record(w,"decision","public_food_contribution",&intent.authority.polity,json!({"action_id":action,"decision":intent.decision,"public_food_commitment":hash(&json!(change))}),d,"public_food_choice",json!(intent.owner.chunk));
     if id!=parent{return Err(poison(w,Error::History));}let source=array(&w["setting_history"]["events"]).iter().find(|r|r["id"]==id).cloned().ok_or_else(||poison(w,Error::History))?;
-    journal::declare(w,d,effect).map_err(|e|poison(w,e))?;let e=journal::Envelope{version:1,world:intent.authority.world.clone(),change,source};
+    journal::declare(w,d,effect,intent.storage.clone()).map_err(|e|poison(w,e))?;let e=journal::Envelope{version:1,world:intent.authority.world.clone(),change,source};
     let id=crate::history::record(w,"public_food","public_food_contribution",&intent.authority.polity,json!({"action_id":action,(MARKER):MODEL,"public_food_event":e,"effects":{"labor":1,"food_transferred":q}}),d,&format!("history/{parent}"),json!(intent.owner.chunk));
     if id!=effect||w["rust_execution"].get("error").is_some(){return Err(poison(w,Error::History));}
     let journal::Change::Deposit{after,pool_after,..}=&e.change else{unreachable!()};

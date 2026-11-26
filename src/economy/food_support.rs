@@ -483,6 +483,8 @@ fn advance_settlements_selected(
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return Err("stale_frontier".into());
     }
+    let fallback = super::food_rosters::FoodResidentIndex::default();
+    let storage_index = index.unwrap_or(&fallback);
     let selection_profile = crate::profiling::scope("food_support.select_sites");
     let ids = if let Some(index) = index {
         index.selected_sites(&world["regional_graph"], selected)
@@ -501,6 +503,7 @@ fn advance_settlements_selected(
     };
     drop(selection_profile);
     for id in ids {
+        let public_food = storage_index.public_storage(world, &id)?;
         let lookup_profile = crate::profiling::scope("food_support.site_lookup");
         let ix = if let Some(index) = index {
             index
@@ -555,6 +558,9 @@ fn advance_settlements_selected(
         };
         prepare_food_with_roster(&mut world["society"], &site, day, &mut harvest, physical);
         crate::residents::food_work_with_roster(world, &id, day, &mut harvest, physical)?;
+        if let Some(food) = public_food {
+            harvest["public_storage"] = json!({"model":crate::government::food_stores::storage::MODEL,"food":food});
+        }
         let food_action_profile = crate::profiling::scope("food_support.food_action");
         let proposal = propose_settlement_food_day(
             &site,
@@ -1367,11 +1373,24 @@ pub fn propose_settlement_food_day(
     if harvest.get("gather_capacity").is_some() {
         gathered = gathered.min(i(&harvest["gather_capacity"]));
     }
-    let stored_capacity = if harvest.get("storage_policy").is_some() {
+    let mut stored_capacity = if harvest.get("storage_policy").is_some() {
         i(&harvest["storage_policy"]["capacity"])
     } else {
         food.max(pop * 450)
     };
+    let mut shared_capacity = None;
+    if let Some(public) = harvest.get("public_storage") {
+        if public["model"] != crate::government::food_stores::storage::MODEL { return json!({}); }
+        let Some(held) = public["food"].as_i64().filter(|n| *n >= 0) else { return json!({}); };
+        let total_capacity = if harvest.get("storage_policy").is_some() {
+            if stored_capacity < 0 { return json!({}); } stored_capacity
+        } else {
+            let Some(combined) = food.checked_add(held) else { return json!({}); };
+            stored_capacity.max(combined)
+        };
+        stored_capacity = total_capacity.saturating_sub(held).max(0);
+        shared_capacity = Some((held, total_capacity));
+    }
     let total = food + harvest_qty + gathered;
     let overflow = (total - stored_capacity).max(0);
     let stored = total.min(stored_capacity);
@@ -1412,7 +1431,11 @@ pub fn propose_settlement_food_day(
             i(&site["ledger_received"])
         });
     }
-    let effects = json!({"food_opening":food,"harvest":harvest_qty,"forage_opening":forage,"forage_regrown":regrown,"forage_gathered":gathered,"food_consumed":consumed,"storage_spoilage":spoil,"ruin_spoilage":ruin,"food_closing":closing,"forage_closing":forage_available-gathered,"food_capacity":stored_capacity,"population":pop});
+    let mut effects = json!({"food_opening":food,"harvest":harvest_qty,"forage_opening":forage,"forage_regrown":regrown,"forage_gathered":gathered,"food_consumed":consumed,"storage_spoilage":spoil,"ruin_spoilage":ruin,"food_closing":closing,"forage_closing":forage_available-gathered,"food_capacity":stored_capacity,"population":pop});
+    if let Some((held, capacity)) = shared_capacity {
+        effects["public_food_held"] = json!(held);
+        effects["shared_food_capacity"] = json!(capacity);
+    }
     json!({"kind":"settlement_food_day","action_id":format!("{world}/regional/settlement-food/{id}/day/{day}"),"day":day,"site":id,"harvest_result":harvest,"expected":expected,"state_after":after,"effects":effects})
 }
 

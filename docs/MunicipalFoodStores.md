@@ -61,6 +61,32 @@ Native export, clone and reload must retain complete `NativeDocument` ownership.
 A borrowed execution Value omits older census rows and cannot be exported as a
 complete world.
 
+## Shared physical storage
+
+New funding declares `municipal_shared_storage_v1` as a nested storage contract.
+Public holdings and private reserves occupy the same physical capacity. With food
+support enabled, the existing housing rule supplies 90 food places per housing
+place. Public food retains its allocated space; ordinary settlement subsistence
+uses the remaining capacity. This never makes public holdings available for a
+private meal. Without food support, the legacy capacity floor preserves the
+combined opening stock rather than granting a second storage allowance.
+
+Day-open public decay also removes any public overflow beyond supported capacity.
+When multiple public accounts occupy one site, stable polity order allocates that
+capacity once. Receipts distinguish `storage_overflow` from ordinary fractional
+spoilage while retaining total `food_spoiled`; neither loss consumes labor.
+Private food-day receipts include `public_food_held` and `shared_food_capacity`.
+An exclusive subsistence pass builds a verified public-stock index once; the index
+is never serialized or reused across public calls or reload boundaries.
+
+Previously funded saves without this nested contract keep their exact original
+behavior. `government::food_stores::storage::enable(world)` explicitly upgrades
+one at a completed-day boundary, preserving residents, supplies, historical rows
+and random counters. This is a Rust API, not a workbench or CLI control. Activation
+date and history cursor bind subsequent contributions and capacity transitions;
+old receipts remain valid. Unknown, future-dated and foreign declarations fail
+before scheduler work mutates. Readers lacking the contract must reject it.
+
 ## Remaining physical integration
 
 Existing private-store receivers support searching/camped frontier households.
@@ -78,11 +104,6 @@ not current private food shares. Shared funding must join founding and admission
 evidence to current living households and obtain new named consent. Old entry
 votes, founder labels and municipal control alone grant no new gift permission.
 
-Aggregate storage also needs integration before automatic accumulation. Existing
-`economy::food_support::food_day` computes capacity against `food_reserve`, excluding
-the separate public pool. A contribution conserves total food at transfer, while
-subsequent production and public holdings must share supported site capacity.
-
 The retained day-90 request control has four single-household towns, two adult
 citizens each and no municipality. The existing charter threshold is three adults;
 preserve that control unchanged. The separate cooperative day-120 export has
@@ -97,7 +118,7 @@ Run the bounded component profile during edits:
 
 ```sh
 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
-  cargo test --locked --lib government::food_stores::tests -j1 -- --test-threads=1
+  cargo test --locked --lib government::food_stores -j1 -- --test-threads=1
 ```
 
 The required integrated command uses the same environment and
@@ -156,3 +177,49 @@ validates both unchanged inputs at the correct starting populations/dates.
 `original-annual-control-protocol.json` and `original-annual-input-checks.json`
 record this preparation. No annual days were run by those input checks. Complete
 original-horizon outcomes and matched phase/RSS acceptance remain outstanding.
+
+## Shared-storage validation in progress
+
+The expanded food-store profile, including explicit overflow reporting, passes
+15 cases (0 failed/ignored/measured, 487 unrelated library cases filtered), with
+58.64 seconds of test execution and 2:23.08 for compilation plus execution. This includes six shared-storage cases:
+finite capacity without private meal credit, deterministic multi-pool overflow,
+complete ordinary/native/partial-reload continuation, malformed-declaration
+preflight, activation binding, and the unchanged 35-day legacy funded continuation.
+The latter retains complete snapshot SHA-256
+`ff07e47e88edfcf1580c3fae5707dbdaeba87b8e164d34d545c234f08cf8ca53`.
+The current normal debug library also completes the explicit funding scenario
+through completed day 100, after 35 actual daily calls. Complete ordinary,
+native-owned and partial-reload snapshots agree. The actual previous optimized
+funding reader accepts the unchanged legacy funded snapshot and refuses this
+new storage contract. The earlier helper link error is retained alongside its
+corrected closure-based build. These are component checks on a source snapshot,
+not a standalone CLI world or long-run acceptance. Evidence is retained in
+`build/shared-food-storage-20261125/component-debug-review.json`.
+
+The isolated normal release compiles in 582.64s while the integrated tests run.
+Its 155-input runtime identity is
+`78e3e3f3bca3592590d311cd0a1953281b5a1d942e1c6dfc50d8951980fba2fd`;
+binary SHA-256 is
+`d05603e82d31301e35bebcc7ec6d15bdac2feda0a1c605ab1bed472f6902e121`.
+These overlapping operations are not matched performance measurements. The
+controller's later release step is a cached confirmation, recorded separately
+from this actual cold build.
+
+The new locked integrated all-target gate passes 951 cases across 95 Cargo targets
+(93 nonempty), with zero failed/ignored/measured/filtered cases. Test execution
+totals 3542.59s; the complete command takes 3809.39s including compilation. The
+289-input frozen manifest and the normal release are verified by
+`build/shared-food-storage-20261125/independent-review.json`, SHA-256
+`a803e1c7dde205670d4498800b31a5006dbf03067355df93a96f2e76183d3eac`.
+
+Debug and release produce byte-identical complete funded snapshots and the
+35-real-day continuation through completed day100. The actual previous funding
+reader accepts its original legacy funded control and refuses the shared-storage
+contract. All three retained seed42/43/44 90-day CLI worlds preserve their exact
+original exports and negative response outcomes. Cross-profile evidence is in
+`build/shared-food-storage-20261125/cross-profile-review.json`, SHA-256
+`efcab90fffe876564eda9881941bb2371a20cf809041e173e1cdce6780006bdb`. The civic wrapper still lacks a standalone
+CLI envelope. These checks accept shared physical storage, not public delivery,
+automatic civic participation, original annual outcomes or matched performance.
+Installed and prior pinned releases remain unchanged. Card513 stays In Progress.

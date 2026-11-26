@@ -24,7 +24,7 @@ fn after_meal(mut w:Value,place:String)->(Value,String,String){
     w["society"]["people"][&actor]["weights"]["public_food_give"]=json!(1);w["society"]["people"][&actor]["weights"]["public_food_keep"]=json!(0);(w,place,actor)
 }
 fn ready()->(Value,String,String){let(w,p)=municipal();after_meal(w,p)}
-fn funded()->(Value,String,String){let(mut w,town,actor)=ready();let p=prepare(&w,&town,&actor,3,2).unwrap();contribute(&mut w,&p).unwrap();(w,town,actor)}
+pub(super) fn funded()->(Value,String,String){let(mut w,town,actor)=ready();let p=prepare(&w,&town,&actor,3,2).unwrap();contribute(&mut w,&p).unwrap();(w,town,actor)}
 #[test]fn actual_private_owner_can_fund_a_public_account_without_appropriation_or_meal_credit(){
     let(mut w,site,actor)=ready();let before=w.clone();let p=prepare(&w,&site,&actor,3,2).unwrap();assert_eq!(w,before);let public=p.authority.polity.clone();let receipt=contribute(&mut w,&p).unwrap();assert!(receipt>0);
     assert_eq!(town(&w,&site).unwrap()["food_reserve"],number(&town(&before,&site).unwrap()["food_reserve"]).unwrap()-3);let b=load(&w).unwrap();assert_eq!(b.pools[&public].food,3);assert_eq!(b.pools[&public].donated,3);assert_eq!(town(&w,&site).unwrap()["public_food_given"],3);

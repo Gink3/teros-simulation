@@ -1,6 +1,6 @@
 use super::*;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(tag="kind",rename_all="snake_case",deny_unknown_fields)]
-pub(super) enum Change{Deposit{intent:Intent,after:Stock,pool_after:Option<Pool>},Decay{before:Pool,after:Pool,previous:i64,previous_sha256:String}}
+pub(super) enum Change{Deposit{intent:Intent,after:Stock,pool_after:Option<Pool>},Decay{before:Pool,after:Pool,previous:i64,previous_sha256:String,#[serde(default,skip_serializing_if="Option::is_none")]storage:Option<super::storage::Step>}}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]
 pub(super) struct Envelope{pub version:u32,pub world:String,pub change:Change,pub source:Value}
 fn stripped(r:&Value)->Value{let mut r=r.clone();if let Some(o)=r["data"].as_object_mut(){o.remove("archive_evidence");}canonical(&r)}
@@ -21,6 +21,16 @@ fn intent_check(p:&Intent)->Result<i64,Error>{
     if let Some(pool)=&p.pool{pool.check()?;if pool.world!=p.owner.world||pool.polity!=p.authority.polity||pool.location!=p.owner.store||pool.last_day>day||pool.food>0&&pool.last_day!=day{return Err(Error::Proof);}}
     Ok(day)
 }
+pub(super) fn decay_effects(before:&Pool,after:&Pool,storage:Option<&super::storage::Step>)->Result<Value,Error>{
+    let spoiled=after.spoiled.checked_sub(before.spoiled).filter(|n|*n>=0).ok_or(Error::Proof)?;
+    let mut effects=json!({"food_spoiled":spoiled,"labor":0,"source":"food held by the named municipality; ordinary storage decay"});
+    if storage.is_some(){
+        let routine=before.decay(after.last_day)?;
+        let overflow=after.spoiled.checked_sub(routine.spoiled).filter(|n|*n>=0).ok_or(Error::Proof)?;
+        effects["storage_overflow"]=json!(overflow);
+        effects["source"]=json!("food held by the named municipality; storage decay and shared capacity overflow");
+    }Ok(effects)
+}
 fn envelope(row:&Value)->Result<Envelope,Error>{
     let e:Envelope=serde_json::from_value(row["data"]["public_food_event"].clone()).map_err(|_|Error::Proof)?;
     if row["data"][MARKER]!=MODEL||row["domain"]!="public_food"||e.version!=1||e.world.is_empty(){return Err(Error::Proof);}
@@ -34,18 +44,18 @@ fn envelope(row:&Value)->Result<Envelope,Error>{
                 ||row["kind"]!="public_food_contribution"||row["subject"]!=intent.authority.polity||row["at"]!=at||row["location"]!=json!(intent.owner.chunk)||row["cause"]!=format!("history/{parent}")||row["data"]["action_id"]!=d["id"]||row["id"].as_i64().map_or(true,|n|n<=parent)
                 ||row["data"]["effects"]!=json!({"labor":1,"food_transferred":q})||row["data"]["attribution"]!=json!({"actor_id":intent.actor.id,"actor_name":intent.actor.name,"group_id":intent.authority.polity,"group_name":intent.authority.polity_name}){return Err(Error::Proof);}
         },
-        Change::Decay{before,after,previous,previous_sha256}=>{
+        Change::Decay{before,after,previous,previous_sha256,storage}=>{
             before.check()?;let d=after.last_day;let at=d.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
-            if e.world!=before.world||*after!=before.decay(d)?||!e.source.is_null()||*previous<1||previous_sha256.len()!=64||!previous_sha256.bytes().all(|c|c.is_ascii_hexdigit())
+            if e.world!=before.world||*after!=if let Some(storage)=storage{storage.apply(before,d)?}else{before.decay(d)?}||!e.source.is_null()||*previous<1||previous_sha256.len()!=64||!previous_sha256.bytes().all(|c|c.is_ascii_hexdigit())
                 ||row["kind"]!="public_food_decay"||row["subject"]!=before.polity||row["at"]!=at||row["cause"]!=format!("history/{previous}")||row["id"].as_i64().map_or(true,|n|n<=*previous)||row["data"].get("action_id").is_some()
-                ||row["data"]["effects"]!=json!({"food_spoiled":after.spoiled-before.spoiled,"labor":0,"source":"food held by the named municipality; ordinary storage decay"}){return Err(Error::Proof);}
+                ||row["data"]["effects"]!=decay_effects(before,after,storage.as_ref())?{return Err(Error::Proof);}
         },
     }Ok(e)
 }
 pub(crate) fn event_valid(row:&Value)->bool{row["data"].get(MARKER).is_none()||envelope(row).is_ok()}
-pub(super) fn declare(w:&mut Value,d:i64,seq:i64)->Result<(),Error>{
+pub(super) fn declare(w:&mut Value,d:i64,seq:i64,storage:Option<super::storage::Activation>)->Result<(),Error>{
     if w["setting_history"]["municipal_food_grants_model"].get(FIELD).is_some(){return Ok(());}
-    let decl=Declaration{version:1,model:MODEL.into(),world:s(&w["society"]["world"]).into(),started_day:d,first_sequence:seq};super::super::food_grants::attach_public_food(w,decl).map_err(|_|Error::History)
+    let decl=Declaration{version:1,model:MODEL.into(),world:s(&w["society"]["world"]).into(),started_day:d,first_sequence:seq,storage};super::super::food_grants::attach_public_food(w,decl).map_err(|_|Error::History)
 }
 pub(super) fn load(w:&Value)->Result<Book,Error>{
     let _scope=crate::profiling::scope("public_food.replay");food_grants::load(w).map_err(|_|Error::History)?;
@@ -57,12 +67,15 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
         match &e.change{
             Change::Deposit{intent,after,pool_after}=>{
                 let parent=e.source["id"].as_i64().ok_or(Error::Proof)?;
+                if intent.storage!=super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?{return Err(Error::Proof);}
                 if stripped(index.get(&parent).ok_or(Error::Source)?)!=stripped(&e.source)||!b.actions.insert(s(&intent.decision["id"]).into())||intent.pool.as_ref()!=b.pools.get(&intent.authority.polity)||intent.stock.given!=*b.given.get(&intent.owner.store).unwrap_or(&0){return Err(Error::Proof);}
                 intent.owner.bind(h,&rows,parent).map_err(Error::Owner)?;crate::residents::food_aid::stores::bind_own_meal(w,&intent.owner.store,&intent.stock.meal,&rows).map_err(Error::Owner)?;
                 b.given.insert(intent.owner.store.clone(),after.given);
                 if let Some(p)=pool_after{b.pools.insert(p.polity.clone(),p.clone());if intent.decision["chosen"]=="give"{last.insert(p.polity.clone(),(id,hash(&stripped(row))));}}
             },
-            Change::Decay{before,after,previous,previous_sha256}=>{
+            Change::Decay{before,after,previous,previous_sha256,storage}=>{
+                if storage.as_ref().map(|s|s.activation().clone())!=super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?{return Err(Error::Proof);}
+                if let Some(step)=storage{let already=b.pools.values().filter(|p|p.location==before.location&&p.polity!=before.polity&&p.last_day==after.last_day).try_fold(0_i64,|n,p|n.checked_add(p.food).ok_or(Error::Overflow))?;step.recheck(w,&before.location,after.last_day,already)?;}
                 if row["location"]!=index.get(previous).ok_or(Error::Source)?["location"]||b.pools.get(&before.polity)!=Some(before)||last.get(&before.polity)!=Some(&(*previous,previous_sha256.clone())){return Err(Error::Source);}b.pools.insert(after.polity.clone(),after.clone());last.insert(after.polity.clone(),(id,hash(&stripped(row))));
             },
         }
@@ -77,12 +90,13 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
 pub(super) fn advance(w:&mut Value,d:i64)->Result<(),Error>{
     let b=super::load(w)?;if day(w)?!=d||w["regional_graph"]["day_work"]["stage"]!=0{return Err(Error::Frame);}
     let rows=crate::chronicle::rows(&w["setting_history"]).map_err(|_|Error::History)?;
+    let mut allocated=BTreeMap::<String,i64>::new();
     for p in b.pools.values(){
-        if p.food==0||p.last_day==d{continue;}let after=p.decay(d)?;
+        if p.food==0||p.last_day==d{continue;}let step=super::storage::step(w,&b,p,d,*allocated.get(&p.location).unwrap_or(&0))?;let after=if let Some(s)=&step{s.apply(p,d)?}else{p.decay(d)?};let n=allocated.entry(p.location.clone()).or_default();*n=n.checked_add(after.food).ok_or(Error::Overflow)?;
         let previous=rows.iter().rev().find(|r|r["data"][MARKER]==MODEL&&r["subject"]==p.polity&&(r["kind"]=="public_food_decay"||r["data"]["effects"]["food_transferred"].as_i64().is_some_and(|n|n>0))).ok_or(Error::Source)?;
-        let parent=previous["id"].as_i64().ok_or(Error::Source)?;let change=Change::Decay{before:p.clone(),after:after.clone(),previous:parent,previous_sha256:hash(&stripped(previous))};let e=Envelope{version:1,world:b.world.clone(),change,source:Value::Null};
+        let effects=decay_effects(p,&after,step.as_ref())?;let parent=previous["id"].as_i64().ok_or(Error::Source)?;let change=Change::Decay{before:p.clone(),after:after.clone(),previous:parent,previous_sha256:hash(&stripped(previous)),storage:step};let e=Envelope{version:1,world:b.world.clone(),change,source:Value::Null};
         let next=w["setting_history"]["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;let location=town(w,&p.location)?["chunk"].clone();
-        let id=crate::history::record(w,"public_food","public_food_decay",&p.polity,json!({(MARKER):MODEL,"public_food_event":e,"effects":{"food_spoiled":after.spoiled-p.spoiled,"labor":0,"source":"food held by the named municipality; ordinary storage decay"}}),d,&format!("history/{parent}"),location);
+        let id=crate::history::record(w,"public_food","public_food_decay",&p.polity,json!({(MARKER):MODEL,"public_food_event":e,"effects":effects}),d,&format!("history/{parent}"),location);
         if id!=next||w["rust_execution"].get("error").is_some(){return Err(poison(w,Error::History));}w["society"]["institutions"]["food_stores"][&p.polity]=json!(after);
     }super::load(w)?;Ok(())
 }

@@ -8,6 +8,7 @@ pub(crate) struct FoodResidentIndex {
     locations: OnceCell<BTreeMap<String, Vec<String>>>,
     topology: OnceCell<FoodTopology>,
     households: OnceCell<BTreeMap<String, Vec<String>>>,
+    public_storage: OnceCell<Result<Option<BTreeMap<String, i64>>, String>>,
 }
 
 /// Addresses only. Food jobs can change supplies, condition, decisions and
@@ -20,6 +21,14 @@ struct FoodTopology {
 }
 
 impl FoodResidentIndex {
+    pub(crate) fn public_storage(&self, world: &Value, site: &str) -> Result<Option<i64>, String> {
+        match self.public_storage.get_or_init(|| crate::government::food_stores::storage::totals(world)) {
+            Ok(Some(totals)) => Ok(Some(*totals.get(site).unwrap_or(&0))),
+            Ok(None) => Ok(None),
+            Err(error) => Err(error.clone()),
+        }
+    }
+
     fn topology(&self, graph: &Value) -> &FoodTopology {
         self.topology.get_or_init(|| {
             let _profile = crate::profiling::scope("food_support.index_topology");
