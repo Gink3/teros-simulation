@@ -271,6 +271,14 @@ fn replay_until(history:&Value,baseline:&Baseline,now:i64,before:Option<i64>)->R
             let a=&history["food_aid_model"]["store_food"]["automatic"];
             if a["model"]!=crate::residents::food_aid::stores::policy::MODEL||a["sequence"].as_i64().map_or(true,|n|n>=row["id"].as_i64().unwrap_or(0))||a["started_day"].as_i64().map_or(true,|n|n>=row["at"].as_i64().unwrap_or(0)/crate::DAY){return Err(Error::Proof);}
         }
+        let civic=contact.is_some_and(|d|d["food_request_context"]["contact"]["rule"]==communication::CIVIC_RULE)
+            ||match &e.change{
+                Change::Hear(h)=>h.contact.rule==communication::CIVIC_RULE,
+                Change::Revoke(r)=>r.evidence.intent.draft.contact.rule==communication::CIVIC_RULE,
+                Change::RevokeUnavailable(a)=>a.intent.draft.contact.rule==communication::CIVIC_RULE,
+                _=>false,
+            };
+        if civic&&!rules.as_ref().is_some_and(|r|r.contact_scope.is_some()){return Err(Error::Proof);}
         if let Some(rules)=&rules{
             let intent=match &e.change{Change::Open(o)=>Some(&o.evidence.intent),Change::Unavailable(a)=>Some(&a.intent),_=>None};
             if let Some(intent)=intent{let r=&intent.request;

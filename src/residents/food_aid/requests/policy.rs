@@ -17,14 +17,17 @@ impl Request{
     pub fn check(&self)->Result<(),String>{if self.model!=MODEL{return Err(fail("unknown_model"));}self.rules.check()}
 }
 pub const OPTION_KEYS:[&str;1]=["food-request-days"];
+pub const CONTACT_OPTION:&str="food-request-contacts";
 pub fn rules_from_options(options:&Value)->Result<Rules,String>{
     let value=options.get(OPTION_KEYS[0]).and_then(|v|v.as_i64().or_else(||v.as_str().and_then(|v|v.parse().ok())))
         .ok_or_else(||fail("choose_explicit_integer_food-request-days"))?;
-    let rules=Rules{request_days:value};rules.check()?;Ok(rules)
+    let mut rules=Rules::local(value);
+    if let Some(raw)=options.get(CONTACT_OPTION){rules.contact_scope=Some(serde_json::from_value(raw.clone()).map_err(|_|fail("unknown_contact_scope"))?);}
+    rules.check()?;Ok(rules)
 }
 pub fn generation_request(options:&Value)->Result<Option<Request>,String>{
     match options.get("food-requests").map_or(Some("legacy"),Value::as_str){
-        Some("legacy")=>{if OPTION_KEYS.iter().any(|k|options.get(k).is_some()){return Err(fail("parameters_require_explicit_model"));}Ok(None)},
+        Some("legacy")=>{if OPTION_KEYS.iter().any(|k|options.get(k).is_some())||options.get(CONTACT_OPTION).is_some(){return Err(fail("parameters_require_explicit_model"));}Ok(None)},
         Some(MODEL)=>Ok(Some(Request::new(&rules_from_options(options)?)?)),
         _=>Err(fail("choose_food-requests_legacy_or_household_food_requests_v1")),
     }
@@ -156,7 +159,7 @@ pub(crate) fn advance(world:&mut Value,day:i64,rules:&Rules)->Result<(),String>{
         for h in ["donor","recipient"]{w["society"]["frontier"]["parties"][h]["last_day"]=json!(9);}
         aid_policy::enable(&mut w,&aid::rules()).unwrap();w
     }
-    fn rules()->Rules{Rules{request_days:1}}
+    fn rules()->Rules{Rules::local(1)}
     fn active()->Value{let mut w=completed();enable(&mut w,&rules()).unwrap();w}
     fn run(w:&mut Value,day:i64){w["regional_graph"]["simulation_day"]=json!(day-1);w["regional_graph"]["day_work"]=json!({"version":15,"day":day,"stage":20});crate::residents::frontier_day::advance(w,day).unwrap();}
     pub(in crate::residents::food_aid::requests) fn configured()->Value{
@@ -167,7 +170,7 @@ pub(crate) fn advance(world:&mut Value,day:i64,rules:&Rules)->Result<(),String>{
         let mut w=completed();let old=w.clone();enable(&mut w,&rules()).unwrap();assert!(enabled(&w));assert!(errors(&w).is_empty());let active=w.clone();
         w["society"].as_object_mut().unwrap().remove("food_requests");w["setting_history"].as_object_mut().unwrap().remove("food_requests_model");w["generation_settings"].as_object_mut().unwrap().remove("food_requests");assert_eq!(w,old);
         let mut w=active;let before=w.clone();enable(&mut w,&rules()).unwrap();assert_eq!(w,before);
-        assert!(enable(&mut w,&Rules{request_days:2}).is_err());assert_eq!(w,before);
+        assert!(enable(&mut w,&Rules::local(2)).is_err());assert_eq!(w,before);
         w["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":20});let before=w.clone();assert!(enable(&mut w,&rules()).is_err());assert_eq!(w,before);
     }
     #[test]fn missing_null_foreign_or_incomplete_declarations_fail_before_job_mutations(){
@@ -239,4 +242,93 @@ pub(crate) fn advance(world:&mut Value,day:i64,rules:&Rules)->Result<(),String>{
         }
         let mut o=options();o["food-requests"]=json!(MODEL);o["food-request-days"]=json!(1);o["food-aid"]=json!("legacy");for k in crate::residents::food_aid::policy::OPTION_KEYS{o.as_object_mut().unwrap().remove(k);}assert!(crate::geography::generate(&o).is_err());
     }
+    // Controlled two-household encounter; public residents are not owners of
+    // the site's private food. The source frontier pass still selects, eats,
+    // spends speaker work and publishes the addressed request itself.
+    fn civic_rules()->Rules{Rules{request_days:1,contact_scope:Some(super::super::choices::ContactScope::SettlementResidentsV1)}}
+    fn civic_world(active:bool)->Value{
+        let mut w=completed();
+        w["society"]["frontier"]["parties"]["donor"]["status"]=json!("established");
+        w["society"]["frontier"]["parties"]["donor"]["settlement_id"]=json!("town");
+        for id in ["donor/adult","donor/child"]{w["society"]["people"][id]["location"]=json!("town");}
+        w["regional_graph"]["sites"]=json!([{"id":"town","kind":"settlement","status":"active","name":"Town","chunk":[1,1],"owner_household":"","population":2,"food_reserve":8}]);
+        w["society"]["people"]["recipient/adult"]["weights"]=json!({super::super::ACTION:1,"food_aid_accept":0,"food_aid_offer":0,"work":0,"wait":0,"travel":0,"settle":0,"construction":0,"food_aid_revoke":0});
+        enable(&mut w,&if active{civic_rules()}else{rules()}).unwrap();w
+    }
+    #[test]fn civic_contact_scope_is_explicit_strict_and_immutable(){
+        let old=Rules::local(1);assert_eq!(json!(old),json!({"request_days":1}));
+        assert!(serde_json::from_value::<Rules>(json!({"request_days":1,"contact_scope":"future"})).is_err());
+        let legacy=civic_world(false);let before=legacy.clone();let mut changed=legacy;
+        assert!(enable(&mut changed,&civic_rules()).is_err());assert_eq!(changed,before);
+        let active=civic_world(true);assert!(errors(&active).is_empty());
+        assert_eq!(active["setting_history"]["food_requests_model"]["policy"]["rules"]["contact_scope"],"settlement_residents_v1");
+        let mut partial=active.clone();partial["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":1});
+        let before=partial.clone();assert!(enable(&mut partial,&civic_rules()).is_err());assert_eq!(partial,before);
+        assert!(generation_request(&json!({"food-request-contacts":"settlement_residents_v1"})).is_err());
+        assert!(rules_from_options(&json!({"food-request-days":1,"food-request-contacts":"future"})).is_err());
+        assert_eq!(rules_from_options(&json!({"food-request-days":1,"food-request-contacts":"settlement_residents_v1"})).unwrap(),civic_rules());
+    }
+    #[test]fn civic_contact_reads_public_presence_without_private_store_rights_or_stock(){
+        use super::super::communication::{observe,CIVIC_RULE,Error};
+        let mut legacy=civic_world(false);legacy["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":20});
+        assert_eq!(observe(&legacy,"recipient","recipient/adult","donor/adult",10),Err(Error::Unavailable));
+        let mut w=civic_world(true);w["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":20});
+        let old=w.clone();let contact=observe(&w,"recipient","recipient/adult","donor/adult",10).unwrap();assert_eq!(w,old);assert_eq!(contact.rule,CIVIC_RULE);
+        w["regional_graph"]["sites"][0]["food_reserve"]=json!(999999);
+        w["society"]["frontier"]["parties"]["donor"]["food"]=json!(999999);
+        w["society"]["frontier"]["parties"]["donor"]["fatigue"]=json!(999999);
+        w["society"]["people"]["donor/adult"]["weights"]=json!({"private":-999});
+        w["society"]["labor"]["day"]=json!(10);w["society"]["labor"]["claims"]["donor/adult"]=json!("busy");
+        let before=w.clone();assert_eq!(observe(&w,"recipient","recipient/adult","donor/adult",10).unwrap(),contact);assert_eq!(w,before);
+        for kind in ["dead","child","away","foreign_roster","ruined","other_chunk"]{
+            let mut changed=w.clone();match kind{
+                "dead"=>changed["society"]["people"]["donor/adult"]["alive"]=json!(false),
+                "child"=>changed["society"]["people"]["donor/adult"]["born_day"]=json!(0),
+                "away"=>changed["society"]["people"]["donor/adult"]["location"]=json!("elsewhere"),
+                "foreign_roster"=>changed["society"]["frontier"]["parties"]["donor"]["household_members"]=json!(["donor/child"]),
+                "ruined"=>changed["regional_graph"]["sites"][0]["status"]=json!("ruined"),
+                _=>changed["regional_graph"]["sites"][0]["chunk"]=json!([2,1]),
+            }
+            let before=changed.clone();assert!(observe(&changed,"recipient","recipient/adult","donor/adult",10).is_err(),"{kind}");assert_eq!(changed,before);
+        }
+    }
+    #[test]fn civic_request_is_selected_paid_heard_and_replayed_without_food_transfer(){
+        use super::super::{book::Book,communication::CIVIC_RULE};
+        use crate::native_document::NativeDocument;
+        let mut w=civic_world(true);let initial_food=w["regional_graph"]["sites"][0]["food_reserve"].clone();
+        let listener_counter=w["society"]["people"]["donor/adult"]["decision_counter"].clone();run(&mut w,10);
+        assert!(errors(&w).is_empty());let d=&w["society"]["decisions"]["world/frontier/recipient/day/10"];
+        assert_eq!(d["chosen"],super::super::ACTION);assert_eq!(d["food_request_context"]["contact"]["rule"],CIVIC_RULE);
+        assert_eq!(d["food_request_context"]["selection"]["contacts"],json!(["donor/adult"]));
+        assert_eq!(w["regional_graph"]["sites"][0]["food_reserve"],initial_food);
+        assert_eq!(w["society"]["people"]["donor/adult"]["decision_counter"],listener_counter);
+        let book:Book=serde_json::from_value(w["society"]["food_requests"].clone()).unwrap();
+        let heard=book.known_needs(&w,"donor/adult",10).unwrap();assert_eq!(heard.len(),1);
+        assert!(book.known_needs(&w,"donor/child",10).unwrap().is_empty());
+        assert_eq!(w["society"]["labor"]["claims"]["recipient/adult"],"world/frontier/recipient/day/10");
+        let mut owner=NativeDocument::read(serde_json::to_vec(&w).unwrap().as_slice()).unwrap();
+        assert!(owner.with_world(|w|errors(w)).unwrap().is_empty());
+        assert_eq!(owner.with_world(|w|book.known_needs(w,"donor/adult",10)).unwrap().unwrap(),heard);
+        // Removing activation consistently from both headers cannot validate
+        // historical civic contacts as legacy messages.
+        for field in ["generation_settings","setting_history"]{
+            let rules=if field=="generation_settings"{&mut w[field]["food_requests"]["rules"]}else{&mut w[field]["food_requests_model"]["policy"]["rules"]};
+            rules.as_object_mut().unwrap().remove("contact_scope");
+        }
+        assert!(!errors(&w).is_empty());
+    }
+
+    #[test]fn civic_request_can_be_withdrawn_to_its_original_settled_listener(){
+        use super::super::{book::Book,retraction};
+        let mut w=civic_world(true);run(&mut w,10);
+        w["society"]["people"]["recipient/adult"]["weights"][super::super::ACTION]=json!(0);
+        w["society"]["people"]["recipient/adult"]["weights"][retraction::ACTION]=json!(1);
+        let food=w["regional_graph"]["sites"][0]["food_reserve"].clone();run(&mut w,11);
+        assert_eq!(w["society"]["decisions"]["world/frontier/recipient/day/11"]["chosen"],retraction::ACTION);
+        assert!(errors(&w).is_empty());let b:Book=serde_json::from_value(w["society"]["food_requests"].clone()).unwrap();
+        assert!(b.public_needs(&w,11).unwrap().is_empty());assert!(b.known_needs(&w,"donor/adult",11).unwrap().is_empty());
+        assert_eq!(w["regional_graph"]["sites"][0]["food_reserve"],food);
+        assert_eq!(w["society"]["labor"]["claims"]["recipient/adult"],"world/frontier/recipient/day/11");
+    }
+
 }

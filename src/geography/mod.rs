@@ -34,7 +34,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "recovery-planning",
         "recovery-danger-scale",
         "food-aid","food-aid-offered-meals","food-aid-retained-meals","food-aid-offer-days",
-        "food-requests","food-request-days","store-food-responses",
+        "food-requests","food-request-days","food-request-contacts","store-food-responses",
         "founding-spacing",
         "founding-households",
         "social-friction",

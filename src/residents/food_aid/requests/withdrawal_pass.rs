@@ -29,7 +29,8 @@ pub(super) fn prepare(world:&Value,book:&Book,action:&str,day:i64)->Result<(with
     let n=&draft.publication.need;
     if draft.before_meal.day!=day||decision["id"]!=action{return Err(Error::Proof);}
     book.check_retraction(&draft)?;
-    let actual=withdrawal::observe_known(&world["society"],&world["regional_graph"],draft.publication.clone(),draft.heard.clone(),day).map_err(|_|Error::Proof)?;
+    let rules=crate::residents::food_aid::requests::policy::saved_rules(world).map_err(|_|Error::Proof)?;
+    let actual=withdrawal::observe_known(&world["society"],&world["regional_graph"],draft.publication.clone(),draft.heard.clone(),day,rules.as_ref().and_then(|r|r.contact_scope.as_ref())).map_err(|_|Error::Proof)?;
     if actual!=draft{return Err(Error::Proof);}
     let weight=crate::residents::food_aid::requests::choices::withdrawal_weight(&world["society"],&n.author).map_err(|_|Error::Proof)?;
     if weight<=0{return Err(Error::Proof);}
@@ -74,12 +75,12 @@ pub(super) fn execute(world:&mut Value,book:&mut Book,action:&str,intent:withdra
         w["society"]["people"]["recipient/adult"]["weights"]=json!({withdrawal::ACTION:1,requests::ACTION:0,"work":0,"wait":0,"travel":0,"settle":0,"construction":0,"food_aid_accept":0,"food_aid_offer":0,"food_aid_revoke":0});
         let plan=w["regional_plan"].clone();let graph=w["regional_graph"].clone();crate::residents::frontier_day::patch(&mut w["society"],&plan,&json!([1,1]),11,&graph);(w,b)
     }
-    fn run(w:&mut Value,b:&mut Book)->Result<(),String>{offers::advance_frontier_with_requests(w,11,&aid::rules(),b,&Rules{request_days:3})}
+    fn run(w:&mut Value,b:&mut Book)->Result<(),String>{offers::advance_frontier_with_requests(w,11,&aid::rules(),b,&Rules::local(3))}
     fn preview(w:&Value,b:&Book)->Result<Value,String>{
         // The real frontier loop marks a household's turn started before it
         // queries choices. Prepare that same source boundary in a copy.
         let mut entered=w.clone();entered["society"]["frontier"]["parties"]["recipient"]["last_day"]=json!(11);
-        requests::choices::preview(&entered,"recipient",11,b,&Rules{request_days:3},&aid::rules())
+        requests::choices::preview(&entered,"recipient",11,b,&Rules::local(3),&aid::rules())
     }
     #[test]fn actual_weighted_withdrawal_runs_through_source_meal_work_and_replay(){
         let(mut w,mut b)=ready();let before=w.clone();let counter=w["society"]["people"]["recipient/adult"]["decision_counter"].as_i64().unwrap();

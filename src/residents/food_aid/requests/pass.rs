@@ -10,6 +10,7 @@ fn fail(e:Error)->String{format!("food_request_daily:{e:?}")}
 impl<'a> Pass<'a>{
     pub(crate) fn begin(world:&Value,book:&'a mut Book,day:i64,rules:&Rules)->Result<Self,String>{
         rules.check()?;frame(world,book,day).map_err(fail)?;
+        if rules.contact_scope.is_some()&&requests::policy::saved_rules(world)?.as_ref()!=Some(rules){return Err("Civic contacts require matching saved request activation".into());}
         crate::profiling::counts(||[("food_request.pass.begins",1)]);
         Ok(Self{book,owner:world as *const Value as usize,day,rules:rules.clone(),failed:false,pending:None})
     }
@@ -175,7 +176,7 @@ impl<'a> Pass<'a>{
     }
     #[test]fn bad_rules_books_and_foreign_worlds_fail_before_entered_writes(){
         let(mut w,mut b)=ready();let old=(w.clone(),b.clone());
-        assert!(offers::advance_frontier_with_requests(&mut w,10,&aid::rules(),&mut b,&Rules{request_days:0}).is_err());assert_eq!((w.clone(),b.clone()),old);
+        assert!(offers::advance_frontier_with_requests(&mut w,10,&aid::rules(),&mut b,&Rules::local(0)).is_err());assert_eq!((w.clone(),b.clone()),old);
         let mut forged=serde_json::to_value(&b).unwrap();forged["last_request_day"]["recipient"]=json!(10);let mut forged:Book=serde_json::from_value(forged).unwrap();
         assert!(offers::advance_frontier_with_requests(&mut w,10,&aid::rules(),&mut forged,&choice::rules()).is_err());assert_eq!(w,old.0);
         let mut other=w.clone();let before=other.clone();let mut pass=Pass::begin(&w,&mut b,10,&choice::rules()).unwrap();assert!(pass.remember(&mut other,"missing").is_err());assert_eq!(other,before);pass.finish(&mut w).unwrap();

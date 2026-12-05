@@ -6,6 +6,7 @@ use serde::{Serialize,Deserialize};
 use serde_json::Value;
 pub const RULE:&str="same_macro_chunk_v1";
 pub const STORE_RULE:&str="same_macro_chunk_store_v1";
+pub const CIVIC_RULE:&str="same_macro_chunk_settlement_resident_v1";
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub enum Error{Frame,Shape,Unavailable}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
@@ -31,7 +32,7 @@ impl HeardNeed{
 }
 impl Contact{
     pub fn check_shape(&self)->Result<(),Error>{
-        if self.version!=1||![RULE,STORE_RULE].contains(&self.rule.as_str())||self.world.is_empty()||self.day<1||self.household.is_empty()||self.household_name.is_empty()
+        if self.version!=1||![RULE,STORE_RULE,CIVIC_RULE].contains(&self.rule.as_str())||self.world.is_empty()||self.day<1||self.household.is_empty()||self.household_name.is_empty()
             ||self.member.id.is_empty()||self.member.name.is_empty()||self.chunk.iter().any(|n|*n<0)
             ||!self.day.checked_sub(self.member.born_day).is_some_and(|age|age>=16*365){return Err(Error::Shape);}Ok(())
     }
@@ -77,21 +78,23 @@ fn member(state:&Value,household:&str,id:&str,day:i64)->Result<Member,Error>{
 pub fn observe(world:&Value,household:&str,author:&str,listener:&str,day:i64)->Result<Contact,Error>{
     let _scope=crate::profiling::scope("food_request.contact");let state=&world["society"];let graph=&world["regional_graph"];
     if world["setting_history"]["world"]!=state["world"]{return Err(Error::Frame);}
-    observe_in(state,graph,household,author,listener,day)
+    let rules=super::policy::saved_rules(world).map_err(|_|Error::Frame)?;
+    observe_in_scope(state,graph,household,author,listener,day,rules.as_ref().and_then(|r|r.contact_scope.as_ref()))
 }
-pub(super) fn observe_in(state:&Value,graph:&Value,household:&str,author:&str,listener:&str,day:i64)->Result<Contact,Error>{
+pub(super) fn observe_in_scope(state:&Value,graph:&Value,household:&str,author:&str,listener:&str,day:i64,scope:Option<&super::choices::ContactScope>)->Result<Contact,Error>{
     super::super::frame(state,graph,day).map_err(|_|Error::Frame)?;
     let(own,_)=party(state,graph,household,day)?;member(state,household,author,day)?;
     let other=s(&state["people"][listener]["household_id"]);
     if other.is_empty()||other==household{return Err(Error::Unavailable);}
     if state["frontier"]["parties"][other]["status"]=="established"{
-        if state["food_aid"]["store_food"]["automatic"]["model"]!=crate::residents::food_aid::stores::policy::MODEL{return Err(Error::Unavailable);}
+        let civic=scope.is_some();
+        if !civic&&state["food_aid"]["store_food"]["automatic"]["model"]!=crate::residents::food_aid::stores::policy::MODEL{return Err(Error::Unavailable);}
         let p=&state["frontier"]["parties"][other];let place=s(&p["settlement_id"]);let person=&state["people"][listener];
         let site=crate::util::array(&graph["sites"]).iter().find(|t|t["id"]==place).ok_or(Error::Frame)?;
-        if site["kind"]!="settlement"||["ruined","abandoned"].contains(&s(&site["status"]))||site["owner_household"]!=other||site["chunk"]!=serde_json::json!(own)
+        if site["kind"]!="settlement"||["ruined","abandoned"].contains(&s(&site["status"]))||(!civic&&site["owner_household"]!=other)||site["chunk"]!=serde_json::json!(own)
             ||person["alive"]!=true||person["id"]!=listener||person["location"]!=place||!crate::util::array(&p["household_members"]).iter().any(|id|*id==listener){return Err(Error::Unavailable);}
         let born=person["born_day"].as_i64().ok_or(Error::Frame)?;let age=day.checked_sub(born).filter(|n|*n>=0).ok_or(Error::Frame)?;if age<16*365{return Err(Error::Unavailable);}
-        let c=Contact{version:1,rule:STORE_RULE.into(),world:s(&state["world"]).into(),day,household:other.into(),household_name:s(&p["name"]).into(),member:Member{id:listener.into(),name:s(&person["name"]).into(),born_day:born},chunk:own};c.check_shape()?;return Ok(c);
+        let c=Contact{version:1,rule:if civic{CIVIC_RULE}else{STORE_RULE}.into(),world:s(&state["world"]).into(),day,household:other.into(),household_name:s(&p["name"]).into(),member:Member{id:listener.into(),name:s(&person["name"]).into(),born_day:born},chunk:own};c.check_shape()?;return Ok(c);
     }
     let(chunk,name)=party(state,graph,other,day)?;
     if chunk!=own{return Err(Error::Unavailable);}

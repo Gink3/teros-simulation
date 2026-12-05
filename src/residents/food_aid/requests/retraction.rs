@@ -39,12 +39,13 @@ pub fn observe(world:&Value,book:&Book,household:&str,author:&str,publication:i6
  let published=book.public_needs(world,day).map_err(|_|Error::Book)?.into_iter().find(|p|p.receipt==publication).ok_or(Error::Inactive)?;
  if published.need.household!=household||published.need.author!=author{return Err(Error::Authority);}
  let heard=book.known_needs(world,listener,day).map_err(|_|Error::Book)?.into_iter().find(|h|h.publication==published).ok_or(Error::Authority)?;
- observe_known(&world["society"],&world["regional_graph"],published,heard,day)
+ let rules=super::policy::saved_rules(world).map_err(|_|Error::Book)?;
+ observe_known(&world["society"],&world["regional_graph"],published,heard,day,rules.as_ref().and_then(|r|r.contact_scope.as_ref()))
 }
 /// Exclusive-pass preparation from an already validated book view.
-pub(in crate::residents::food_aid::requests) fn observe_known(state:&Value,graph:&Value,published:PublishedNeed,heard:HeardNeed,day:i64)->Result<Draft,Error>{
+pub(in crate::residents::food_aid::requests) fn observe_known(state:&Value,graph:&Value,published:PublishedNeed,heard:HeardNeed,day:i64,scope:Option<&super::choices::ContactScope>)->Result<Draft,Error>{
  let household=&published.need.household;let author=&published.need.author;let listener=&heard.listener;
- let contact=communication::observe_in(state,graph,household,author,listener,day).map_err(Error::Contact)?;
+ let contact=communication::observe_in_scope(state,graph,household,author,listener,day,scope).map_err(Error::Contact)?;
  let before_meal=BeforeMeal::observe(state,graph,household,day).map_err(Error::Meal)?;
  if before_meal.fatigue>=6||!residents::worker_available_in_state(state,author,household,day,"food_request"){return Err(Error::Unavailable);}
  let household_name=s(&state["frontier"]["parties"][household]["name"]).into();let author_name=s(&state["people"][author]["name"]).into();
@@ -76,9 +77,9 @@ pub fn bind(world:&Value,book:&Book,draft:&Draft,action:&str)->Result<Intent,Err
   w["society"]["people"]["recipient/adult"]["weights"]=json!({requests::ACTION:1,"food_aid_accept":1,"food_aid_offer":0,"work":0,"wait":0,"travel":0,"settle":0,"construction":0,"food_aid_revoke":0});
   w["society"]["people"]["donor/adult"]["weights"]=json!({"food_aid_respond":if funded{1}else{0},"food_aid_offer":0,"work":0,"wait":1,"travel":0,"settle":0,"construction":0,"food_aid_revoke":0,"food_aid_accept":0});
   let mut book=Book::empty(Baseline::observe(&w).unwrap()).unwrap();
-  w["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":20});offers::advance_frontier_with_requests(&mut w,10,&rules(),&mut book,&Rules{request_days:3}).unwrap();
+  w["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":20});offers::advance_frontier_with_requests(&mut w,10,&rules(),&mut book,&Rules::local(3)).unwrap();
   let publication=book.public_needs(&w,10).unwrap()[0].receipt;
-  if funded{w["society"]["people"]["donor/adult"]["weights"]["wait"]=json!(0);w["regional_graph"]["simulation_day"]=json!(10);w["regional_graph"]["day_work"]["day"]=json!(11);offers::advance_frontier_with_requests(&mut w,11,&rules(),&mut book,&Rules{request_days:3}).unwrap();}
+  if funded{w["society"]["people"]["donor/adult"]["weights"]["wait"]=json!(0);w["regional_graph"]["simulation_day"]=json!(10);w["regional_graph"]["day_work"]["day"]=json!(11);offers::advance_frontier_with_requests(&mut w,11,&rules(),&mut book,&Rules::local(3)).unwrap();}
   let day=if funded{12}else{11};w["regional_graph"]["simulation_day"]=json!(day-1);w["regional_graph"]["day_work"]["day"]=json!(day);w["society"]["frontier"]["parties"]["recipient"]["last_day"]=json!(day);(w,book,publication)
  }
  fn quote(w:&Value,b:&Book,p:i64)->Result<Draft,Error>{observe(w,b,"recipient","recipient/adult",p,"donor/adult",w["regional_graph"]["day_work"]["day"].as_i64().unwrap())}

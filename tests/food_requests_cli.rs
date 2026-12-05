@@ -19,7 +19,7 @@ fn generate(p:&Path,active:bool)->Vec<String>{
     let mut expected=read(&partial);let goal=i(&expected["regional_graph"]["simulation_day"])+3;while i(&expected["regional_graph"]["simulation_day"])<goal{scheduler::process_job(&mut expected).unwrap();}expected["simulated_through_day"]=json!(goal);
     success(&["advance".into(),format!("--input={}",partial.display()),"--days=3".into(),"--profile-functions".into(),format!("--profile-output={}",profile.display()),format!("--output={}",output.display())]);
     success(&["validate".into(),format!("--input={}",output.display())]);assert_eq!(read(&output),expected);
-    let request=json!(policy::Request::new(&teros_simulation::residents::food_aid::requests::choices::Rules{request_days:1}).unwrap());assert_eq!(read(&profile)["models"]["food_requests"],request);
+    let request=json!(policy::Request::new(&teros_simulation::residents::food_aid::requests::choices::Rules::local(1)).unwrap());assert_eq!(read(&profile)["models"]["food_requests"],request);
     let inspected=run(&["inspect".into(),format!("--input={}",output.display())]);assert!(inspected.status.success());let summary:Value=serde_json::from_slice(&inspected.stdout).unwrap();assert_eq!(summary["food_requests"]["request"],request);assert!(summary["food_requests"]["active_requests"].is_number());
     assert_eq!(fs::read(initial).unwrap(),before);assert_eq!(fs::read(partial).unwrap(),partial_before);
     let caps:Value=serde_json::from_slice(&run(&["capabilities".into()]).stdout).unwrap();assert_eq!(caps["protocols"]["food_requests"],1);assert_eq!(caps["food_requests"]["defaults_selected"],false);

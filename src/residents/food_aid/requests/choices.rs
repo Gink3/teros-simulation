@@ -8,7 +8,15 @@ use std::collections::BTreeMap;
 fn fail(reason:&str)->String{format!("food_request_choice:{reason}")}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Rules{pub request_days:i64}
+pub struct Rules{
+    pub request_days:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub contact_scope:Option<ContactScope>,
+}
+/// Opt-in public encounters; this grants no food rights or automatic response.
+#[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
+pub enum ContactScope{#[serde(rename="settlement_residents_v1")]SettlementResidentsV1}
+impl Rules{pub fn local(request_days:i64)->Self{Self{request_days,contact_scope:None}}}
 impl Rules{pub fn check(&self)->Result<(),String>{if self.request_days<1{return Err(fail("request_days_must_be_positive"));}Ok(())}}
 pub(crate) struct Query<'a>{pub index:&'a LocalIndex,pub book:&'a Book,pub rules:&'a Rules}
 impl Query<'_>{
@@ -18,7 +26,7 @@ impl Query<'_>{
     pub(crate) fn withdrawal(&self,state:&Value,graph:&Value,household:&str,actor:&str,patch:&Value,day:i64)->Result<Option<Opportunity>,String>{
         if withdrawal_weight(state,actor)?==0{return Ok(None);}
         let Some((publication,heard))=self.book.withdrawal_view(s(&state["world"]),household,actor,day).map_err(|e|fail(&format!("withdrawal_book:{e:?}")))?else{return Ok(None);};
-        let draft=match super::retraction::observe_known(state,graph,publication,heard,day){
+        let draft=match super::retraction::observe_known(state,graph,publication,heard,day,self.rules.contact_scope.as_ref()){
             Ok(draft)=>draft,
             Err(super::retraction::Error::Unavailable|super::retraction::Error::Contact(communication::Error::Unavailable)|super::retraction::Error::Meal(super::super::meal::Error::Context(super::super::Refusal::Rest|super::super::Refusal::Labor|super::super::Refusal::Actor)))=>return Ok(None),
             Err(e)=>return Err(fail(&format!("withdrawal_observation:{e:?}"))),
@@ -42,20 +50,29 @@ impl Query<'_>{
         let mut contacts=BTreeMap::<String,Contact>::new();
         for other in &local{
             for listener in crate::residents::food_context::members(state,other).map_err(|e|fail(e.code()))?{
-                match communication::observe_in(state,graph,household,actor,&listener,day){
+                match communication::observe_in_scope(state,graph,household,actor,&listener,day,self.rules.contact_scope.as_ref()){
                     Ok(c)=>{if contacts.insert(listener,c).is_some(){return Err(fail("duplicate_contact"));}},
                     Err(communication::Error::Unavailable)=>{},Err(e)=>return Err(fail(&format!("contact:{e:?}"))),
                 }
             }
         }
-        if state["food_aid"]["store_food"]["automatic"]["model"]==crate::residents::food_aid::stores::policy::MODEL{
+        if self.rules.contact_scope.is_some(){
+            for id in self.index.local_settlements(state,graph,day,household).map_err(|e|fail(e.code()))?{
+                for listener in crate::government::citizens(state,graph,&id,day){
+                    match communication::observe_in_scope(state,graph,household,actor,&listener,day,self.rules.contact_scope.as_ref()){
+                        Ok(c)=>{if contacts.insert(listener,c).is_some(){return Err(fail("duplicate_civic_contact"));}},
+                        Err(communication::Error::Unavailable)=>{},Err(e)=>return Err(fail(&format!("civic_contact:{e:?}"))),
+                    }
+                }
+            }
+        }else if state["food_aid"]["store_food"]["automatic"]["model"]==crate::residents::food_aid::stores::policy::MODEL{
             for id in self.index.local_settlements(state,graph,day,household).map_err(|e|fail(e.code()))?{
                 let site=crate::util::array(&graph["sites"]).iter().find(|t|t["id"]==id).ok_or_else(||fail("missing_local_site"))?;
                 let owner=s(&site["owner_household"]);if owner.is_empty(){continue;}
                 let roster=state["frontier"]["parties"][owner]["household_members"].as_array().ok_or_else(||fail("invalid_store_roster"))?;
                 for raw in roster{let listener=raw.as_str().filter(|id|!id.is_empty()).ok_or_else(||fail("invalid_store_member"))?.to_owned();
                     if state["people"][&listener]["household_id"]!=owner{return Err(fail("foreign_store_member"));}
-                    match communication::observe_in(state,graph,household,actor,&listener,day){Ok(c)=>{if contacts.insert(listener,c).is_some(){return Err(fail("duplicate_store_contact"));}},Err(communication::Error::Unavailable)=>{},Err(e)=>return Err(fail(&format!("store_contact:{e:?}")))}
+                    match communication::observe_in_scope(state,graph,household,actor,&listener,day,self.rules.contact_scope.as_ref()){Ok(c)=>{if contacts.insert(listener,c).is_some(){return Err(fail("duplicate_store_contact"));}},Err(communication::Error::Unavailable)=>{},Err(e)=>return Err(fail(&format!("store_contact:{e:?}")))}
                 }
             }
         }
@@ -68,7 +85,7 @@ impl Query<'_>{
         let priority=crate::residents::survival::observe(state,graph,party,patch,population,population,false);
         crate::profiling::counts(||[("food_request.choice.local_households",local.len()as u64),("food_request.choice.contact_candidates",contacts.len()as u64),("food_request.choice.contact_draws",1)]);
         Ok(Some(Opportunity{weight:if request.before_meal.underfed_days>0{12}else{4},crew:vec![actor.into()],
-            context:json!({"request":request,"contact":contact,"opportunity_rule":self.rules,"selection":{"rule":if state["food_aid"]["store_food"]["automatic"]["model"]==crate::residents::food_aid::stores::policy::MODEL{"sorted_local_adults_and_store_owners_v1"}else{"sorted_local_adults_v1"},"seed":seed,"counter":counter,"draw":draw,"contacts":contacts.keys().collect::<Vec<_>>()}}),priority}))
+            context:json!({"request":request,"contact":contact,"opportunity_rule":self.rules,"selection":{"rule":if self.rules.contact_scope.is_some(){"sorted_local_adults_and_settlement_residents_v1"}else if state["food_aid"]["store_food"]["automatic"]["model"]==crate::residents::food_aid::stores::policy::MODEL{"sorted_local_adults_and_store_owners_v1"}else{"sorted_local_adults_v1"},"seed":seed,"counter":counter,"draw":draw,"contacts":contacts.keys().collect::<Vec<_>>()}}),priority}))
     }
 }
 /// Missing weights keep saved worlds' action sets and random draws unchanged.
@@ -97,7 +114,7 @@ pub fn preview(world:&Value,household:&str,day:i64,book:&Book,rules:&Rules,aid_r
         w["society"]["people"]["donor/adult"]["weights"]=json!({ACTION:0,"work":0,"wait":1,"travel":0,"settle":0,"construction":0,"food_aid_offer":0,"food_aid_accept":0,"food_aid_revoke":0});
         let book=Book::empty(Baseline{version:1,world:"world".into(),day:9,sequence:0}).unwrap();(w,book)
     }
-    pub(in crate::residents::food_aid::requests) fn rules()->Rules{Rules{request_days:1}}
+    pub(in crate::residents::food_aid::requests) fn rules()->Rules{Rules::local(1)}
     fn quote(w:&Value,book:&Book)->Option<Opportunity>{
         let st=&w["society"];let graph=&w["regional_graph"];let index=LocalIndex::new(st,graph,10).unwrap();
         Query{index:&index,book,rules:&rules()}.offer(st,graph,"recipient","recipient/adult",&st["frontier"]["patches"]["1,1"],10).unwrap()
@@ -141,7 +158,7 @@ pub fn preview(world:&Value,household:&str,day:i64,book:&Book,rules:&Rules,aid_r
     #[test]fn disabled_queries_ignore_new_weights_and_invalid_rules_or_foreign_books_fail(){
         let(mut w,book)=fixture();let original=crate::residents::food_aid::choices::preview(&w,"recipient",10,&aid::rules()).unwrap();
         w["society"]["people"]["recipient/adult"]["weights"][ACTION]=json!("invalid");assert_eq!(crate::residents::food_aid::choices::preview(&w,"recipient",10,&aid::rules()).unwrap(),original);
-        let before=w.clone();assert!(preview(&w,"recipient",10,&book,&Rules{request_days:0},&aid::rules()).is_err());assert_eq!(w,before);
+        let before=w.clone();assert!(preview(&w,"recipient",10,&book,&Rules::local(0),&aid::rules()).is_err());assert_eq!(w,before);
         let mut other=w.clone();other["setting_history"]["world"]=json!("other");assert!(preview(&other,"recipient",10,&book,&rules(),&aid::rules()).is_err());
     }
 }

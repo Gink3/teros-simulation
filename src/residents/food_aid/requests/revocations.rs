@@ -147,24 +147,24 @@ pub(super) fn revoke_entered(world:&mut Value,book:&mut Book,intent:&withdrawal:
         w["society"]["people"]["donor/adult"]["weights"]=json!({"work":0,"wait":1,"travel":0,"settle":0,"construction":0,"food_aid_accept":0,"food_aid_offer":0,"food_aid_revoke":0});
         w["regional_graph"].as_object_mut().unwrap().remove("day_work");for household in ["donor","recipient"]{w["society"]["frontier"]["parties"][household]["last_day"]=json!(9);}
         let mut b=Book::empty(Baseline::observe(&w).unwrap()).unwrap();w["regional_graph"]["day_work"]=json!({"version":15,"day":10,"stage":20});
-        offers::advance_frontier_with_requests(&mut w,10,&aid,&mut b,&Rules{request_days:3}).unwrap();let p=b.public_needs(&w,10).unwrap()[0].receipt;
+        offers::advance_frontier_with_requests(&mut w,10,&aid,&mut b,&Rules::local(3)).unwrap();let p=b.public_needs(&w,10).unwrap()[0].receipt;
         w["regional_graph"]["simulation_day"]=json!(10);w["regional_graph"]["day_work"]["day"]=json!(11);
         w["society"]["people"]["donor/adult"]["weights"][RESPOND]=json!(1);w["society"]["people"]["donor/adult"]["weights"]["wait"]=json!(0);
         w["society"]["people"]["recipient/adult"]["weights"]["food_aid_accept"]=json!(0);w["society"]["people"]["recipient/adult"]["weights"]["work"]=json!(1);
-        offers::advance_frontier_with_requests(&mut w,11,&aid,&mut b,&Rules{request_days:3}).unwrap();
+        offers::advance_frontier_with_requests(&mut w,11,&aid,&mut b,&Rules::local(3)).unwrap();
         assert_eq!(w["society"]["decisions"]["world/frontier/recipient/day/11"]["chosen"],"forage");assert_eq!(offers::load(&w,11).unwrap().active.len(),1);
         w["regional_graph"]["simulation_day"]=json!(11);w["regional_graph"]["day_work"]["day"]=json!(12);w["society"]["frontier"]["parties"]["recipient"]["last_day"]=json!(12);
         let(intent,source)=prepare(&mut w,&b,p);eat(&mut w,&intent);let old=offers::load(&w,12).unwrap();revoke_in(&mut w,&mut b,&intent,source).unwrap();assert_eq!(offers::load(&w,12).unwrap(),old);
         // Finish the other household's actual frontier turn; the already
         // completed recipient turn is skipped, not charged a second meal.
-        offers::advance_frontier_with_requests(&mut w,12,&aid,&mut b,&Rules{request_days:3}).unwrap();
+        offers::advance_frontier_with_requests(&mut w,12,&aid,&mut b,&Rules::local(3)).unwrap();
         w["society"]["people"]["recipient/adult"]["weights"]["work"]=json!(0);w["society"]["people"]["recipient/adult"]["weights"][crate::residents::food_aid::requests::ACTION]=json!(0);w["society"]["people"]["recipient/adult"]["weights"]["food_aid_accept"]=json!(1);
         w["regional_graph"]["simulation_day"]=json!(12);w["regional_graph"]["day_work"]["day"]=json!(13);
-        offers::advance_frontier_with_requests(&mut w,13,&aid,&mut b,&Rules{request_days:3}).unwrap();
+        offers::advance_frontier_with_requests(&mut w,13,&aid,&mut b,&Rules::local(3)).unwrap();
         assert_eq!(w["society"]["decisions"]["world/frontier/recipient/day/13"]["chosen"],"food_aid_accept");assert_eq!(offers::load(&w,13).unwrap().transfers["recipient"].received,2);
         assert!(b.public_needs(&w,13).unwrap().is_empty());
         w["regional_graph"]["simulation_day"]=json!(13);w["regional_graph"]["day_work"]["day"]=json!(14);
-        offers::advance_frontier_with_requests(&mut w,14,&aid,&mut b,&Rules{request_days:3}).unwrap();
+        offers::advance_frontier_with_requests(&mut w,14,&aid,&mut b,&Rules::local(3)).unwrap();
         assert_eq!(w["society"]["people"]["recipient/adult"]["reproductive"]["food"]["score"],100);
 
     }
@@ -174,7 +174,7 @@ pub(super) fn revoke_entered(world:&mut Value,book:&mut Book,intent:&withdrawal:
         w["society"]["people"]["donor/adult"]["weights"][RESPOND]=json!(1);w["society"]["people"]["donor/adult"]["weights"]["wait"]=json!(0);
         w["society"]["frontier"]["parties"]["donor"]["last_day"]=json!(11);
         let plan=w["regional_plan"].clone();let graph=w["regional_graph"].clone();crate::residents::frontier_day::patch(&mut w["society"],&plan,&json!([1,1]),11,&graph);
-        let choice=requests::choices::preview(&w,"donor",11,&b,&Rules{request_days:3},&aid::rules()).unwrap();assert_eq!(choice["chosen"],RESPOND);
+        let choice=requests::choices::preview(&w,"donor",11,&b,&Rules::local(3),&aid::rules()).unwrap();assert_eq!(choice["chosen"],RESPOND);
         let response=aid::remember_and_eat_at(&mut w,"donor",&choice,11);
         let(intent,source)=prepare(&mut w,&b,p);eat(&mut w,&intent);revoke_in(&mut w,&mut b,&intent,source).unwrap();
         let before=w.clone();assert_eq!(offers::execute_selected(&mut w,&response,11),Err(offers::Error::RequestUnavailable));assert_eq!(w,before);
