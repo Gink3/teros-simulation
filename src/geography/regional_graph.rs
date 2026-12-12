@@ -187,12 +187,13 @@ pub fn build(plan: &Value) -> Value {
     }
     let mut roads = connect_sites(&sites, plan, gx, gy);
     let resources = resource_sites(plan, gx, gy, seed, &site_chunks);
+    let settlement_count = sites.len();
     for mut r in resources {
         let rc = (
             r["chunk"][0].as_i64().unwrap() as usize,
             r["chunk"][1].as_i64().unwrap() as usize,
         );
-        let nearest = (0..sites.len())
+        let nearest = (0..settlement_count)
             .min_by(|&a, &b| dist_chunks(&sites[a], rc).total_cmp(&dist_chunks(&sites[b], rc)))
             .unwrap();
         r["controller"] = sites[nearest]["controller"].clone();
@@ -402,9 +403,15 @@ fn connect_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> Vec<Val
     let mut connected = vec![0usize];
     let mut seen = HashSet::new();
     let mut cache: HashMap<(usize, usize), Option<(Vec<(usize, usize)>, f64)>> = HashMap::new();
-    for a in 0..sites.len() {
+    // The small-grid search has goal-independent priorities. One completed
+    // tree gives exactly the same predecessor paths as each early stop.
+    for a in 0..sites.len()-1 {
+        let start = chunk(&sites[a]);
+        let source = start.1 * gx + start.0;
+        let prev = predecessors(source, None, plan, gx, gy);
         for b in a + 1..sites.len() {
-            let ra = route(chunk(&sites[a]), chunk(&sites[b]), plan, gx, gy);
+            let end = chunk(&sites[b]);
+            let ra = trace(&prev, source, end.1 * gx + end.0, gx);
             let r = if ra.is_empty() {
                 None
             } else {
@@ -548,7 +555,14 @@ pub fn route(
     if source >= count || target >= count {
         return vec![];
     }
-    let astar = count > 4096;
+    let prev = predecessors(source, Some(target), plan, gx, gy);
+    trace(&prev, source, target, gx)
+}
+
+fn predecessors(source: usize, target: Option<usize>, plan: &Value, gx: usize, gy: usize) -> Vec<usize> {
+    let count = gx * gy;
+    let goal = target.map(|t| (t % gx, t / gx)).unwrap_or_default();
+    let astar = count > 4096 && target.is_some();
     let mut d = vec![f64::INFINITY; count];
     let mut prev = vec![usize::MAX; count];
     let mut closed = vec![false; count];
@@ -563,7 +577,7 @@ pub fn route(
         if closed[cur] {
             continue;
         }
-        if cur == target {
+        if Some(cur) == target {
             break;
         }
         closed[cur] = true;
@@ -596,9 +610,10 @@ pub fn route(
             }
         }
     }
-    if !d[target].is_finite() {
-        return vec![];
-    }
+    prev
+}
+
+fn trace(prev: &[usize], source: usize, target: usize, gx: usize) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut cur = target;
     loop {

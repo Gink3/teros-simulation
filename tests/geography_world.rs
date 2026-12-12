@@ -217,3 +217,16 @@ fn modern_plan_preserves_climate_contract_and_rejects_corruption() {
     bad["cells"][100]["discharge"] = json!(bad["cells"][100]["discharge"].as_f64().unwrap() + 1.0);
     assert!(!regional_world::validate(&bad).is_empty());
 }
+
+#[test]
+fn resources_only_attach_to_settlements_even_when_another_resource_is_closer() {
+    let cfg = json!({"version":1,"scope":"region","chunk_grid":[32,32],"region_biome":"mixed","width_km":256});
+    let plan = regional_world::build(42, &cfg, "quiet_valley:level2");
+    let graph = regional_graph::build(&plan);
+    let sites = graph["sites"].as_array().unwrap();
+    assert!(sites.iter().filter(|s| s["kind"]=="resource").count() > 1);
+    for resource in sites.iter().filter(|s| s["kind"]=="resource") {
+        assert_eq!(sites.iter().filter(|s| s["kind"]=="settlement" &&
+            s["resource_sites"].as_array().unwrap().contains(&resource["id"])).count(), 1);
+    }
+}
