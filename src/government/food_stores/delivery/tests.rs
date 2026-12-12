@@ -146,3 +146,26 @@ fn daily_relief_round_debits_once_and_never_manufactures_a_meal() {
         assert_eq!(a["ledger_consumed"],b["ledger_consumed"]);
     }
 }
+
+#[test]
+fn public_journal_distinguishes_authorization_receipt_and_daily_meals() {
+    let (mut w, grant, actor)=grant(false);
+    let approval=food_grants::load(&w).unwrap().current_approval(&w,&grant).unwrap();
+    let site=&approval.proposal.authority.settlement;
+    let speaker=&approval.closer.id;
+    w["society"]["people"][speaker]["weights"]["food_grant_notice_tell"]=json!(1);
+    w["society"]["people"][speaker]["weights"]["food_grant_notice_withhold"]=json!(0);
+    assert!(crate::projection::community_history(&w,site).is_err());
+    super::super::rounds::collect(&mut w).unwrap();
+    assert_eq!(load(&w).unwrap().used[&grant],1);
+    crate::scheduler::process_day(&mut w).unwrap();
+    let journal=crate::projection::community_history(&w,site).unwrap();
+    let rows=array(&journal["events"]);
+    assert!(rows.windows(2).all(|r|r[0]["sequence"].as_i64()<r[1]["sequence"].as_i64()));
+    let delivered=rows.iter().find(|r|r["kind"]==ACTION && r["grant"]==grant).unwrap();
+    assert_eq!(delivered["actor_id"],actor);
+    assert!(rows.iter().any(|r|r["sequence"]==delivered["knowledge"] && r["heard"]==true));
+    assert!(rows.iter().any(|r|r["sequence"]==delivered["approval"] && r["outcome"]=="allowed"));
+    assert!(crate::util::i(&delivered["same_day_settlement_meal"]["consumed"])>0);
+    assert!(!journal.to_string().contains("weights"));
+}

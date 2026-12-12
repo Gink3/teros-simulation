@@ -269,3 +269,24 @@ target/release/teros-simulation construction-export --input=build/day365.json \
 ```
 
 Use `--site=ID` instead for a single settlement. A region contains at most 32 connected settlements. The exporter validates a completed checkpoint, maps sampled ground and recorded shelters to a local window, and includes the census and latest transition still present in recent history. Building positions and interiors are schematic. Each window supports up to 36 shelters. Open the export from Teros with Play settlement.
+
+## Living worlds
+
+Create a new physical atlas with `--landscape=living_v1` and catchment food support. This opts into shared wild food, seasonal water balance, shore fishing, animal competition, hunting, public relief rounds, household moves and production-based trade. Existing saves retain their model. The atlas still uses generator version three. The model name is part of its profile digest.
+
+```sh
+mkdir -p build
+target/release/teros-simulation generate --scope=region --width=16 --height=16 \
+  --width-km=256 --seed=42 --landscape=living_v1 --output=build/start.json
+target/release/teros-simulation advance --input=build/start.json --days=365 \
+  --output=build/year.json
+python3 tools/measure_watersheds.py --landscape=living_v1 --annual > build/living.jsonl
+```
+
+To inspect a settlement use `construction-export --input=build/year.json --history=ID --output=build/history.json`. Replace ID with a recorded settlement ID. This exports dated public outcomes linked to the site from the durable archive and recent event window. It omits private decision weights. Site and region packages include the latest 24 local entries, surviving structures, founders, closed roads and separate municipal balances. Vacant sites can be selected.
+
+### How public relief works
+
+A chartered municipality can ask owners to fund up to four meals in two-meal increments after the weekly meal. The ordinary source and labor checks apply. Owners must retain three meals per resident. Shared holdings require actual unanimous votes followed by a separate paid deposit. Two days after the weekly review, eligible voters can approve a temporary two-meal allowance for a visitor or a local recipient in a low-stock settlement. At day opening the actual closing voter can give notice. An informed beneficiary can collect one unit per opportunity or decline. Expiry, office changes, travel, lack of labor or insufficient stock can prevent action. Generated founders receive seeded choice weights. No approval, public inventory, charter or entitlement is created by initialization.
+
+The journal links grants to notice, delivery, and where available, a separate settlement meal receipt on that day. It does not infer who ate a fungible unit. See [catchments](docs/LivingCatchments.md), [work reports and trade](docs/ReportedOpportunities.md) and [campaign results](docs/WorldFidelityPlan.md).

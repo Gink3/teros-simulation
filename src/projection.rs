@@ -1,13 +1,15 @@
 //! Frozen projections of recorded sites for Godot. No invented construction jobs.
+mod journal;
 use crate::{
     economy::travel,
     util::{array, i, s},
     Result,
 };
+use journal::Journal;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-fn settlement(world: &Value, site: &Value) -> Result<Value> {
+fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
     let atlas = &world["regional_plan"];
     let graph = &world["regional_graph"];
     let cols = i(&atlas["chunk_grid"][0]);
@@ -36,6 +38,8 @@ fn settlement(world: &Value, site: &Value) -> Result<Value> {
     }
     let (ox, oy) = land.ok_or("Settlement has no dry atlas sample")?;
     let mut buildings = Vec::new();
+    let id = s(&site["id"]);
+    let vacant = matches!(s(&site["status"]), "ruined" | "abandoned");
     let structures = array(&site["structures"]);
     if structures.len() > 36 {
         return Err("Settlement exceeds the local shelter window".into());
@@ -43,23 +47,39 @@ fn settlement(world: &Value, site: &Value) -> Result<Value> {
     for (idx, row) in structures.iter().enumerate() {
         let left = ox + 2 + (idx as i64 % 6) * 10;
         let top = oy + 2 + (idx as i64 / 6) * 10;
-        let name = s(&row["kind"]).replace('_', " ");
+        let mut name = s(&row["kind"]).replace('_', " ");
         if name.is_empty() {
             return Err("Missing structure kind".into());
         }
+        if vacant {
+            name = format!("Abandoned {name}");
+        }
         buildings.push(json!({"version":1,"world_id":graph["world"],"site":site["id"],
-            "owner":site["owner_household"].as_str().unwrap_or(""),"building":format!("shelter_{idx}"),
+            "owner":row["builder_household"].as_str().or(site["owner_household"].as_str()).unwrap_or(""),"building":format!("shelter_{idx}"),
             "stage":"complete","bounds":[left,top,7,6],"entrance":[left+3,top+5],"owner_chunk":"0,0",
             "interior":{"name":name,"exit":[4,5],"start":[4,4],"dimensions":[9,8],"rendering":{"cell_pitch_px":26,"outdoor":false}}}));
     }
-    let transition = array(&world["setting_history"]["events"])
+    let transition=journal.events(id).rev().find(|e|e["kind"]=="lifecycle_transition")
+        .map(|e|json!({"sequence":e["sequence"],"day":e["day"],"from":e["from"],"to":e["to"],"food":e["food_reserve"]}));
+    let mut events: Vec<_> = journal.events(id).rev().take(24).collect();
+    events.reverse();
+    let blocked: Vec<_> = array(&graph["roads"])
         .iter()
-        .rev()
-        .find(|e| e["kind"] == "lifecycle_transition" && e["subject"] == site["id"])
-        .map(|e| {
-            json!({"sequence":e["id"],"day":i(&e["at"])/crate::DAY,
-            "from":e["data"]["from"],"to":e["data"]["to"],"food":e["data"]["food_reserve"]})
-        });
+        .filter(|r| i(&r["condition"]) <= 0 && (r["from"] == id || r["to"] == id))
+        .map(|r| &r["id"])
+        .collect();
+    let held = world["society"]["institutions"]["food_stores"]
+        .as_object()
+        .into_iter()
+        .flat_map(|v| v.values())
+        .filter(|p| p["location"] == id)
+        .map(|p| i(&p["food"]))
+        .sum::<i64>();
+    let founders: Vec<_> = array(&site["founder_ids"])
+        .iter()
+        .filter_map(|p| world["society"]["people"][s(p)]["name"].as_str())
+        .take(8)
+        .collect();
     Ok(
         json!({"kind":"teros_construction_projection","version":1,"world_id":graph["world"],
         "world_seed":atlas["seed"],"profile_id":atlas["profile_id"],"dimensions":[128,128],
@@ -68,7 +88,7 @@ fn settlement(world: &Value, site: &Value) -> Result<Value> {
             "ground":ground,"arrival":[ox+32,oy+61]},
         "terrain":{"version":1,"world_seed":atlas["seed"],"profile_id":atlas["profile_id"],"cells":[]},
         "terrain_records":[],"buildings":buildings,
-        "census":{"transition":transition,"population":site["population"],"food":site["food_reserve"],"condition":site["condition"],
+        "census":{"status":site["status"],"founders":founders,"events":events,"public_food":held,"blocked_roads":blocked,"transition":transition,"population":site["population"],"food":site["food_reserve"],"condition":site["condition"],
             "founding_day":site["founding_day"],"services":site["services"],"owner":site["owner_household"],
             "fields":world["society"]["sites"][s(&site["id"])]["farming"]["plots"]}}),
     )
@@ -81,12 +101,13 @@ pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
     }
     let sites: BTreeMap<_, _> = array(&graph["sites"])
         .iter()
-        .filter(|v| v["kind"] == "settlement" && !matches!(s(&v["status"]), "ruined" | "abandoned"))
+        .filter(|v| v["kind"] == "settlement")
         .map(|v| (s(&v["id"]), v))
         .collect();
     let first = sites.get(start).ok_or("Choose a founded settlement")?;
+    let journal = Journal::read(world)?;
     if !region {
-        return settlement(world, first);
+        return settlement(world, first, &journal);
     }
     let policy = travel::policy(&world["regional_plan"], 0, false);
     let mut links = BTreeMap::new();
@@ -123,7 +144,7 @@ pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
         if selected.contains_key(id) {
             continue;
         }
-        selected.insert(id, settlement(world, sites[id])?);
+        selected.insert(id, settlement(world, sites[id], &journal)?);
         if selected.len() == 32 {
             break;
         }
@@ -138,5 +159,22 @@ pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
         .collect();
     Ok(
         json!({"kind":"teros_playable_region","version":1,"settlements":selected,"start":start,"roads":roads}),
+    )
+}
+
+pub fn community_history(world: &Value, id: &str) -> Result<Value> {
+    let graph = &world["regional_graph"];
+    if graph.get("day_work").is_some()
+        || !array(&graph["sites"])
+            .iter()
+            .any(|r| r["kind"] == "settlement" && r["id"] == id)
+    {
+        return Err("Choose a recorded settlement at a completed day".into());
+    }
+    let journal = Journal::read(world)?;
+    Ok(
+        json!({"kind":"teros_community_history","version":1,"site":id,"world_id":graph["world"],
+       "day":graph["simulation_day"],"through_sequence":world["setting_history"]["sequence"],
+       "events":journal.events(id).collect::<Vec<_>>() }),
     )
 }
