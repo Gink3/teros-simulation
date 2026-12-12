@@ -1,9 +1,11 @@
 //! Tracked regional animal cohorts, seasonal weather and persisted travel.
+mod food_web;
+pub use food_web::{feed, hunt};
 use serde_json::{json, Map, Value};
 use sha2::Digest;
 use std::collections::{HashMap, HashSet};
 
-const SPECIES: [(&str, &str, i64, &[(&str, i64)]); 3] = [
+const SPECIES: [(&str, &str, i64, &[(&str, i64)]); 5] = [
     (
         "deer",
         "herd",
@@ -47,33 +49,71 @@ const SPECIES: [(&str, &str, i64, &[(&str, i64)]); 3] = [
             ("ocean", 1),
         ],
     ),
+    (
+        "caribou",
+        "herd",
+        25,
+        &[
+            ("tundra", 8),
+            ("hills", 2),
+            ("mountains", 2),
+            ("woodland", 2),
+        ],
+    ),
+    (
+        "wolf",
+        "pack",
+        32,
+        &[
+            ("tundra", 6),
+            ("woodland", 7),
+            ("hills", 4),
+            ("dense_woods", 7),
+            ("grassland", 4),
+            ("mountains", 2),
+            ("wetland", 2),
+            ("rainforest", 3),
+            ("savanna", 3),
+        ],
+    ),
 ];
 
 pub fn initialize(plan: &Value, day: i64) -> Value {
     let mut cohorts = Vec::new();
     let gx = plan["chunk_grid"][0].as_i64().unwrap_or(0) as usize;
     for (species, behavior, _, _) in SPECIES {
-        let mut eligible = Vec::new();
-        for index in 0..plan["chunks"].as_array().map_or(0, |a| a.len()) {
-            let p = (index % gx, index / gx);
-            if habitat(plan, p, species) >= 3 {
-                eligible.push(index)
-            }
+        if !super::living(plan) && matches!(species, "caribou" | "wolf") {
+            continue;
         }
-        let count = if eligible.is_empty() {
-            0
+        let locations = if super::living(plan) {
+            food_web::locations(plan, species)
         } else {
-            32.min((eligible.len() / 16).max(1))
+            let mut eligible = Vec::new();
+            for index in 0..plan["chunks"].as_array().map_or(0, |a| a.len()) {
+                let p = (index % gx, index / gx);
+                if habitat(plan, p, species) >= 3 {
+                    eligible.push(index)
+                }
+            }
+            let count = if eligible.is_empty() {
+                0
+            } else {
+                32.min((eligible.len() / 16).max(1))
+            };
+            (0..count)
+                .map(|index| {
+                    let first = index * eligible.len() / count;
+                    let end = (index + 1) * eligible.len() / count;
+                    eligible[first
+                        + roll(
+                            plan["seed"].as_i64().unwrap_or(0),
+                            &format!("{species}/arrival/{index}"),
+                            (end - first).max(1),
+                        )]
+                })
+                .collect()
         };
-        for index in 0..count {
-            let first = index * eligible.len() / count;
-            let end = (index + 1) * eligible.len() / count;
-            let tile = eligible[first
-                + roll(
-                    plan["seed"].as_i64().unwrap_or(0),
-                    &format!("{species}/arrival/{index}"),
-                    (end - first).max(1),
-                )];
+        for (index, tile) in locations.into_iter().enumerate() {
             let p = (tile % gx, tile / gx);
             let size = (if species == "waterfowl" {
                 8
@@ -92,8 +132,11 @@ pub fn initialize(plan: &Value, day: i64) -> Value {
     }
     if super::watershed::active(plan) {
         for c in &mut cohorts {
-            c["births"]=json!(0);
-            c["deaths"]=json!(0);
+            c["births"] = json!(0);
+            c["deaths"] = json!(0);
+            if super::living(plan) {
+                food_web::init(c);
+            }
         }
     }
     let population: i64 = cohorts
@@ -131,14 +174,51 @@ pub fn weather(plan: &Value, p: (usize, usize), day: i64) -> Value {
     json!({"day":day,"temperature_c":temp,"precipitation":if wet&&temp<=0.0{"snow"}else if wet{"rain"}else{"dry"},"source":"regional climate-season weather model v1"})
 }
 
+fn separation(plan: &Value, a: (usize, usize), b: (usize, usize)) -> usize {
+    let dx = a.0.abs_diff(b.0);
+    let gx = crate::util::i(&plan["chunk_grid"][0]) as usize;
+    let horizontal = if super::wraps(plan) && dx < gx {
+        dx.min(gx - dx)
+    } else {
+        dx
+    };
+    horizontal + a.1.abs_diff(b.1)
+}
+
+fn leg_metres(plan: &Value, a: (usize, usize), b: (usize, usize)) -> i64 {
+    let climate = &plan["climate"];
+    let mut length =
+        climate["width_km"].as_f64().unwrap_or(256.) / plan["chunk_grid"][0].as_f64().unwrap_or(1.);
+    if super::wraps(plan) {
+        if a.0 == b.0 {
+            length = climate["height_km"].as_f64().unwrap_or_default()
+                / plan["chunk_grid"][1].as_f64().unwrap_or(1.);
+        } else {
+            let rows = plan["chunk_grid"][1].as_f64().unwrap_or(1.);
+            let latitude = 90. - 180. * (a.1 as f64 + 0.5) / rows;
+            length *= latitude.to_radians().cos();
+        }
+    }
+    ((length * 1000.).ceil() as i64).max(1)
+}
+
 pub fn advance(model: &mut Value, plan: &Value, day: i64) {
     let last = crate::util::i(&model["last_day"]);
     let gx = plan["chunk_grid"][0].as_i64().unwrap_or(1) as usize;
     let seed = plan["seed"].as_i64().unwrap_or(0);
+    let living = super::living(plan);
     for next in last + 1..=day {
         let count = model["cohorts"].as_array().map_or(0, |a| a.len());
         for ci in 0..count {
-            let c = model["cohorts"][ci].clone();
+            if living && model["cohorts"][ci]["population"] == 0 {
+                let c = &mut model["cohorts"][ci];
+                if c["extinct_day"] == 0 {
+                    c["extinct_day"] = json!(next);
+                    c["journey"] = json!({});
+                }
+                continue;
+            }
+            let c = &model["cohorts"][ci];
             let p = (
                 c["chunk"][0].as_u64().unwrap_or(0) as usize,
                 c["chunk"][1].as_u64().unwrap_or(0) as usize,
@@ -146,6 +226,11 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
             let mut candidates = vec![p];
             for (dx, dy) in [(0isize, -1isize), (1, 0), (0, 1), (-1, 0)] {
                 let x = p.0 as isize + dx;
+                let x = if super::wraps(plan) {
+                    x.rem_euclid(gx as isize)
+                } else {
+                    x
+                };
                 let y = p.1 as isize + dy;
                 if x >= 0
                     && y >= 0
@@ -173,6 +258,16 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
             let mut weights = Map::new();
             for q in candidates {
                 let mut w = habitat(plan, q, c["species"].as_str().unwrap_or("")) as f64 * 2.0;
+                if behavior == "pack"
+                    && crate::util::array(&model["cohorts"]).iter().any(|other| {
+                        matches!(other["species"].as_str(), Some("deer" | "caribou" | "boar"))
+                            && crate::util::i(&other["population"]) > 0
+                            && other["chunk"][0] == q.0
+                            && other["chunk"][1] == q.1
+                    })
+                {
+                    w += 30.;
+                }
                 if migr {
                     w -= (cell_latitude(plan, q) - target_lat).abs() * 4.0
                 } else if behavior == "resident" && q == p {
@@ -215,8 +310,7 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
             }
             if target != p {
                 if journey.as_object().unwrap().is_empty() {
-                    let width = plan["climate"]["width_km"].as_f64().unwrap_or(256.0);
-                    journey = json!({"target":[target.0,target.1],"remaining_m":(width/gx as f64*1000.0).ceil() as i64})
+                    journey = json!({"target":[target.0,target.1],"remaining_m":leg_metres(plan,p,target)})
                 }
                 let speed = species(c["species"].as_str().unwrap_or(""))
                     .map(|s| s.2)
@@ -231,6 +325,8 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
             }
             let action = if journey.as_object().is_some_and(|m| !m.is_empty()) {
                 "traveling"
+            } else if target != p && behavior == "pack" {
+                "following prey"
             } else if target != p && migr {
                 "seasonal migration"
             } else if target != p && behavior == "herd" {
@@ -248,18 +344,29 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
                 Value::Null
             };
             let decision = json!({"day":next,"actor_id":c["id"],"actor_name":c["name"],"action":action,"from":from,"to":to,"options":weights,"target_latitude":target_value});
-            if super::watershed::active(plan) && next%30==0 {
-                let stock=&mut model["cohorts"][ci];
-                let pop=crate::util::i(&stock["population"]);
-                let suitability=habitat(plan,target,stock["species"].as_str().unwrap_or_default());
-                let temp=weather(plan,target,next)["temperature_c"].as_f64().unwrap_or_default();
-                let capacity=2+suitability*2;
-                let stress=pop>capacity || !(-5.0..=33.0).contains(&temp);
-                let births=i64::from(!stress && pop>=2 && pop<capacity && (8.0..=25.0).contains(&temp));
-                let losses=i64::from(stress && pop>1);
-                stock["births"]=json!(crate::util::i(&stock["births"])+births);
-                stock["deaths"]=json!(crate::util::i(&stock["deaths"])+losses);
-                stock["population"]=json!(pop+births-losses);
+            if super::watershed::active(plan) && next % 30 == 0 {
+                let stock = &mut model["cohorts"][ci];
+                let pop = crate::util::i(&stock["population"]);
+                let suitability =
+                    habitat(plan, target, stock["species"].as_str().unwrap_or_default());
+                let temp = weather(plan, target, next)["temperature_c"]
+                    .as_f64()
+                    .unwrap_or_default();
+                let capacity = 2 + suitability * 2;
+                let cold = matches!(stock["species"].as_str(), Some("wolf" | "caribou"));
+                let stress = pop > capacity
+                    || !(if cold { -35.0..=25.0 } else { -5.0..=33.0 }).contains(&temp)
+                    || (living && crate::util::i(&stock["hunger"]) >= 7);
+                let births = i64::from(
+                    !stress
+                        && pop >= 2
+                        && pop < capacity
+                        && (if cold { 0.0..=15.0 } else { 8.0..=25.0 }).contains(&temp),
+                );
+                let losses = i64::from(stress && pop > 1);
+                stock["births"] = json!(crate::util::i(&stock["births"]) + births);
+                stock["deaths"] = json!(crate::util::i(&stock["deaths"]) + losses);
+                stock["population"] = json!(pop + births - losses);
             }
             model["cohorts"][ci]["journey"] = journey;
             model["cohorts"][ci]["chunk"] = to;
@@ -278,6 +385,9 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
     }
 }
 pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
+    checkpoint_errors(model, plan, day, false)
+}
+pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -> Vec<String> {
     let err = |s: &str| vec![s.to_owned()];
     if plan["chunk_grid"].as_array().map_or(true, |a| a.len() != 2)
         || plan["chunks"].as_array().is_none()
@@ -311,6 +421,9 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
     let gy = plan["chunk_grid"][1].as_i64().unwrap_or(0) as usize;
     let mut seen = HashSet::new();
     let mut population = 0i64;
+    let living = super::living(plan);
+    let mut kills = 0i64;
+    let mut prey = 0i64;
     let mut by_id = HashMap::new();
     for c in model["cohorts"].as_array().unwrap() {
         if !c.is_object()
@@ -342,27 +455,46 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
         let x = crate::util::i(&c["chunk"][0]).max(0) as usize;
         let y = crate::util::i(&c["chunk"][1]).max(0) as usize;
         let pop = crate::util::i(&c["population"]);
-        let opening=crate::util::i(&c["opening_population"]);
+        let opening = crate::util::i(&c["opening_population"]);
+        if living {
+            if !food_web::valid(c, model, plan, day, partial) {
+                return err("Invalid animal grazing, hunting or predation receipt");
+            }
+            kills += crate::util::i(&c["kills"]);
+            prey += crate::util::i(&c["predated"]);
+        } else if matches!(species_name, "wolf" | "caribou") {
+            return err("Unknown species in historical atlas");
+        }
         if super::watershed::active(plan) {
-            let periods=day/30-crate::util::i(&model["started_day"])/30;
-            if !crate::util::whole(&c["births"],0,periods) || !crate::util::whole(&c["deaths"],0,periods)
+            let removals = if living {
+                crate::util::i(&c["hunted"]) + crate::util::i(&c["predated"])
+            } else {
+                0
+            };
+            let periods = day / 30 - crate::util::i(&model["started_day"]) / 30;
+            if !crate::util::whole(&c["births"], 0, periods)
+                || !crate::util::whole(&c["deaths"], 0, periods)
                 || !(1..=1000).contains(&opening)
-                || crate::util::i(&c["births"])+crate::util::i(&c["deaths"])>periods
-                || opening+crate::util::i(&c["births"])-crate::util::i(&c["deaths"])!=pop {
+                || crate::util::i(&c["births"]) + crate::util::i(&c["deaths"]) > periods
+                || opening + crate::util::i(&c["births"]) - crate::util::i(&c["deaths"]) - removals
+                    != pop
+            {
                 return err("Invalid tracked animal demographic ledger");
             }
-        } else if opening!=pop {return err("Changed opening population");}
+        } else if opening != pop {
+            return err("Changed opening population");
+        }
         if id.is_empty()
             || !seen.insert(id.to_owned())
             || c["behavior"] != sp.1
             || c["name"].as_str().is_none()
             || x >= gx
             || y >= gy
-            || pop < 1
+            || pop < i64::from(!living)
             || pop > 1000
             || !crate::util::whole(&c["chunk"][0], 0, gx as i64 - 1)
             || !crate::util::whole(&c["chunk"][1], 0, gy as i64 - 1)
-            || !crate::util::whole(&c["population"], 1, 1000)
+            || !crate::util::whole(&c["population"], i64::from(!living), 1000)
             || !crate::util::whole(&c["opening_population"], 1, 1000)
             || c["home_latitude"]
                 .as_f64()
@@ -391,20 +523,27 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
                 || !crate::util::whole(
                     &journey["remaining_m"],
                     1,
-                    (plan["climate"]["width_km"].as_f64().unwrap_or(256.0) / gx as f64 * 1000.0)
-                        .ceil() as i64,
+                    leg_metres(plan, (x, y), (tx, ty)),
                 )
-                || x.abs_diff(tx) + y.abs_diff(ty) != 1
+                || separation(plan, (x, y), (tx, ty)) != 1
                 || habitat(plan, (tx, ty), species_name) <= 0
             {
                 return err("Invalid animal travel distance");
             }
         }
     }
+    if kills != prey {
+        return err("Predator kills do not match prey losses");
+    }
     if population != crate::util::i(&model["opening_population"]) {
         return err("Tracked wildlife population is not conserved");
     }
     for c in model["cohorts"].as_array().unwrap() {
+        let day = if living && crate::util::i(&c["extinct_day"]) > 0 {
+            crate::util::i(&c["extinct_day"]) - 1
+        } else {
+            day
+        };
         let last = c["last_decision"].as_object();
         if day > crate::util::i(&model["started_day"]) {
             if last.is_none()
@@ -448,7 +587,7 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
             || fy >= gy
             || tx >= gx
             || ty >= gy
-            || fx.abs_diff(tx) + fy.abs_diff(ty) > 1
+            || separation(plan, (fx, fy), (tx, ty)) > 1
             || m["options"]
                 .as_object()
                 .map_or(true, |o| o.is_empty() || o.len() > 5)
@@ -484,6 +623,7 @@ fn decision_valid(m: &Value, c: &Value, plan: &Value, start: i64, day: i64) -> b
     }
     let action = m["action"].as_str().unwrap_or("");
     if ![
+        "following prey",
         "local foraging",
         "seasonal migration",
         "herd foraging movement",
@@ -495,7 +635,8 @@ fn decision_valid(m: &Value, c: &Value, plan: &Value, start: i64, day: i64) -> b
         return false;
     }
     let behavior = c["behavior"].as_str().unwrap_or("");
-    if (action == "seasonal migration" && behavior != "seasonal_migrant")
+    if (action == "following prey" && behavior != "pack")
+        || (action == "seasonal migration" && behavior != "seasonal_migrant")
         || (action == "herd foraging movement" && behavior != "herd")
         || (action == "resident ranging" && behavior != "resident")
     {
@@ -515,7 +656,7 @@ fn decision_valid(m: &Value, c: &Value, plan: &Value, start: i64, day: i64) -> b
     let fy = crate::util::i(&m["from"][1]);
     let tx = crate::util::i(&m["to"][0]);
     let ty = crate::util::i(&m["to"][1]);
-    if (fx - tx).abs() + (fy - ty).abs() > 1 {
+    if separation(plan, (fx as usize, fy as usize), (tx as usize, ty as usize)) > 1 {
         return false;
     }
     if behavior == "seasonal_migrant" {
@@ -557,7 +698,7 @@ fn habitat(plan: &Value, p: (usize, usize), sp: &str) -> i64 {
     let gx = plan["chunk_grid"][0].as_i64().unwrap_or(0) as usize;
     let i = p.1 * gx + p.0;
     if super::watershed::active(plan) && super::watershed::blocked(&plan["chunks"][i]) {
-        return if sp=="waterfowl" {1} else {0};
+        return if sp == "waterfowl" { 1 } else { 0 };
     }
     let Some(biomes) = plan["chunks"][i]["biomes"].as_array() else {
         return 0;
