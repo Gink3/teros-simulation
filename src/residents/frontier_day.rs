@@ -198,6 +198,7 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
     let mut out = vec![];
     for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
         let (nx, ny) = (x + dx, y + dy);
+        let nx=if crate::geography::wraps(plan) {nx.rem_euclid(cols)} else {nx};
         if nx < 0 || ny < 0 || nx >= cols || ny >= rows {
             continue;
         }
@@ -209,6 +210,9 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
 }
 pub fn patch(state: &mut Value, plan: &Value, chunk: &Value, day: i64, graph: &Value) -> Value {
     let _profile_scope = crate::profiling::scope("frontier.patch");
+    if crate::geography::living(plan) {
+        return crate::geography::watershed::patch(state,plan,chunk,day,graph);
+    }
     let id = key(chunk);
     if state["frontier"]["patches"].get(&id).is_none() {
         let x = integer(&chunk[0], 0) as usize;
@@ -358,11 +362,16 @@ fn base_options_indexed(
     // settlement once, retaining current rule checks in the ruin helpers.
     let chunk_site = ruins::site_index(graph, chunk).map(|i| &graph["sites"][i]);
     let food = ruins::food_available_at(state, graph, party, patch, chunk_site);
-    if food > 0
+    // A depleted patch still permits a risky day of scouting for food.
+    // Only the labor-funded execution learns what is actually present.
+    let search = crate::geography::living(plan) && chunk_site.is_none()
+        && integer(&party["food"],0) < population*2 && known[&at].is_object()
+        && day>integer(&party["search_retry_day"],-1);
+    if (food > 0 || search)
         && integer(&party["fatigue"], 0) < 6
         && !capable(state, workers, "forage").is_empty()
     {
-        o["forage"] = json!(if integer(&party["food"], 0) < population * 3 {
+        o["forage"] = json!(if food == 0 {6} else if integer(&party["food"], 0) < population * 3 {
             30
         } else {
             2
@@ -484,6 +493,7 @@ fn base_options_indexed(
             }
         }
     }
+    if crate::geography::living(plan) {super::migration::prioritize_admission(party, day, &mut o);}
     let avoid = &party["avoid_chunk"];
     let avoiding = avoid.as_array().is_some_and(|a| {
         a.len() == 2
@@ -973,7 +983,7 @@ fn advance_parties(
         let previous_site_count = graph["sites"].as_array().map_or(0, Vec::len);
         let planning_refusal = food_index.as_ref().and_then(|index|
             super::household_planning::execution_refusal(state, graph, &decision, day, index));
-        let effects = if let Some(reason) = planning_refusal {
+        let mut effects = if let Some(reason) = planning_refusal {
             json!({"outcome":"household_investment_unavailable","reason":reason,"labor":0})
         } else if action.starts_with("food_aid_")||action==super::food_aid::requests::ACTION||action==super::food_aid::requests::retraction::ACTION {
             let pass=aid.as_deref_mut().ok_or("Food aid action without entered pass")?;
@@ -996,6 +1006,29 @@ fn advance_parties(
             &action_id,
             Some(&occupation),
         )? };
+        if action == "forage" && effects["outcome"]=="forage" && crate::geography::living(plan)
+            && ruins::site_index(graph,&chunk).is_none() {
+            let local=integer(&effects["food"],0);
+            let spare=integer(&effects["labor"],0)*4-local;
+            if spare>0 {
+                let extra=crate::geography::watershed::supplement(
+                    state,plan,graph,&mut history_world["regional_wildlife"],&chunk,day,
+                    strv(&choice["crew"][0]),spare);
+                let n=integer(&extra["quantity"],0);
+                if n==0 && local==0 {
+                    // An empty trip leaves time to explore or seek admission.
+                    state["frontier"]["parties"][&id]["search_retry_day"]=json!(day+2);
+                }
+                if n>0 {
+                    let party=&mut state["frontier"]["parties"][&id];
+                    party["food"]=json!(integer(&party["food"],0)+n);
+                    party["ledger"]["gathered_food"]=json!(integer(&party["ledger"]["gathered_food"],0)+n);
+                    effects["food"]=json!(local+n);
+                    effects["local_food"]=json!(local);
+                    effects["supplement"]=extra;
+                }
+            }
+        }
         if survival_on && ["forage","frontier_farm_harvest"].contains(&action.as_str()) {
             let post_chunk = state["frontier"]["parties"][&id]["chunk"].clone();
             record_effect(

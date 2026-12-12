@@ -132,9 +132,16 @@ pub fn harvest(site: &Value, day: i64, seed: i64, plan: &Value) -> Value {
 pub fn ecology(plan: &Value, x: i64, y: i64) -> Value {
     if crate::geography::watershed::active(plan) {
         let h = crate::geography::watershed::habitat(plan,x as usize,y as usize);
-        return json!({"version":1,"area_km2":h["area"],"base_rate":h["base"],
+        let mut rule=json!({"version":1,"area_km2":h["area"],"base_rate":h["base"],
             "renewal_rate":(i(&h["daily_milli"])+999)/1000,"daily_milli":h["daily_milli"],
             "latitude":h["latitude"],"source":"watershed_v1 seasonal local production"});
+        if crate::geography::living(plan) {
+            rule["living"]=json!(true);
+            rule["source"]=json!("living_v1 seasonal catchment");
+            for key in ["coast","fisheries","water","temperature"] {rule[key]=h[key].clone();}
+            rule["water_cycle"]=json!(crate::geography::watershed::water_cycle(&h));
+        }
+        return rule;
     }
     let cols = i(&plan["chunk_grid"][0]);
     let index = y * cols + x;
@@ -479,6 +486,32 @@ pub(crate) fn advance_settlement_with_index(
     advance_settlements_selected(world, day, Some(site_id), Some(index))
 }
 
+/// The named work decision has already reserved labor. Use only the spare
+/// portion after expected local harvesting and gathering.
+fn supplement(world:&mut Value,site:&Value,harvest:&mut Value,day:i64){
+    let action=format!("{}/regional/settlement-food/{}/day/{day}",
+        s(&world["regional_graph"]["world"]),s(&site["id"]));
+    let worker=s(&world["society"]["decisions"][&action]["labor"]["workers"][0]).to_owned();
+    let local=i(&site["forage_stock"])+renewal(site,i(&site["forage_last_day"]),day)
+        .min(i(&site["forage_capacity"])-i(&site["forage_stock"]));
+    let target=i(&site["population"])*i(&harvest["reserve_days"])-i(&site["food_reserve"])-i(&harvest["quantity"]);
+    let spare=target.min(i(&harvest["gather_capacity"]))-local;
+    if spare<=0 || worker.is_empty(){return;}
+    let mut state=world["society"].take();
+    let mut wildlife=world["regional_wildlife"].take();
+    let extra=crate::geography::watershed::supplement(
+        &mut state,&world["regional_plan"],&world["regional_graph"],&mut wildlife,
+        &site["chunk"],day,&worker,spare);
+    world["society"]=state;
+    world["regional_wildlife"]=wildlife;
+    let n=i(&extra["quantity"]);
+    if n>0{
+        harvest["supplement"]=extra;
+        harvest["quantity"]=json!(i(&harvest["quantity"])+n);
+        harvest["gather_capacity"]=json!(i(&harvest["gather_capacity"])-n);
+    }
+}
+
 fn advance_settlements_selected(
     world: &mut Value,
     day: i64,
@@ -563,7 +596,14 @@ fn advance_settlements_selected(
             None
         };
         prepare_food_with_roster(&mut world["society"], &site, day, &mut harvest, physical);
+        let living=crate::geography::living(&world["regional_plan"]);
+        if living && food_enabled {
+            crate::geography::watershed::storage(&site,&mut harvest,day);
+        }
         crate::residents::food_work_with_roster(world, &id, day, &mut harvest, physical)?;
+        if living && food_enabled && harvest["work_allowed"]==true {
+            supplement(world,&site,&mut harvest,day);
+        }
         if let Some(food) = public_food {
             harvest["public_storage"] = json!({"model":crate::government::food_stores::storage::MODEL,"food":food});
         }
@@ -606,6 +646,10 @@ fn advance_settlements_selected(
         let action_id = s(&proposal["action_id"]).to_owned();
         let cause = format!("regional_action/{action_id}");
         let mut cause_id = cause.clone();
+        if let Some(extra)=harvest.get("supplement"){
+            crate::history::record(world,"ecology","catchment_food",&id,extra.clone(),
+                day,&cause,site["chunk"].clone());
+        }
         if i(&effects["forage_gathered"]) > 0 {
             crate::history::record(
                 world,
@@ -1247,6 +1291,9 @@ pub fn validate_with_plan(state: &Value, graph: &Value, plan: &Value) -> Vec<Str
         if let Err(error)=crate::capacity::limits(graph) {return vec![error];}
         Some(crate::util::array(&graph["sites"]).iter().filter(|site|site["kind"]=="settlement").map(|site|s(&site["id"])).collect::<std::collections::BTreeSet<_>>())
     } else {None};
+    if crate::geography::living(plan) && !crate::geography::watershed::stocks_valid(state,graph,plan){
+        return vec!["Unbalanced or invalid catchment stock ledger".into()];
+    }
     let model = &state["food_support"];
     let day = i(&graph["simulation_day"]);
     let mut errors = Vec::new();
@@ -1348,6 +1395,9 @@ pub fn validate_with_plan(state: &Value, graph: &Value, plan: &Value) -> Vec<Str
 /// removed from only the shipment's own provision batch.
 pub(crate) fn renewal(site:&Value, last:i64, day:i64)->i64 {
     let rule = &site["food_ecology"];
+    if rule["living"]==true {
+        return crate::geography::watershed::renewal(rule,last,day);
+    }
     if let Some(milli) = rule["daily_milli"].as_i64() {
         return crate::geography::watershed::growth(milli,rule["latitude"].as_f64().unwrap_or_default(),last,day);
     }
