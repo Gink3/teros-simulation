@@ -416,6 +416,8 @@ fn connect_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> Vec<Val
         return connect_large_sites(sites, plan, gx, gy);
     }
     let mut roads = Vec::new();
+    // One lazy cost per directed edge for this immutable atlas.
+    let mut costs = vec![[f64::NAN; 4]; gx * gy];
     let mut connected = vec![0usize];
     let mut seen = HashSet::new();
     let mut cache: HashMap<(usize, usize), Option<(Vec<(usize, usize)>, f64)>> = HashMap::new();
@@ -424,7 +426,7 @@ fn connect_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> Vec<Val
     for a in 0..sites.len()-1 {
         let start = chunk(&sites[a]);
         let source = start.1 * gx + start.0;
-        let prev = predecessors(source, None, plan, gx, gy);
+        let prev = search_cached(&[source], None, plan, gx, gy, &mut costs);
         for b in a + 1..sites.len() {
             let end = chunk(&sites[b]);
             let ra = trace(&prev, source, end.1 * gx + end.0, gx);
@@ -484,6 +486,7 @@ fn connect_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> Vec<Val
 }
 
 fn connect_large_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> Vec<Value> {
+    let wrap = super::wraps(plan);
     let mut component = vec![usize::MAX; gx * gy];
     let mut next_component = 0usize;
     for start in 0..component.len() {
@@ -496,6 +499,7 @@ fn connect_large_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> V
             let (x, y) = (i % gx, i / gx);
             for (dx, dy) in [(0isize, -1isize), (1, 0), (0, 1), (-1, 0)] {
                 let (nx, ny) = (x as isize + dx, y as isize + dy);
+                let nx = if wrap {nx.rem_euclid(gx as isize)} else {nx};
                 if nx < 0 || ny < 0 || nx >= gx as isize || ny >= gy as isize {
                     continue;
                 }
@@ -516,7 +520,9 @@ fn connect_large_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> V
             if component[pa.1 * gx + pa.0] != component[pb.1 * gx + pb.0] {
                 continue;
             }
-            let d = (pa.0 as f64 - pb.0 as f64).powi(2) + (pa.1 as f64 - pb.1 as f64).powi(2);
+            let dx = pa.0.abs_diff(pb.0);
+            let dx = if wrap {dx.min(gx-dx)} else {dx};
+            let d = (dx as f64).powi(2) + (pa.1 as f64 - pb.1 as f64).powi(2);
             pairs.push((d, a, b));
         }
     }
@@ -580,6 +586,11 @@ fn predecessors(source: usize, target: Option<usize>, plan: &Value, gx: usize, g
 }
 
 fn search(sources:&[usize],target:Option<usize>,plan:&Value,gx:usize,gy:usize)->Vec<usize>{
+    search_cached(sources,target,plan,gx,gy,&mut [])
+}
+
+fn search_cached(sources:&[usize],target:Option<usize>,plan:&Value,gx:usize,gy:usize,costs:&mut [[f64;4]])->Vec<usize>{
+    let wrap=super::wraps(plan);
     let count = gx * gy;
     let goal = target.map(|t| (t % gx, t / gx)).unwrap_or_default();
     let astar = count > 4096 && target.is_some();
@@ -605,8 +616,9 @@ fn search(sources:&[usize],target:Option<usize>,plan:&Value,gx:usize,gy:usize)->
         closed[cur] = true;
         let p = (cur % gx, cur / gx);
         let best = if astar { d[cur] } else { n.priority as f64 };
-        for (dx, dy) in [(0isize, -1isize), (1, 0), (0, 1), (-1, 0)] {
+        for (dir,(dx, dy)) in [(0isize, -1isize), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
             let nx = p.0 as isize + dx;
+            let nx = if wrap {nx.rem_euclid(gx as isize)} else {nx};
             let ny = p.1 as isize + dy;
             if nx < 0 || ny < 0 || nx >= gx as isize || ny >= gy as isize {
                 continue;
@@ -616,12 +628,18 @@ fn search(sources:&[usize],target:Option<usize>,plan:&Value,gx:usize,gy:usize)->
             if closed[j] {
                 continue;
             }
-            let nd = best + step_cost(p, q, plan, gx);
+            let cost = if let Some(edges) = costs.get_mut(cur) {
+                if edges[dir].is_nan() {edges[dir] = step_cost(p,q,plan,gx);}
+                edges[dir]
+            } else {step_cost(p,q,plan,gx)};
+            let nd = best + cost;
             if nd < d[j] {
                 d[j] = nd;
                 prev[j] = cur;
                 let h = if astar {
-                    ((goal.0 as isize - nx).abs() + (goal.1 as isize - ny).abs()) as f64
+                    let dx = goal.0.abs_diff(q.0);
+                    let dx = if wrap {dx.min(gx-dx)} else {dx};
+                    (dx + goal.1.abs_diff(q.1)) as f64
                 } else {
                     0.0
                 };
@@ -667,6 +685,16 @@ pub fn terrain_path(plan: &Value, start: (i64, i64), end: (i64, i64)) -> Vec<[i6
     .map(|(x, y)| [x as i64, y as i64])
     .collect()
 }
+fn crossing_side(a:(usize,usize),b:(usize,usize)) -> &'static str {
+    if a.0.abs_diff(b.0) > 1 {
+        // A valid non-unit horizontal step crosses the longitude seam.
+        if a.0==0 {"west"} else {"east"}
+    } else if b.0>a.0 {"east"}
+    else if b.0<a.0 {"west"}
+    else if b.1>a.1 {"south"}
+    else {"north"}
+}
+
 fn step_cost(a: (usize, usize), b: (usize, usize), plan: &Value, gx: usize) -> f64 {
     let ca = &plan["chunks"][a.1 * gx + a.0];
     let cb = &plan["chunks"][b.1 * gx + b.0];
@@ -690,15 +718,7 @@ fn step_cost(a: (usize, usize), b: (usize, usize), plan: &Value, gx: usize) -> f
             .sum::<f64>()
     };
     cost += (terr(ca) + terr(cb)) * 0.5;
-    let side = if b.0 > a.0 {
-        "east"
-    } else if b.0 < a.0 {
-        "west"
-    } else if b.1 > a.1 {
-        "south"
-    } else {
-        "north"
-    };
+    let side = crossing_side(a,b);
     let seam = &plan["seams"][ca["edges"][side].as_str().unwrap_or("")];
     if seam["rivers"].as_array().is_some_and(|a| !a.is_empty()) {
         cost += 5.0
@@ -731,15 +751,7 @@ pub fn road(
     for pair in path.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         let ca = &plan["chunks"][a.1 * gx + a.0];
-        let side = if b.0 > a.0 {
-            "east"
-        } else if b.0 < a.0 {
-            "west"
-        } else if b.1 > a.1 {
-            "south"
-        } else {
-            "north"
-        };
+        let side = crossing_side(a,b);
         let id = ca["edges"][side].as_str().unwrap_or("");
         for k in ["rivers", "lakes"] {
             for water in plan["seams"][id][k].as_array().into_iter().flatten() {
