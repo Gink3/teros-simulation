@@ -130,3 +130,19 @@ fn grant(self_known:bool)->(Value,String,String){
     h["chronicle"]["tail_bytes"]=json!(array(&h["chronicle"]["tail"]).iter().map(|r|crate::codec::text(r).len()).sum::<usize>());
     assert!(load(&w).is_err(),"a self-consistent saved draw from a foreign seed was accepted");
 }
+
+#[test]
+fn daily_relief_round_debits_once_and_never_manufactures_a_meal() {
+    let (mut w, grant, actor) = grant(true);
+    let expected=prepare(&w,&grant,1).unwrap();
+    let before=w["regional_graph"]["sites"].clone();
+    super::super::rounds::collect(&mut w).unwrap();
+    super::super::rounds::collect(&mut w).unwrap();
+    let book=load(&w).unwrap();
+    assert_eq!(book.used[&grant],1);
+    assert_eq!(book.pools[&expected.pool.polity].food,expected.pool.food-1);
+    assert!(w["society"]["labor"]["claims"].get(&actor).is_some());
+    for (a,b) in array(&before).iter().zip(array(&w["regional_graph"]["sites"])) {
+        assert_eq!(a["ledger_consumed"],b["ledger_consumed"]);
+    }
+}

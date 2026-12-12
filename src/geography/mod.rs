@@ -217,6 +217,7 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
     if stage == "finish" && world.get("regional_wildlife").is_some() {
         let last = crate::util::i(&world["regional_wildlife"]["last_day"]);
         if last < day {
+            if living(&world["regional_plan"]) { wildlife::feed(world, day); }
             let mut model = world["regional_wildlife"].take();
             wildlife::advance(&mut model, &world["regional_plan"], day);
             world["regional_wildlife"] = model;
@@ -303,4 +304,8 @@ use sha2::Digest;
 /// A distinct profile hash keeps the new rules opt-in on physical atlases.
 pub fn living(plan: &Value) -> bool {
     plan["climate"]["landscape"] == "living_v1"
+}
+
+pub fn wraps(plan: &Value) -> bool {
+    living(plan) && plan["climate"]["scope"] == "planet"
 }

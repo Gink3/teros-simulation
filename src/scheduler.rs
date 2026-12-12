@@ -44,6 +44,7 @@ pub fn initialize(world: &mut Value) -> Result<()> {
     if new_residents && world["generation_settings"]["founding_communities"]==residents::cofounding::policy::MODEL {
         residents::cofounding::policy::enable(world)?;
     }
+    if new_residents && geography::living(&world["regional_plan"]) { crate::government::food_stores::rounds::preferences(world); }
     if new_household_planning { residents::household_planning::initialize_generated(world)?; }
     if new_recovery { residents::recovery_planning::initialize_generated(world)?; }
     if new_food_aid { residents::food_aid::policy::initialize_generated(world)?; }
@@ -182,10 +183,11 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
     errors.extend(validate_food_ledgers(world));
     if world.get("regional_wildlife").is_some() {
         let _scope = crate::validation_profile::scope("geography.wildlife.errors");
-        errors.extend(geography::wildlife::errors(
+        errors.extend(geography::wildlife::checkpoint_errors(
             &world["regional_wildlife"],
             &world["regional_plan"],
             completed,
+            world["regional_graph"].get("day_work").is_some(),
         ));
     }
     errors
@@ -660,6 +662,14 @@ fn process_job_with_indices(
     } else {
         world["regional_graph"]["day_work"]["index"] = json!(0);
         world["regional_graph"]["day_work"]["stage"] = json!(phase + 1);
+    }
+    if geography::living(&world["regional_plan"]) {
+        use crate::government::food_stores::rounds;
+        if stage=="open" {
+            rounds::collect(world).map_err(|e|format!("Public food collection failed on day {day}: {e:?}"))?;
+        } else if stage=="subsistence" && index+1>=count {
+            rounds::after_meals(world,day).map_err(|e|format!("Public food council failed on day {day}: {e:?}"))?;
+        }
     }
     if stage == "frontier" && residents::food_aid::stores::policy::enabled(world) {
         // Still inside the same atomic job. Never rerun subsistence for new sites.

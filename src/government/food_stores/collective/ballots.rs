@@ -155,3 +155,10 @@ pub fn inspect(w:&Value,id:&str)->Result<Value,Error>{
     Ok(json!({"proposal":a.proposal.id,"publication":a.opening,"settlement":a.proposal.owners.authority.settlement,"quantity":a.proposal.quantity,"issued_day":a.proposal.issued_day,"expires":a.proposal.expires,
         "expired":day(w)?>a.proposal.expires,"voters":voters,"recorded_unanimity":b.collective.complete(id),"closed":a.ending.is_some(),"closing_receipt":a.ending.map(|p|p.0),"food_transferred":a.ending.map_or(0,|p|p.1)}))
 }
+
+impl Book {
+    pub(in crate::government::food_stores) fn ready(&self, day:i64) -> Vec<Proposal> {
+        self.agendas.iter().filter(|(id,a)| a.ending.is_none() && a.proposal.expires>=day && self.complete(id))
+            .map(|(_,a)|a.proposal.clone()).collect()
+    }
+}
