@@ -63,12 +63,18 @@ pub fn build(plan: &Value) -> Value {
         .clamp(4.0, 28.0) as usize;
     let mut ranked: Vec<(usize, i64, u32)> = Vec::new();
     for (i, c) in chunks.iter().enumerate() {
-        if has_biome(c, "ocean") {
+        if super::watershed::blocked(c) {
             continue;
+        }
+        let mut score = settlement_score(c);
+        if super::watershed::active(plan) {
+            let habitat=super::watershed::habitat(plan,i%gx,i/gx);
+            if habitat["viable"]!=true {continue;}
+            score += crate::util::i(&habitat["daily_milli"])/500;
         }
         ranked.push((
             i,
-            settlement_score(c),
+            score,
             seed_roll(
                 seed,
                 &format!("regional_site/{}", c["id"].as_str().unwrap_or("")),
@@ -188,25 +194,35 @@ pub fn build(plan: &Value) -> Value {
     let mut roads = connect_sites(&sites, plan, gx, gy);
     let resources = resource_sites(plan, gx, gy, seed, &site_chunks);
     let settlement_count = sites.len();
+    // One terrain-cost search from all settlements. A resource outside
+    // their connected components stays known and unclaimed.
+    let access=super::watershed::active(plan).then(||search(&picks,None,plan,gx,gy));
     for mut r in resources {
         let rc = (
             r["chunk"][0].as_i64().unwrap() as usize,
             r["chunk"][1].as_i64().unwrap() as usize,
         );
-        let nearest = (0..settlement_count)
-            .min_by(|&a, &b| dist_chunks(&sites[a], rc).total_cmp(&dist_chunks(&sites[b], rc)))
-            .unwrap();
+        let (nearest,route) = if let Some(prev)=&access {
+            let target=rc.1*gx+rc.0;
+            let mut root=target;
+            while prev[root]!=usize::MAX {root=prev[root];}
+            let Some(owner)=picks.iter().position(|&index|index==root) else {
+                sites.push(r);
+                continue;
+            };
+            (owner,trace(prev,root,target,gx))
+        } else {
+            let owner=(0..settlement_count)
+                .min_by(|&a, &b| dist_chunks(&sites[a], rc).total_cmp(&dist_chunks(&sites[b], rc)))
+                .unwrap();
+            (owner,route(chunk(&sites[owner]),rc,plan,gx,gy))
+        };
         r["controller"] = sites[nearest]["controller"].clone();
         let id = r["id"].clone();
         sites[nearest]["resource_sites"]
             .as_array_mut()
             .unwrap()
             .push(id.clone());
-        let sc = (
-            sites[nearest]["chunk"][0].as_i64().unwrap() as usize,
-            sites[nearest]["chunk"][1].as_i64().unwrap() as usize,
-        );
-        let route = route(sc, rc, plan, gx, gy);
         if !route.is_empty() {
             roads.push(road(
                 sites[nearest]["id"].as_str().unwrap(),
@@ -312,7 +328,7 @@ fn resource_sites(
     let chunks = plan["chunks"].as_array().unwrap();
     let mut cand: Vec<(usize, &str, f64, u32)> = Vec::new();
     for (i, c) in chunks.iter().enumerate() {
-        if has_biome(c, "ocean") {
+        if super::watershed::blocked(c) {
             continue;
         }
         let kind = if has_biome(c, "mountains") {
@@ -471,7 +487,7 @@ fn connect_large_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> V
     let mut component = vec![usize::MAX; gx * gy];
     let mut next_component = 0usize;
     for start in 0..component.len() {
-        if component[start] != usize::MAX || has_biome(&plan["chunks"][start], "ocean") {
+        if component[start] != usize::MAX || super::watershed::blocked(&plan["chunks"][start]) {
             continue;
         }
         component[start] = next_component;
@@ -484,7 +500,7 @@ fn connect_large_sites(sites: &[Value], plan: &Value, gx: usize, gy: usize) -> V
                     continue;
                 }
                 let n = ny as usize * gx + nx as usize;
-                if component[n] == usize::MAX && !has_biome(&plan["chunks"][n], "ocean") {
+                if component[n] == usize::MAX && !super::watershed::blocked(&plan["chunks"][n]) {
                     component[n] = next_component;
                     queue.push_back(n);
                 }
@@ -560,6 +576,10 @@ pub fn route(
 }
 
 fn predecessors(source: usize, target: Option<usize>, plan: &Value, gx: usize, gy: usize) -> Vec<usize> {
+    search(&[source],target,plan,gx,gy)
+}
+
+fn search(sources:&[usize],target:Option<usize>,plan:&Value,gx:usize,gy:usize)->Vec<usize>{
     let count = gx * gy;
     let goal = target.map(|t| (t % gx, t / gx)).unwrap_or_default();
     let astar = count > 4096 && target.is_some();
@@ -567,11 +587,13 @@ fn predecessors(source: usize, target: Option<usize>, plan: &Value, gx: usize, g
     let mut prev = vec![usize::MAX; count];
     let mut closed = vec![false; count];
     let mut heap = BinaryHeap::new();
+    for &source in sources {
     d[source] = 0.0;
     heap.push(Node {
         priority: 0.0,
         index: source,
     });
+    }
     while let Some(n) = heap.pop() {
         let cur = n.index;
         if closed[cur] {
@@ -648,7 +670,7 @@ pub fn terrain_path(plan: &Value, start: (i64, i64), end: (i64, i64)) -> Vec<[i6
 fn step_cost(a: (usize, usize), b: (usize, usize), plan: &Value, gx: usize) -> f64 {
     let ca = &plan["chunks"][a.1 * gx + a.0];
     let cb = &plan["chunks"][b.1 * gx + b.0];
-    if has_biome(ca, "ocean") || has_biome(cb, "ocean") {
+    if super::watershed::blocked(ca) || super::watershed::blocked(cb) {
         return f64::INFINITY;
     }
     let mut cost = 1.0
@@ -820,6 +842,9 @@ pub fn validate(value: &Value, plan: &Value, established: bool) -> Vec<String> {
                 if site[key] != base[key] {
                     return vec![format!("Regional site {id} changed its generated {key}")];
                 }
+            }
+            if super::watershed::active(plan) && site["resource_sites"]!=base["resource_sites"] {
+                return vec![format!("Changed terrain-based resource access at {id}")];
             }
             if base["kind"] == "resource" && site["resource"] != base["resource"] {
                 return vec![format!("Regional resource identity changed at {id}")];

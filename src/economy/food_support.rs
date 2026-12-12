@@ -130,6 +130,12 @@ pub fn harvest(site: &Value, day: i64, seed: i64, plan: &Value) -> Value {
 }
 
 pub fn ecology(plan: &Value, x: i64, y: i64) -> Value {
+    if crate::geography::watershed::active(plan) {
+        let h = crate::geography::watershed::habitat(plan,x as usize,y as usize);
+        return json!({"version":1,"area_km2":h["area"],"base_rate":h["base"],
+            "renewal_rate":(i(&h["daily_milli"])+999)/1000,"daily_milli":h["daily_milli"],
+            "latitude":h["latitude"],"source":"watershed_v1 seasonal local production"});
+    }
     let cols = i(&plan["chunk_grid"][0]);
     let index = y * cols + x;
     let chunk = &plan["chunks"][index as usize];
@@ -806,11 +812,21 @@ fn dispatch_displaced_group(
             continue;
         }
         let dest = s(&target["id"]).to_owned();
-        let route = crate::economy::routes::path(&world["regional_graph"], source_id, &dest);
+        let graph=&world["regional_graph"];
+        let policy=&world["society"]["commerce"]["travel_policy"];
+        let metric=crate::geography::watershed::active(&world["regional_plan"]) && policy["model"]=="metric";
+        let route=if metric {super::travel::path(graph,source_id,&dest,policy)}
+                  else {super::routes::path(graph,source_id,&dest)};
         if route.len() < 2 {
             continue;
         }
-        let score = founding_site_score(target) - route.len() as i64 * 3;
+        let cost=if metric {
+            let days=super::travel::observations(graph,&route,policy).iter().map(|edge|i(&edge["days"])).sum::<i64>();
+            let members=3.min(i(&source["population"]));
+            if days>14 || days*members>i(&source["food_reserve"]) {continue;}
+            days
+        } else {route.len() as i64};
+        let score = founding_site_score(target) - cost * 3;
         candidates.push((dest, route, score));
     }
     candidates.sort_by(|a, b| {
@@ -1330,6 +1346,13 @@ pub fn validate_with_plan(state: &Value, graph: &Value, plan: &Value) -> Vec<Str
 
 /// Apply daily cargo loss with a persisted fractional remainder. The batch is
 /// removed from only the shipment's own provision batch.
+pub(crate) fn renewal(site:&Value, last:i64, day:i64)->i64 {
+    let rule = &site["food_ecology"];
+    if let Some(milli) = rule["daily_milli"].as_i64() {
+        return crate::geography::watershed::growth(milli,rule["latitude"].as_f64().unwrap_or_default(),last,day);
+    }
+    i(&site["forage_rate"]).max(0)*(day-last).max(0)
+}
 pub fn propose_settlement_food_day(
     site: &Value,
     graph_day: i64,
@@ -1347,10 +1370,10 @@ pub fn propose_settlement_food_day(
     let capacity = i(&site["forage_capacity"]).max(forage);
     let period = (day - 1).div_euclid(30);
     let last_forage_day = site.get("forage_last_day").map(i).unwrap_or(day);
-    let elapsed = (day - last_forage_day).max(0);
+
     let regrown = (capacity - forage)
         .max(0)
-        .min(i(&site["forage_rate"]).max(0) * elapsed);
+        .min(renewal(site,last_forage_day,day));
     let forage_available = forage + regrown;
     let harvest_qty = i(&harvest["quantity"]).max(0);
     let work_allowed = harvest

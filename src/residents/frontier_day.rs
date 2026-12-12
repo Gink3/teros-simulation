@@ -201,11 +201,7 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
         if nx < 0 || ny < 0 || nx >= cols || ny >= rows {
             continue;
         }
-        let biomes = &plan["chunks"][(ny * cols + nx) as usize]["biomes"];
-        if !biomes
-            .as_array()
-            .is_some_and(|a| a.iter().any(|b| strv(b) == "ocean"))
-        {
+        if !crate::geography::watershed::blocked(&plan["chunks"][(ny*cols+nx) as usize]) {
             out.push(json!([nx, ny]));
         }
     }
@@ -227,13 +223,21 @@ pub fn patch(state: &mut Value, plan: &Value, chunk: &Value, day: i64, graph: &V
         }
         let rate = integer(&facts["food_rate"], 0);
         let timber = integer(&facts["timber"], 0);
-        let opening = rate * 20;
+        let opening = if rate>0 && crate::geography::watershed::active(plan) {
+            let h=crate::geography::watershed::habitat(plan,x,y);
+            (integer(&h["daily_milli"],0)*20/1000).max(1)
+        } else {rate*20};
         state["frontier"]["patches"][&id] = json!({"food":opening,"capacity":opening,"timber":timber,"rate":rate,"last_day":day,"opening_food":opening,"opening_timber":timber,"regrown":0,"gathered_food":0,"gathered_timber":0});
     }
     let p = &mut state["frontier"]["patches"][&id];
+    let last=integer(&p["last_day"], day);
+    let production = if integer(&p["rate"],0)>0 && crate::geography::watershed::active(plan) {
+        let h=crate::geography::watershed::habitat(plan,integer(&chunk[0],0) as usize,integer(&chunk[1],0) as usize);
+        crate::geography::watershed::growth(integer(&h["daily_milli"],0),h["latitude"].as_f64().unwrap_or_default(),last,day)
+    } else {(day-last).max(0)*integer(&p["rate"],0)};
     let regrown = (integer(&p["capacity"], 0) - integer(&p["food"], 0))
         .max(0)
-        .min((day - integer(&p["last_day"], day)).max(0) * integer(&p["rate"], 0));
+        .min(production);
     p["food"] = json!(integer(&p["food"], 0) + regrown);
     p["regrown"] = json!(integer(&p["regrown"], 0) + regrown);
     p["last_day"] = json!(day);

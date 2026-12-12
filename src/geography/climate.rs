@@ -36,6 +36,7 @@ pub fn errors(config: &Value) -> Vec<String> {
         for k in obj.keys() {
             if ![
                 "version",
+                "landscape",
                 "chunk_grid",
                 "scope",
                 "region_biome",
@@ -49,10 +50,8 @@ pub fn errors(config: &Value) -> Vec<String> {
             }
         }
     }
-    let scope = config
-        .get("scope")
-        .and_then(Value::as_str)
-        .unwrap_or("region");
+    if config.get("landscape").is_some_and(|v|v!="watershed_v1"){out.push("Unknown landscape".into());}
+    let scope = config.get("scope").and_then(Value::as_str).unwrap_or("region");
     let biome = config
         .get("region_biome")
         .and_then(Value::as_str)
@@ -121,7 +120,7 @@ pub fn biome(e: f64, m: f64, t: f64, c: &Value) -> &'static str {
     if e >= 0.54 {
         return "hills";
     }
-    if c["scope"] == "region" {
+    if c["scope"] == "region" && c["landscape"]!="watershed_v1" {
         match c["region_biome"].as_str().unwrap_or("mixed") {
             "forest" => return "dense_woods",
             "desert" => return "desert",

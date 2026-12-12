@@ -142,9 +142,18 @@ pub fn grow(world:&mut Value,day:i64)->Result<(),String> {
     let bad=errors(world);if !bad.is_empty(){return Err(bad.join("; "));}
     if i(&world["regional_graph"]["simulation_day"])!=day-1{return Err(fail("stale_growth_day"));}
     let mut events=vec![];
-    for parcel in world["society"]["frontier"]["farming"]["parcels"].as_object_mut().unwrap().values_mut(){
+    let mut factors=std::collections::BTreeMap::new();
+    if crate::geography::watershed::active(&world["regional_plan"]) {
+        for (id,parcel) in world["society"]["frontier"]["farming"]["parcels"].as_object().unwrap() {
+            if crate::util::array(&parcel["plots"]).iter().any(|p|p["phase"]=="growing"&&i(&p["mature_day"])==day) {
+                factors.insert(id.clone(),crate::geography::watershed::crop_factor(&world["regional_plan"],&parcel["chunk"],day));
+            }
+        }
+    }
+    for (id,parcel) in world["society"]["frontier"]["farming"]["parcels"].as_object_mut().unwrap(){
         let chunk=parcel["chunk"].clone();
         for p in parcel["plots"].as_array_mut().ok_or_else(||fail("invalid_plots"))? {
+            farming::apply_season(p,day,factors.get(id).copied());
             if let Some((kind,data))=farming::grow_crop(p,day){events.push((kind.to_owned(),s(&p["owner"]).to_owned(),chunk.clone(),data));}
         }
     }

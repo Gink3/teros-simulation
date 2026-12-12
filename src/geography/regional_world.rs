@@ -69,7 +69,9 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
     let extent_x = (gx as i32) * CHUNK;
     let extent_y = (gy as i32) * CHUNK;
     let modern = config.as_object().unwrap().len() > 2;
-    let climate = crate::geography::climate::settings(config);
+    let mut climate = crate::geography::climate::settings(config);
+    let physical = config["landscape"] == "watershed_v1";
+    if physical {climate["landscape"]=config["landscape"].clone();}
     let planetary = modern && climate["scope"] == "planet";
     let mut height = FastNoiseLite::new();
     height.set_seed(Some(
@@ -89,6 +91,9 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
     wet.set_fractal_type(Some(FractalType::FBm));
     wet.set_fractal_octaves(Some(5));
     let shift = (seed.rem_euclid(997) as f64) / 997.0 * std::f64::consts::TAU;
+    let mut thermal = FastNoiseLite::new();
+    thermal.set_seed(Some(crate::geography::geography_seed(seed,"regional/heat") as i32));
+    thermal.set_frequency(Some(1.0/640.0));
     let mut cells: Vec<Value> = Vec::with_capacity(w * h);
     let mut heap = BinaryHeap::new();
     let mut seen = vec![false; w * h];
@@ -113,11 +118,24 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
                 let hn = height.get_noise_3d(sx as f32, sy as f32, sz as f32) as f64;
                 let mn = wet.get_noise_3d(sx as f32, sy as f32, sz as f32) as f64;
                 e = q((0.39 + hn * 0.95).clamp(0.01, 0.99));
-                anomaly = mn * 4.0;
+                anomaly = if physical {thermal.get_noise_3d(sx as f32,sy as f32,sz as f32) as f64*4.0} else {mn * 4.0};
                 m = q(
                     (0.55 + mn * 0.7 - 0.25 * (-((lat.abs() - 25.0) / 12.0).powi(2)).exp())
                         .clamp(0.0, 1.0),
                 );
+            } else if physical {
+                // Sample in physical coordinates. Prevailing westerlies lose
+                // moisture on the lee side of regional ridges.
+                let scale = climate["width_km"].as_f64().unwrap()/extent_x as f64;
+                let (u,v) = ((px*scale*12.) as f32,(py*scale*12.) as f32);
+                let relief = |x| 0.44 + height.get_noise_2d(x,v) as f64*0.67;
+                e=q(relief(u).clamp(0.04,0.98));
+                let shadow = (relief(u-192.)-e).max(0.)*0.65;
+                let base = match climate["region_biome"].as_str() {
+                    Some("forest")=>0.69,Some("desert")=>0.19,Some("tundra")=>0.43,_=>0.51
+                };
+                m=q((base+wet.get_noise_2d(u,v) as f64*0.68-shadow).clamp(0.,1.));
+                anomaly=thermal.get_noise_2d(u,v) as f64*5.;
             } else if modern && climate["region_biome"] != "mixed" {
                 e = q(e.clamp(0.37, 0.53));
                 let base = match climate["region_biome"].as_str().unwrap_or("mixed") {
@@ -139,6 +157,13 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
                     temp = temp.min(1.0)
                 }
                 let b = crate::geography::climate::biome(e, m, temp, &climate);
+                if physical {
+                    let evaporation=(temp.max(0.)*0.009).min(0.5);
+                    let infiltration=(0.35-e*0.25).max(0.1);
+                    let runoff=q((m-evaporation).max(0.)*(1.-infiltration)*2.);
+                    cell["runoff"]=json!(runoff);
+                    cell["discharge"]=json!(runoff);
+                }
                 cell["latitude"] = json!(q(lat));
                 cell["temperature_c"] = json!(temp);
                 cell["biome"] = json!(b);
@@ -148,7 +173,7 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
             }
             let i = y * w + x;
             let b = cell["biome"].as_str().unwrap();
-            if x == 0 || x + 1 == w || y == 0 || y + 1 == h || b == "ocean" {
+            if (!(physical && planetary) && (x == 0 || x + 1 == w)) || y == 0 || y + 1 == h || b == "ocean" {
                 seen[i] = true;
                 heap.push(Flood {
                     level: cell["level"].as_f64().unwrap(),
@@ -166,6 +191,7 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
         let y = i / w;
         for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
             let nx = x as i32 + dx;
+            let nx = if physical && planetary {nx.rem_euclid(w as i32)} else {nx};
             let ny = y as i32 + dy;
             if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
                 continue;
@@ -217,6 +243,7 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
             let y = z / w;
             for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
                 let nx = x as i32 + dx;
+            let nx = if physical && planetary {nx.rem_euclid(w as i32)} else {nx};
                 let ny = y as i32 + dy;
                 if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
                     continue;
@@ -278,10 +305,10 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
         let parent = cells[i]["drain_to"].as_i64().unwrap() as i32;
         let end = if parent >= 0 {
             let r = parent as usize;
-            [
-                ((r % w) as i32) * CELL + CELL / 2,
-                ((r / w) as i32) * CELL + CELL / 2,
-            ]
+            if physical && planetary && x.abs_diff((r%w) as i32)>1 {
+                // Keep a dateline crossing out of the interior of the map.
+                [if x==0 {0} else {extent_x},p[1]]
+            } else { [((r % w) as i32)*CELL+CELL/2,((r / w) as i32)*CELL+CELL/2] }
         } else if p[0] == CELL / 2 {
             [0, p[1]]
         } else if p[0] == extent_x - CELL / 2 {
@@ -301,11 +328,13 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
         for x in 0..gx {
             let edges = json!({"west":format!("v/{x}/{y}"),"east":format!("v/{}/{y}",x+1),"north":format!("h/{x}/{y}"),"south":format!("h/{x}/{}",y+1)});
             let mut biomes = Vec::new();
+            let mut dry = 0;
             let mut avg = 0.0;
             for dy in 0..2 {
                 for dx in 0..2 {
                     let c = &cells[(y * 2 + dy) * w + x * 2 + dx];
                     let b = c["biome"].as_str().unwrap();
+                    if !matches!(b,"ocean"|"ice") && c["lake"]=="" {dry+=1;}
                     if !biomes.iter().any(|v: &Value| v.as_str() == Some(b)) {
                         biomes.push(json!(b))
                     }
@@ -314,9 +343,10 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
             }
             let cseed = crate::geography::geography_seed(seed, &format!("regional/chunk/{x}/{y}"));
             chunks.push(json!({"id":format!("{x},{y}"),"bounds":[x as i32*CHUNK,y as i32*CHUNK,CHUNK,CHUNK],"seed":cseed,"biomes":biomes,"elevation":q(avg),"edges":edges}));
+            if physical { chunks.last_mut().unwrap()["dry_cells"]=json!(dry); }
         }
     }
-    let version = if modern { 2 } else { 1 };
+    let version = if physical {3} else if modern { 2 } else { 1 };
     let mut result = json!({"version":1,"generator_version":version,"seed":seed,"profile_id":profile_id,"chunk_grid":[gx,gy],"chunk_size":CHUNK,"dimensions":[extent_x,extent_y],"cell_size":CELL,"cells":cells,"lakes":lakes,"rivers":rivers,"chunks":chunks,"seams":seams});
     if modern {
         result["climate"] = climate;
@@ -347,7 +377,8 @@ pub fn validate(value: &Value) -> Vec<String> {
         return vec!["Invalid regional identity/version".into()];
     }
     let mut config = json!({"version":1,"chunk_grid":grid});
-    let modern = crate::util::whole(&value["generator_version"], 2, 2);
+    let modern = crate::util::whole(&value["generator_version"], 2, 3);
+    if crate::util::i(&value["generator_version"])==3 {config["landscape"]=json!("watershed_v1");}
     if modern {
         let c = &value["climate"];
         for k in [

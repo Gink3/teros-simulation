@@ -1258,7 +1258,7 @@ fn renew_habitat_for_mobile_group(
     let period = (day - 1).div_euclid(30);
     let growth = (i(&site["forage_capacity"]) - i(&site["forage_stock"]))
         .max(0)
-        .min(i(&site["forage_rate"]) * (day - i(&site["forage_last_day"])));
+        .min(super::food_support::renewal(&site,i(&site["forage_last_day"]),day));
     let mut after = expected.clone();
     if i(&site["ledger_period"]) != period {
         after["ledger_period"] = json!(period);

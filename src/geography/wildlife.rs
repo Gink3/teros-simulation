@@ -90,6 +90,12 @@ pub fn initialize(plan: &Value, day: i64) -> Value {
             cohorts.push(json!({"id":format!("wildlife/{species}/{index}"),"name":format!("{species} {behavior} {}",index+1),"species":species,"behavior":behavior,"chunk":[p.0,p.1],"home_latitude":lat,"population":size,"opening_population":size,"last_action":"declared opening cohort","last_decision":{},"journey":{}}));
         }
     }
+    if super::watershed::active(plan) {
+        for c in &mut cohorts {
+            c["births"]=json!(0);
+            c["deaths"]=json!(0);
+        }
+    }
     let population: i64 = cohorts
         .iter()
         .map(|c| c["population"].as_i64().unwrap_or(0))
@@ -242,6 +248,19 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
                 Value::Null
             };
             let decision = json!({"day":next,"actor_id":c["id"],"actor_name":c["name"],"action":action,"from":from,"to":to,"options":weights,"target_latitude":target_value});
+            if super::watershed::active(plan) && next%30==0 {
+                let stock=&mut model["cohorts"][ci];
+                let pop=crate::util::i(&stock["population"]);
+                let suitability=habitat(plan,target,stock["species"].as_str().unwrap_or_default());
+                let temp=weather(plan,target,next)["temperature_c"].as_f64().unwrap_or_default();
+                let capacity=2+suitability*2;
+                let stress=pop>capacity || !(-5.0..=33.0).contains(&temp);
+                let births=i64::from(!stress && pop>=2 && pop<capacity && (8.0..=25.0).contains(&temp));
+                let losses=i64::from(stress && pop>1);
+                stock["births"]=json!(crate::util::i(&stock["births"])+births);
+                stock["deaths"]=json!(crate::util::i(&stock["deaths"])+losses);
+                stock["population"]=json!(pop+births-losses);
+            }
             model["cohorts"][ci]["journey"] = journey;
             model["cohorts"][ci]["chunk"] = to;
             model["cohorts"][ci]["last_action"] = json!(action);
@@ -323,6 +342,16 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
         let x = crate::util::i(&c["chunk"][0]).max(0) as usize;
         let y = crate::util::i(&c["chunk"][1]).max(0) as usize;
         let pop = crate::util::i(&c["population"]);
+        let opening=crate::util::i(&c["opening_population"]);
+        if super::watershed::active(plan) {
+            let periods=day/30-crate::util::i(&model["started_day"])/30;
+            if !crate::util::whole(&c["births"],0,periods) || !crate::util::whole(&c["deaths"],0,periods)
+                || !(1..=1000).contains(&opening)
+                || crate::util::i(&c["births"])+crate::util::i(&c["deaths"])>periods
+                || opening+crate::util::i(&c["births"])-crate::util::i(&c["deaths"])!=pop {
+                return err("Invalid tracked animal demographic ledger");
+            }
+        } else if opening!=pop {return err("Changed opening population");}
         if id.is_empty()
             || !seen.insert(id.to_owned())
             || c["behavior"] != sp.1
@@ -334,7 +363,7 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
             || !crate::util::whole(&c["chunk"][0], 0, gx as i64 - 1)
             || !crate::util::whole(&c["chunk"][1], 0, gy as i64 - 1)
             || !crate::util::whole(&c["population"], 1, 1000)
-            || !crate::util::whole(&c["opening_population"], pop, pop)
+            || !crate::util::whole(&c["opening_population"], 1, 1000)
             || c["home_latitude"]
                 .as_f64()
                 .map_or(true, |v| !(-90.0..=90.0).contains(&v))
@@ -345,7 +374,7 @@ pub fn errors(model: &Value, plan: &Value, day: i64) -> Vec<String> {
         {
             return err("Invalid animal cohort or changed population");
         };
-        population += pop;
+        population += opening;
         by_id.insert(id.to_owned(), c);
         let journey = &c["journey"];
         if journey.as_object().map_or(false, |m| !m.is_empty()) {
@@ -527,6 +556,9 @@ fn species(
 fn habitat(plan: &Value, p: (usize, usize), sp: &str) -> i64 {
     let gx = plan["chunk_grid"][0].as_i64().unwrap_or(0) as usize;
     let i = p.1 * gx + p.0;
+    if super::watershed::active(plan) && super::watershed::blocked(&plan["chunks"][i]) {
+        return if sp=="waterfowl" {1} else {0};
+    }
     let Some(biomes) = plan["chunks"][i]["biomes"].as_array() else {
         return 0;
     };

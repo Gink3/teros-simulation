@@ -7,6 +7,15 @@ fn sea(chunk: &Value) -> bool {
         .is_some_and(|a| a.iter().any(|v| strv(v) == "ocean"))
 }
 pub fn facts(plan: &Value, x: usize, y: usize) -> Value {
+    if crate::geography::watershed::active(plan) {
+        let h=crate::geography::watershed::habitat(plan,x,y);
+        let rate=(integer(&h["daily_milli"],0)+999)/1000;
+        let temp=h["temperature"].as_f64().unwrap_or_default();
+        let e=plan["chunks"][y*integer(&plan["chunk_grid"][0],1) as usize+x]["elevation"].as_f64().unwrap_or_default();
+        return json!({"chunk":[x,y],"water":h["water"],"food_rate":rate,"timber":h["timber"],
+            "temperature_c_x100":(temp*100.).round() as i64,"elevation_x10000":(e*10000.).round() as i64,
+            "viable":h["viable"],"score":rate*10+integer(&h["timber"],0)-(temp-16.).abs() as i64});
+    }
     let cols = integer(&plan["chunk_grid"][0], 1).max(1) as usize;
     let idx = y * cols + x;
     let chunk = &plan["chunks"][idx];
@@ -120,8 +129,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
         return Ok(());
     }
     let settings = world["generation_settings"].clone();
-    let plan = world["regional_plan"].clone();
-    let state = &mut world["society"];
+    let plan = &world["regional_plan"];
     let grid = &plan["chunk_grid"];
     let cols = integer(&grid[0], 0);
     let rows = integer(&grid[1], 0);
@@ -138,11 +146,11 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
         let x = idx % cols as usize;
         let y = idx / cols as usize;
         let chunk = &plan["chunks"][idx];
-        if sea(chunk) {
+        if crate::geography::watershed::blocked(chunk) {
             continue;
         }
         land.push(idx);
-        let f = facts(&plan, x, y);
+        let f = facts(plan, x, y);
         if f["viable"] == true && integer(&f["food_rate"], 0) >= 4 {
             suitable.push(idx)
         }
@@ -153,6 +161,7 @@ pub fn initialize(world: &mut Value) -> Result<(), String> {
     if land.is_empty() {
         return Err("settler initialization found no non-ocean arrival land".into());
     }
+    let state = &mut world["society"];
     state["frontier"] = json!({"version":2,"parties":{},"patches":{},"pending_departures":{},"labor_claims":{"day":0,"people":{}}});
     if settings["founding_spacing"] == "local_claims_v1" {
         state["frontier"]["founding_spacing"] = settings["founding_spacing"].clone();

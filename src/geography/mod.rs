@@ -4,6 +4,7 @@
 //! the field names and numeric values used by the original export contract.
 
 pub mod climate;
+pub mod watershed;
 pub mod names;
 pub mod regional_graph;
 pub mod regional_world;
@@ -20,6 +21,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
         "width",
         "height",
         "biome",
+        "landscape",
         "width-km",
         "latitude-north",
         "latitude-south",
@@ -67,6 +69,10 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     grid[1] = option_i(options, "height", grid[1])?;
     let biome = option_s(options, "biome", "mixed");
     let mut config = json!({"version":1,"scope":scope,"chunk_grid":grid,"region_biome":biome});
+    if let Some(v) = options.get("landscape") {
+        if v != "watershed_v1" {return Err("Unknown landscape model".into());}
+        config["landscape"] = v.clone();
+    }
     if let Some(v) = options.get("width-km") {
         config["width_km"] = parse_number(v, "width-km")?;
     }
@@ -98,6 +104,9 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     let food = option_s(options, "food-support", "catchment");
     if !["catchment", "legacy"].contains(&food.as_str()) {
         return Err("Choose food-support=catchment|legacy".into());
+    }
+    if config.get("landscape").is_some() && food!="catchment" {
+        return Err("Watershed worlds require catchment food support".into());
     }
     let catchments = option_s(options,"established-catchments","legacy");
     if !["legacy","habitat_v1"].contains(&catchments.as_str()) || (options.get("established-catchments").is_some() && initialization!="established")

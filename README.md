@@ -248,3 +248,13 @@ target/release/teros-simulation advance --input=build/world.json --days=365 \
 ```
 
 Both limits are optional positive integers. Each run requires a new directory. Rotation removes the oldest files from this run only after a successful replacement. Allow temporary space for one additional checkpoint. A checkpoint larger than the byte budget stops the run, preserving the previous checkpoint and any existing final output. Input, final save, optional profiles and external logs are outside the budget. Complete simulation history stays in the save. A consumer that needs every checkpoint should manage rotation itself after consuming each notification.
+
+## Watershed landscapes
+
+Use `generate --landscape=watershed_v1 --food-support=catchment` for the experimental version-three atlas. Omit the landscape flag to keep previous generation rules. Always generate a new world when switching models.
+
+* Regional relief is sampled in kilometers. Planet drainage wraps at the longitude seam. Lake and ocean samples do not count toward dry land. Sector routes can cross a mixed coastal sector if it includes dry ground.
+* Local food renewal integrates thousandths over a seasonal cycle. Sector area is capped at the area of a ten-kilometer radius. A growing field reconstructs its last 90 days of weather at maturity. Wildlife births and losses are recorded every 30 days.
+* Established settlements favor viable productive land. Resource access follows terrain cost from the nearest reachable settlement. A displaced group considering ruins checks its food against the metric travel quote.
+
+The model is experimental. A dry sample does not guarantee a continuous path through a coastal sector. Production is sector-local, with no shared claims across sector boundaries. Seasonal crop water is independent of the static drainage map. Wildlife does not yet debit food stocks.

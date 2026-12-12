@@ -42,6 +42,13 @@ pub(crate) fn profile_at(plan:&Value,chunk:&Value,elevation:&Value,biomes:&Value
             latitude += c.get("latitude").and_then(Value::as_f64).unwrap_or(30.0) / 4.0;
         }
     }
+    if crate::geography::watershed::active(plan) {
+        let habitat = crate::geography::watershed::habitat(plan,x as usize,y as usize);
+        moisture=habitat["soil"].as_f64().unwrap_or_default();
+        return json!({"suitable":habitat["water"]==true && (0.3..=0.95).contains(&moisture) &&
+            (3.0..=32.0).contains(&temp) && elevation.as_f64().unwrap_or(1.)<0.72,
+            "moisture":moisture,"temperature":temp,"latitude":latitude,"watershed":true});
+    }
     let forbidden = crate::util::array(biomes)
         .iter()
         .any(|b| ["ocean", "ice", "mountains", "desert", "tundra"].contains(&s(b)));
@@ -334,14 +341,14 @@ pub(crate) fn work_crop(kit:&mut Value,plot:&mut Value,kind:&str,day:i64,seed_va
             plot["biomass"] = json!(0);
             plot["phase"] = json!("growing");
             let moisture = climate["moisture"].as_f64().unwrap_or(0.0);
-            let weather = 0.7
+            let weather = if climate["watershed"]==true {1.0} else {0.7
                 + crate::geography::roll(
                     seed_value,
                     &plot_id,
                     &format!("crop/{}", i(&plot["cycle"])),
                     61,
                 ) as f64
-                    / 100.0;
+                    / 100.0};
             plot["potential"] =
                 json!(SEED
                     .max((600.0 * (moisture / 0.55).clamp(0.5, 1.2) * weather).round() as i64));
@@ -398,6 +405,13 @@ pub fn run_work_stage(world: &mut Value, day: i64) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn apply_season(plot:&mut Value, day:i64, factor:Option<f64>) {
+    if let Some(scale) = factor {
+        if plot["phase"]=="growing" && i(&plot["mature_day"])==day {
+            plot["potential"]=json!((i(&plot["potential"]) as f64*scale).round() as i64);
+        }
+    }
+}
 pub(crate) fn grow_crop(p:&mut Value,day:i64)->Option<(&'static str,Value)> {
     let mut kind = "";
     if s(&p["phase"]) == "growing" && day >= i(&p["mature_day"]) {
@@ -428,16 +442,22 @@ pub fn grow(world: &mut Value, day: i64) {
     if i(&world["regional_graph"]["simulation_day"]) != day - 1 {
         return;
     }
+    let physical = crate::geography::watershed::active(&world["regional_plan"]);
     let mut ids = crate::util::keys(&world["society"]["sites"]);
     ids.sort();
     let mut events = Vec::new();
     for site_id in ids {
+        let factor = if physical && plots(&world["society"],&site_id).iter().any(|p| p["phase"]=="growing" && i(&p["mature_day"])==day) {
+            crate::util::array(&world["regional_graph"]["sites"]).iter().find(|s|s["id"]==site_id)
+                .map(|s|crate::geography::watershed::crop_factor(&world["regional_plan"],&s["chunk"],day))
+        } else {None};
         if let Some(farm) = world["society"]["sites"]
             .get_mut(&site_id)
             .and_then(|v| v.get_mut("farming"))
         {
             if let Some(rows) = farm["plots"].as_array_mut() {
                 for p in rows {
+                    apply_season(p,day,factor);
                     if let Some((kind,data))=grow_crop(p,day){events.push((kind.to_owned(),site_id.clone(),data));}
                 }
             }
