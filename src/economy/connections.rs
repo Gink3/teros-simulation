@@ -367,6 +367,15 @@ fn project_work(
     let _ = actor;
     Ok(true)
 }
+fn horizontal(plan: &Value, x: i64, hx: i64) -> i64 {
+    let dx = (x - hx).abs();
+    if crate::geography::wraps(plan) {
+        dx.min(i(&plan["chunk_grid"][0]) - dx)
+    } else {
+        dx
+    }
+}
+
 fn ring(plan: &Value, home: &Value) -> Vec<(i64, i64)> {
     let _profile_scope = crate::profiling::scope("connections.survey_ring");
     let gx = i(&plan["chunk_grid"][0]);
@@ -375,20 +384,36 @@ fn ring(plan: &Value, home: &Value) -> Vec<(i64, i64)> {
     let hy = i(&home["chunk"][1]);
     let mut pts = Vec::new();
     for y in (hy - RADIUS).max(0)..(hy + RADIUS + 1).min(gy) {
-        for x in (hx - RADIUS).max(0)..(hx + RADIUS + 1).min(gx) {
-            if (x - hx).pow(2) + (y - hy).pow(2) > RADIUS * RADIUS || (x == hx && y == hy) {
+        for offset in -RADIUS..=RADIUS {
+            let x = if gx > 0 && crate::geography::wraps(plan) {
+                if offset >= gx - RADIUS {
+                    break;
+                }
+                (hx + offset).rem_euclid(gx)
+            } else {
+                hx + offset
+            };
+            if x < 0
+                || x >= gx
+                || horizontal(plan, x, hx).pow(2) + (y - hy).pow(2) > RADIUS * RADIUS
+                || (x == hx && y == hy)
+            {
                 continue;
             }
             let chunk = &plan["chunks"][(y * gx + x) as usize];
-            if !crate::util::array(&chunk["biomes"])
-                .iter()
-                .any(|b| s(b) == "ocean")
-            {
+            let impassable = if crate::geography::living(plan) {
+                crate::geography::watershed::blocked(chunk)
+            } else {
+                crate::util::array(&chunk["biomes"])
+                    .iter()
+                    .any(|b| b == "ocean")
+            };
+            if !impassable {
                 pts.push((x, y));
             }
         }
     }
-    pts.sort_by_key(|(x, y)| ((x - hx).pow(2) + (y - hy).pow(2), *y, *x));
+    pts.sort_by_key(|(x, y)| (horizontal(plan, *x, hx).pow(2) + (y - hy).pow(2), *y, *x));
     pts
 }
 
@@ -404,8 +429,47 @@ fn survey_observation(world: &Value, home: &Value, actor: &str, x: i64, y: i64, 
     else {
         return Value::Null;
     };
-    let distance = (x - i(&home["chunk"][0])).pow(2) + (y - i(&home["chunk"][1])).pow(2);
+    let distance = horizontal(&world["regional_plan"], x, i(&home["chunk"][0])).pow(2)
+        + (y - i(&home["chunk"][1])).pow(2);
     json!({"id":target["id"],"name":target["name"],"chunk":target["chunk"],"occupied":i(&target["population"])>0,"day":day,"observer_id":actor,"observer_name":world["society"]["people"][actor]["name"],"distance":distance})
+}
+
+/// A paid survey can carry a public notice home only if the surveyor can
+/// actually reach the neighbor and return within one workday. A distant
+/// sighting still describes occupancy alone until a scout visits in person.
+fn local_contact(world: &mut Value, home: &Value, observation: &Value, day: i64) -> Option<Value> {
+    if !crate::geography::living(&world["regional_plan"])
+        || i(&observation["distance"]) != 1
+        || observation["occupied"] != true
+    {
+        return None;
+    }
+    let actor = s(&observation["observer_id"]);
+    let policy = &world["society"]["commerce"]["travel_policy"];
+    if policy["model"] != "metric" {
+        return None;
+    }
+    let path = json!({"path":[home["chunk"],observation["chunk"]]});
+    let metres =
+        super::travel::distance(&path, policy, i(&world["regional_graph"]["chunk_grid"][1]));
+    if metres * 2 > i(&policy["speed_m_day"]) {
+        return None;
+    }
+    let target = crate::util::find(&world["regional_graph"]["sites"], s(&observation["id"]))?;
+    let mut report = super::knowledge::facts(
+        target,
+        &world["society"]["people"][actor],
+        day,
+        "neighbor_survey",
+    );
+    super::knowledge::attach_work(&world["society"], target, day, &mut report);
+    let offer = super::commerce::advertisement(&world["society"], s(&target["id"]), day);
+    if offer.get("id").is_some() {
+        report["market"] = offer;
+    }
+    super::knowledge::learn(&mut world["society"]["people"][actor], &report, day, "");
+    super::commerce::share_notices(&mut world["society"], s(&home["id"]), actor, day);
+    Some(report)
 }
 
 pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
@@ -509,6 +573,9 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
             "chunk": [x, y],
         });
         if !observation.is_null() {
+            if let Some(report) = local_contact(world, &site, &observation, day) {
+                survey_effects["report"] = report;
+            }
             survey_effects["observation"] = observation;
         }
         let receipt = crate::history::record(

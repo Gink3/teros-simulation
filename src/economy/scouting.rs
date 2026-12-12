@@ -217,6 +217,7 @@ fn observe(world: &mut Value, gid: &str, site_id: &str, day: i64) -> Result<Valu
         day,
         "local_scout",
     );
+    crate::economy::knowledge::attach_work(&world["society"], &target, day, &mut report);
     let notice = crate::economy::commerce::advertisement(&world["society"], site_id, day);
     if notice.as_object().map_or(false, |m| !m.is_empty()) {
         report["market"] = notice;

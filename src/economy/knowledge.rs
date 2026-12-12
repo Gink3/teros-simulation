@@ -19,6 +19,48 @@ pub fn facts(site: &Value, observer: &Value, day: i64, method: &str) -> Value {
     json!({"site_id":s(&site["id"]),"site_name":s(&site["name"]),"observed_day":day,"observer_id":s(&observer["id"]),"observer_name":s(&observer["name"]),"method":method,"status":s(&site["status"]),"occupied":population>0||!s(&site["occupant_group"]).is_empty(),"food_status":if population>0&&food>=population*surplus{"surplus"}else if population>0&&food>=population*adequate{"adequate"}else{"scarce"},"housing_status":if population<i(&site["housing_capacity"]){"space"}else{"full"},"condition_band":(i(&site["condition"])/10)*10,"controller":site.get("controller").cloned().unwrap_or(json!(""))})
 }
 
+/// Occupational evidence comes from observed activity and recent production,
+/// not a promise of wages. Retain the named contact and the observation date
+/// so the household can later distinguish a lead from an approved admission.
+pub(crate) fn attach_work(state: &Value, site: &Value, day: i64, report: &mut Value) {
+    if site["food_ecology"]["living"] != true || report["occupied"] != true {
+        return;
+    }
+    let id = s(&site["id"]);
+    let hosts = crate::households::admissions::hosts(state, id, day);
+    let Some((household, host)) = hosts.as_object().and_then(|h| h.iter().next()) else {
+        return;
+    };
+    let local = &state["sites"][id];
+    let unfinished = crate::util::array(&local["connections"]["projects"])
+        .iter()
+        .find(|r| r["status"] == "active");
+    let (activity, skill, available) = if let Some(project) = unfinished {
+        if i(&project["escrow"]) < i(&project["cost"]) {
+            ("road timber", "woodcutting", true)
+        } else {
+            ("road construction", "building", true)
+        }
+    } else if crate::util::array(&local["farming"]["plots"])
+        .iter()
+        .any(|p| matches!(s(&p["phase"]), "growing" | "ripe"))
+    {
+        ("field work", "foraging", true)
+    } else if site["food_ecology"]["fisheries"] == true
+        && i(&site["forage_stock"]) > i(&site["population"]) * 4
+    {
+        ("fishing", "foraging", true)
+    } else {
+        ("general labor", "building", false)
+    };
+    report["work_notice"] = json!({
+        "activity":activity,"skill":skill,"work_available":available,
+        "host_id":host,"host_name":state["people"][s(host)]["name"],"household":household,
+        "arrival_group":state["frontier"]["parties"][household]["arrival_group"],
+        "beds":(i(&site["housing_capacity"])-i(&site["population"])).max(0)
+    });
+}
+
 pub fn learn(person: &mut Value, report: &Value, day: i64, sender: &str) {
     if !person["knowledge"].is_object() {
         person["knowledge"] = json!({});
@@ -105,6 +147,20 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
                 return vec!["Invalid resident knowledge".into()];
             }
             for (key, r) in knowledge.as_object().unwrap() {
+                if let Some(notice) = r.get("work_notice") {
+                    let host = &state["people"][s(&notice["host_id"])];
+                    if !host.is_object()
+                        || host["name"] != notice["host_name"]
+                        || !crate::util::whole(&notice["beds"], 0, 1_000_000)
+                        || !notice["work_available"].is_boolean()
+                        || !matches!(s(&notice["skill"]), "woodcutting" | "building" | "foraging")
+                        || !notice["activity"].is_string()
+                        || !notice["household"].is_string()
+                    {
+                        errors.push("Invalid local work notice".into());
+                        break;
+                    }
+                }
                 if !r.is_object()
                     || s(&r["site_id"]) != key
                     || [

@@ -2,9 +2,20 @@
 use super::{assets, integer, members, strv};
 use serde_json::{json, Value};
 
-fn relocation_opportunity(state:&Value,graph:&Value,party:&Value,home:&Value,day:i64)->Option<Value> {
-    super::communities::consolidation(state,graph,party,home,day)
-        .or_else(||super::neighborhoods::relocation(state,graph,party,home,day))
+fn relocation_opportunity(
+    state: &Value,
+    graph: &Value,
+    party: &Value,
+    home: &Value,
+    day: i64,
+) -> Option<Value> {
+    if home["food_ecology"]["living"] == true {
+        if let Some(intent) = opportunities::choice(state, graph, party, home, day) {
+            return Some(intent);
+        }
+    }
+    super::communities::consolidation(state, graph, party, home, day)
+        .or_else(|| super::neighborhoods::relocation(state, graph, party, home, day))
 }
 fn pressure(site: &Value) -> String {
     let population = integer(&site["population"], 0);
@@ -32,13 +43,23 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
     let mut out = vec![];
     for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
         let (nx, ny) = (x + dx, y + dy);
+        let nx = if cols > 0 && crate::geography::wraps(plan) {
+            nx.rem_euclid(cols)
+        } else {
+            nx
+        };
         if nx < 0 || ny < 0 || nx >= cols || ny >= rows {
             continue;
         }
-        if !plan["chunks"][(ny * cols + nx) as usize]["biomes"]
-            .as_array()
-            .is_some_and(|a| a.iter().any(|b| strv(b) == "ocean"))
-        {
+        let sector = &plan["chunks"][(ny * cols + nx) as usize];
+        let impassable = if crate::geography::living(plan) {
+            crate::geography::watershed::blocked(sector)
+        } else {
+            crate::util::array(&sector["biomes"])
+                .iter()
+                .any(|b| b == "ocean")
+        };
+        if !impassable {
             out.push(json!([nx, ny]));
         }
     }
@@ -93,7 +114,11 @@ fn record_decision(
     std::mem::swap(&mut world["regional_graph"], graph);
     crate::history::record(
         world,
-        "decision",
+        if decision["consolidation"]["model"] == "reported_host_v1" {
+            "migration"
+        } else {
+            "decision"
+        },
         strv(&decision["chosen"]),
         strv(&decision["group_id"]),
         json!({"action_id":decision["id"],"decision":decision}),
@@ -146,8 +171,11 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             .and_then(|a| a.iter().find(|s| strv(&s["id"]) == home))
             .cloned()
             .unwrap_or(Value::Null);
-        let opportunity=relocation_opportunity(&state,&graph,&party,&site,day);
-        let why = opportunity.as_ref().map(|p|strv(&p["reason"]).to_owned()).unwrap_or_else(||pressure(&site));
+        let opportunity = relocation_opportunity(&state, &graph, &party, &site, day);
+        let why = opportunity
+            .as_ref()
+            .map(|p| strv(&p["reason"]).to_owned())
+            .unwrap_or_else(|| pressure(&site));
         if site.is_null() || why.is_empty() {
             continue;
         }
@@ -177,8 +205,21 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
         if adults.is_empty() {
             continue;
         }
-        let target = opportunity.as_ref().map(|p|p["target"].clone()).unwrap_or_else(||target(&world["regional_plan"], &party));
-        let target_ok = target.as_array().is_some_and(|a| !a.is_empty());
+        let target = opportunity
+            .as_ref()
+            .map(|p| p["target"].clone())
+            .unwrap_or_else(|| target(&world["regional_plan"], &party));
+        let mut target_ok = target.as_array().is_some_and(|a| !a.is_empty());
+        if crate::geography::living(&world["regional_plan"]) && target_ok {
+            let count = roster.len() as i64;
+            let days = opportunity
+                .as_ref()
+                .and_then(|offer| offer["route"]["days"].as_i64())
+                .unwrap_or_else(|| ordinary_duration(&world["regional_plan"]));
+            target_ok = days <= 11
+                && opportunities::provisions(&site, count) + integer(&party["food"], 0)
+                    >= opportunities::required(count, days);
+        }
         let action_id = format!(
             "{}/household-departure/{id}/day/{day}",
             strv(&graph["world"])
@@ -203,7 +244,12 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
         }
         let actor = state["people"][&adults[0]].clone();
         let mut d = json!({"id":action_id,"day":day,"action":"household_departure","accepted":accepted,"actor_id":adults[0],"actor_name":actor["name"],"group_id":id,"group_name":party["name"],"member_ids":roster,"adult_ids":adults,"rule":"unanimous adult agreement","options":{"leave":1,"stay":1},"chosen":if accepted{"leave"}else{"stay"},"reason":why,"votes":votes,"home":home,"known_target":target,"known_food":site["food_reserve"],"known_forage":site["forage_stock"],"known_forage_rate":site["forage_rate"],"known_population":site["population"],"known_housing":site["housing_capacity"],"known_condition":site["condition"]});
-        if let Some(opportunity)=opportunity { d["consolidation"] = opportunity; }
+        if let Some(opportunity) = opportunity {
+            if opportunity["model"] == "reported_host_v1" {
+                d["known_stress_days"] = site["stress_days"].clone();
+            }
+            d["consolidation"] = opportunity;
+        }
         remember(&mut state, d.clone());
         record_decision(
             world,
@@ -252,12 +298,16 @@ pub fn execute(world: &mut Value, day: i64) -> Result<(), String> {
         let result = commit(world, &id, &proposal, day);
         let cause = format!("decision/{}", strv(&proposal["action_id"]));
         let chunk = world["society"]["frontier"]["parties"][&id]["chunk"].clone();
+        let mut details = json!({"action_id":proposal["action_id"],"effects":result});
+        if crate::geography::living(&world["regional_plan"]) {
+            details["decision"] = proposal["decision"].clone();
+        }
         let receipt = crate::history::record(
             world,
             "household",
             strv(&result["outcome"]),
             &id,
-            json!({"action_id":proposal["action_id"],"effects":result}),
+            details,
             day,
             &cause,
             chunk,
@@ -338,9 +388,33 @@ pub fn pending_errors(state: &Value, graph: &Value) -> Vec<String> {
         }
         let d = &p["decision"];
         if d.get("consolidation").is_some() {
-            let party=&state["frontier"]["parties"][id];
-            let home=crate::util::array(&graph["sites"]).iter().find(|site|site["id"]==p["home"]);
-            if home.and_then(|home|relocation_opportunity(state,graph,party,home,day)).as_ref()!=d.get("consolidation") {
+            let party = &state["frontier"]["parties"][id];
+            let home = crate::util::array(&graph["sites"])
+                .iter()
+                .find(|site| site["id"] == p["home"]);
+            // Daily production/consumption can advance before the packing job.
+            // Replay from the same observations, then recheck stocks at commit.
+            if home
+                .and_then(|home| {
+                    if d["consolidation"]["model"] != "reported_host_v1" {
+                        return relocation_opportunity(state, graph, party, home, day);
+                    }
+                    let mut opening = home.clone();
+                    for (key, field) in [
+                        ("food_reserve", "known_food"),
+                        ("population", "known_population"),
+                        ("forage_stock", "known_forage"),
+                        ("condition", "known_condition"),
+                        ("housing_capacity", "known_housing"),
+                        ("stress_days", "known_stress_days"),
+                    ] {
+                        opening[key] = d[field].clone();
+                    }
+                    relocation_opportunity(state, graph, party, &opening, day)
+                })
+                .as_ref()
+                != d.get("consolidation")
+            {
                 return vec!["Pending household consolidation lost its known host evidence".into()];
             }
         }
@@ -409,6 +483,12 @@ pub fn pending_errors(state: &Value, graph: &Value) -> Vec<String> {
     }
     vec![]
 }
+fn ordinary_duration(plan: &Value) -> i64 {
+    let width = plan["climate"]["width_km"].as_f64().unwrap_or(256.0);
+    let cols = integer(&plan["chunk_grid"][0], 1).max(1) as f64;
+    (width / cols / 25.0).ceil().max(1.0) as i64
+}
+
 fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
     if integer(&world["regional_graph"]["simulation_day"], -2) != day - 1 {
         return json!({"outcome":"stale_frontier"});
@@ -424,7 +504,16 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
     let site = world["regional_graph"]["sites"][si].clone();
     let decision = &world["society"]["decisions"][strv(&p["action_id"])];
     if decision.get("consolidation").is_some()
-        && relocation_opportunity(&world["society"],&world["regional_graph"],&party,&site,day).as_ref()!=decision.get("consolidation") {
+        && relocation_opportunity(
+            &world["society"],
+            &world["regional_graph"],
+            &party,
+            &site,
+            day,
+        )
+        .as_ref()
+            != decision.get("consolidation")
+    {
         return json!({"outcome":"stale_consolidation_evidence"});
     }
 
@@ -499,9 +588,36 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
         return json!({"outcome":"subsistence_pending"});
     }
     let target = p["target"].clone();
-    if !neighbors(&world["regional_plan"], &site["chunk"])
-        .iter()
-        .any(|q| *q == target)
+    let living = crate::geography::living(&world["regional_plan"]);
+    if living && !crate::util::same(decision, &p["decision"]) {
+        return json!({"outcome":"stale_inputs"});
+    }
+    let intent = &p["decision"]["consolidation"];
+    let reported = living && intent["model"] == "reported_host_v1";
+    let travel_days = if reported {
+        integer(&intent["route"]["days"], 0)
+    } else {
+        ordinary_duration(&world["regional_plan"])
+    };
+    let count = proposed_roster.len() as i64;
+    let provisions = if living {
+        let supply = opportunities::provisions(&site, count);
+        if !(1..=11).contains(&travel_days)
+            || supply + integer(&party["food"], 0) < opportunities::required(count, travel_days)
+        {
+            return json!({"outcome":"insufficient_travel_provisions"});
+        }
+        supply.min((count * (travel_days + 6)).min(count * 14))
+    } else {
+        (count * 7).min(
+            (integer(&site["food_reserve"], 0) - (integer(&site["population"], 0) - count) * 4)
+                .max(0),
+        )
+    };
+    if !reported
+        && !neighbors(&world["regional_plan"], &site["chunk"])
+            .iter()
+            .any(|q| *q == target)
     {
         return json!({"outcome":"blocked_route"});
     }
@@ -518,13 +634,6 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
         .collect();
     let stock = assets::withdraw(&mut world["society"], &home, id);
     let remaining = integer(&site["population"], 0) - roster.len() as i64;
-    let provisions =
-        (roster.len() as i64 * 7).min((integer(&site["food_reserve"], 0) - remaining * 4).max(0));
-    let width = world["regional_plan"]["climate"]["width_km"]
-        .as_f64()
-        .unwrap_or(256.0);
-    let cols = integer(&world["regional_plan"]["chunk_grid"][0], 1).max(1) as f64;
-    let travel_days = (width / cols / 25.0).ceil().max(1.0) as i64;
     world["regional_graph"]["sites"][si]["food_reserve"] =
         json!(integer(&site["food_reserve"], 0) - provisions);
     world["regional_graph"]["sites"][si]["ledger_transferred"] =
@@ -539,6 +648,13 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
             r["journey_history"] = json!([]);
         }
         r["journey_history"].as_array_mut().unwrap().push(json!({"home":home,"departed_day":day,"project":party["project"],"members":roster,"action_id":p["action_id"]}));
+        if reported {
+            r["journey_history"]
+                .as_array_mut()
+                .unwrap()
+                .last_mut()
+                .unwrap()["opportunity"] = intent.clone();
+        }
         r["journey"] = json!(integer(&party["journey"], 0) + 1);
         r["food"] = json!(integer(&party["food"], 0) + provisions);
         r["timber"] = json!(integer(&party["timber"], 0) + integer(&stock["timber"], 0));
@@ -608,5 +724,33 @@ mod tests {
         let plan = json!({"chunk_grid":[3,1],"chunks":[{"biomes":["grassland"]},{"biomes":["grassland"]},{"biomes":["ocean"]}]});
         assert_eq!(neighbors(&plan, &json!([0, 0])), vec![json!([1, 0])]);
         assert_eq!(neighbors(&plan, &json!([1, 0])), vec![json!([0, 0])]);
+    }
+}
+
+mod opportunities;
+
+/// Favor an application at the intended destination. Never add actions that
+/// failed the local roster, reserve, host consent or capacity checks.
+pub(super) fn prioritize_admission(party: &Value, day: i64, options: &mut Value) {
+    let Some(trip) = crate::util::array(&party["journey_history"]).last() else {
+        return;
+    };
+    let intent = &trip["opportunity"];
+    if intent["model"] != "reported_host_v1"
+        || party["chunk"] != intent["target"]
+        || day > integer(&trip["departed_day"], 0) + integer(&intent["route"]["days"], 0) + 7
+    {
+        return;
+    }
+    for key in [
+        "survey",
+        "seek_admission",
+        "enter_settlement",
+        "wait_admission",
+        "help_build",
+    ] {
+        if let Some(weight) = options.get_mut(key) {
+            *weight = json!(integer(weight, 0).max(150));
+        }
     }
 }

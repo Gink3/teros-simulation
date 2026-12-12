@@ -184,7 +184,7 @@ pub fn share_notices(state: &mut Value, site: &str, actor_id: &str, day: i64) {
         .into_iter()
         .flat_map(|m| m.values())
         .filter(|r| {
-            r["market"].as_object().map_or(false, |m| !m.is_empty())
+            (r["market"].as_object().map_or(false, |m| !m.is_empty()) || r["work_notice"].is_object())
                 && day - i(&r["observed_day"]) <= 30
                 && i(&r["observed_day"]) <= day
         })
@@ -299,6 +299,7 @@ pub fn commit_order(world: &mut Value, p: &Value) -> Result<Value, String> {
         "local_market_notice",
     );
     let mut report = report;
+    super::knowledge::attach_work(&world["society"], &site, day, &mut report);
     report["market"] = advertisement(&world["society"], &site_id, day);
     let mut members: Vec<String> = world["society"]["people"]
         .as_object()
@@ -470,6 +471,20 @@ fn adults(state: &Value, home: &str, owner: &str, day: i64) -> Vec<String> {
         .collect()
 }
 
+fn export_terms(state:&Value, source:&Value, day:i64)->(&'static str,i64,i64){
+    if source["food_ecology"]["living"]!=true {return ("legacy",60,120);}
+    let production=&state["food_support"]["sites"][s(&source["id"])];
+    let population=i(&source["population"]).max(1);
+    if super::food_support::sum(&production["farm"], day, 90)>=population*14 {
+        ("recent harvest",14,21)
+    }else if source["food_ecology"]["fisheries"]==true && i(&source["forage_stock"])>=population*14
+        && i(&source["forage_rate"])>=population{
+        ("fishery",14,21)
+    }else{
+        ("mixed stores",21,30)
+    }
+}
+
 pub fn propose_departure(
     state: &Value,
     graph: &Value,
@@ -546,7 +561,10 @@ pub fn propose_departure(
         return json!({});
     }
     let population = i(&source["population"]);
-    let ask = if i(&source["food_reserve"]) >= population * 120 {
+    // Perishable regional food cannot accumulate a four-month reserve.
+    // Only producers with evidence of a local surplus can sell at low cost.
+    let (specialty,protected,discount)=export_terms(state,source,day);
+    let ask = if i(&source["food_reserve"]) >= population * discount {
         1
     } else {
         2
@@ -558,7 +576,7 @@ pub fn propose_departure(
     };
     let quantity = CAPACITY
         .min(i(&notice["remaining"]))
-        .min((i(&source["food_reserve"]) - population * 60 - rations).max(0))
+        .min((i(&source["food_reserve"]) - population * protected - rations).max(0))
         .min((i(&purse["coins"]) / ask - rations).max(0));
     if quantity <= 0 || (i(&notice["bid"]) - ask) * quantity <= ask * rations {
         return json!({});
@@ -594,6 +612,9 @@ pub fn propose_departure(
     let _ = &mut eligible;
     let _ = &mut workers;
     let mut proposal = json!({"kind":"commerce_departure","action_id":format!("{}/commerce/depart/{person_id}/day/{day}",s(&graph["world"])),"day":day,"source":source["id"],"target":target_id,"seller":seller,"person_id":person_id,"workers":1,"eligible_workers":[person_id],"quantity":quantity,"ask":ask,"information":report,"retire_groups":retired,"expected":{"food":source["food_reserve"],"population":source["population"],"purse":purse,"seller_wallet":state["commerce"]["wallets"][&seller],"condition":road["condition"]}});
+    if source["food_ecology"]["living"]==true {
+        proposal["export_terms"]=json!({"specialty":specialty,"reserve_days":protected,"discount_days":discount});
+    }
     if route_plan.get("route").is_some() {
         proposal["route_plan"] = route_plan;
         proposal["rations"] = json!(rations);
@@ -749,12 +770,14 @@ pub fn commit_departure(world: &mut Value, p: &Value) -> Result<Value, String> {
         day,
         quantity + rations,
     );
+    let mut purchase=json!({"action_id":id,"group":group_id,"merchant_id":person,"quantity":quantity,"rations":rations,"paid":cost,"information":p["information"]});
+    if let Some(terms)=p.get("export_terms") {purchase["export_terms"]=terms.clone();}
     let receipt = crate::history::record(
         world,
         "commerce",
         "cargo_purchased",
         &source_id,
-        json!({"action_id":id,"group":group_id,"merchant_id":person,"quantity":quantity,"rations":rations,"paid":cost,"information":p["information"]}),
+        purchase,
         day,
         "known_food_demand",
         source["chunk"].clone(),
@@ -2372,6 +2395,7 @@ fn deliver(world: &mut Value, group_id: &str, day: i64) -> Value {
         let target = world["regional_graph"]["sites"][index].clone();
         let mut observation =
             crate::economy::knowledge::facts(&target, &observer, day, "local_market_notice");
+        super::knowledge::attach_work(&world["society"], &target, day, &mut observation);
         let notice = advertisement(&world["society"], &target_id, day);
         if notice.as_object().map_or(false, |m| !m.is_empty()) {
             observation["market"] = notice;
