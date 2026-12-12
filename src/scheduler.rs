@@ -661,6 +661,10 @@ fn process_job_with_indices(
         world["regional_graph"]["day_work"]["index"] = json!(0);
         world["regional_graph"]["day_work"]["stage"] = json!(phase + 1);
     }
+    if stage == "frontier" && residents::food_aid::stores::policy::enabled(world) {
+        // Still inside the same atomic job. Never rerun subsistence for new sites.
+        residents::food_aid::stores::policy::advance(world, day)?;
+    }
     Ok(None)
 }
 fn progress_stamp(world: &Value) -> Value {

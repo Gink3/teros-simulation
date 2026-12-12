@@ -724,8 +724,9 @@ pub fn advance(world: &mut Value, day: i64) -> Result<(), String> {
     super::food_aid::ensure_execution_available(world)?;
     if let Some(rules)=super::food_aid::requests::policy::saved_rules(world)?{
         super::food_aid::stores::policy::advance(world,day)?;
-        super::food_aid::requests::policy::advance(world,day,&rules)?;
-        return super::food_aid::stores::policy::advance(world,day);
+        // The scheduler runs the second store pass after the frontier cursor
+        // advances, when newly founded sites can legally exist off roster.
+        return super::food_aid::requests::policy::advance(world,day,&rules);
     }
     if let Some(rules)=super::food_aid::policy::saved_rules(world)?{return super::food_aid::offers::advance_frontier(world,day,&rules);}
     advance_scoped(world,day,None)
@@ -844,8 +845,9 @@ fn advance_parties(
         }
         let chunk = party0["chunk"].clone();
         let patch = patch(state, plan, &chunk, day, graph);
-        let mut forecast = party0.clone();
+        let mut forecast = Value::Null;
         if survival_on {
+            forecast = party0.clone();
             forecast["food"] = json!(integer(&party0["food"], 0)
                 .saturating_sub(roster.len() as i64)
                 .max(0));

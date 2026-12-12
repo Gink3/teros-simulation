@@ -27,3 +27,27 @@ fn generate(path:&Path)->Vec<String>{
   let invalid=dir.join(format!("invalid-{n}.json"));let mut args=generate(&invalid);for flag in extra{let prefix=flag.split_once('=').unwrap().0;args.retain(|old|!old.starts_with(&format!("{prefix}=")));}args.extend(extra.clone());assert!(!run(&args).status.success());assert!(!invalid.exists());
  }
 }
+
+#[test]
+fn automatic_store_responses_survive_first_founding_and_restart() {
+    let dir = root().join("founding");
+    fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("initial.json");
+    let mut args = generate(&input);
+    args.push("--store-food-responses=settlement_food_responses_v1".into());
+    success(&args);
+    let run_days = |source: &Path, days: usize, name: &str| {
+        let out = dir.join(name);
+        success(&["advance".into(),format!("--input={}",source.display()),format!("--days={days}"),format!("--output={}",out.display())]);
+        success(&["validate".into(),format!("--input={}",out.display())]);
+        out
+    };
+    let first = run_days(&input, 11, "before.json");
+    let next = run_days(&first, 1, "after.json");
+    assert!(read(&next)["regional_graph"]["sites"].as_array().unwrap().iter().any(|s| s["founding_day"] == 12));
+    let mut resumed = read(&next);
+    let mut continuous = read(&run_days(&input,12,"continuous.json"));
+    teros_simulation::util::canonicalize_in_place(&mut resumed);
+    teros_simulation::util::canonicalize_in_place(&mut continuous);
+    assert!(resumed == continuous);
+}
