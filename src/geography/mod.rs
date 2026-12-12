@@ -70,7 +70,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     let biome = option_s(options, "biome", "mixed");
     let mut config = json!({"version":1,"scope":scope,"chunk_grid":grid,"region_biome":biome});
     if let Some(v) = options.get("landscape") {
-        if v != "watershed_v1" {return Err("Unknown landscape model".into());}
+        if v != "watershed_v1" && v != "living_v1" {return Err("Unknown landscape model".into());}
         config["landscape"] = v.clone();
     }
     if let Some(v) = options.get("width-km") {
@@ -299,3 +299,8 @@ pub(crate) fn geography_seed(seed: i64, channel: &str) -> u32 {
 }
 
 use sha2::Digest;
+
+/// A distinct profile hash keeps the new rules opt-in on physical atlases.
+pub fn living(plan: &Value) -> bool {
+    plan["climate"]["landscape"] == "living_v1"
+}

@@ -70,7 +70,7 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
     let extent_y = (gy as i32) * CHUNK;
     let modern = config.as_object().unwrap().len() > 2;
     let mut climate = crate::geography::climate::settings(config);
-    let physical = config["landscape"] == "watershed_v1";
+    let physical = matches!(config["landscape"].as_str(), Some("watershed_v1" | "living_v1"));
     if physical {climate["landscape"]=config["landscape"].clone();}
     let planetary = modern && climate["scope"] == "planet";
     let mut height = FastNoiseLite::new();
@@ -378,7 +378,7 @@ pub fn validate(value: &Value) -> Vec<String> {
     }
     let mut config = json!({"version":1,"chunk_grid":grid});
     let modern = crate::util::whole(&value["generator_version"], 2, 3);
-    if crate::util::i(&value["generator_version"])==3 {config["landscape"]=json!("watershed_v1");}
+    if crate::util::i(&value["generator_version"])==3 {config["landscape"]=value["climate"]["landscape"].clone();}
     if modern {
         let c = &value["climate"];
         for k in [
