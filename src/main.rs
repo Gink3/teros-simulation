@@ -141,13 +141,63 @@ impl<W: Write> Write for DigestWriter<W> {
     }
     fn flush(&mut self) -> std::io::Result<()> { self.writer.flush() }
 }
+// Track only files published by this invocation, never scan a user directory.
+// Evict after atomic publication so a failed write leaves the last save intact.
+struct CheckpointRetention {
+    files: std::collections::VecDeque<(PathBuf, u64)>,
+    keep: u64,
+    limit: u64,
+    total: u64,
+}
+impl CheckpointRetention {
+    fn new(opts: &BTreeMap<String,String>, enabled: bool) -> Result<Self> {
+        let bound = |key: &str| -> Result<u64> {
+            if !opts.contains_key(key) { return Ok(u64::MAX); }
+            let n = number(opts, key, 0)?;
+            if !enabled || n < 1 {
+                return Err(format!("--{key} requires --checkpoint-directory and a positive integer"));
+            }
+            Ok(n as u64)
+        };
+        Ok(Self { files: Default::default(), keep: bound("checkpoint-keep")?,
+            limit: bound("checkpoint-max-bytes")?, total: 0 })
+    }
+    fn published(&mut self, path: &Path) -> Result<u64> {
+        let bytes = fs::metadata(path).map_err(|e|e.to_string())?.len();
+        if self.keep == u64::MAX && self.limit == u64::MAX { return Ok(bytes); }
+        self.files.push_back((path.to_owned(), bytes));
+        self.total += bytes;
+        while self.files.len() as u64 > self.keep || self.total > self.limit {
+            let (old, size) = self.files.pop_front().ok_or("Invalid checkpoint accounting")?;
+            fs::remove_file(&old).map_err(|e|format!("Cannot retire {}: {e}", old.display()))?;
+            self.total -= size;
+        }
+        Ok(bytes)
+    }
+}
+struct LimitedWriter<W>(W, u64);
+impl<W: Write> Write for LimitedWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if buf.len() as u64 > self.1 {
+            return Err(std::io::Error::other("Checkpoint exceeds --checkpoint-max-bytes. Increase the budget or omit checkpoints."));
+        }
+        let n = self.0.write(buf)?;
+        self.1 -= n as u64;
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> { self.0.flush() }
+}
 /// Private publication receipt for bytes serialized immediately after terminal
 /// validation. Never constructed from an existing file or supplied by a caller.
 struct ValidatedCheckpoint { path: PathBuf, digest: [u8; 32], bytes: u64 }
 impl ValidatedCheckpoint {
+    #[cfg(test)]
     fn save(world: &Value, destination: &Path) -> Result<Self> {
+        Self::save_limited(world, destination, u64::MAX)
+    }
+    fn save_limited(world: &Value, destination: &Path, limit: u64) -> Result<Self> {
         let (digest, bytes) = publish_atomic(destination, |file| {
-            let mut writer = DigestWriter::new(file);
+            let mut writer = DigestWriter::new(LimitedWriter(file, limit));
             write_export(world, &mut writer)?;
             Ok((writer.digest.finalize().into(), writer.bytes))
         })?;
@@ -193,7 +243,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--checkpoint-keep=N] [--checkpoint-max-bytes=N] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -460,6 +510,8 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "profile-validation",
             "checkpoint-directory",
             "checkpoint-interval",
+            "checkpoint-keep",
+            "checkpoint-max-bytes",
             "reuse-final-checkpoint",
             "enable-food-support",
             "enable-cooperative-founding",
@@ -523,6 +575,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         .get("checkpoint-directory")
         .map(|p| resolved_path(p))
         .transpose()?;
+    let mut retention = CheckpointRetention::new(opts, checkpoint_directory.is_some())?;
     let reuse_final = enabled_flag(opts, "reuse-final-checkpoint")?;
     if reuse_final && checkpoint_directory.is_none() {
         return Err("Reusing the final checkpoint requires --checkpoint-directory".into());
@@ -692,13 +745,15 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
                 let writing = Instant::now();
                 let destination = directory.join(format!("day-{day:010}.json"));
                 if reuse_final && completed == days {
-                    final_checkpoint = Some(ValidatedCheckpoint::save(&world, &destination)?);
+                    final_checkpoint = Some(ValidatedCheckpoint::save_limited(&world, &destination, retention.limit)?);
                 } else {
-                    save(&world, destination.to_str().ok_or("Checkpoint path is not UTF8")?)?;
+                    publish_atomic(&destination, |file| write_export(&world, LimitedWriter(file, retention.limit)))?;
                 }
-                checkpoint_seconds += writing.elapsed().as_secs_f64();
+                let bytes = retention.published(&destination)?;
+                let write_seconds = writing.elapsed().as_secs_f64();
+                checkpoint_seconds += write_seconds;
                 checkpoint_count += 1;
-                println!("SETTING_ADVANCE_CHECKPOINT {}",json!({"day":day,"path":destination}));
+                println!("SETTING_ADVANCE_CHECKPOINT {}",json!({"day":day,"path":destination,"bytes":bytes,"seconds":{"write":write_seconds,"validate":checking.elapsed().as_secs_f64()-write_seconds}}));
                 std::io::stdout().flush().map_err(|e|e.to_string())?;
             }
         }

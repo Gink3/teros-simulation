@@ -235,3 +235,16 @@ shared scheduler, history, CLI and workbench integration are in this repository 
 the sibling Python launcher.
 
 Resident-driven neighboring settlement decisions: [Neighborhoods](docs/Neighborhoods.md).
+
+## Bound long-run disk use
+
+Without a checkpoint directory, advance writes only the final save unless profiling is requested. To keep up to three checkpoints and at most 512 MiB of retained checkpoint data, run
+
+```sh
+target/release/teros-simulation advance --input=build/world.json --days=365 \
+  --checkpoint-directory=build/year-one --checkpoint-interval=30 \
+  --checkpoint-keep=3 --checkpoint-max-bytes=536870912 \
+  --reuse-final-checkpoint --output=build/day365.json
+```
+
+Both limits are optional positive integers. Each run requires a new directory. Rotation removes the oldest files from this run only after a successful replacement. Allow temporary space for one additional checkpoint. A checkpoint larger than the byte budget stops the run, preserving the previous checkpoint and any existing final output. Input, final save, optional profiles and external logs are outside the budget. Complete simulation history stays in the save. A consumer that needs every checkpoint should manage rotation itself after consuming each notification.
