@@ -129,11 +129,15 @@ pub fn record(
         let mut row = json!({"id":id,"at":at,"domain":domain,"kind":kind,"subject":subject,"cause":cause,"location":if chunk.is_array(){chunk}else{json!([])}});
         row["data"] = data;
         history["sequence"] = json!(id);
-        history["events"]
-            .as_array_mut()
-            .ok_or("History events must be an array")?
-            .push(row.clone());
-        crate::chronicle::append(&mut history, &row, &world["society"])?;
+        // Only archived events need to see themselves during causal lookup.
+        let events = history["events"].as_array_mut().ok_or("History events must be an array")?;
+        if crate::chronicle::major(&row) {
+            events.push(row.clone());
+            crate::chronicle::append(&mut history, &row, &world["society"])?;
+        } else {
+            events.push(row);
+            history["chronicle"]["through_sequence"] = json!(id);
+        }
         let events = history["events"].as_array_mut().unwrap();
         if events.len() > 2048 {
             events.remove(0);
