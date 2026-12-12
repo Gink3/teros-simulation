@@ -15,7 +15,7 @@ The opening cohort is 16 clustered founding parties at seeds 42, 43 and 44. The 
 
 Separate sensitivity checks hold the width at 64 km and vary forest grid size. Seed 42 on the original model gathered 272, 191 and 0 units over 15 days at 8, 16 and 32 sectors per axis. The watershed version gathered 304, 232 and 88. Fractional renewal now works at the finest resolution. Total collection still varies because sector-local stocks, movement, survey distances and initial placement differ. Wildlife cohorts are a sample of eligible sectors, so population comparisons across resolutions are inappropriate.
 
-### Remaining development
+### Follow-up work identified after the watershed campaign
 
 * Model a shared reachable catchment across sectors and account for overlapping claims. Vary surface water over the year. Drainage wraps longitude, while terrestrial travel remains bounded.
 * Introduce distinct fishing, storage and shelter livelihoods. Calibrate wildlife sampling by physical area, model predation and hunting, and connect grazing to the same finite biomass ledger.
@@ -23,7 +23,7 @@ Separate sensitivity checks hold the width at 64 km and vary forest grid size. S
 * Trace public relief through actual collection and meals. Expeditions currently expose checkpoint condition, recent changes, fields and shelters. They do not project full civic histories, abandoned interiors or a construction economy.
 * Profile history indexing and civic queries on longer-lived worlds before changing replay or persistence. Checkpoint limits leave the full current save intact. Long campaigns still need room for that save and atomic writes.
 
-## Validation results
+## Watershed validation results
 
 All four established seed-42 cases at widths 32, 48, 64 and 65 generated and passed cold validation on both landscape models. The paired Workbench integration check generated a shared-farms-and-aid opening and compared four output policies after three days. All decoded saves were identical. A separate 12-day release run with two-day checkpoints, a three-file ceiling and a 5 MiB budget retained days 8, 10 and 12 in 4,321,101 bytes. The last checkpoint matched the validated final save byte for byte.
 
@@ -61,3 +61,38 @@ The old build at 1796efd and the revised build at e227679 used rustc 1.88.0 on x
 | 90, days 31–40 | 100 / 64 | 68 / 58 / 59 | 190 / 129 | 140 / 122 / 121 |
 
 The slower 327-person trial coincided with other tests. Seven additional trials after the campaigns finished took 157, 220, 165, 153, 149, 150 and 146 ms for simulation, with trial totals of 227, 509, 250, 231, 221, 221 and 217 ms. The timing spread precludes a general speedup claim. Measure longer runs and peak memory on an isolated host before making throughput projections.
+
+## Living-world implementation
+
+Select `--landscape=living_v1` on a new world. The climate metadata and profile digest distinguish it from earlier saves. [Catchments](LivingCatchments.md) describes the sector ledger, weather, shore food, grazing and settlement storage. [Opportunity reports](ReportedOpportunities.md) describes work knowledge, voluntary household moves, host approval and food markets. Municipal funding, grants and collection are documented in the [runner guide](../README.md#living-worlds).
+
+The original 64 km forest test now gathers **304, 265 and 177** units through day 15 at 8, 16 and 32 sectors per axis. The previous model gathered 304, 232 and 88. All three living runs retain 90 people. Tracked wildlife counts are 42, 35 and 35. Physical sampling reduces sensitivity to sector count, though differing coastlines, movement and observations still change results. All four established grids also generated and reloaded. Godot restored both an expedition to a ruined settlement and a regional save after traveling to a neighboring town.
+
+### Annual living-world results
+
+Run `python3 tools/measure_watersheds.py --landscape=living_v1 --annual` after building the simulator. The table uses the same three seeds per preset as the previous experiment. Wildlife represents the current tracked sample. Grazing, fish and harvest are cumulative food units. Predation and hunting count animals. Public releases count meals withdrawn from municipal pools.
+
+| Preset | Day | Living people | Inhabited sites | Ruins | Wildlife | Grazing | Predation | Hunting | Fish | Harvest | Public releases |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| mixed | 30 | 280 | 11 | 0 | 1,107 | 1,962 | 57 | 0 | 18 | 0 | 0 |
+| mixed | 90 | 269 | 16 | 0 | 1,201 | 5,876 | 175 | 0 | 114 | 0 | 0 |
+| mixed | 365 | 245 | 20 | 4 | 1,343 | 24,388 | 612 | 1 | 115 | 15,071 | 0 |
+| forest | 30 | 279 | 12 | 0 | 1,161 | 2,229 | 59 | 0 | 0 | 0 | 0 |
+| forest | 90 | 267 | 19 | 0 | 1,262 | 6,771 | 180 | 0 | 0 | 0 | 0 |
+| forest | 365 | 235 | 20 | 5 | 1,380 | 28,633 | 674 | 3 | 0 | 20,377 | 0 |
+| desert | 30 | 246 | 11 | 0 | 342 | 668 | 14 | 1 | 177 | 0 | 0 |
+| desert | 90 | 171 | 13 | 0 | 295 | 2,016 | 43 | 24 | 1,803 | 0 | 0 |
+| desert | 365 | 120 | 10 | 5 | 309 | 7,865 | 47 | 34 | 8,257 | 2,854 | 0 |
+| tundra | 30 | 268 | 12 | 0 | 407 | 1,034 | 62 | 1 | 18 | 0 | 0 |
+| tundra | 90 | 248 | 19 | 0 | 337 | 2,535 | 183 | 1 | 141 | 0 | 0 |
+| tundra | 365 | 240 | 22 | 3 | 142 | 6,352 | 546 | 1 | 404 | 0 | 0 |
+
+These tests reveal a calibration issue. At day 365 fewer people remain alive in every preset than in the earlier watershed sample, even though more food is harvested in several presets. Desert outcomes need particular attention. The comparison changes several rules simultaneously and cannot assign loss to any one rule. Cold habitats now support tracked wildlife, but none of these tundra settlements harvested crops. No municipality released food in the twelve annual campaigns. Paid authorization, an addressed hearing, receipt, and subsequent settlement consumption were exercised separately in a chartered civic fixture. Neither a public pool nor an approved allowance guarantees a meal.
+
+### Performance and restart checks
+
+The new release matched all three archived input and resulting state hashes in the ten-day legacy benchmarks. Simulation times in milliseconds were 45 / 40 / 42 for the 90-person opening, 154 / 819 / 155 for the 327-person opening and 64 / 66 / 63 at day 30. Shared machine load and a large outlier limit performance conclusions. The search cache reuses directed terrain costs during generation. No overall throughput gain is established.
+
+The mixed seed-42 checkpoint on day 365 had 80 living residents. Two function-profiled ten-day trials took 114 and 91 ms in simulation, 114 and 106 ms in validation, and 396 and 436 ms across trial phases. In the first trial, day completion took 25.8 ms, subsistence 20.9 ms and frontier work 18.9 ms. Validation remains significant. A save made 12 jobs into day 31 and resumed through day 40 matched the entire decoded uninterrupted result.
+
+Both executions of the release matrix returned the same counts and serialized sizes at all 43 checkpoints. The second run measured Linux child peak resident memory with each world parsed by a separate reporting process. Maximum advance RSS was 78,756 KiB and maximum cold validation RSS was 120,476 KiB across all cases. Annual saves occupied 10,806,758 to 13,310,400 bytes each. These are measurements of this sample, not storage guarantees. The initial generation, each advance and validation run in separate processes. Their timing and peak memory columns should be read independently.
