@@ -42,3 +42,4 @@ pub mod validation_reuse;
 
 pub mod snapshot_storage;
 pub mod native_document;
+pub mod projection;

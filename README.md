@@ -258,3 +258,14 @@ Use `generate --landscape=watershed_v1 --food-support=catchment` for the experim
 * Established settlements favor viable productive land. Resource access follows terrain cost from the nearest reachable settlement. A displaced group considering ruins checks its food against the metric travel quote.
 
 The model is experimental. A dry sample does not guarantee a continuous path through a coastal sector. Production is sector-local, with no shared claims across sector boundaries. Seasonal crop water is independent of the static drainage map. Wildlife does not yet debit food stocks.
+
+## Play a frozen checkpoint
+
+Choose a settlement ID from the saved regional graph. For example, if settlement/15/12 exists and is inhabited, run
+
+```sh
+target/release/teros-simulation construction-export --input=build/day365.json \
+  --region=settlement/15/12 --output=build/region.json
+```
+
+Use `--site=ID` instead for a single settlement. A region contains at most 32 connected settlements. The exporter validates a completed checkpoint, maps sampled ground and recorded shelters to a local window, and includes the census and latest transition still present in recent history. Building positions and interiors are schematic. Each window supports up to 36 shelters. Open the export from Teros with Play settlement.
