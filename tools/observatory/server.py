@@ -20,6 +20,7 @@ from urllib.parse import unquote
 import assessments
 import explorer
 import playback
+import site_plan
 from population import project as population_stats
 import economy
 
@@ -93,6 +94,8 @@ def initialize(path):
         db.executescript("""
         CREATE TABLE IF NOT EXISTS runs(
             id TEXT PRIMARY KEY, identity TEXT, day INTEGER, info TEXT, detail BLOB);
+        CREATE TABLE IF NOT EXISTS plan_sources(
+            run TEXT PRIMARY KEY, source TEXT, stamp TEXT, sites TEXT);
         CREATE TABLE IF NOT EXISTS indexed(path TEXT PRIMARY KEY, stamp TEXT, run TEXT);
         CREATE TABLE IF NOT EXISTS frames(
             run TEXT, day INTEGER, exact INTEGER, detail BLOB, PRIMARY KEY(run, day));
@@ -107,7 +110,7 @@ def initialize(path):
 def ingest(db_path, exe, name, path, *, watched=False):
     # Reject replacements during validation, including atomic checkpoint rotation.
     before = path.stat()
-    signature = f"v3/{before.st_dev}/{before.st_ino}/{before.st_mtime_ns}/{before.st_size}"
+    signature = "v4/" + site_plan.stamp(before)
     source = str(path.resolve())
     if watched:
         with connect(db_path) as db:
@@ -119,7 +122,7 @@ def ingest(db_path, exe, name, path, *, watched=False):
                        check=True, stdout=subprocess.DEVNULL)
         world = json.load(stream)
     after = path.stat()
-    if before.st_ino != after.st_ino or before.st_mtime_ns != after.st_mtime_ns:
+    if site_plan.stamp(before) != site_plan.stamp(after):
         raise ValueError("Checkpoint changed during validation")
     info, series, detail = project(world, name)
     # Initial exports can encode the same width as 128.0 and later saves as 128.
@@ -161,6 +164,8 @@ def ingest(db_path, exe, name, path, *, watched=False):
             db.execute("INSERT OR REPLACE INTO indexed VALUES(?,?,?)", (source, signature, name))
         revision = str(time.time_ns())
         if not old or info["day"] >= old[1]:
+            db.execute("INSERT OR REPLACE INTO plan_sources VALUES(?,?,?,?)",
+                       (name, source, site_plan.stamp(before), json.dumps([s["id"] for s in detail["sites"]])))
             info["revision"] = revision
             db.execute("INSERT OR REPLACE INTO runs VALUES(?,?,?,?,?)",
                        (name, identity, info["day"], json.dumps(info), packed))
@@ -248,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
         assets = {"/theme.js": ("theme.js", "text/javascript"),
                   "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
-        for module in ("population", "economy", "controls", "playback", "batches", "lab", "explorer", "review"):
+        for module in ("population", "economy", "controls", "playback", "batches", "lab", "explorer", "review", "plan"):
             assets[f"/{module}.js"] = (f"{module}.js", "text/javascript")
             if module != "playback":
                 assets[f"/{module}.css"] = (f"{module}.css", "text/css")
@@ -256,6 +261,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(batch_results(self.server.database))
         if path == "/api/status":
             return self.send_json(self.server.manager.status())
+        if plan := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]{1,80})/plan/([^/]{1,300})/([0-9]{1,12})", path):
+            try:
+                with connect(self.server.database) as db:
+                    bundle = site_plan.generate(db, self.server.manager.exe, plan[1],
+                                                unquote(plan[2]), int(plan[3]))
+                return self.send_json(bundle)
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 409)
+            except (KeyError, OSError, subprocess.SubprocessError):
+                return self.send_json({"error": "Plan unavailable. Check the retained save and simulator version."}, 422)
         if site := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]{1,80})/development/([^/]{1,300})/([0-9]{1,12})", path):
             with connect(self.server.database) as db:
                 history = playback.development(db, site[1], unquote(site[2]), int(site[3]))

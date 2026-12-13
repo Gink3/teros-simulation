@@ -276,6 +276,7 @@ const explorer = {
       );
     }
     this.showCell(site);
+    sitePlan.show(site);
     if (
       this.ledgerSite !== site ||
       this.ledgerDay !== replay.day ||

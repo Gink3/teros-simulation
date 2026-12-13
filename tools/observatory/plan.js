@@ -1,0 +1,250 @@
+"use strict";
+const sitePlan = {
+  colors: [
+    "#9eb670",
+    "#bdb67d",
+    "#659455",
+    "#c09764",
+    "#468ea6",
+    "#999887",
+    "#ebd3a0",
+    "#8e6542",
+  ],
+  names: [
+    "Grass",
+    "Sparse grass",
+    "Lush grass",
+    "Soil",
+    "Water",
+    "Rock",
+    "Lane",
+    "Bridge",
+  ],
+  show(site) {
+    const panel = $("localPlan");
+    const key = JSON.stringify([data.info.id, data.info.revision, site?.id]);
+    panel.hidden = !site || !!replay.frame;
+    if (panel.hidden || key === this.key) return;
+    this.key = key;
+    panel.open = false;
+    this.bundle = null;
+    $("planView").hidden = true;
+    $("planHint").textContent =
+      "Open to prepare a 128 × 128 tile map from the latest saved checkpoint.";
+    panel.querySelector("summary").textContent = site.name + " · Local plan";
+    panel.ontoggle = () => {
+      if (panel.open && !this.bundle && !this.busy) this.load(site, key);
+    };
+    this.busy = false;
+  },
+  async load(site, key) {
+    this.busy = true;
+    $("planHint").textContent = "Checking the save and preparing the map…";
+    try {
+      const response = await fetch(
+        "/api/runs/" +
+          data.info.id +
+          "/plan/" +
+          encodeURIComponent(site.id) +
+          "/" +
+          data.info.day,
+      );
+      const bundle = await response.json();
+      if (key !== this.key) return;
+      if (!response.ok) throw Error(bundle.error || "The plan is unavailable.");
+      this.bundle = bundle;
+      $("planHint").textContent =
+        "Day " +
+        fmt(bundle.day) +
+        " · Terrain and footprints derived from the saved atlas and settlement inventory. Select a plot for details.";
+      $("planView").hidden = false;
+      this.draw(bundle);
+    } catch (error) {
+      if (key === this.key) {
+        $("planHint").textContent = error.message + " Reopen to retry.";
+        this.bundle = null;
+      }
+    } finally {
+      if (key === this.key) this.busy = false;
+    }
+  },
+  draw(b) {
+    const canvas = $("planCanvas"),
+      ctx = canvas.getContext("2d");
+    const tiles = b.physical.rows,
+      unit = 8;
+    const shapes = [...b.buildings, ...b.plots];
+    const name = (s) =>
+      s.building
+        ? title(
+            s.building
+              .replace(/^works_/, "")
+              .replace(/^shelter_(\d+)$/, (_, n) => "shelter_" + (+n + 1)),
+          )
+        : s.kind === "field"
+          ? "Field " + (s.index + 1)
+          : title(s.kind);
+    const select = $("planLots");
+    select.replaceChildren(
+      new Option("Village center", ""),
+      ...shapes.map((v, i) => new Option(name(v), String(i))),
+    );
+    // Texture is cosmetic and stable across zoom or selection changes.
+    const surface = document.createElement("canvas");
+    surface.width = surface.height = canvas.width;
+    const ground = surface.getContext("2d");
+    let noise = b.world_seed | 0;
+    const sample = () =>
+      ((noise = (Math.imul(noise, 1664525) + 1013904223) | 0) >>> 0) /
+      4294967296;
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const code = +tiles[y][x],
+          left = x * unit,
+          top = y * unit;
+        ground.fillStyle = this.colors[code];
+        ground.fillRect(left, top, unit, unit);
+        ground.fillStyle = sample() < 0.5 ? "#31271e0c" : "#fff9c711";
+        ground.fillRect(left, top, unit, unit);
+        if (code === 7) {
+          ground.fillStyle = "#563e2d";
+          ground.fillRect(left, top, unit, 1);
+          ground.fillRect(left, top + 4, unit, 1);
+        } else if (code === 4) {
+          ground.fillStyle = "#daffff76";
+          if (tiles[y - 1]?.[x] !== "4") ground.fillRect(left, top, unit, 2);
+          else if (sample() < 0.3) ground.fillRect(left + 1, top + 4, 5, 1);
+        } else if (sample() < 0.6) {
+          ground.fillStyle = "#393e2840";
+          ground.fillRect(
+            left + 1 + Math.floor(sample() * 4),
+            top + 2,
+            2,
+            code === 2 ? 4 : 2,
+          );
+          ground.fillStyle = "#ffffc352";
+          ground.fillRect(left + 4, top + 5, 2, 2);
+        }
+      }
+    const paint = () => {
+      ctx.drawImage(surface, 0, 0);
+      for (const [i, s] of shapes.entries()) {
+        const [x, y, w, h] = s.bounds.map((n) => n * unit);
+        if (s.kind === "field") {
+          ctx.fillStyle = "#47210b4d";
+          for (let offset = 4; offset < w; offset += unit)
+            ctx.fillRect(x + offset, y, 2, h);
+        }
+        if (s.building) {
+          ctx.fillStyle = "#24170c4a";
+          ctx.fillRect(x + 3, y + 4, w, h);
+          ctx.fillStyle =
+            s.stage === "foundation"
+              ? "#cba993"
+              : s.building.startsWith("works_")
+                ? "#704d43"
+                : "#a84e33";
+          ctx.fillRect(x, y, w, h);
+          ctx.fillStyle = "#ffffff32";
+          ctx.fillRect(x, y, w, h / 2);
+          ctx.fillStyle = "#32181147";
+          for (let offset = 4; offset < h; offset += 5)
+            ctx.fillRect(x, y + offset, w, 1);
+          ctx.fillStyle = "#fbd29790";
+          ctx.fillRect(x, y + h / 2 - 2, w, 2);
+        }
+        ctx.setLineDash(["grazing", "pasture"].includes(s.kind) ? [4, 3] : []);
+        ctx.strokeStyle = select.value === String(i) ? "#ffffa8" : "#473b2f";
+        ctx.lineWidth = select.value === String(i) ? 5 : 2;
+        ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash([]);
+        if (s.entrance) {
+          ctx.fillStyle = "#ffefad";
+          ctx.fillRect(s.entrance[0] * unit, s.entrance[1] * unit, unit, unit);
+        }
+      }
+      const [a, c] = b.window.arrival;
+      ctx.strokeStyle = "#184837";
+      ctx.fillStyle = "#fffbe3";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc((a + 0.5) * unit, (c + 0.5) * unit, 8, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+      const plot = select.value === "" ? null : shapes[+select.value];
+      const focus = plot ? plot.bounds : b.window.arrival;
+      const details = $("planDetails");
+      details.replaceChildren(
+        explorer.element("h3", plot ? name(plot) : "Village center"),
+      );
+      if (plot) {
+        const [x, y, w, h] = plot.bounds;
+        const field =
+          plot.kind === "field" ? b.census.fields[plot.index] : null;
+        const facility =
+          b.census.development?.facilities?.[
+            plot.kind || plot.building?.replace(/^works_/, "")
+          ];
+        explorer.facts(details, {
+          tile: x + ", " + y,
+          footprint: w + " × " + h,
+          door: plot.entrance?.join(", "),
+          owner: plot.owner || field?.owner,
+          stage: facility?.status || plot.stage,
+          crop: field?.crop,
+          phase: field?.phase,
+          harvest: field?.harvested_food,
+        });
+      } else {
+        explorer.facts(details, {
+          arrival: focus.join(", "),
+          buildings: b.buildings.length,
+          land_plots: b.plots.length,
+          road_exits: b.gateways.length,
+          bridge_tiles: tiles.join("").split("7").length - 1,
+        });
+      }
+      canvas.style.width = $("planZoom").value + "%";
+      const port = canvas.parentElement;
+      port.scrollLeft =
+        ((focus[0] + (focus[2] || 1) / 2) / 128) * canvas.clientWidth -
+        port.clientWidth / 2;
+      port.scrollTop =
+        ((focus[1] + (focus[3] || 1) / 2) / 128) * canvas.clientHeight -
+        port.clientHeight / 2;
+    };
+    select.onchange = $("planZoom").onchange = paint;
+    canvas.onclick = (e) => {
+      const x = Math.floor((128 * e.offsetX) / canvas.clientWidth),
+        y = Math.floor((128 * e.offsetY) / canvas.clientHeight);
+      const i = shapes.findIndex(
+        ({ bounds: [a, b, w, h] }) =>
+          x >= a && y >= b && x < a + w && y < b + h,
+      );
+      if (i >= 0) {
+        select.value = String(i);
+        paint();
+      }
+      $("planTile").textContent =
+        "Tile " + x + ", " + y + " · " + this.names[tiles[y]?.[x]];
+    };
+    $("planZoom").value = "100";
+    $("planTile").textContent = "";
+    $("planSave").onclick = () => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob([JSON.stringify(b)], { type: "application/json" }),
+      );
+      link.download =
+        data.info.id +
+        "-" +
+        b.window.site.replace(/[^a-zA-Z0-9_-]/g, "-") +
+        "-day-" +
+        b.day +
+        ".teros.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    paint();
+  },
+};

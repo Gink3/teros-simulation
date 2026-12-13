@@ -16,6 +16,8 @@
     <script src="/batches.js" defer></script>
     <script src="/controls.js" defer></script>
     <link rel="stylesheet" href="/explorer.css" />
+    <link rel="stylesheet" href="/plan.css" />
+    <script src="/plan.js" defer></script>
     <script src="/explorer.js" defer></script>
     <link rel="stylesheet" href="/lab.css" />
     <script src="/lab.js" defer></script>
@@ -301,6 +303,36 @@
               <section class="panel" id="focus" aria-live="polite"></section>
             </aside>
           </div>
+          <details class="panel" id="localPlan" hidden>
+            <summary>Local plan</summary>
+            <p id="planHint" class="muted" role="status"></p>
+            <div id="planView" hidden>
+              <div id="planViewport">
+                <canvas
+                  id="planCanvas"
+                  width="1024"
+                  height="1024"
+                  aria-label="Settlement tile plan"
+                ></canvas>
+              </div>
+              <div>
+                <select id="planLots" aria-label="Inspect a plot"></select>
+                <select id="planZoom" aria-label="Plan zoom">
+                  <option value="100">1×</option>
+                  <option value="200">2×</option>
+                  <option value="400">4×</option>
+                </select>
+                <div id="planDetails"></div>
+                <p id="planTile" role="status"></p>
+                <p class="muted">
+                  Red roofs mark shelters and brown roofs mark public works.
+                  Pale paths link doors to the arrival point marked by a white
+                  circle.
+                </p>
+                <button id="planSave">Download for Teros</button>
+              </div>
+            </div>
+          </details>
           <details class="panel" id="development" hidden>
             <summary>Settlement history</summary>
             <select

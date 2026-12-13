@@ -1,0 +1,58 @@
+#localPlan {
+  margin: 18px 0;
+  padding: 18px 20px;
+}
+#localPlan summary {
+  font: 22px var(--serif);
+  cursor: pointer;
+}
+#planView {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 20px;
+}
+#planViewport {
+  overflow: auto;
+  aspect-ratio: 1;
+  max-height: 68vh;
+  width: 100%;
+  border-radius: 9px;
+  background: var(--soft);
+}
+#planCanvas {
+  display: block;
+  max-width: none;
+  height: auto;
+  position: static;
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+#planDetails dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+#planDetails dt {
+  color: var(--sub);
+}
+#planDetails dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#planView select {
+  max-width: 100%;
+  margin-bottom: 6px;
+}
+#planView p {
+  line-height: 1.6;
+}
+#planSave {
+  background: var(--green);
+  color: var(--paper);
+}
+@media (max-width: 750px) {
+  #planView {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

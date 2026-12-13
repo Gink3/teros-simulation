@@ -51,3 +51,28 @@ does not invent building footprints or infer political borders from ownership.
 
 For older indexes, reimport a valid full save to enable the extra layers.
 Layers absent from the original save remain unavailable.
+
+## Local plan
+
+Select a settlement on the latest checkpoint and expand **Local plan**.
+Select a building or outdoor plot in the map or menu. Zoom to inspect
+doors and lanes. **Download for Teros** saves the same playable JSON that
+supplied the map. Use **Play settlement** in the updated Godot client.
+
+The Rust simulator needs the `physical_settlement_v1` capability. Rebuild
+and restart the service after updating. Observatory records a reference
+to the latest validated save during indexing. Reimport a retained save
+under its original run name if an older index lacks the reference.
+
+The server checks that the file still matches the index, then revalidates
+it through the Rust exporter on demand. It prepares one plan at a time,
+keeps up to 32 recent exports in memory and removes temporary output.
+A rotated save can require a refresh. The plan is unavailable for historical
+samples. Downloaded exports include the settlement census and recent events.
+
+For a focused browser check, run this from the simulator checkout with a
+completed checkpoint and a settlement containing buildings.
+
+```sh
+python3 tools/observatory/check_plan.py build/day365.json settlement/15/12
+```
