@@ -134,6 +134,10 @@ pub(crate) fn grain(h: &Value) -> &'static str {
 /// Reconstruct the growing season only on maturity. No daily per-plot logs.
 /// The same climate observations drive migrating animals and field production.
 pub fn crop_factor(plan: &Value, chunk: &Value, day: i64) -> f64 {
+    irrigated_factor(plan,chunk,day,0)
+}
+
+pub(crate) fn irrigated_factor(plan:&Value,chunk:&Value,day:i64,water:i64)->f64 {
     let point = (i(&chunk[0]) as usize, i(&chunk[1]) as usize);
     let h = habitat(plan, point.0, point.1);
     let mut soil = 60. * h["soil"].as_f64().unwrap_or_default();
@@ -152,6 +156,9 @@ pub fn crop_factor(plan: &Value, chunk: &Value, day: i64) -> f64 {
         if obs["precipitation"] == "rain" {
             soil += 8.;
         }
+        // Amortize actual field withdrawals over the season. Saturated
+        // soil sheds excess water and frozen days still yield no heat.
+        soil += water as f64 / days as f64;
         // Early millet ground cover reduces evaporative losses.
         let evaporation = if crop == "millet" { 0.055 } else { 0.09 };
         soil = (soil + melt - evaporation * t.max(0.) - 0.4).clamp(0., 60.);

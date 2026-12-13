@@ -1,5 +1,6 @@
 //! Resident-owned crop plots, tools, seed and harvest ledgers.
 pub(crate) mod agrarian;
+pub(crate) mod developed;
 use serde_json::{json, Value};
 pub(crate) const SEED: i64 = 4;
 pub(crate) const PREPARATION: i64 = 2;
@@ -22,7 +23,9 @@ pub fn plots<'a>(state: &'a Value, site: &str) -> &'a [Value] {
     crate::util::array(&state["sites"][site]["farming"]["plots"])
 }
 pub fn profile(plan: &Value, site: &Value) -> Value {
-    profile_at(plan,&site["chunk"],&site["elevation"],&site["biomes"])
+    let mut climate=profile_at(plan,&site["chunk"],&site["elevation"],&site["biomes"]);
+    if crate::geography::developed(plan) { climate["developed"]=json!(true); }
+    climate
 }
 pub(crate) fn profile_at(plan:&Value,chunk:&Value,elevation:&Value,biomes:&Value)->Value {
     let cols = i(&plan["chunk_grid"][0]) * 2;
@@ -135,7 +138,7 @@ pub fn propose(state: &Value, graph: &Value, plan: &Value, person_id: &str, day:
     if kind.is_empty() && i(&site["food_reserve"]) < i(&site["population"]) * 180 {
         for p in &owned {
             if s(&p["phase"]) == "ready"
-                && i(&person["farming"]["seeds"]) >= SEED
+                && (i(&person["farming"]["seeds"]) >= SEED || i(&p["seed_reserve"])==SEED)
                 && agrarian::sowable(p,day, &climate)
             {
                 kind = "farm_sow";
@@ -268,11 +271,21 @@ fn commit_with_index(
         let need=agrarian::request(&p["plot"],day);
         crate::geography::husbandry::manure(&mut world["society"],&site_id,need)
     }else{0};
+    let water=if crate::geography::developed(&world["regional_plan"])
+        && (kind=="farm_sow" || (kind=="farm_tend" && p["plot"].get("seed_reserve").is_some())) {
+        developed::irrigate(&mut world["society"],&site_id)
+    } else {0};
     let mut kit = world["society"]["people"][&owner]["farming"].take();
-    let effects = work_crop(&mut kit,&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index],&kind,day,seed_value,&p["expected"]["climate"],&owner,manure)?;
+    let mut effects = work_crop(&mut kit,&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index],&kind,day,seed_value,&p["expected"]["climate"],&owner,manure)?;
     let harvest_food=i(&effects["food"]);
     let new_field_model=super::frontier_farming::enabled(&world["society"]);
     let plot=&mut world["society"]["sites"][&site_id]["farming"]["plots"][plot_index];
+    if water>0 {
+        plot["irrigation"]=json!(i(&plot["irrigation"])+water);
+        plot["irrigation_total"]=json!(i(&plot["irrigation_total"])+water);
+        effects["water_withdrawn"]=json!(water);
+        effects["irrigation"]=plot["irrigation"].clone();
+    }
     let retain_sowing=kind=="farm_sow" && (new_field_model || plot.get("sowing_action").is_some());
     if retain_sowing {plot["sowing_action"]=json!(id);}
     world["society"]["people"][&owner]["farming"] = kit;
@@ -337,8 +350,20 @@ pub(crate) fn work_crop(kit:&mut Value,plot:&mut Value,kind:&str,day:i64,seed_va
             }
         }
         "farm_sow" => {
-            kit["seeds"] = json!(i(&kit["seeds"]) - SEED);
-            kit["sown_seeds"] = json!(i(&kit["sown_seeds"]) + SEED);
+            if climate["developed"]==true {
+                plot["irrigation"]=json!(0);
+                for key in ["irrigation_total","seed_reserve","reserve_used"] {
+                    plot[key]=json!(i(&plot[key]));
+                }
+            }
+            if i(&kit["seeds"])<SEED && i(&plot["seed_reserve"])==SEED {
+                plot["seed_reserve"]=json!(0);
+                plot["reserve_used"]=json!(i(&plot["reserve_used"])+SEED);
+                effects["from_reserve"]=json!(SEED);
+            } else {
+                kit["seeds"] = json!(i(&kit["seeds"]) - SEED);
+                kit["sown_seeds"] = json!(i(&kit["sown_seeds"]) + SEED);
+            }
             plot["seed_escrow"] = json!(SEED);
             plot["sown_total"] = json!(i(&plot["sown_total"]) + SEED);
             plot["cycle"] = json!(i(&plot["cycle"]) + 1);
@@ -371,7 +396,12 @@ pub(crate) fn work_crop(kit:&mut Value,plot:&mut Value,kind:&str,day:i64,seed_va
             plot["last_tend_day"] = json!(day);
         }
         "farm_harvest" => {
-            let food = i(&plot["biomass"]) - SEED;
+            let mut food = i(&plot["biomass"]) - SEED;
+            if plot["seed_reserve"]==0 && food>SEED {
+                plot["seed_reserve"]=json!(SEED);
+                effects["retained_on_plot"]=json!(SEED);
+                food-=SEED;
+            }
             kit["seeds"] = json!(i(&kit["seeds"]) + SEED);
             kit["harvested_seeds"] = json!(i(&kit["harvested_seeds"]) + SEED);
             kit["food_contributed"] = json!(i(&kit["food_contributed"]) + food);
@@ -466,17 +496,34 @@ pub fn grow(world: &mut Value, day: i64) {
     ids.sort();
     let mut events = Vec::new();
     for site_id in ids {
-        let factor = if physical && plots(&world["society"],&site_id).iter().any(|p| p["phase"]=="growing" && i(&p["mature_day"])==day) {
-            crate::util::array(&world["regional_graph"]["sites"]).iter().find(|s|s["id"]==site_id)
-                .map(|s|crate::geography::watershed::crop_factor(&world["regional_plan"],&s["chunk"],day))
-        } else {None};
+        // All fields with the same water allocation share one seasonal
+        // reconstruction. No weather work is needed until maturity.
+        let mut factors = std::collections::BTreeMap::new();
+        if physical {
+            for p in plots(&world["society"], &site_id) {
+                if p["phase"] == "growing" && i(&p["mature_day"]) == day {
+                    factors.insert(i(&p["irrigation"]), None);
+                }
+            }
+            if !factors.is_empty() {
+                if let Some(site) = crate::util::find(&world["regional_graph"]["sites"], &site_id) {
+                    for (water, factor) in &mut factors {
+                        *factor = Some(crate::geography::watershed::irrigated_factor(
+                            &world["regional_plan"], &site["chunk"], day, *water,
+                        ));
+                    }
+                }
+            }
+        }
         if let Some(farm) = world["society"]["sites"]
             .get_mut(&site_id)
             .and_then(|v| v.get_mut("farming"))
         {
             if let Some(rows) = farm["plots"].as_array_mut() {
                 for p in rows {
-                    apply_season(p,day,factor);
+                    if !factors.is_empty() {
+                        apply_season(p,day,factors.get(&i(&p["irrigation"])).copied().flatten());
+                    }
                     if let Some((kind,data))=grow_crop(p,day){events.push((kind.to_owned(),site_id.clone(),data));}
                 }
             }
@@ -608,6 +655,9 @@ pub(crate) fn accumulate_plot(p:&Value,day:i64,ids:&mut std::collections::BTreeS
     {
         return Err("Field seed/work is not conserved".into());
     }
+    if ["seed_reserve","reserve_used","irrigation","irrigation_total"].iter().any(|k|p.get(*k).is_some()) && !developed::valid_plot(p) {
+        return Err("Invalid field reserve or irrigation".into());
+    }
     if p.get("crop").is_some() && !agrarian::valid(p,day) {
         return Err("Invalid crop fertility or amendment ledger".into());
     }
@@ -628,6 +678,7 @@ pub(crate) fn accumulate_plot(p:&Value,day:i64,ids:&mut std::collections::BTreeS
             != i(&p["harvested_food"])
                 + i(&p["harvested_seeds"])
                 + i(&p["spoiled_biomass"])
+                + i(&p["seed_reserve"]) + i(&p["reserve_used"])
                 + i(&p["biomass"])
         || i(&p["harvested_seeds"]) != i(&p["harvest_count"]) * SEED
     {
@@ -640,7 +691,7 @@ pub(crate) fn accumulate_plot(p:&Value,day:i64,ids:&mut std::collections::BTreeS
         return Err("Crop lifecycle is overdue".into());
     }
     let sum = totals.get_mut(s(&p["owner"])).unwrap();
-    sum[0] += i(&p["sown_total"]);
+    sum[0] += i(&p["sown_total"])-i(&p["reserve_used"]);
     sum[1] += i(&p["harvested_seeds"]);
     sum[2] += i(&p["harvested_food"]);
     sum[3] += i(&p["labor"])
@@ -710,9 +761,14 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
                 return vec!["Invalid settlement fields".into()];
             }
             let mut applied=0;
+            let mut water=0;
             for p in crate::util::array(&f["plots"]) {
                 if let Err(e)=accumulate_plot(p,day,&mut ids,&mut totals){return vec![e];}
                 applied+=i(&p["manure_total"]);
+                water+=i(&p["irrigation_total"]);
+            }
+            if water!=i(&state["food_support"]["sites"][site_id]["irrigation"]["withdrawn"]) {
+                return vec!["Plot irrigation does not match water withdrawals".into()];
             }
             if applied!=i(&state["husbandry"]["sites"][site_id]["manure_used"]){
                 return vec!["Plot amendments do not match livestock manure withdrawals".into()];

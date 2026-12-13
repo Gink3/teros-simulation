@@ -44,8 +44,8 @@ pub fn sowable(plot: &Value, day: i64, climate: &Value) -> bool {
 
 pub fn duration(crop: &str) -> i64 {
     match crop {
-        "barley" => 70,
-        "millet" => 75,
+        "barley" | "field_pea" => 70,
+        "millet" | "cowpea" => 75,
         _ => super::GROW_DAYS,
     }
 }
@@ -66,7 +66,17 @@ pub fn request(plot: &Value, day: i64) -> i64 {
 }
 
 pub fn plant(plot: &mut Value, day: i64, climate: &Value, manure: i64) {
-    let crop = s(&climate["crop"]);
+    let mut crop = s(&climate["crop"]);
+    if climate["developed"] == true {
+        plot["previous_crop"] = plot["crop"].clone();
+        if plot["previous_crop"] == crop {
+            crop = match crop {
+                "barley" => "field_pea",
+                "millet" => "cowpea",
+                _ => "bean",
+            };
+        }
+    }
     let moisture = climate["moisture"].as_f64().unwrap_or_default();
     let (rest, recovered) = if i(&plot["cycle"]) == 1 {
         let initial = 500 + (350. * moisture).round() as i64;
@@ -78,11 +88,25 @@ pub fn plant(plot: &mut Value, day: i64, climate: &Value, manure: i64) {
     };
     let available = i(&plot["fertility"]) + recovered + manure * NUTRIENTS;
     let (maximum, cost) = match crop {
+        "field_pea" => (350, 45),
+        "cowpea" => (340, 40),
+        "bean" => (480, 60),
         "barley" => (480, 125),
         "millet" => (460, 110),
         _ => (720, 180),
     };
     let spent = available.min(cost);
+    if climate["developed"] == true {
+        // Legumes fix part of their own nitrogen requirement. Credit only
+        // saved depletion, never a second addition to the soil.
+        let saved = match crop {
+            "field_pea" => 125,
+            "cowpea" => 110,
+            "bean" => 180,
+            _ => cost,
+        } - spent;
+        plot["rotation_bonus"] = json!(saved);
+    }
     plot["crop"] = json!(crop);
     plot["fallow_days"] = json!(rest);
     plot["manure_applied"] = json!(manure);
@@ -97,7 +121,22 @@ pub fn plant(plot: &mut Value, day: i64, climate: &Value, manure: i64) {
 
 pub fn valid(plot: &Value, day: i64) -> bool {
     let cycle = i(&plot["cycle"]);
-    if cycle < 1 || !matches!(s(&plot["crop"]), "barley" | "millet" | "wheat") {
+    let crop = s(&plot["crop"]);
+    if plot.get("seed_reserve").is_some() {
+        let (next, bonus) = match s(&plot["previous_crop"]) {
+            "barley" => ("field_pea", 80),
+            "millet" => ("cowpea", 70),
+            "wheat" => ("bean", 120),
+            "field_pea" => ("barley", 0),
+            "cowpea" => ("millet", 0),
+            "bean" => ("wheat", 0),
+            "" if cycle == 1 && matches!(crop, "barley" | "millet" | "wheat") => (crop, 0),
+            _ => return false,
+        };
+        if crop != next || plot["rotation_bonus"] != bonus {
+            return false;
+        }
+    } else if cycle < 1 || !matches!(crop, "barley" | "millet" | "wheat") {
         return false;
     }
     let growing = plot["phase"] == "growing";
@@ -118,6 +157,16 @@ pub fn valid(plot: &Value, day: i64) -> bool {
 
 pub fn describe(plot: &Value, record: &mut Value) {
     if plot.get("crop").is_some() {
+        if plot.get("seed_reserve").is_some() {
+            for key in [
+                "previous_crop",
+                "rotation_bonus",
+                "seed_reserve",
+                "irrigation",
+            ] {
+                record[key] = plot[key].clone();
+            }
+        }
         for key in [
             "crop",
             "fertility",

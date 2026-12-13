@@ -137,7 +137,7 @@ pub fn ecology(plan: &Value, x: i64, y: i64) -> Value {
             "latitude":h["latitude"],"source":"watershed_v1 seasonal local production"});
         if crate::geography::living(plan) {
             rule["living"]=json!(true);
-            rule["source"]=json!(if crate::geography::agrarian(plan) {"living_v2 seasonal catchment"} else {"living_v1 seasonal catchment"});
+            rule["source"]=json!(if crate::geography::developed(plan) {"living_v3 seasonal catchment"} else if crate::geography::agrarian(plan) {"living_v2 seasonal catchment"} else {"living_v1 seasonal catchment"});
             for key in ["coast","fisheries","water","temperature"] {rule[key]=h[key].clone();}
             rule["water_cycle"]=json!(crate::geography::watershed::water_cycle(&h));
         }
@@ -612,6 +612,9 @@ fn advance_settlements_selected(
         let living=crate::geography::living(&world["regional_plan"]);
         if living && food_enabled {
             crate::geography::watershed::storage(&site,&mut harvest,day);
+            if crate::geography::developed(&world["regional_plan"]) {
+                super::farming::developed::prepare(&mut world["society"],&site,day,&mut harvest);
+            }
         }
         crate::residents::food_work_with_roster(world, &id, day, &mut harvest, physical)?;
         if living && food_enabled && harvest["work_allowed"]==true {
@@ -1323,6 +1326,9 @@ pub fn validate_with_plan(state: &Value, graph: &Value, plan: &Value) -> Vec<Str
     }
     if let Some(nodes) = model["sites"].as_object() {
         for (id, node) in nodes {
+            if !super::farming::developed::valid(node,day) {
+                return vec!["Invalid irrigation or preservation ledger".into()];
+            }
             if state["sites"].get(id).is_none()
                 || settlement_ids.as_ref().is_some_and(|ids|!ids.contains(id.as_str()))
                 || !node.is_object()
@@ -1485,7 +1491,10 @@ pub fn propose_settlement_food_day(
     let mut remainder = i(&site["food_decay_remainder"]);
     let mut routine = 0;
     if harvest.get("storage_policy").is_some() {
-        let budget = food_after * i(&harvest["storage_policy"]["decay_bps"]) + remainder;
+        let policy=&harvest["storage_policy"];
+        let protected=food_after.min(i(&policy["protected_slots"]));
+        let budget = (food_after-protected)*i(&policy["decay_bps"])
+            + protected*i(&policy["protected_bps"]) + remainder;
         routine = (budget / 10000).min(food_after);
         remainder = budget % 10000;
         if food_after - routine == 0 {
