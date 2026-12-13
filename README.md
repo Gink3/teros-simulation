@@ -390,3 +390,35 @@ python3 tools/measure_watersheds.py --landscape=living_v2 --years=10 \
 ```
 
 The measurement command retains a compact JSON line for each observation. It cold-validates intermediate saves and removes the temporary scenario files at exit. Use `--annual` instead of `--years` for the matched twelve-world campaign. A century run uses `--years=100` and can be expensive. Checkpoint budgets constrain retained checkpoints only. The final world still contains its required history.
+
+## Infestations and resident races
+
+New `living_v3` worlds seed finite packs in suitable habitat. For an older
+completed living_v3 checkpoint, use `advance --input=old.json --days=1
+--enable-infestations --output=next.json`. The model persists with the world.
+
+Inspect the Infestations layer in Observatory or read `infestations.packs`
+in the checkpoint. To request a hunt, replace the example ID with a living
+pack near a settlement and run
+
+```sh
+teros-simulation advance --input=next.json --days=1 --hunt-pack=pack/giant_spider/4 --output=hunted.json
+```
+
+A hunt needs an available resident and costs work time. Automatic patrols run
+every 30 days. Food comes from shared regional forage. The model does not yet
+track individual prey. Shortages cause starvation. With at least two members,
+a pack can gain one spider every 240 fed days, one wisp every 365 or one troll
+every 480. Every 90 days a sufficiently large, fed pack can send a third of
+its population into a compatible neighboring sector. Extinct species stay
+extinct. The checkpoint retains up to 96 packs including dead ones and the
+latest 256 magical drops. See `data/infestations.json` for species rules.
+
+Physical settlement exports include nearby packs, hunt drops and rare finds.
+Hunts in a local Teros save remain local. Use the command above for regional
+hunts.
+
+Residents default to human. Add `--resident-races=human:8,elf:1,dwarf:1` to
+`generate` to choose relative weights for founders. Children inherit from a
+known parent when possible. Ancestry is independent of faction. Physical
+settlement exports report counts in `census.races`.

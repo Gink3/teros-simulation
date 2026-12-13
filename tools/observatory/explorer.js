@@ -17,6 +17,7 @@ const explorer = {
       "Control",
       "Food capacity",
       "Groups",
+      "Infestations",
       "Trade",
     ])
       $("layer").add(new Option(label));
@@ -116,7 +117,47 @@ const explorer = {
     const x = (a) => (W * (a + 0.5)) / gx,
       y = (b) => (H * (b + 0.5)) / gy;
     let note;
-    if (layer === "Groups") {
+    if (layer === "Infestations") {
+      const model = !replay.frame && data.explorer?.infestations;
+      const packs = model?.packs || [];
+      const living = packs.filter((p) => p.population > 0);
+      note = !model
+        ? "No pack records for this observation"
+        : living.length +
+          " living packs · " +
+          fmt(living.reduce((sum, p) => sum + p.population, 0)) +
+          " creatures · Red spiders, green trolls, violet wisps · × lost pack" +
+          (model.extinct.length
+            ? " · Extinct " + model.extinct.map(title).join(", ")
+            : "");
+      for (const pack of packs) {
+        const [a, b] = pack.chunk;
+        c.fillStyle =
+          { giant_spider: "#ad343d", troll: "#165f3c", wisp: "#6c45c2" }[
+            pack.species
+          ] || "#61342a";
+        c.strokeStyle = "#fff6e5";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        if (pack.population) {
+          c.arc(
+            x(a),
+            y(b),
+            5 + Math.min(10, Math.sqrt(pack.population)),
+            0,
+            Math.PI * 2,
+          );
+          c.fill();
+        } else {
+          c.strokeStyle = "#453a3b";
+          for (const sign of [-1, 1]) {
+            c.moveTo(x(a) - 5, y(b) - 5 * sign);
+            c.lineTo(x(a) + 5, y(b) + 5 * sign);
+          }
+        }
+        c.stroke();
+      }
+    } else if (layer === "Groups") {
       const groups = this.groups();
       note = groups
         ? groups.length + " located groups · select a sector for details"
@@ -366,6 +407,28 @@ const explorer = {
         "muted",
       ),
     );
+    if (!replay.frame)
+      for (const p of data.explorer?.infestations?.packs || []) {
+        if (p.chunk[0] !== chunk[0] || p.chunk[1] !== chunk[1]) continue;
+        box.append(
+          this.element(
+            "h3",
+            title(p.species) + " · " + (p.population || "Extinct"),
+          ),
+        );
+        this.facts(box, {
+          pack: p.id,
+          split_from: p.parent,
+          founded: p.founded,
+          food_consumed: p.food_consumed,
+          hunger: p.hunger,
+          births: p.births,
+          starved: p.starved,
+          hunted: p.hunted,
+          departures: p.departures,
+          extinct_day: p.extinct_day >= 0 ? p.extinct_day : null,
+        });
+      }
     for (const group of this.groups() || []) {
       if (group.chunk[0] !== chunk[0] || group.chunk[1] !== chunk[1]) continue;
       box.append(this.element("b", title(group.kind) + " · " + group.id));
@@ -436,12 +499,26 @@ const explorer = {
       );
       return;
     }
-    const { structures, works, households, plots, herd, ecology, ...facts } =
-      detail;
+    const {
+      structures,
+      works,
+      households,
+      plots,
+      herd,
+      ecology,
+      resident_races,
+      ...facts
+    } = detail;
     if (facts.owner_household)
       facts.owner_household =
         households[facts.owner_household]?.name || facts.owner_household;
-    this.facts(box, { ...facts, food_capacity: site.support });
+    this.facts(box, {
+      ...facts,
+      food_capacity: site.support,
+      residents: Object.entries(resident_races || {})
+        .map(([k, n]) => title(k) + " " + n)
+        .join(" · "),
+    });
     const section = (label) => {
       const node = this.element("details", "");
       node.append(this.element("summary", label));

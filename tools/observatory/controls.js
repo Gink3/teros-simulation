@@ -11,6 +11,11 @@ const controls = {
         "World model",
         ["living_v3", "living_v2", "living_v1", "watershed_v1"],
       ],
+      [
+        "resident_races",
+        "Resident races",
+        ["human", "mixed", "equal", "elf", "dwarf"],
+      ],
       ["scope", "Scope", ["region", "planet"]],
       ["biome", "Biome", ["mixed", "forest", "desert", "tundra"]],
       ["width", "Width in chunks", 24, 2, 512],
@@ -37,6 +42,10 @@ const controls = {
             maxLength: key === "seeds" ? 1400 : 80,
           });
         else Object.assign(el, { type: "number", min, max, value });
+        if (key === "resident_races") {
+          el.options[1].textContent = "Human 80%, elf 10%, dwarf 10%";
+          el.options[2].textContent = "Human, elf and dwarf equally";
+        }
         el.name = key;
         el.required = true;
         inputs[key] = el;

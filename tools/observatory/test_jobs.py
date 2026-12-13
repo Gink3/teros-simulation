@@ -40,6 +40,12 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(row["state"], state, row["error"])
         return row
 
+    def test_resident_races(self):
+        self.assertEqual(jobs.configuration({})["resident_races"], "human")
+        self.assertEqual(jobs.configuration({"resident_races":"mixed"})["resident_races"], "mixed")
+        with self.assertRaises(ValueError):
+            jobs.configuration({"resident_races":"unknown"})
+
     def test_pause_restart_resume_and_rotation(self):
         event, release = threading.Event(), threading.Event()
         indexed = []

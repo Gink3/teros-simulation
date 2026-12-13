@@ -49,6 +49,13 @@ class ExplorerTest(unittest.TestCase):
             dict(id="pit", resource="iron", chunk=[1, 2], remaining=0,
                  renewable=False, capacity=100)])
 
+    def test_packs_and_resident_races(self):
+        self.world["infestations"] = {"packs": [{"species": "troll", "population": 2}], "extinct": []}
+        self.world["society"]["people"]["p"]["race_id"] = "elf"
+        detail = explorer.extract(self.world)
+        self.assertEqual(detail["sites"]["a"]["resident_races"], {"elf": 1, "human": 1})
+        self.assertEqual(detail["infestations"]["packs"][0]["population"], 2)
+
     def test_drilldown(self):
         before = json.dumps(self.world)
         sites = explorer.extract(self.world)["sites"]

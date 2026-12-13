@@ -133,7 +133,9 @@ pub fn validate(world: &Value) -> Vec<String> {
         i(&world["regional_graph"]["simulation_day"]),
     ));
     errors.extend(validate_food_ledgers(world));
+    errors.extend(crate::infestations::errors(world));
     errors.extend(crate::projection::persistence::errors(world));
+    errors.extend(crate::resident_races::errors(world));
     errors
 }
 /// Validate an atomic job boundary without copying the entire resident registry.
@@ -184,6 +186,7 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
     errors.extend(residents::food_aid::policy::errors(world));
     errors.extend(residents::food_aid::requests::policy::errors(world));
     errors.extend(validate_food_ledgers(world));
+    errors.extend(crate::infestations::errors(world));
     if world.get("regional_wildlife").is_some() {
         let _scope = crate::validation_profile::scope("geography.wildlife.errors");
         errors.extend(geography::wildlife::checkpoint_errors(
@@ -628,6 +631,7 @@ fn process_job_with_indices(
         }
     }
     crate::embodiment::synchronize_deaths(world);
+    if stage == "open" {crate::infestations::patrol(world,day)?;}
     if stage == "caravan_dispatch" {
         let mut settlements = crate::util::array(&world["regional_graph"]["sites"])
             .iter()
@@ -649,6 +653,8 @@ fn process_job_with_indices(
             .as_object_mut()
             .map(|m| m.remove("day_work"));
         world.as_object_mut().map(|m| m.remove("rust_execution"));
+        crate::infestations::advance(world,day)?;
+        crate::resident_races::sync(world)?;
         crate::projection::persistence::sync(world)?;
         let sample = history::sample(world, day);
         if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {

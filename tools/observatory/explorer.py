@@ -56,6 +56,9 @@ def extract(world):
         site = sites.get(person.get("location"))
         if not site or not person["alive"]:
             continue
+        races = site.setdefault("resident_races", {})
+        race = person.get("race_id", "human")
+        races[race] = races.get(race, 0) + 1
         household = site["households"].setdefault(person.get("household_id") or "", {})
         traits = dict(person.get("skills", {}))
         if "merchant_purse" in person:
@@ -69,4 +72,7 @@ def extract(world):
             wallet = wallets.get(owner, {})
             if wallet.get("location") == key:
                 info.update(subset(wallet, "coins"))
-    return dict(fields=fields, sites=sites, resources=resources)
+    result = dict(fields=fields, sites=sites, resources=resources)
+    if "infestations" in world:
+        result["infestations"] = subset(world["infestations"], "packs", "extinct", "drops")
+    return result

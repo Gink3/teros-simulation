@@ -244,7 +244,7 @@ fn run() -> Result<()> {
     match command {
         "help" | "--help" | "-h" => {
             println!("teros-simulation construction-export --input=FILE --output=FILE (--site=ID|--region=ID) [--physical=terrain_v1]");
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--landscape=watershed_v1|living_v1|living_v2|living_v3] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--telemetry] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--checkpoint-keep=N] [--checkpoint-max-bytes=N] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation construction-export --input=FILE (--site=ID | --region=ID | --history=ID) --output=FILE\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [--resident-races=human:8,elf:1,dwarf:1] [world options] [--landscape=watershed_v1|living_v1|living_v2|living_v3] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--telemetry] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--checkpoint-keep=N] [--checkpoint-max-bytes=N] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation construction-export --input=FILE (--site=ID | --region=ID | --history=ID) --output=FILE\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -375,6 +375,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
             "founding-households",
             "social-friction",
             "world-capacity",
+            "resident-races",
             "action-budget",
             "values-model",
             "enable-social-learning",
@@ -388,7 +389,7 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     )?;
     let mut settings = Map::new();
     for (k, v) in opts {
-        if k == "world-capacity" || k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" || k == "magic" || k == "magic-rules" {
+        if k == "resident-races" || k == "world-capacity" || k == "output" || k == "action-budget" || k == "values-model" || k == "enable-social-learning" || k == "enable-value-salience" || k == "enable-upbringing" || k == "cultures" || k == "culture-definitions" || k == "magic" || k == "magic-rules" {
             continue;
         }
         settings.insert(k.clone(), json!(v));
@@ -513,7 +514,9 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     if let Some(rules) = magic_rules { teros_simulation::residents::magic::initialize(&mut world, &rules)?; }
     if teros_simulation::geography::developed(&world["regional_plan"]) {
         teros_simulation::projection::persistence::enable(&mut world)?;
+        teros_simulation::infestations::enable(&mut world)?;
     }
+    if let Some(weights) = opts.get("resident-races") { teros_simulation::resident_races::enable(&mut world, weights)?; }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {
@@ -577,6 +580,8 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "reuse-final-checkpoint",
             "enable-food-support",
             "enable-settlement-layouts",
+            "enable-infestations",
+            "hunt-pack",
             "enable-cooperative-founding",
             "enable-household-planning",
             "enable-recovery-planning",
@@ -692,6 +697,12 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         return Err(errors.join("; "));
     }
     let initial_validation_seconds = initial_validation.elapsed().as_secs_f64();
+    if enabled_flag(opts,"enable-infestations")? {
+        teros_simulation::infestations::enable(&mut world)?;
+    }
+    if let Some(pack)=opts.get("hunt-pack"){
+        teros_simulation::infestations::request(&mut world,pack)?;
+    }
     if enabled_flag(opts, "enable-settlement-layouts")? {
         teros_simulation::projection::persistence::enable(&mut world)?;
     }

@@ -6,6 +6,7 @@ pub mod capabilities;
 pub mod geography;
 pub mod history;
 pub mod residents;
+pub mod resident_races;
 pub mod scheduler;
 pub mod util;
 
@@ -45,3 +46,5 @@ pub mod native_document;
 pub mod projection;
 pub mod heritage;
 pub(crate) mod materials;
+
+pub mod infestations;

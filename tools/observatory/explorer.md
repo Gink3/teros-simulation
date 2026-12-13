@@ -91,3 +91,10 @@ and supplier deliveries, usage and payments. Eligible ruins show their
 recoverable timber count. An heirloom lists its material, origin and first
 founder when known. Older persistent plans gain this information after the
 next completed day on the updated engine.
+
+Choose **Infestations** on the current world map to locate packs and inspect
+their sector for population, food use, births, hunting and starvation.
+The layer reads the latest checkpoint. Older worlds need the infestation
+model enabled before they have pack records. **Resident races** in run and
+batch configuration defaults to human. Mixed uses 8:1:1 weights for humans,
+elves and dwarves. Equal gives each the same probability.

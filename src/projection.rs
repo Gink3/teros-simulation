@@ -120,6 +120,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, mi
         "census":{"status":site["status"],"founders":founders,"events":events,"public_food":held,"blocked_roads":blocked,"transition":transition,"population":site["population"],"food":site["food_reserve"],"condition":site["condition"],
             "founding_day":site["founding_day"],"services":site["services"],"owner":site["owner_household"],
             "fields":world["society"]["sites"][s(&site["id"])]["farming"]["plots"]}});
+    if minimum == 0 { bundle["census"]["races"] = crate::resident_races::census(world, id); }
     if let Some(herd) = world["society"]["husbandry"]["sites"].get(id) {
         let mut report = json!({});
         for key in ["species", "status", "population", "generation", "capture_day",
@@ -142,6 +143,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, mi
     }
     if physical {
         if minimum == 0 {
+            crate::infestations::project(world,site,&mut bundle);
             if let Some(saved) = world["settlement_layouts"]["sites"].get(id) {
                 persistence::restore(&mut bundle, saved)?;
                 return Ok(bundle);

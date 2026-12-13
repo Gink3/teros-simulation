@@ -45,10 +45,17 @@ os.execv(sys.argv[3], sys.argv[3:])
 """
 
 
+RACES = {"human": None, "mixed": "human:8,elf:1,dwarf:1", "equal": "human:1,elf:1,dwarf:1",
+         "elf": "elf:1", "dwarf": "dwarf:1"}
+
+
 def configuration(values):
-    if values.keys() - NUMBERS.keys() - CHOICES.keys():
+    if values.keys() - NUMBERS.keys() - CHOICES.keys() - {"resident_races"}:
         raise ValueError("Unknown job setting")
-    config = {}
+    choice = values.get("resident_races", "human")
+    if not isinstance(choice, str) or choice not in RACES:
+        raise ValueError("Invalid resident races")
+    config = {"resident_races": choice}
     planetary = values.get("scope") == "planet"
     defaults = {"width": 32, "height": 16, "width_km": 40000} if planetary else {}
     for key, (default, lo, hi) in NUMBERS.items():
@@ -483,6 +490,9 @@ class Worker(threading.Thread):
                 else:
                     target = 0
                     args = ["generate", *(f"--{k.replace('_', '-')}={config[k]}" for k in GENERATION)]
+                    race_weights = RACES[config.get("resident_races", "human")]
+                    if race_weights:
+                        args.append(f"--resident-races={race_weights}")
                 final = target == config["days"]
                 destination = folder / ("world.json" if final else f"day-{target}.json")
                 # Never replace an existing run file. The second link allows
