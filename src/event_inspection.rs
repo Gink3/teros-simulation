@@ -97,7 +97,7 @@ impl<'a> Reader<'a> {
             let rows = a["tail"].as_array().unwrap();
             if !self.tail_checked {
                 self.check_rows(rows, position)?;
-                if rows.iter().map(|v| codec::text(v).len()).sum::<usize>()
+                if rows.iter().map(|v| codec::text_len(v)).sum::<usize>()
                     != i(&a["tail_bytes"]) as usize
                 {
                     return Err("Event inspection: tail byte count mismatch".into());

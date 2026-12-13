@@ -222,11 +222,11 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
         }
         let fields = crate::economy::farming::snapshot(&world["society"], id);
         if !fields.is_empty() {
-            row.insert("fields".into(), json!(fields));
+            row.insert("fields".into(), Value::Array(fields));
         }
         let connections = crate::economy::connections::snapshot(&world["society"], id);
         if !connections.is_empty() {
-            row.insert("connections".into(), json!(connections));
+            row.insert("connections".into(), Value::Array(connections));
         }
         let projects = &world["society"]["sites"][id]["development"]["projects"];
         if let Some(projects) = projects.as_object() {
@@ -330,7 +330,20 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
     for road in array(&world["regional_graph"]["roads"]) {
         roads.insert(s(&road["id"]).into(),json!({"condition":i(&road["condition"]),"traffic":i(&road["traffic"]),"group_traffic":i(&road["group_traffic"]),"capacity":i(&road["capacity"]),"surface":s(&road["surface"]),"status":if i(&road["condition"])>0{"open"}else{"closed"}}));
     }
-    let mut row = json!({"at":day*crate::DAY,"day":day,"population":census,"settlements":settlements,"regions":regions,"factions":factions,"markets":{},"regional_sites":regional_sites,"regional_groups":regional_groups,"regional_roads":roads,"regional_resources":resources,"region_world":world["regional_graph"]["world"]});
+    let mut row = json!({"at":day*crate::DAY,"day":day,"population":census,"markets":{},"region_world":world["regional_graph"]["world"]});
+    // These maps already own their values. Move them into the snapshot
+    // instead of reserializing every settlement and site through json!.
+    for (key, map) in [
+        ("settlements", settlements),
+        ("regions", regions),
+        ("factions", factions),
+        ("regional_sites", regional_sites),
+        ("regional_groups", regional_groups),
+        ("regional_roads", roads),
+        ("regional_resources", resources),
+    ] {
+        row[key] = Value::Object(map);
+    }
     if let Some(records) = world["society"]["clashes"]["records"].as_object() {
         let mut exchanges = 0;
         let mut casualties = 0;
@@ -355,14 +368,9 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
         row["institutions"] =
             crate::government::snapshot(&world["society"], &world["regional_graph"]);
     }
-    if let Some(organizations) = world["society"].get("organizations") {
-        let mut associations = serde_json::Map::new();
-        if let Some(movements) = organizations["movements"].as_object() {
-            for (id, m) in movements {
-                associations.insert(id.clone(),json!({"name":s(&m["name"]),"members":array(&m["members"]).len(),"status":s(&m["status"]),"ideology":s(&m["ideology"]),"home":s(&m["home"]),"coordinator_name":if s(&m["coordinator_id"]).is_empty(){"vacant".to_owned()}else{name(&world["society"],s(&m["coordinator_id"]))}}));
-            }
-        }
-        row["associations"] = Value::Object(associations);
+    // snapshot_fields below owns association projection for all object states.
+    if world["society"].get("organizations").is_some_and(|v| !v.is_object()) {
+        row["associations"] = json!({});
     }
     if world["society"].get("commerce").is_some() {
         let state = &world["society"];
@@ -394,7 +402,9 @@ pub fn sample(world: &mut Value, day: i64) -> Value {
             .iter()
             .filter(|g| g["kind"] == "caravan" && g["status"] != "dissolved")
             .count();
-        row["commerce"] = json!({"treasuries":treasuries,"merchants":merchants,"escrow":escrow,"open_orders":open_orders,"caravans":caravans});
+        row["commerce"] = json!({"escrow":escrow,"open_orders":open_orders,"caravans":caravans});
+        row["commerce"]["treasuries"] = Value::Object(treasuries);
+        row["commerce"]["merchants"] = Value::Object(merchants);
     }
     if let Some(map) = row.as_object_mut() {
         map.extend(crate::residents::snapshot_fields(world));

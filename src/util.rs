@@ -58,8 +58,24 @@ pub fn canonical(value: &Value) -> Value {
         _ => value.clone(),
     }
 }
+/// Compare with the same whole-float rule as canonical() without materializing
+/// two copies of arbitrarily large receipts. Numbers are the only leaves
+/// whose representations can change during canonicalization.
 pub fn same(a: &Value, b: &Value) -> bool {
-    canonical(a) == canonical(b)
+    match (a, b) {
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(left, right)| same(left, right))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(key, left)| y.get(key).is_some_and(|right| same(left, right)))
+        }
+        (Value::Number(x), Value::Number(y)) => {
+            x == y || (x.is_f64() != y.is_f64() && canonical(a) == canonical(b))
+        }
+        _ => a == b,
+    }
 }
 
 /// GDScript JSON decodes whole numbers as floats. Normalize only at the boundary;

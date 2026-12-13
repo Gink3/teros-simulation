@@ -144,29 +144,36 @@ pub fn catalog(world: &Value, snapshot: &Value) -> Value {
 }
 pub fn delta(before: &Value, after: &Value) -> Vec<Value> {
     let mut result = vec![];
-    delta_at(before, after, &[], &mut result);
+    delta_at(before, after, &mut Vec::new(), &mut result);
     result
 }
-fn delta_at(before: &Value, after: &Value, prefix: &[String], out: &mut Vec<Value>) {
+
+// The path is transient until a changed leaf emits a patch. Borrow all the
+// unchanged parent keys instead of allocating each prefix at every node.
+fn delta_at<'a>(
+    before: &'a Value,
+    after: &'a Value,
+    path: &mut Vec<&'a str>,
+    out: &mut Vec<Value>,
+) {
     if let (Some(a), Some(b)) = (before.as_object(), after.as_object()) {
         for key in a.keys() {
             if !b.contains_key(key) {
-                let mut path = prefix.to_vec();
-                path.push(key.clone());
+                path.push(key);
                 out.push(json!({"path":path,"remove":true}));
+                path.pop();
             }
         }
         for (key, value) in b {
-            let mut path = prefix.to_vec();
-            path.push(key.clone());
+            path.push(key);
             match a.get(key) {
-                None => out.push(json!({"path":path,"value":value})),
                 Some(old) if old.is_object() && value.is_object() => {
-                    delta_at(old, value, &path, out)
+                    delta_at(old, value, path, out)
                 }
-                Some(old) if !same(old, value) => out.push(json!({"path":path,"value":value})),
-                _ => {}
+                Some(old) if same(old, value) => (),
+                _ => out.push(json!({"path":path,"value":value})),
             }
+            path.pop();
         }
     }
 }
@@ -236,7 +243,9 @@ pub fn capture(history: &mut Value, record: &Value, world: &Value) -> Result<()>
     if count > 0 && day < last {
         return Ok(());
     }
-    let frame = json!({"snapshot":canonical(record),"atlas":catalog(world,record)});
+    let mut frame = json!({});
+    frame["snapshot"] = canonical(record);
+    frame["atlas"] = catalog(world, record);
     let mut row = json!({"day":day,"at":record["at"],"cursor":cursor,"base_day":-1});
     let replacing = count > 0 && day == last;
     if replacing {
@@ -245,7 +254,7 @@ pub fn capture(history: &mut Value, record: &Value, world: &Value) -> Result<()>
             .ok_or("Replay tail must be an array")?
             .pop()
             .ok_or("Replay replacement lacks a tail")?;
-        stream["tail_bytes"] = json!(i(&stream["tail_bytes"]) - codec::text(&old).len() as i64);
+        stream["tail_bytes"] = json!(i(&stream["tail_bytes"]) - codec::text_len(&old) as i64);
     } else {
         if array(&stream["tail"]).len() >= 32 || i(&stream["tail_bytes"]) >= 262144 {
             let mut block = codec::pack(array(&stream["tail"]))?;
@@ -267,9 +276,9 @@ pub fn capture(history: &mut Value, record: &Value, world: &Value) -> Result<()>
         row["keyframe"] = frame.clone();
     } else {
         row["base_day"] = json!(last);
-        row["patch"] = json!(delta(&stream["last_frame"], &frame));
+        row["patch"] = Value::Array(delta(&stream["last_frame"], &frame));
     }
-    stream["tail_bytes"] = json!(i(&stream["tail_bytes"]) + codec::text(&row).len() as i64);
+    stream["tail_bytes"] = json!(i(&stream["tail_bytes"]) + codec::text_len(&row) as i64);
     stream["tail"]
         .as_array_mut()
         .ok_or("Replay tail must be an array")?
@@ -530,7 +539,7 @@ fn validate_streams(history: &Value, now: i64) -> Result<()> {
                 // Archived bytes/count/checksums were verified by decode above.
                 // Only the active tail has a saved canonical-size field to check.
                 if block_number == blocks.len() {
-                    tail_bytes += codec::text(row).len() as i64;
+                    tail_bytes += codec::text_len(row) as i64;
                 }
             }
             if block_number == blocks.len() && !whole(&stream["tail_bytes"], tail_bytes, tail_bytes)
@@ -551,4 +560,22 @@ fn validate_streams(history: &Value, now: i64) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[test]
+fn delta_paths_are_independent_and_keep_canonical_equivalence() {
+    let mut old = json!({"gone":1,"a":{"b":[1,2],"c":0},"z":{"a":0}});
+    let new = json!({"a":{"b":[1,2.0],"d":[2,3]},"z":{"a":1}});
+    let changes = Value::Array(delta(&old, &new));
+    assert_eq!(
+        changes,
+        json!([
+            {"path":["gone"],"remove":true},
+            {"path":["a","c"],"remove":true},
+            {"path":["a","d"],"value":[2,3]},
+            {"path":["z","a"],"value":1}
+        ])
+    );
+    apply_delta(&mut old, &changes).unwrap();
+    assert!(same(&old, &new));
 }

@@ -5,6 +5,7 @@ use crate::{
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use flate2::{bufread::GzDecoder, write::GzEncoder, Compression};
+use serde::{Serialize, Serializer};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -12,11 +13,51 @@ pub const MAX_BLOCK_BYTES: usize = 16 * 1024 * 1024;
 pub fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
-pub fn text(value: &Value) -> String {
-    serde_json::to_string(&canonical(value)).expect("JSON values serialize")
+/// Canonical wire representation over borrowed values. The portable format
+/// normalizes only safe whole floats, so there is no need to clone strings,
+/// maps or arrays to count or write a row.
+struct Wire<'a>(&'a Value);
+struct Rows<'a>(&'a [Value]);
+
+impl Serialize for Wire<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        match self.0 {
+            Value::Object(map) => serializer.collect_map(map.iter().map(|(k, v)| (k, Wire(v)))),
+            Value::Array(a) => Rows(a).serialize(serializer),
+            Value::Number(n) if n.is_f64() => canonical(self.0).serialize(serializer),
+            v => v.serialize(serializer),
+        }
+    }
 }
+
+impl Serialize for Rows<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(Wire))
+    }
+}
+
+pub fn text(value: &Value) -> String {
+    serde_json::to_string(&Wire(value)).expect("JSON values serialize")
+}
+
+struct Count(usize);
+impl Write for Count {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0 += bytes.len();
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+pub(crate) fn text_len(value: &Value) -> usize {
+    let mut count = Count(0);
+    serde_json::to_writer(&mut count, &Wire(value)).expect("JSON values serialize");
+    count.0
+}
+
 pub fn pack(rows: &[Value]) -> Result<Value> {
-    let bytes = text(&Value::Array(rows.to_vec())).into_bytes();
+    let bytes = serde_json::to_vec(&Rows(rows)).expect("JSON rows serialize");
     if bytes.len() > MAX_BLOCK_BYTES {
         return Err("History block exceeds format limit".into());
     }
@@ -67,4 +108,35 @@ pub fn decode(block: &Value, max_rows: i64) -> Result<Vec<Value>> {
         ]
     });
     Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::same;
+
+    #[test]
+    fn borrowed_wire_matches_owned_canonical_bytes_and_equality() {
+        let rows = json!([
+            null, true, false, {}, [], -0.0, 0, -1, -1.0, 1, 1.0, 1.25,
+            9007199254740991_i64, 9007199254740991.0,
+            9007199254740992_i64, 9007199254740992.0, u64::MAX, i64::MIN,
+            {"roads":[1,{"town":"北\n\t\""}]}, {"roads":[1.0,{"town":"北\n\t\""}]},
+            {"roads":[1,{"town":"南"}]}
+        ]);
+        let values = rows.as_array().unwrap();
+        for left in values {
+            let expected = serde_json::to_string(&canonical(left)).unwrap();
+            assert_eq!(text(left), expected);
+            assert_eq!(text_len(left), expected.len());
+            for right in values {
+                assert_eq!(same(left, right), canonical(left) == canonical(right));
+            }
+        }
+        let block = pack(values).unwrap();
+        let bytes = serde_json::to_vec(&canonical(&rows)).unwrap();
+        assert_eq!(block["sha256"], digest(&bytes));
+        assert_eq!(block["bytes"], bytes.len());
+        assert_eq!(Value::Array(decode(&block, 32).unwrap()), canonical(&rows));
+    }
 }

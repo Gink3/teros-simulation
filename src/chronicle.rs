@@ -29,7 +29,7 @@ pub fn major(row: &Value) -> bool {
     let domain = s(&row["domain"]);
     let kind = s(&row["kind"]);
     match domain {
-        "government" | "control" | "conflict" | "population" => true,
+        "animal_husbandry" | "government" | "control" | "conflict" | "population" => true,
         "scouting" => ["camp_scout_departed", "camp_report_returned"].contains(&kind),
         "welfare" => ["political_reconsideration", "political_conversation"].contains(&kind),
         "ruin" => !["salvage_spoilage", "weathering"].contains(&kind),
@@ -170,22 +170,16 @@ pub fn upgrade(history: &mut Value, at: i64, society: &Value) -> Result<()> {
     Ok(())
 }
 fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> {
-    // These indices are lookup-only and live for one retention operation. Borrow
-    // IDs from the event ring instead of allocating owned keys on every receipt.
-    // Persisted rows/proofs still use ordered maps below; hash iteration never
-    // determines causal expansion, archive order or random consumption.
-    let mut pool: HashMap<i64, &Value> = HashMap::new();
-    let mut actions: HashMap<&str, Vec<&Value>> = HashMap::new();
-    let mut recorded: HashMap<&str, usize> = HashMap::new();
-    for (position, row) in array(&history["events"]).iter().enumerate() {
-        pool.insert(i(&row["id"]), row);
-        let action = s(&row["data"]["action_id"]);
-        if row["domain"] == "decision" && decision_proof(&row["data"]["decision"], i(&row["at"])) {
-            recorded.insert(s(&row["data"]["decision"]["id"]), position);
-        } else if !action.is_empty() {
-            actions.entry(action).or_default().push(row);
-        }
-    }
+    // Most standalone receipts need no ring lookups. Build only the
+    // indices needed by this closure, retaining ring order for siblings
+    // and the last occurrence for duplicate event or decision IDs.
+    let events = array(&history["events"]);
+    let mut pool = None;
+    let mut actions = None;
+    let mut recorded = None;
+    let is_proof = |row: &Value| {
+        row["domain"] == "decision" && decision_proof(&row["data"]["decision"], i(&row["at"]))
+    };
     let mut pending = vec![event];
     // Borrow source rows until their one canonical owned copy is produced.
     let mut rows = BTreeMap::new();
@@ -197,9 +191,26 @@ fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> 
             continue;
         }
         let action = s(&row["data"]["action_id"]);
-        if expanded.insert(action.to_owned()) {
-            if let Some(siblings) = actions.get(action) {
-                pending.extend(siblings.iter().copied());
+        if !action.is_empty() && expanded.insert(action) {
+            if expanded.len() == 1 {
+                // One action only needs a scan, no table of unrelated siblings.
+                pending.extend(events.iter().filter(|r| {
+                    s(&r["data"]["action_id"]) == action && !is_proof(r)
+                }));
+            } else {
+                let index = actions.get_or_insert_with(|| {
+                    let mut by_action: HashMap<&str, Vec<&Value>> = HashMap::new();
+                    for sibling in events {
+                        let key = s(&sibling["data"]["action_id"]);
+                        if !key.is_empty() && !is_proof(sibling) {
+                            by_action.entry(key).or_default().push(sibling);
+                        }
+                    }
+                    by_action
+                });
+                if let Some(siblings) = index.get(action) {
+                    pending.extend(siblings.iter().copied());
+                }
             }
         }
         let cause = s(&row["cause"]);
@@ -209,7 +220,10 @@ fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> 
                     .get(parent.to_string())
                     .is_none()
                 {
-                    if let Some(ancestor) = pool.get(&parent) {
+                    let index = pool.get_or_insert_with(|| {
+                        events.iter().map(|r| (i(&r["id"]), r)).collect::<HashMap<_, _>>()
+                    });
+                    if let Some(ancestor) = index.get(&parent) {
                         pending.push(*ancestor);
                     } else {
                         missing.insert(id, cause.to_owned());
@@ -241,10 +255,15 @@ fn retained_rows(history: &Value, event: &Value, society: &Value) -> Vec<Value> 
             if present.contains(&reference) {
                 continue;
             }
-            let proof = recorded
+            let index = recorded.get_or_insert_with(|| {
+                events.iter().filter(|r| is_proof(r))
+                    .map(|r| &r["data"]["decision"])
+                    .map(|p| (s(&p["id"]), p))
+                    .collect::<HashMap<_, _>>()
+            });
+            let proof = index
                 .get(reference.as_str())
-                .and_then(|position| array(&history["events"]).get(*position))
-                .map(|row| &row["data"]["decision"])
+                .copied()
                 .filter(|p| decision_proof(p, at))
                 .or_else(|| {
                     society["decisions"]
@@ -276,7 +295,7 @@ fn retain(history: &mut Value, event: &Value, society: &Value) -> Result<()> {
         let archive = &mut history["chronicle"];
         archive["index"][id.to_string()] = json!(array(&archive["blocks"]).len());
         archive["count"] = json!(i(&archive["count"]) + 1);
-        archive["tail_bytes"] = json!(i(&archive["tail_bytes"]) + codec::text(&row).len() as i64);
+        archive["tail_bytes"] = json!(i(&archive["tail_bytes"]) + codec::text_len(&row) as i64);
         archive["tail"]
             .as_array_mut()
             .ok_or("Invalid chronicle tail")?
@@ -447,7 +466,7 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
                 }
             }
             if block_index == array(&a["blocks"]).len() {
-                tail_bytes += codec::text(&row).len() as i64;
+                tail_bytes += codec::text_len(&row) as i64;
             }
         }
         if let (Some(key), Some(rows)) = (candidate, headers) {
@@ -465,4 +484,23 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
         }
     }
     vec![]
+}
+
+#[test]
+fn causal_closure_follows_siblings_parents_and_proofs_in_ring_order() {
+    let proof = json!({"id":"p","actor_id":"worker","actor_name":"A","action":"keep","accepted":true,"day":0});
+    let history = json!({"chronicle":empty(1, 0), "events":[
+        {"id":1,"data":{"action_id":"b"}},
+        {"id":2,"data":{"action_id":"b"},"cause":"history/0"},
+        {"id":3,"data":{"action_id":"a"},"cause":"history/2"},
+        {"id":4,"domain":"decision","at":0,"data":{"action_id":"a","decision":proof}},
+        {"id":5,"data":{"action_id":"unrelated"}}
+    ]});
+    let event = json!({"id":6,"domain":"animal_husbandry","at":0,"data":{"action_id":"a","decision_id":"p"}});
+    let rows = retained_rows(&history, &event, &Value::Null);
+    assert_eq!(rows.iter().map(|r| i(&r["id"])).collect::<Vec<_>>(), [1, 2, 3, 6]);
+    assert_eq!(rows[1]["data"]["archive_evidence"]["unresolved"], json!(["history/0"]));
+    let evidence = &rows[3]["data"]["archive_evidence"];
+    assert_eq!(evidence["role"], "major");
+    assert_eq!(evidence["decisions"]["p"], proof);
 }
