@@ -52,7 +52,7 @@ pub fn propose(state:&Value,plan:&Value,graph:&Value,household:&str,person_id:&s
     for p in &owned {if p["phase"]=="ripe" && i(&p["biomass"])>SEED {kind="farm_harvest";plot=Some((*p).clone());break;}}
     if plot.is_none(){for p in &owned {if p["phase"]=="growing" && i(&p["tends"])<TENDS && day-i(&p["last_tend_day"])>=TEND_DAYS {kind="farm_tend";plot=Some((*p).clone());break;}}}
     if plot.is_none() && i(&party["food"])<(array(&party["household_members"]).len() as i64)*180 {
-        for p in &owned {if p["phase"]=="ready" && i(&kit["seeds"])>=SEED && farming::in_season(day,&climate) {kind="farm_sow";plot=Some((*p).clone());break;}}
+        for p in &owned {if p["phase"]=="ready" && i(&kit["seeds"])>=SEED && farming::agrarian::sowable(p,day,&climate) {kind="farm_sow";plot=Some((*p).clone());break;}}
     }
     if plot.is_none(){for p in &owned {if p["phase"]=="preparing" {kind="farm_prepare";plot=Some((*p).clone());break;}}}
     let mut allocation=None;
@@ -100,7 +100,7 @@ pub fn execute(world:&mut Value,action:&str,day:i64)->Result<Value,String> {
     let index=crop_rows(&world["society"],&k).iter().position(|r|r["id"]==p["plot"]["id"]).ok_or_else(||fail("missing_plot"))?;
     let mut kit=world["society"]["people"][owner]["farming"].take();
     let seed=i(&world["regional_graph"]["seed"]);
-    let result=farming::work_crop(&mut kit,&mut world["society"]["frontier"]["farming"]["parcels"][&k]["plots"][index],s(&p["crop_kind"]),day,seed,&p["climate"],owner);
+    let result=farming::work_crop(&mut kit,&mut world["society"]["frontier"]["farming"]["parcels"][&k]["plots"][index],s(&p["crop_kind"]),day,seed,&p["climate"],owner,0);
     world["society"]["people"][owner]["farming"]=kit;
     let mut effects=result?;let food=i(&effects["food"]);
     if p["crop_kind"]=="farm_sow" {world["society"]["frontier"]["farming"]["parcels"][&k]["plots"][index]["sowing_action"]=json!(action);}

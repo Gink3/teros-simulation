@@ -137,7 +137,7 @@ pub fn ecology(plan: &Value, x: i64, y: i64) -> Value {
             "latitude":h["latitude"],"source":"watershed_v1 seasonal local production"});
         if crate::geography::living(plan) {
             rule["living"]=json!(true);
-            rule["source"]=json!("living_v1 seasonal catchment");
+            rule["source"]=json!(if crate::geography::agrarian(plan) {"living_v2 seasonal catchment"} else {"living_v1 seasonal catchment"});
             for key in ["coast","fisheries","water","temperature"] {rule[key]=h[key].clone();}
             rule["water_cycle"]=json!(crate::geography::watershed::water_cycle(&h));
         }
@@ -495,16 +495,29 @@ fn supplement(world:&mut Value,site:&Value,harvest:&mut Value,day:i64){
     let local=i(&site["forage_stock"])+renewal(site,i(&site["forage_last_day"]),day)
         .min(i(&site["forage_capacity"])-i(&site["forage_stock"]));
     let target=i(&site["population"])*i(&harvest["reserve_days"])-i(&site["food_reserve"])-i(&harvest["quantity"]);
-    let spare=target.min(i(&harvest["gather_capacity"]))-local;
-    if spare<=0 || worker.is_empty(){return;}
+    let capacity=target.min(i(&harvest["gather_capacity"]));
+    if capacity<=0 || worker.is_empty(){return;}
+    // Perishable eggs and milk use a real food worker before wild gathering.
+    let livestock=if crate::geography::agrarian(&world["regional_plan"]) {
+        crate::geography::husbandry::collect(&mut world["society"],s(&site["id"]),capacity,day)
+    } else {0};
+    let spare=capacity-livestock-local;
+    if spare<=0 && livestock==0{return;}
     let mut state=world["society"].take();
     let mut wildlife=world["regional_wildlife"].take();
-    let extra=crate::geography::watershed::supplement(
+    let mut extra=crate::geography::watershed::supplement(
         &mut state,&world["regional_plan"],&world["regional_graph"],&mut wildlife,
         &site["chunk"],day,&worker,spare);
     world["society"]=state;
     world["regional_wildlife"]=wildlife;
-    let n=i(&extra["quantity"]);
+    let n=i(&extra["quantity"])+livestock;
+    if livestock>0 {
+        extra["quantity"]=json!(n);
+        extra["worker"]=json!(worker);
+        extra["day"]=json!(day);
+        extra["chunk"]=site["chunk"].clone();
+        extra["livestock"]=json!(livestock);
+    }
     if n>0{
         harvest["supplement"]=extra;
         harvest["quantity"]=json!(i(&harvest["quantity"])+n);

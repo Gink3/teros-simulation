@@ -117,6 +117,20 @@ fn renewal_survives_subunit_rates_and_partial_intervals() {
     }
 }
 
+/// Grain is chosen from local climate. The same rule quotes field work and
+/// reconstructs growing conditions at maturity.
+pub(crate) fn grain(h: &Value) -> &'static str {
+    let temp = h["temperature"].as_f64().unwrap_or_default();
+    let soil = h["soil"].as_f64().unwrap_or_default();
+    if temp < 8. {
+        "barley"
+    } else if temp >= 23. || soil < 0.35 {
+        "millet"
+    } else {
+        "wheat"
+    }
+}
+
 /// Reconstruct the growing season only on maturity. No daily per-plot logs.
 /// The same climate observations drive migrating animals and field production.
 pub fn crop_factor(plan: &Value, chunk: &Value, day: i64) -> f64 {
@@ -125,7 +139,9 @@ pub fn crop_factor(plan: &Value, chunk: &Value, day: i64) -> f64 {
     let mut soil = 60. * h["soil"].as_f64().unwrap_or_default();
     let mut snow = 0.0_f64;
     let mut usable = 0.;
-    for date in day - 89..=day {
+    let crop = if super::agrarian(plan) { grain(&h) } else { "" };
+    let days = crate::economy::farming::agrarian::duration(crop);
+    for date in day - days + 1..=day {
         let obs = super::wildlife::weather(plan, point, date);
         let t = obs["temperature_c"].as_f64().unwrap_or_default();
         let melt = snow.min(t.max(0.) * 1.5);
@@ -136,15 +152,22 @@ pub fn crop_factor(plan: &Value, chunk: &Value, day: i64) -> f64 {
         if obs["precipitation"] == "rain" {
             soil += 8.;
         }
-        soil = (soil + melt - 0.09 * t.max(0.) - 0.4).clamp(0., 60.);
+        // Early millet ground cover reduces evaporative losses.
+        let evaporation = if crop == "millet" { 0.055 } else { 0.09 };
+        soil = (soil + melt - evaporation * t.max(0.) - 0.4).clamp(0., 60.);
         if super::living(plan) && h["surface"] == true && t > 0. {
             // A riverbank has access to shallow groundwater even between rains.
             soil = (soil + 1.5).min(60.);
         }
-        let heat = ((t - 2.) / 10.).clamp(0., 1.) * ((42. - t) / 10.).clamp(0., 1.);
-        usable += heat * (soil / 18.).min(1.);
+        let (low, span, high, need) = match crop {
+            "barley" => (0., 8., 32., 16.),
+            "millet" => (10., 12., 46., 10.),
+            _ => (2., 10., 42., 18.),
+        };
+        let heat = ((t - low) / span).clamp(0., 1.) * ((high - t) / 10.).clamp(0., 1.);
+        usable += heat * (soil / need).min(1.);
     }
-    usable / 90.
+    usable / days as f64
 }
 
 /// Earlier atlases treated an entire coastal sector as ocean.
