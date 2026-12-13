@@ -1,0 +1,42 @@
+# World explorer
+
+In **Overview**, open the map layer selector above the regional atlas. Drag
+the map and use the zoom buttons (up to 64×). Select a point to outline its
+saved atlas cell. The inspector below the map shows the raw sample and
+sector coordinates, including latitude and wildlife counts where available.
+**Zoom to cell** centers that sample and **Follow drainage** moves one step
+along the stored downstream path. The drainage button disappears at an outlet.
+
+* **Temperature**, **Moisture**, **Runoff** and **Discharge** show the original
+  atlas grid, including lake cells. Each color scale spans the current world's
+  recorded values. Discharge uses a logarithmic scale. Gray indicates a missing
+  measurement. The inspector preserves numeric zero. Temperature shows mean
+  climate in °C. Water variables use the simulation's own units.
+* **Resources** shows purple diamonds and remaining stock at recorded resource
+  sites. Select a diamond to inspect the sector's stocks and renewal details.
+  These records are available at the latest checkpoint. A world can have
+  settlements without separate regional resource sites.
+* **Fields** and **Structures** add counts to settlement labels, including
+  during playback where retained. Structures count the site's structure
+  records. The buildings total in run comparisons counts completed public works.
+  A dash indicates an unavailable historical measurement.
+* The illustrated terrain map uses interpolation. Its decorative relief and
+  trees do not add detail to the simulation. The static atlas and climate
+  fields stay fixed while the timeline moves.
+
+Select a settlement marker or a table row. The settlement panel below the
+map lists housing, timber, condition and other recorded attributes. Expand its
+sections to inspect public works and their builders, field ownership and
+harvests, herd management, catchment attributes, household equipment and
+resident skills. Select a named resident, builder, keeper or plot owner to
+open their family and migration records under **Population**.
+
+Households are grouped by ID within each site. The directory counts living
+people actually there. Household assets can remain at a site without residents.
+A treasury appears only at the location recorded in its wallet. Settlement
+details use the latest indexed checkpoint. During playback use **Latest** to
+restore these details. The atlas locates settlements by sector. The viewer
+does not invent building footprints or infer political borders from ownership.
+
+For older indexes, reimport a valid full save to enable the extra layers.
+Layers absent from the original save remain unavailable.

@@ -1,0 +1,110 @@
+#explorer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  margin-top: 20px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#explorer > div {
+  padding: 20px;
+}
+#atlasCell {
+  border-right: 1px solid var(--line);
+}
+#atlasCell p {
+  line-height: 1.5;
+}
+#explorer h2 {
+  margin: 7px 0 16px;
+}
+#explorer dl {
+  display: grid;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 10px 0 14px;
+  grid-template-columns: 1fr auto;
+}
+#explorer dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+#explorer dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#explorer button {
+  font-size: 13px;
+  color: var(--green);
+  padding: 7px 9px;
+  white-space: normal;
+  line-height: 1.35;
+}
+#explorer details {
+  border-top: 1px solid var(--line);
+  max-height: 380px;
+  overflow: auto;
+}
+#explorer summary {
+  color: var(--green);
+  font-weight: 600;
+  padding: 12px 0;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+#explorer details b {
+  display: block;
+  margin: 10px 0;
+}
+#explorer details button {
+  margin: 6px 0;
+}
+.atlasActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#atlasKey {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  font-size: 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  padding: 6px 9px;
+  pointer-events: none;
+}
+#atlasKey i {
+  display: inline-block;
+  width: clamp(45px, 10vw, 120px);
+  height: 9px;
+  margin: 0 8px;
+  border-radius: 2px;
+}
+@media (min-width: 900px) {
+  #siteLedger dl {
+    grid-template-columns: 1fr auto 1fr auto;
+  }
+  #siteLedger dt:nth-child(4n + 3) {
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
+}
+@media (max-width: 690px) {
+  #explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #atlasCell {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #explorer > div {
+    padding: 14px;
+  }
+  #layer {
+    max-width: 46%;
+  }
+}
