@@ -1,5 +1,5 @@
 """Single-writer, checkpointed Rust simulations for the Linux Observatory."""
-from contextlib import closing
+from contextlib import ExitStack, closing
 import fcntl
 from collections import deque
 import json
@@ -74,6 +74,42 @@ def memory(path):
         return {}
 
 
+MAX_BATCH = 100
+
+
+def expand_batch(name, options):
+    variants = options.get("variants")
+    if (len(name) > 76 or options.keys() != {"variants"} or
+            not isinstance(variants, list) or not variants):
+        raise ValueError("Supply a batch name up to 76 characters and named variants")
+    labels = set()
+    entries = []
+    for i, variant in enumerate(variants, 1):
+        if not isinstance(variant, dict) or variant.keys() != {"label", "config", "seeds"}:
+            raise ValueError(f"Variant {i} requires label, config and seeds")
+        label, config, seeds = variant["label"], variant["config"], variant["seeds"]
+        if not isinstance(label, str) or not NAME.fullmatch(label) or label in labels:
+            raise ValueError(f"Variant {i} needs a unique slug")
+        labels.add(label)
+        if not isinstance(config, dict) or "seed" in config:
+            raise ValueError(f"{label} needs settings with seeds listed separately")
+        if not isinstance(seeds, list) or not seeds or any(type(n) is not int for n in seeds):
+            raise ValueError(f"{label} requires a list of integer seeds")
+        if len(set(seeds)) != len(seeds):
+            raise ValueError(f"{label} has repeated seeds")
+        if len(entries) + len(seeds) > MAX_BATCH:
+            raise ValueError(f"Limit each batch to {MAX_BATCH} runs")
+        for seed in seeds:
+            try:
+                settings = configuration(config | {"seed": seed})
+            except ValueError as exc:
+                raise ValueError(f"{label}: {exc}") from exc
+            entries.append((f"{name}-{len(entries)+1:03d}", settings, label))
+    if len(entries) < 2:
+        raise ValueError("A batch requires at least two runs")
+    return entries
+
+
 class Manager:
     def __init__(self, db, exe, watch, ingest):
         self.db, self.exe, self.ingest = Path(db), Path(exe).resolve(), ingest
@@ -124,19 +160,11 @@ class Manager:
             self.close()
             raise
 
-    def _persist(self, name, *, new=False):
+    def _persist(self, name):
         data = json.dumps(self.jobs[name], allow_nan=False)
         with closing(sqlite3.connect(self.db, timeout=10)) as sql, sql:
-            if new:
-                sql.execute("BEGIN IMMEDIATE")
-                if (sql.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'").fetchone()
-                        and sql.execute("SELECT 1 FROM runs WHERE id=?", (name,)).fetchone()):
-                    raise ValueError("Run name already indexed")
-                sql.execute("INSERT INTO observatory_jobs VALUES(?,?,?)",
-                            (name, str(self.root), data))
-            else:
-                sql.execute("UPDATE observatory_jobs SET data=? WHERE name=? AND root=?",
-                            (data, name, str(self.root)))
+            sql.execute("UPDATE observatory_jobs SET data=? WHERE name=? AND root=?",
+                        (data, name, str(self.root)))
 
     def _folder(self, name):
         folder = self.root / name
@@ -146,29 +174,42 @@ class Manager:
             raise ValueError("Managed run folder is missing or replaced")
         return folder
 
-    def _create(self, name, config):
-        folder = self.root / name
-        token = secrets.token_hex(16)
-        try:
-            folder.mkdir(mode=0o700)
-        except FileExistsError:
-            raise ValueError("Run folder already exists") from None
-        marker = folder / ".observatory-managed"
-        try:
-            marker.write_text(token)
-            (folder / ".staging").mkdir(mode=0o700)
-            self.sequence += 1
-            self.jobs[name] = dict(config=config, state="queued", ticket=self.sequence, saved_day=-1,
-                                   elapsed_seconds=0, peak_rss_bytes=0, error=None,
-                                   token=token, files=[], needs_index=False)
-            self._persist(name, new=True)
-        except Exception:
-            self.jobs.pop(name, None)
-            marker.unlink(missing_ok=True)
-            if (folder / ".staging").is_dir():
-                (folder / ".staging").rmdir()
-            folder.rmdir()
-            raise
+    def _enqueue(self, entries, batch=None):
+        # Reserve every folder and commit all jobs before making any runnable.
+        pending = {}
+        with ExitStack() as rollback:
+            with closing(sqlite3.connect(self.db, timeout=10)) as sql, sql:
+                sql.execute("BEGIN IMMEDIATE")
+                has_runs = sql.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'").fetchone()
+                for name, config, variant in entries:
+                    if name in self.jobs or sql.execute(
+                            "SELECT 1 FROM observatory_jobs WHERE name=?", (name,)).fetchone():
+                        raise ValueError(f"Run name already in use: {name}")
+                    if has_runs and sql.execute("SELECT 1 FROM runs WHERE id=?", (name,)).fetchone():
+                        raise ValueError(f"Run name already indexed: {name}")
+                    folder = self.root / name
+                    try:
+                        folder.mkdir(mode=0o700)
+                    except FileExistsError:
+                        raise ValueError(f"Run folder already exists: {name}") from None
+                    rollback.callback(folder.rmdir)
+                    marker = folder / ".observatory-managed"
+                    token = secrets.token_hex(16)
+                    rollback.callback(marker.unlink, missing_ok=True)
+                    marker.write_text(token)
+                    staging = folder / ".staging"
+                    staging.mkdir(mode=0o700)
+                    rollback.callback(staging.rmdir)
+                    job = dict(config=config, state="queued", ticket=self.sequence+len(pending)+1,
+                               saved_day=-1, elapsed_seconds=0, peak_rss_bytes=0, error=None,
+                               token=token, files=[], needs_index=False, batch=batch, variant=variant)
+                    pending[name] = job
+                    sql.execute("INSERT INTO observatory_jobs VALUES(?,?,?)",
+                                (name, str(self.root), json.dumps(job, allow_nan=False)))
+            rollback.pop_all()
+        self.sequence += len(pending)
+        self.jobs.update(pending)
+        self.queue.extend(pending)
 
     def _dispatch(self):
         # Caller holds the manager lock. Pausing jobs occupy slots until fully stopped.
@@ -238,7 +279,7 @@ class Manager:
         if not isinstance(name, str) or not NAME.fullmatch(name):
             raise ValueError("Invalid run name")
         options = {k: v for k, v in request.items() if k not in ("name", "action")}
-        if (action not in ("start", "pause", "resume", "dequeue")
+        if (action not in ("start", "batch", "pause", "resume", "dequeue")
                 or (options and action in ("pause", "dequeue"))
                 or (action == "resume" and options.keys() - {"max_mb"})):
             raise ValueError("Invalid job command")
@@ -250,13 +291,10 @@ class Manager:
                     raise ValueError("The simulation has already left the queue")
                 self._pause(name)
                 return self.status()
-            if action == "start":
-                if name in self.jobs:
-                    raise ValueError("Name already in use")
-                try:
-                    self._create(name, configuration(options))
-                except sqlite3.IntegrityError:
-                    raise ValueError("Name already in use") from None
+            if action == "batch":
+                self._enqueue(expand_batch(name, options), batch=name)
+            elif action == "start":
+                self._enqueue([(name, configuration(options), None)])
             else:
                 if name not in self.jobs or self.jobs[name]["state"] not in ("paused", "failed"):
                     raise ValueError("Only paused or failed jobs can resume")
@@ -267,7 +305,7 @@ class Manager:
                     raise ValueError("Resume cannot decrease max_mb")
                 self.sequence += 1
                 self._change(name, config=config, state="queued", ticket=self.sequence, error=None)
-            self.queue.append(name)
+                self.queue.append(name)
             self._dispatch()
             return self.status()
 
@@ -285,6 +323,7 @@ class Manager:
                 rate = day / elapsed if elapsed else 0
                 rss = worker._rss(job) if worker else 0
                 rows.append(dict(name=name, config=config.copy(), state=job["state"],
+                                 batch=job.get("batch"), variant=job.get("variant"),
                                  queue_position=positions.get(name), error=job["error"], day=day, days=config["days"],
                                  saved_day=max(0, job["saved_day"]), elapsed_seconds=elapsed,
                                  days_per_second=rate, rss_bytes=rss,

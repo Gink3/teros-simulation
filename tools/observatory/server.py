@@ -205,16 +205,35 @@ def frame_at(path, name, day):
         return json.loads(zlib.decompress(row[0])) if row else None
 
 
+def batch_results(path):
+    """Join job state and the latest indexed checkpoint, including read-only sessions."""
+    with connect(path) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='observatory_jobs'").fetchone():
+            return []
+        groups = {}
+        for name, raw, info in db.execute("""
+                SELECT j.name, j.data, r.info FROM observatory_jobs j
+                LEFT JOIN runs r ON r.id=j.name ORDER BY j.rowid"""):
+            job = json.loads(raw)
+            if job.get("batch"):
+                groups.setdefault(job["batch"], []).append(dict(
+                    name=name, variant=job["variant"], config=job["config"],
+                    state=job["state"], result=json.loads(info) if info else None))
+        return [dict(name=name, runs=groups[name]) for name in reversed(groups)]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
         assets = {"/theme.js": ("theme.js", "text/javascript"),
                   "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
-        for module in ("population", "economy", "controls", "playback"):
+        for module in ("population", "economy", "controls", "playback", "batches"):
             assets[f"/{module}.js"] = (f"{module}.js", "text/javascript")
             if module != "playback":
                 assets[f"/{module}.css"] = (f"{module}.css", "text/css")
+        if path == "/api/batches":
+            return self.send_json(batch_results(self.server.database))
         if path == "/api/status":
             return self.send_json(self.server.manager.status())
         if frame := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]+)/frames/([0-9]{1,12})", path):
@@ -259,8 +278,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "Invalid control token"}, 403)
         try:
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 < length <= 4096 or self.headers.get_content_type() != "application/json":
-                raise ValueError("Send a JSON object up to 4096 bytes")
+            if not 0 < length <= 65536 or self.headers.get_content_type() != "application/json":
+                raise ValueError("Send a JSON object up to 65536 bytes")
             self.connection.settimeout(10)
             request = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(request, dict):
