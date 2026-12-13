@@ -96,3 +96,30 @@ The new release matched all three archived input and resulting state hashes in t
 The mixed seed-42 checkpoint on day 365 had 80 living residents. Two function-profiled ten-day trials took 114 and 91 ms in simulation, 114 and 106 ms in validation, and 396 and 436 ms across trial phases. In the first trial, day completion took 25.8 ms, subsistence 20.9 ms and frontier work 18.9 ms. Validation remains significant. A save made 12 jobs into day 31 and resumed through day 40 matched the entire decoded uninterrupted result.
 
 Both executions of the release matrix returned the same counts and serialized sizes at all 43 checkpoints. The second run measured Linux child peak resident memory with each world parsed by a separate reporting process. Maximum advance RSS was 78,756 KiB and maximum cold validation RSS was 120,476 KiB across all cases. Annual saves occupied 10,806,758 to 13,310,400 bytes each. These are measurements of this sample, not storage guarantees. The initial generation, each advance and validation run in separate processes. Their timing and peak memory columns should be read independently.
+
+## Agrarian campaign
+
+The opt-in `living_v2` rules add climate-adapted cultivation, finite soil nutrients, captive breeding and domestication. Run `python3 tools/measure_watersheds.py --landscape=living_v2 --annual` with a locked release build. The table sums the same three seeds per preset (42–44, 16 founding parties, 16 × 16 chunks, 256 km). Each preset starts with 281 residents. Counts include births. Meals are cumulative settlement harvests. Landscape identity changes between versions, so these are comparisons of complete rule sets. Individual decisions can diverge.
+
+| Preset | Living at day 365, v1 | Living at day 365, v2 | Harvest v1 | Harvest v2 | Inhabited sites v2 | Captive and domestic animals v2 |
+|---|---:|---:|---:|---:|---:|---:|
+| Mixed | 245 | 243 | 15,071 | 13,790 | 21 | 24 |
+| Forest | 235 | 249 | 20,377 | 19,385 | 21 | 26 |
+| Desert | 120 | 120 | 2,854 | 9,870 | 10 | 12 |
+| Tundra | 240 | 233 | 0 | 8,482 | 21 | 34 |
+
+Millet and barley make substantial harvests possible in difficult places. The desert population stayed flat relative to v1 and the tundra population declined. The next experiment should record the day of each shortage relative to the first harvest, the time to reach a trading partner and the quantity of food lost in storage. That distinguishes a late harvest or inaccessible food from a low yield.
+
+The twelve worlds captured 86 animals. Thirteen lines were lost, and two had reached domestic status at year end. Fields used 73 units of manure. Workers collected 13 animal meals and 49 spoiled. Test small dedicated collection tasks and preservation before increasing production rates. Winter fodder and exchanging breeding pairs would give settlements a reason to trade before their herds fail.
+
+Two longer checks used 8 × 8 chunks, 128 km and seed 42. Four founding parties in the desert fell to four living people by day 365 and zero by day 1095. The save still validated at day 3650 with 57 wild animals. A tundra household had seven people, one inhabited site and 1,502 harvested meals at day 1095. The populated decade attempt was stopped after profiling the council slowdown. Neither result establishes healthy long-term population dynamics.
+
+### Long runs and performance
+
+The CLI keeps a replayed municipal store ledger while the scheduler exclusively owns a world. A public food receipt invalidates the ledger. No cache goes into the save. Checkpoint validation, terminal validation and public single jobs still check the independent evidence. Empty pools no longer require a second decay replay. The scheduler reuses each job's closing cursor as the next opening cursor. History sampling also moves snapshot maps and avoids repeated canonical copies.
+
+Run `benchmark` against the same input on both builds. Compare `state_sha256` before interpreting timing. Against local baseline `4e18aa9`, the day-1265 forest fixture (8 × 8, 128 km, seed 42, two founding parties, living_v1) took 6.77 s before and 0.64 s after for the same 14 simulated days. A second pair took 9.74 s and 0.57 s. Both pairs produced the same digest beginning `4130edfb05`. This is a case with a declared public ledger and no stock at the start. It rewards avoiding idle replay.
+
+For 30 days from the mixed day-365 world, the medians across three alternating runs went from 0.72 s to 0.53 s. A separate batch measured 0.45 s and 0.96 s under differing concurrent workloads. The final digest matched across every run. These are simulation times only. Timing variance prevents a general speed claim.
+
+An active council remains expensive. Starting at day 1095 of a seed-42 tundra world with one party, 30 days took 4.33 s. Authority observation, public store replay and grant replay were the largest measured components. Component timings may overlap. The next performance work should index the durable records for each charter, vote and grant, with fresh replay at checkpoint boundaries and parity tests against the full history. Verify a populated decade before treating century runs as practical.
