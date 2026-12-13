@@ -238,3 +238,49 @@ button:disabled {
     font-size: 29px;
   }
 }
+.telemetry {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  line-height: 1.6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.telemetry summary {
+  color: var(--green);
+  cursor: pointer;
+  font-weight: 600;
+}
+.telemetry .warning {
+  background: var(--waiting);
+  color: var(--ochre);
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+}
+.telemetry details > b,
+.telemetry details > small {
+  display: block;
+  margin-top: 8px;
+}
+.traces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.traces > div {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.traces b {
+  float: right;
+}
+.traces svg {
+  display: block;
+  height: 60px;
+  width: 100%;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.6;
+}

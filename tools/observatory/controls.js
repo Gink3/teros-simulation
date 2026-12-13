@@ -136,6 +136,109 @@ const controls = {
       $("heartbeat").textContent = "Unable to refresh server metrics";
     }
   },
+  streams: new Map(),
+  timeline(j, bytes) {
+    const { series, events, alerts } = j.telemetry;
+    const [day, population, food, sites] = series.at(-1);
+    const live = ["running", "pausing"].includes(j.state);
+    const box = document.createElement("section");
+    box.className = "telemetry";
+    const line = (parent, tag, text, cls = "") => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    };
+    if (alerts.length) {
+      const [when, label] = alerts[0];
+      line(box, "div", "Alert · Day " + fmt(when) + " · " + label, "warning");
+    }
+    const details = document.createElement("details");
+    details.open = this.streams.get(j.name) ?? live;
+    // The job list is replaced while polling. Ignore queued events from old rows.
+    details.ontoggle = () => {
+      if (details.isConnected) this.streams.set(j.name, details.open);
+    };
+    box.append(details);
+    line(
+      details,
+      "summary",
+      (day > j.saved_day ? "Live" : "Recorded") +
+        " · Day " +
+        fmt(day) +
+        " · " +
+        fmt(population) +
+        " residents · " +
+        fmt(food) +
+        " meals stored · " +
+        fmt(sites) +
+        " inhabited sites",
+    );
+    const panel = document.createElement("div");
+    panel.className = "traces";
+    details.append(panel);
+    for (const [key, label, format] of [
+      [1, "Population", fmt],
+      [4, "Days / second", (v) => v.toFixed(2)],
+      [5, "Worker RAM", bytes],
+    ]) {
+      const samples = series.filter((row) => row[key] != null);
+      if (!samples.length) continue;
+      const values = samples.map((row) => row[key]);
+      const max = Math.max(...values);
+      const graph = document.createElement("div");
+      panel.append(graph);
+      line(graph, "small", label);
+      line(graph, "b", format(values.at(-1)));
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 180 40");
+      svg.setAttribute("role", "img");
+      const range =
+        "Days " +
+        fmt(samples[0][0]) +
+        "–" +
+        fmt(day) +
+        " · Peak " +
+        format(max);
+      svg.setAttribute("aria-label", label + " · " + range);
+      const path = document.createElementNS(svg.namespaceURI, "polyline");
+      const points = values.map((v, i) =>
+        [
+          (178 * i) / Math.max(1, values.length - 1) + 1,
+          38 - (36 * v) / (max || 1),
+        ].join(","),
+      );
+      path.setAttribute("points", points.join(" "));
+      svg.append(path);
+      graph.append(svg);
+      line(graph, "small", range);
+    }
+    if (alerts.length > 1) {
+      line(details, "b", "Earlier alerts");
+      for (const [when, text] of alerts.slice(1))
+        line(details, "div", "Day " + fmt(when) + " · " + text);
+    }
+    line(details, "b", "Recent events");
+    if (!events.length) line(details, "small", "No major events yet.");
+    for (const [when, kind, subject] of events)
+      line(
+        details,
+        "div",
+        "Day " +
+          fmt(when) +
+          " · " +
+          title(kind) +
+          (subject ? " · " + subject : ""),
+      );
+    if (live)
+      line(
+        details,
+        "small",
+        "Daily observations after the last save are provisional.",
+      );
+    return box;
+  },
   show(s) {
     const bytes = (n) =>
       n == null
@@ -256,6 +359,13 @@ const controls = {
         .map(([k, v]) => "<div><small>" + k + "</small><b>" + v + "</b></div>")
         .join("");
       row.append(header, caption, progress, stats);
+      if (j.telemetry?.series.length) row.append(this.timeline(j, bytes));
+      if (active.has(j.name) && !s.telemetry) {
+        const note = document.createElement("small");
+        note.textContent =
+          "Rebuild the Rust simulator and restart Observatory for daily telemetry.";
+        row.append(note);
+      }
       if (j.error) {
         const error = document.createElement("p");
         error.textContent = j.error;

@@ -243,7 +243,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
-            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--landscape=watershed_v1|living_v1|living_v2|living_v3] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--checkpoint-keep=N] [--checkpoint-max-bytes=N] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation construction-export --input=FILE (--site=ID | --region=ID | --history=ID) --output=FILE\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
+            println!("teros-simulation generate --seed=N --profile=ID --output=FILE [world options] [--landscape=watershed_v1|living_v1|living_v2|living_v3] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--live] [--telemetry] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--checkpoint-keep=N] [--checkpoint-max-bytes=N] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation construction-export --input=FILE (--site=ID | --region=ID | --history=ID) --output=FILE\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
         }
         "capabilities" => {
@@ -514,6 +514,39 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
     println!("SETTING_EXPORT_OK {}", required(opts, "output")?);
     Ok(())
 }
+// A small read-only projection for remote observers. Report only the current
+// census and a bounded selection of new receipts from the recent event ring.
+fn telemetry(sample: &Value, events: &[Value], cursor: i64) {
+    let mut inhabited = 0;
+    let mut meals = 0i64;
+    if let Some(sites) = sample["regional_sites"].as_object() {
+        for site in sites.values() {
+            inhabited += i32::from(i(&site["population"]) > 0);
+            meals = meals.saturating_add(i(&site["food_reserve"]));
+        }
+    }
+    let mut notices = Vec::new();
+    let mut famine = 0;
+    for event in events.iter().rev().take_while(|row| i(&row["id"]) > cursor) {
+        let kind = s(&event["kind"]);
+        if matches!(kind, "famine_death" | "group_starvation" | "starved" | "starvation") {
+            famine += 1;
+        }
+        if notices.len() < 8 && teros_simulation::chronicle::major(event) {
+            let subject = event["data"]["subject_name"].as_str().unwrap_or_else(|| s(&event["subject"]));
+            notices.push(json!({
+                "kind": kind.chars().take(64).collect::<String>(),
+                "subject": subject.chars().take(96).collect::<String>(),
+            }));
+        }
+    }
+    println!(
+        "SETTING_TELEMETRY {}",
+        json!({"day":sample["day"], "population":sample["population"],
+               "settlements":inhabited, "food":meals, "famine":famine, "events":notices})
+    );
+}
+
 fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     reject_unknown(
         opts,
@@ -522,6 +555,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "output",
             "days",
             "live",
+            "telemetry",
             "profile-output",
             "profile-stages",
             "profile-functions",
@@ -725,18 +759,25 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     let mut checkpoint_count = 0;
     let mut final_checkpoint = None;
     let live = opts.contains_key("live");
+    let observe = opts.contains_key("telemetry");
+    let mut event_cursor = i(&world["setting_history"]["sequence"]);
     println!(
         "SETTING_ADVANCE_PROGRESS {}",
         json!({"completed":0,"day":start_day,"total":days})
     );
     // Match the source live protocol: the opening point must come from a
     // recorded census, never from an in-progress partial-day observation.
-    if live {
+    if live || observe {
         if let Some(sample) = array(&world["setting_history"]["snapshots"])
             .last()
             .filter(|sample| i(&sample["day"]) == start_day)
         {
-            println!("SETTING_ADVANCE_SAMPLE {sample}");
+            if live {
+                println!("SETTING_ADVANCE_SAMPLE {sample}");
+            }
+            if observe {
+                telemetry(sample, &[], event_cursor);
+            }
         }
     }
     let mut last_report = Instant::now();
@@ -744,6 +785,13 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
     for completed in 1..=days {
         let sample = sequence.step(stage_timings.then_some(&mut stage_profile))?;
         let day = start_day + completed;
+        if observe {
+            let events = sequence.recent_events();
+            telemetry(&sample, events, event_cursor);
+            if let Some(last) = events.last() {
+                event_cursor = i(&last["id"]);
+            }
+        }
         if live || completed == days || last_report.elapsed().as_millis() >= 100 {
             println!(
                 "SETTING_ADVANCE_PROGRESS {}",

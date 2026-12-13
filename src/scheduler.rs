@@ -804,6 +804,11 @@ impl<'a> DaySequence<'a> {
         Ok(sample)
     }
 
+    /// Current bounded receipt ring for observers between completed days.
+    pub fn recent_events(&self) -> &[Value] {
+        crate::util::array(&self.world["setting_history"]["events"])
+    }
+
     pub fn checkpoint(&mut self) -> &Value {
         refresh_export_metadata(self.world);
         self.world

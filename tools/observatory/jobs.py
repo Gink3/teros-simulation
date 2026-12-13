@@ -15,6 +15,8 @@ import sys
 import threading
 import time
 
+import telemetry
+
 # key: (default, minimum, maximum). No free-form CLI options or paths.
 NUMBERS = {
     "seed": (73, 0, 2147483647), "days": (365, 1, 1000000),
@@ -124,6 +126,7 @@ class Manager:
         self.idle = threading.Event()
         self.idle.set()
         self.closed = False
+        self.telemetry = bool(self.root) and telemetry.supported(self.exe)
         if not self.root:
             return
         self.writer = self.db.with_name(self.db.name + ".jobs.lock").open("a")
@@ -322,7 +325,8 @@ class Manager:
                 elapsed = job["elapsed_seconds"] + (time.monotonic() - worker.started if worker else 0)
                 rate = day / elapsed if elapsed else 0
                 rss = worker._rss(job) if worker else 0
-                rows.append(dict(name=name, config=config.copy(), state=job["state"],
+                stream = worker.monitor.snapshot() if worker else job.get("telemetry")
+                rows.append(dict(name=name, telemetry=stream, config=config.copy(), state=job["state"],
                                  batch=job.get("batch"), variant=job.get("variant"),
                                  queue_position=positions.get(name), error=job["error"], day=day, days=config["days"],
                                  saved_day=max(0, job["saved_day"]), elapsed_seconds=elapsed,
@@ -330,7 +334,7 @@ class Manager:
                                  peak_rss_bytes=job["peak_rss_bytes"],
                                  disk_bytes=sum(row["size"] for row in job["files"]),
                                  eta_seconds=(config["days"] - day) / rate if rate else None))
-            return dict(available=bool(self.root and not self.closed), active=next(iter(self.workers), None),
+            return dict(telemetry=self.telemetry, available=bool(self.root and not self.closed), active=next(iter(self.workers), None),
                         running=list(self.workers), queue=list(self.queue), concurrency=self.limit,
                         max_concurrency=MAX_PARALLEL, jobs=rows,
                         free_bytes=usage.free, total_bytes=usage.total,
@@ -360,6 +364,7 @@ class Worker(threading.Thread):
         self.process = None
         self.started = time.monotonic()
         self.day = max(0, manager.jobs[name]["saved_day"])
+        self.monitor = telemetry.Monitor(manager.jobs[name].get("telemetry", {}))
 
     def _rss(self, job):
         if not self.process:
@@ -408,7 +413,12 @@ class Worker(threading.Thread):
         try:
             with proc.stdout:
                 for line in proc.stdout:
-                    if line.startswith("SETTING_ADVANCE_PROGRESS "):
+                    if line.startswith("SETTING_TELEMETRY "):
+                        sample = json.loads(line.split(" ", 1)[1])
+                        with self.lock:
+                            self.day = sample["day"]
+                            self.monitor.record(sample, self._rss(job))
+                    elif line.startswith("SETTING_ADVANCE_PROGRESS "):
                         with self.lock:
                             self.day = json.loads(line.split(" ", 1)[1])["day"]
                             self._rss(job)
@@ -468,6 +478,8 @@ class Worker(threading.Thread):
                     days = min(config["interval"], config["days"] - saved)
                     target = saved + days
                     args = ["advance", f"--input={previous}", f"--days={days}"]
+                    if self.manager.telemetry:
+                        args.append("--telemetry")
                 else:
                     target = 0
                     args = ["generate", *(f"--{k.replace('_', '-')}={config[k]}" for k in GENERATION)]
@@ -491,6 +503,8 @@ class Worker(threading.Thread):
                     job["files"].append(dict(file=destination.name, inode=stat.st_ino,
                                              size=stat.st_size, mtime=stat.st_mtime_ns))
                     job.update(saved_day=target, needs_index=True)
+                    if self.manager.telemetry:
+                        job["telemetry"] = self.monitor.snapshot()
                     if job["state"] != "pausing":
                         job["state"] = "running"
                     self.day = target
