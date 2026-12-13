@@ -124,3 +124,37 @@ The commands overlap; their debug times are not production benchmarks. Existing
 unrelated warnings remain. No fixture or original control was changed and no new
 normal release was built or installed. The complete permission/transfer workflow,
 all-target/release gate and original annual/profile acceptance remain open on #513.
+
+## Reading long municipal histories
+
+One immutable civic read merges durable evidence and the diagnostic ring by
+event ID. Durable copies win because they carry the archived proofs. The index
+borrows the tail and ring, owns decoded blocks, and expires with the read.
+Chronicle validation passes each checked block to the reader. When validation
+uses cached headers, the reader still decodes and checks the actual payload.
+No evidence or authority witness survives a mutation through this index.
+
+The authority reader groups government enactments and indexes original and
+embedded decisions by action. A row citing one decision several times is
+visited once for that action. Every proof within the row is still checked,
+and distinct original receipts remain distinct. Historical grant and notice
+checks limit the index to the recorded proposal cursor. Public food replay
+shares the grant reader's event index and materializes a contiguous owned
+history only for validators requiring a slice. This last step can still be
+expensive for histories with deposits and deliveries.
+
+For a matched measurement, use the same saved input, build profile, flags
+and trial count on both revisions. Compare the final state digest before
+interpreting timing. The day 1095 agrarian input with SHA-256
+`e378f186961ff2b76a02c71c72a5e0cfe5d53c891ad2ec18fe027fc7f4e41eb5`
+has seven living residents and a full 2048-event ring. The 30-day reference
+ends with state digest
+`31a4f81e79460030ced56c3027a03a2f7a501067a55766256aa77262a52a404d`.
+It exercises a large event history with a small electorate. Test active public
+stores and larger populations separately. Component scopes are nested, so
+their individual times overlap.
+
+```sh
+target/release/teros-simulation benchmark --input=build/agrarian/year3.json \
+    --days=30 --trials=3 --profile-functions --output=build/gov/civic.json
+```

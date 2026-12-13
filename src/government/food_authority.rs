@@ -63,15 +63,49 @@ fn decision_in_rows<'a>(rows:impl IntoIterator<Item=&'a Value>,decision:&Value)-
         if !found||originals>1{return Err(Error::Source);}
     Ok(())
 }
-struct Evidence<'a>{rows:Vec<Value>,retained:BTreeMap<i64,Value>,decisions:BTreeMap<String,Value>,state:&'a Value}
+// Index each distinct source row once per action. A receipt can embed
+// the same decision in both the ballot and the archive evidence. The
+// verifier below must still inspect every proof on that row, in order.
+#[derive(Default)]
+struct CivicRows<'a> {
+    government: Vec<&'a Value>,
+    actions: BTreeMap<&'a str, Vec<&'a Value>>,
+}
+
+impl<'a> CivicRows<'a> {
+    fn index(rows: impl IntoIterator<Item=&'a Value>) -> Self {
+        let mut index = Self::default();
+        for row in rows {
+            if row["domain"] == "government" {
+                index.government.push(row);
+            }
+            let mut add = |action: &'a str| {
+                if !action.is_empty() {
+                    let matches = index.actions.entry(action).or_default();
+                    if !matches.last().is_some_and(|last| std::ptr::eq(*last, row)) {
+                        matches.push(row);
+                    }
+                }
+            };
+            if row["domain"] == "decision" {
+                add(s(&row["data"]["action_id"]));
+            }
+            for proof in embedded_decisions(row) {
+                add(s(&proof["id"]));
+            }
+        }
+        index
+    }
+
+    fn for_action(&self, action: &str) -> impl Iterator<Item=&'a Value> + '_ {
+        self.actions.get(action).into_iter().flatten().copied()
+    }
+}
+
+struct Evidence<'a>{rows:CivicRows<'a>,retained:BTreeMap<i64,Value>,decisions:BTreeMap<String,Value>,state:&'a Value}
 impl<'a> Evidence<'a>{
-    fn new(history:&Value,state:&'a Value,day:i64)->Result<Self,Error>{
-        let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
-        history["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
-        if !crate::chronicle::validate(history,now).is_empty(){return Err(Error::History);}
-        let rows=crate::chronicle::rows(history).map_err(|_|Error::History)?;
-        let by_id:BTreeMap<_,_>=rows.iter().enumerate().map(|(n,row)|row["id"].as_i64().map(|id|(id,n)).ok_or(Error::History)).collect::<Result<_,_>>()?;
-        if by_id.len()!=rows.len(){return Err(Error::History);}Ok(Self{rows,retained:BTreeMap::new(),decisions:BTreeMap::new(),state})
+    fn new(rows:impl Iterator<Item=&'a Value>,state:&'a Value)->Self{
+        Self{rows:CivicRows::index(rows),retained:BTreeMap::new(),decisions:BTreeMap::new(),state}
     }
     fn keep(&mut self,row:&Value)->Result<(),Error>{
         let id=row["id"].as_i64().ok_or(Error::Source)?;let mut value=row.clone();
@@ -79,18 +113,18 @@ impl<'a> Evidence<'a>{
         self.retained.insert(id,canonical(&value));Ok(())
     }
     fn unique(&mut self,predicate:impl Fn(&Value)->bool)->Result<Value,Error>{
-        let mut found=self.rows.iter().filter(|r|predicate(r));let row=found.next().ok_or(Error::Source)?.clone();
+        let mut found=self.rows.government.iter().copied().filter(|r|predicate(r));let row=found.next().ok_or(Error::Source)?.clone();
         if found.next().is_some(){return Err(Error::Source);}self.keep(&row)?;Ok(row)
     }
     fn decision(&mut self,decision:&Value)->Result<(),Error>{
-        decision_in_rows(&self.rows,decision)?;self.decisions.insert(s(&decision["id"]).into(),canonical(decision));Ok(())
+        decision_in_rows(self.rows.for_action(s(&decision["id"])),decision)?;self.decisions.insert(s(&decision["id"]).into(),canonical(decision));Ok(())
     }
 
     fn enacted(&mut self,kind:&str,subject:&str,predicate:impl Fn(&Value)->bool)->Result<Value,Error>{
         let row=self.unique(|r|r["domain"]=="government"&&r["kind"]==kind&&r["subject"]==subject&&predicate(r))?;
         let action=s(&row["cause"]).strip_prefix("decision/").filter(|s|!s.is_empty()).ok_or(Error::Source)?;
         if row["data"].get("action_id").is_some_and(|value|value!=action){return Err(Error::Source);}
-        let originals:Vec<_>=self.rows.iter().filter(|r|r["domain"]=="decision"&&r["data"]["action_id"]==action).collect();
+        let originals:Vec<_>=self.rows.for_action(action).filter(|r|r["domain"]=="decision"&&r["data"]["action_id"]==action).collect();
         let decision=if originals.len()==1{
             let source=originals[0];if source["id"].as_i64().map_or(true,|id|id>=row["id"].as_i64().unwrap_or(0)){return Err(Error::Source);}source["data"]["decision"].clone()
         }else if originals.is_empty(){
@@ -161,7 +195,10 @@ pub fn observe(world:&Value,settlement:&str)->Result<Authority,Error>{
         _=>return Err(Error::Unsupported),
     };
     if electorate.is_empty(){return Err(Error::Unavailable);}let required=electorate.len()/2+1;
-    let mut evidence=Evidence::new(history,state,day)?;
+    let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
+    history["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
+    let receipts=crate::chronicle::ReceiptIndex::validated(history,now).map_err(|_|Error::History)?;
+    let mut evidence=Evidence::new(receipts.iter(),state);
     let charter=&polity["charter"];evidence.enacted("charter_enacted",pid,|r|r["data"]["polity"]["charter"]==*charter)?;evidence.bill(charter)?;
     for amendment in array(&polity["amendments"]){evidence.enacted("constitution_reformed",pid,|r|r["data"]["proposal"]==*amendment)?;evidence.bill(amendment)?;}
     evidence.selection(&polity["selection"],pid,0)?;
@@ -173,6 +210,9 @@ impl Authority{
     /// Bind a historical observation to actual receipts through its recorded
     /// proposal cursor. This does not require the old government to still rule.
     pub(crate) fn check_history(&self,history:&Value,rows:&[Value],through:i64)->Result<(),Error>{
+        self.check_receipts(history,rows.iter(),through)
+    }
+    pub(super) fn check_receipts<'a>(&self,history:&Value,rows:impl Iterator<Item=&'a Value>,through:i64)->Result<(),Error>{
         let at=self.observed_day.checked_mul(crate::DAY).filter(|n|*n>=0).ok_or(Error::Overflow)?;
         if self.version!=1||history["world"]!=self.world||self.term_end<self.observed_day||through<0
             ||history["sequence"].as_i64().map_or(true,|n|through>n)||self.constitution["template"]!=self.template
@@ -184,7 +224,7 @@ impl Authority{
         if self.electorate.is_empty()||self.required!=self.electorate.len()/2+1||!self.electorate.contains(&self.leader)
             ||self.template=="personal_rule"&&self.electorate!=vec![self.leader.clone()]
             ||!["personal_rule","assembly"].contains(&self.template.as_str()){return Err(Error::Source);}
-        let prefix:Vec<_>=rows.iter().filter(|r|r["id"].as_i64().is_some_and(|id|id<=through)).collect();
+        let prefix:Vec<_>=rows.filter(|r|r["id"].as_i64().is_some_and(|id|id<=through)).collect();
         let indexed:BTreeMap<_,_>=prefix.iter().copied().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();
         for source in &self.sources{
             if source["at"].as_i64().map_or(true,|n|n>at){return Err(Error::Source);}
@@ -193,8 +233,9 @@ impl Authority{
             if canonical(&actual)!=*source{return Err(Error::Source);}
         }
         if self.sources.is_empty()||self.decision_sources.is_empty(){return Err(Error::Source);}
-        for decision in self.decision_sources.values(){decision_in_rows(prefix.iter().copied(),decision)?;}
-        let polity_rows:Vec<_>=prefix.iter().copied().filter(|r|r["domain"]=="government"&&r["subject"]==self.polity&&r["at"].as_i64().is_some_and(|n|n<=at)).collect();
+        let sources=CivicRows::index(prefix.iter().copied());
+        for decision in self.decision_sources.values(){decision_in_rows(sources.for_action(s(&decision["id"])),decision)?;}
+        let polity_rows:Vec<_>=sources.government.iter().copied().filter(|r|r["domain"]=="government"&&r["subject"]==self.polity&&r["at"].as_i64().is_some_and(|n|n<=at)).collect();
         let constitution=polity_rows.iter().rev().find_map(|r|match s(&r["kind"]){"charter_enacted"=>Some(&r["data"]["polity"]["charter"]),"constitution_reformed"=>Some(&r["data"]["proposal"]),_=>None}).ok_or(Error::Source)?;
         if canonical(constitution)!=canonical(&self.constitution){return Err(Error::Source);}
         let selection=polity_rows.iter().rev().find_map(|r|match s(&r["kind"]){
@@ -302,9 +343,10 @@ impl Authority{
         }
     }
     #[test]fn a_different_accepted_decision_cannot_stand_in_for_a_civic_enactment(){
-        let(w,site)=enacted("charter");let a=observe(&w,&site).unwrap();let mut evidence=Evidence::new(&w["setting_history"],&w["society"],a.observed_day).unwrap();
+        let(w,site)=enacted("charter");let a=observe(&w,&site).unwrap();let mut rows=crate::chronicle::rows(&w["setting_history"]).unwrap();
         let wrong=a.decision_sources.values().find(|d|d["action"]=="institution_vote").unwrap();
-        for row in &mut evidence.rows{if row["kind"]=="charter_enacted"{row["cause"]=json!(format!("decision/{}",s(&wrong["id"])));row["data"]["action_id"]=wrong["id"].clone();}}
+        for row in &mut rows{if row["kind"]=="charter_enacted"{row["cause"]=json!(format!("decision/{}",s(&wrong["id"])));row["data"]["action_id"]=wrong["id"].clone();}}
+        let mut evidence=Evidence::new(rows.iter(),&w["society"]);
         // All decisions are real accepted source choices; the role mismatch
         // alone must reject using a ballot as an enactment.
         assert_eq!(evidence.enacted("charter_enacted",&a.polity,|_|true),Err(Error::Source));
@@ -316,5 +358,22 @@ impl Authority{
         // same open-day boundary, without advancing the completed clock.
         w["regional_graph"]["simulation_day"]=json!(completed-1);w["regional_graph"]["day_work"]["day"]=json!(completed);
         assert!(!super::super::validate(&w).is_empty());assert_eq!(observe(&w,&site).unwrap().observed_day,completed);
+    }
+}
+
+#[test]
+fn action_index_retains_duplicate_and_conflicting_proofs() {
+    let decision = json!({"id":"vote","actor_id":"p","actor_name":"A","day":0,"accepted":true,"action":"institution_vote"});
+    let original = json!({"domain":"decision","at":0,"data":{"action_id":"vote","decision":decision,
+        "archive_evidence":{"decisions":{"vote":decision}}}});
+    let mut conflicting = original.clone();
+    conflicting["domain"]=json!("population");
+    conflicting["data"]["archive_evidence"]["decisions"]["vote"]["actor_name"]=json!("B");
+    let rows = [original.clone(), conflicting, original];
+    for subset in [vec![&rows[0]], vec![&rows[0],&rows[1]], vec![&rows[0],&rows[2]]] {
+        let index = CivicRows::index(subset.iter().copied());
+        let indexed = decision_in_rows(index.for_action("vote"), &decision);
+        assert_eq!(indexed,decision_in_rows(subset.iter().copied(), &decision));
+        assert_eq!(indexed.is_ok(),subset.len()==1);
     }
 }

@@ -61,13 +61,13 @@ pub(super) fn declare(w:&mut Value,d:i64,seq:i64,storage:Option<super::storage::
     let decl=Declaration{version:1,model:MODEL.into(),world:s(&w["society"]["world"]).into(),started_day:d,first_sequence:seq,storage,delivery:None,collective:None};super::super::food_grants::attach_public_food(w,decl).map_err(|_|Error::History)
 }
 pub(super) fn load(w:&Value)->Result<Book,Error>{
-    let _scope=crate::profiling::scope("public_food.replay");let grants=food_grants::load(w).map_err(|_|Error::History)?;
-    let d=day(w)?;let h=&w["setting_history"];let rows=crate::chronicle::rows(h).map_err(|_|Error::History)?;let index:BTreeMap<_,_>=rows.iter().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();if rows.len()!=index.len(){return Err(Error::History);}
+    let _scope=crate::profiling::scope("public_food.replay");let (grants,index)=food_grants::load_indexed(w).map_err(|_|Error::History)?;
+    let d=day(w)?;let h=&w["setting_history"];
     let mut b=Book{world:s(&w["society"]["world"]).into(),pools:BTreeMap::new(),given:BTreeMap::new(),actions:BTreeSet::new(),used:BTreeMap::new(),received:BTreeMap::new(),collective:collective::BallotBook::default()};let mut last=BTreeMap::<String,(i64,String)>::new();let mut first=true;let mut first_delivery=true;let mut first_collective=true;
     let delivery_decl=declaration(h).and_then(|d|d.delivery);
     let collective_decl=declaration(h).and_then(|d|d.collective);
     let notices=if delivery_decl.is_some(){Some(super::super::food_notices::load_in(w,&grants).map_err(Error::Notice)?)}else{None};
-    for row in &rows{
+    for row in index.iter(){
         if row["data"].get(MARKER).is_none(){continue;}let e=envelope(row)?;let id=row["id"].as_i64().ok_or(Error::Proof)?;if e.world!=b.world||!event_declared(row,h){return Err(Error::Proof);}
         if first{let decl:Declaration=serde_json::from_value(h["municipal_food_grants_model"][FIELD].clone()).map_err(|_|Error::Proof)?;if id!=decl.first_sequence||row["at"]!=decl.started_day*crate::DAY{return Err(Error::Proof);}first=false;}
         match &e.change{
@@ -75,7 +75,7 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
                 let parent=e.source["id"].as_i64().ok_or(Error::Proof)?;
                 if first_collective||super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?!=Some(intent.storage().clone())
                     ||stripped(index.get(&parent).ok_or(Error::Source)?)!=stripped(&e.source)||!b.actions.insert(s(&intent.decision["id"]).into()){return Err(Error::Proof);}
-                intent.bind(w,&rows,parent,&b)?;let(_,_,q)=intent.transition()?;
+                intent.bind(w,index.as_slice(),parent,&b)?;let(_,_,q)=intent.transition()?;
                 b.collective.close(&intent.proposal.id,id,&intent.actor.id,q)?;b.given.insert(intent.proposal.owners.authority.settlement.clone(),after.given);
                 if let Some(p)=pool_after{b.pools.insert(p.polity.clone(),p.clone());if q>0{last.insert(p.polity.clone(),(id,hash(&stripped(row))));}}
             },
@@ -84,13 +84,13 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
                 if first_collective{if id!=decl.first_sequence||row["at"]!=decl.started_day.checked_mul(crate::DAY).ok_or(Error::Overflow)?{return Err(Error::Proof);}first_collective=false;}
                 if super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?!=Some(intent.storage().clone())
                     ||stripped(index.get(&parent).ok_or(Error::Source)?)!=stripped(&e.source)||!b.actions.insert(s(&intent.decision["id"]).into()){return Err(Error::Proof);}
-                b.collective.record(w,&rows,parent,id,intent)?;
+                b.collective.record(w,index.as_slice(),parent,id,intent)?;
             },
             Change::Deposit{intent,after,pool_after}=>{
                 let parent=e.source["id"].as_i64().ok_or(Error::Proof)?;
                 if intent.storage!=super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?{return Err(Error::Proof);}
                 if stripped(index.get(&parent).ok_or(Error::Source)?)!=stripped(&e.source)||!b.actions.insert(s(&intent.decision["id"]).into())||intent.pool.as_ref()!=b.pools.get(&intent.authority.polity)||intent.stock.given!=*b.given.get(&intent.owner.store).unwrap_or(&0){return Err(Error::Proof);}
-                intent.owner.bind(h,&rows,parent).map_err(Error::Owner)?;crate::residents::food_aid::stores::bind_own_meal(w,&intent.owner.store,&intent.stock.meal,&rows).map_err(Error::Owner)?;
+                intent.owner.bind(h,index.as_slice(),parent).map_err(Error::Owner)?;crate::residents::food_aid::stores::bind_own_meal(w,&intent.owner.store,&intent.stock.meal,index.as_slice()).map_err(Error::Owner)?;
                 b.given.insert(intent.owner.store.clone(),after.given);
                 if let Some(p)=pool_after{b.pools.insert(p.polity.clone(),p.clone());if intent.decision["chosen"]=="give"{last.insert(p.polity.clone(),(id,hash(&stripped(row))));}}
             },
@@ -100,7 +100,7 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
                 if first_delivery{if id!=decl.first_sequence||row["at"]!=decl.started_day.checked_mul(crate::DAY).ok_or(Error::Overflow)?{return Err(Error::Proof);}first_delivery=false;}
                 if super::storage::expected(h,id,row["at"].as_i64().ok_or(Error::Proof)?)?!=Some(intent.storage().clone())
                     ||stripped(index.get(&parent).ok_or(Error::Source)?)!=stripped(&e.source)||!b.actions.insert(s(&intent.decision["id"]).into()){return Err(Error::Proof);}
-                intent.bind(w,&rows,parent,&grants,notices.as_ref().ok_or(Error::Proof)?,&b)?;
+                intent.bind(w,index.as_slice(),parent,&grants,notices.as_ref().ok_or(Error::Proof)?,&b)?;
                 let(_,_,used)=intent.transition()?;let q=used-intent.used;
                 if q>0{b.used.insert(intent.grant.clone(),used);b.received.insert(receiver.key(),receiver.received());last.insert(after.polity.clone(),(id,hash(&stripped(row))));}
                 b.pools.insert(after.polity.clone(),after.clone());

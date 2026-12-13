@@ -34,7 +34,7 @@ pub fn major(row: &Value) -> bool {
         "welfare" => ["political_reconsideration", "political_conversation"].contains(&kind),
         "ruin" => !["salvage_spoilage", "weathering"].contains(&kind),
         "industry" => ["tool_timber", "tool_repair"].contains(&kind),
-        "development" => kind == "shelter_completed",
+        "development" => ["shelter_completed", "works_completed", "works_ruined", "works_repaired"].contains(&kind),
         "household" | "migration" => ![
             "residence_review",
             "departure_refused",
@@ -320,25 +320,20 @@ pub fn append(history: &mut Value, row: &Value, society: &Value) -> Result<()> {
     history["chronicle"]["through_sequence"] = row["id"].clone();
     Ok(())
 }
+mod receipts;
+pub(crate) use receipts::ReceiptIndex;
+
 pub fn rows(history: &Value) -> Result<Vec<Value>> {
-    let mut all = BTreeMap::new();
-    for block in array(&history["chronicle"]["blocks"]) {
-        for row in codec::decode(block, 64)? {
-            all.insert(i(&row["id"]), row);
-        }
-    }
-    for row in array(&history["chronicle"]["tail"]) {
-        if all.insert(i(&row["id"]), row.clone()).is_some() {
-            return Err("Duplicate durable event".into());
-        }
-    }
-    for row in array(&history["events"]) {
-        all.entry(i(&row["id"])).or_insert_with(|| row.clone());
-    }
-    Ok(all.into_values().collect())
+    receipts::owned_rows(history)
 }
 
 pub fn validate(history: &Value, now: i64) -> Vec<String> {
+    validate_inner(history, now, None)
+}
+
+// Civic readers need actual proof values in addition to validation. Hand
+// off the checked blocks so these readers never decompress a block twice.
+fn validate_inner(history: &Value, now: i64, mut decoded: Option<&mut Vec<Vec<Value>>>) -> Vec<String> {
     if !crate::residents::food_aid::requests::policy::declaration_valid(history,now){return vec!["Invalid food request history declaration".into()];}
     if !crate::government::food_grants::declaration_valid(history,now){return vec!["Invalid municipal food grant declaration".into()];}
     let request_context=crate::residents::food_aid::requests::policy::proof_context(history);
@@ -403,28 +398,36 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
                     return vec!["Invalid, duplicate or misindexed durable event".into()];
                 }
             }
+            // Cached headers prove structure, but are never a substitute
+            // for checking and reading the payload for civic replay.
+            if let Some(out) = decoded.as_deref_mut() {
+                match codec::decode(&a["blocks"][block_index], 64) {
+                    Ok(rows) => out.push(rows),
+                    Err(e) => return vec![e],
+                }
+            }
             continue;
         }
         let mut headers = candidate.map(|_| Vec::new());
         let entries = if block_index == array(&a["blocks"]).len() {
-            array(&a["tail"]).to_vec()
+            std::borrow::Cow::Borrowed(array(&a["tail"]))
         } else {
             match codec::decode(&a["blocks"][block_index], 64) {
-                Ok(rows) => rows,
+                Ok(rows) => std::borrow::Cow::Owned(rows),
                 Err(e) => return vec![e],
             }
         };
         let aid_free = entries.iter().all(|row| row["data"].get("household_food_aid").is_none()
             &&!crate::residents::food_aid::requests::book::is_response_attempt(row));
-        for row in entries {
-            if !crate::residents::food_aid::offers::event_declared(&row,history)||!crate::residents::food_aid::requests::policy::event_declared(&row,history)||!crate::government::food_grants::event_declared(&row,history)||!crate::government::food_notices::event_declared(&row,history)||!crate::government::food_stores::event_declared(&row,history)||!crate::residents::food_aid::stores::event_declared(&row,history) {
+        for row in entries.iter() {
+            if !crate::residents::food_aid::offers::event_declared(row,history)||!crate::residents::food_aid::requests::policy::event_declared(row,history)||!crate::government::food_grants::event_declared(row,history)||!crate::government::food_notices::event_declared(row,history)||!crate::government::food_stores::event_declared(row,history)||!crate::residents::food_aid::stores::event_declared(row,history) {
                 return vec!["Household aid event without history declaration".into()];
             }
-            if (crate::residents::recovery_intention::journal::marked(&row)
-                || crate::residents::recovery_planning::trace::marked(&row)) && recovery.is_none()
+            if (crate::residents::recovery_intention::journal::marked(row)
+                || crate::residents::recovery_planning::trace::marked(row)) && recovery.is_none()
             { return vec!["Recovery event without history declaration".into()]; }
             let id = i(&row["id"]);
-            if !crate::history::valid_event(&row, now, i(&history["sequence"]))
+            if !crate::history::valid_event(row, now, i(&history["sequence"]))
                 || !seen.insert(id)
                 || !whole(
                     &a["index"][id.to_string()],
@@ -466,8 +469,11 @@ pub fn validate(history: &Value, now: i64) -> Vec<String> {
                 }
             }
             if block_index == array(&a["blocks"]).len() {
-                tail_bytes += codec::text_len(&row) as i64;
+                tail_bytes += codec::text_len(row) as i64;
             }
+        }
+        if let (Some(out), std::borrow::Cow::Owned(rows)) = (decoded.as_deref_mut(), entries) {
+            out.push(rows);
         }
         if let (Some(key), Some(rows)) = (candidate, headers) {
             if aid_free { crate::validation_reuse::admit_aid_free_events(key, rows); }

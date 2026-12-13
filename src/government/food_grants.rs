@@ -292,25 +292,27 @@ fn same_source(a:&Value,b:&Value)->bool{
     let mut a=a.clone();let mut b=b.clone();for r in [&mut a,&mut b]{if let Some(data)=r["data"].as_object_mut(){data.remove("archive_evidence");}}canonical(&a)==canonical(&b)
 }
 pub fn load(world:&Value)->Result<Book,Error>{
+    load_indexed(world).map(|(book, _)| book)
+}
+pub(super) fn load_indexed(world:&Value)->Result<(Book,crate::chronicle::ReceiptIndex<'_>),Error>{
     let _scope=crate::profiling::scope("food_grant.replay");crate::profiling::counts(||[("food_grant.book_replays",1)]);
     let day=food_authority::clock(world)?;let history=&world["setting_history"];let world_id=s(&world["regional_graph"]["world"]);
     let seq=history["sequence"].as_i64().and_then(|n|n.checked_add(1)).ok_or(Error::Overflow)?;
     if world_id.is_empty()||history["world"]!=world_id||world["society"]["world"]!=world_id{return Err(Error::Frame);}
     let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
-    if !crate::chronicle::validate(history,now).is_empty(){return Err(Error::History);}
-    let rows=crate::chronicle::rows(history).map_err(|_|Error::History)?;let indexed:BTreeMap<_,_>=rows.iter().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();
-    if indexed.len()!=rows.len(){return Err(Error::History);}let mut book=Book{world:world_id.into(),agendas:BTreeMap::new(),revoked:BTreeMap::new()};
+    let indexed=crate::chronicle::ReceiptIndex::validated(history,now).map_err(|_|Error::History)?;
+    let mut book=Book{world:world_id.into(),agendas:BTreeMap::new(),revoked:BTreeMap::new()};
     let mut first=true;
-    for row in &rows{
+    for row in indexed.iter(){
         if row["data"].get("municipal_food_grants").is_none(){continue;}
         if first{let declared=declaration(history,now)?;if row["id"]!=declared.first_sequence||row["at"]!=declared.started_day*crate::DAY{return Err(Error::Proof);}first=false;}
         if !crate::history::valid_event(row,now,seq-1){return Err(Error::Proof);}let e=envelope(row)?;
-        let ballot=match &e.change{Change::Open{proposal,ballot}=>{proposal.authority.check_history(history,&rows,proposal.after_sequence)?;ballot},Change::Cast{ballot,..}=>ballot};
+        let ballot=match &e.change{Change::Open{proposal,ballot}=>{proposal.authority.check_receipts(history,indexed.iter(),proposal.after_sequence)?;ballot},Change::Cast{ballot,..}=>ballot};
         let parent=ballot.source["id"].as_i64().ok_or(Error::Source)?;
         if !same_source(indexed.get(&parent).ok_or(Error::Source)?,&ballot.source){return Err(Error::Source);}
         let id=row["id"].as_i64().ok_or(Error::Proof)?;let outcome=book.apply(&e,id)?;
         if row["data"]["effects"]["outcome"]!=json!(outcome){return Err(Error::Proof);}
-    }if first&&history.get(DECLARATION).is_some(){let d=declaration(history,now)?;if d.first_sequence!=0||d.public_food.is_none(){return Err(Error::Proof);}}Ok(book)
+    }if first&&history.get(DECLARATION).is_some(){let d=declaration(history,now)?;if d.first_sequence!=0||d.public_food.is_none(){return Err(Error::Proof);}}Ok((book,indexed))
 }
 fn poison(world:&mut Value,error:Error)->Error{world["rust_execution"]["error"]=json!(format!("Municipal food grant failed after mutation: {error:?}"));error}
 /// Atomic cold ballot writer. No client-chosen answer, free work or stock move.

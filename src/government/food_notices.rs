@@ -123,18 +123,16 @@ pub(super) fn load_in(world:&Value,grants:&food_grants::Book)->Result<Book,Error
     let day=day(world)?;let now=day.checked_mul(crate::DAY).ok_or(Error::Overflow)?;
     let history=&world["setting_history"];let world_id=s(&world["regional_graph"]["world"]);
     if world_id.is_empty()||history["world"]!=world_id||world["society"]["world"]!=world_id{return Err(Error::Frame);}
-    if !crate::chronicle::validate(history,now).is_empty(){return Err(Error::History);}
-    let rows=crate::chronicle::rows(history).map_err(|_|Error::History)?;
-    let by_id:BTreeMap<_,_>=rows.iter().filter_map(|r|r["id"].as_i64().map(|id|(id,r))).collect();if by_id.len()!=rows.len(){return Err(Error::History);}
+    let by_id=crate::chronicle::ReceiptIndex::validated(history,now).map_err(|_|Error::History)?;
     let mut book=Book{world:world_id.into(),heard:BTreeMap::new(),actions:BTreeSet::new()};let mut first=true;
-    for row in &rows{
+    for row in by_id.iter(){
         if row["data"].get("municipal_food_notices").is_none(){continue;}
         let e=envelope(row)?;let id=row["id"].as_i64().ok_or(Error::Proof)?;let parent=e.source["id"].as_i64().ok_or(Error::Proof)?;
         if first{let declared=declaration(history,now)?;if id!=declared.first_sequence||row["at"]!=declared.started_day*crate::DAY{return Err(Error::Proof);}first=false;}
         if e.world!=world_id||!event_declared(row,history)||!same_source(by_id.get(&parent).ok_or(Error::Source)?,&e.source){return Err(Error::Source);}
         let a=grants.approved_before(&e.intent.grant,parent).map_err(|_|Error::Source)?;let p=&a.proposal;let d=&e.intent.decision;
         let mut authority=p.authority.clone();authority.observed_day=d["day"].as_i64().ok_or(Error::Proof)?;
-        authority.check_history(history,&rows,parent-1).map_err(|_|Error::Source)?;
+        authority.check_receipts(history,by_id.iter(),parent-1).map_err(|_|Error::Source)?;
         if a.receipt!=e.intent.approval||a.closer!=e.intent.speaker||beneficiary(&a)?!=&e.intent.recipient||d["group_id"]!=p.authority.settlement
             ||d["group_name"]!=p.authority.settlement_name||row["location"]!=json!(p.chunk)||d["day"].as_i64().map_or(true,|n|n<p.created_day||n>p.expires_day)
             ||book.heard.contains_key(&p.id)||!book.actions.insert(s(&d["id"]).into()){return Err(Error::Proof);}
