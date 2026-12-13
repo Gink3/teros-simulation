@@ -9,6 +9,9 @@ def check_explorer(page):
     assert "Discharge" in page.inner_text("#atlasCell")
     page.click('#atlasCell button:text-is("Zoom to cell")')
     page.click("#reset")
+    for layer in ("Groups", "Control", "Trade", "Resources", "Food capacity"):
+        page.select_option("#layer", layer)
+        assert page.is_visible("#atlasKey"), layer
     ledger = page.locator("#siteLedger details").first
     if not ledger.evaluate("(element) => element.open"):
         ledger.locator("summary").click()

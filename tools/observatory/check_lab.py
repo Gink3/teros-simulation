@@ -24,9 +24,10 @@ def check(page, root):
     page.wait_for_selector('#labDelta canvas')
     assert page.input_value("#labA") == "pairs-001"
     assert page.input_value("#labB") == "pairs-004"
-    assert "Day 5" in page.inner_text("#labRead")
-    page.select_option("#labMetric", "births")
-    assert "Day 5" in page.inner_text("#labRead")
+    page.wait_for_selector('#labRead:text("Day 5")')
+    for metric in ("births", "orders", "caravans", "escrow", "delivered", "gini"):
+        page.select_option("#labMetric", metric)
+        assert "Day 5" in page.inner_text("#labRead"), metric
     page.select_option("#labLayer", "fields")
     page.click("#labIn")
     page.click("#labDelta canvas")

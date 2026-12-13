@@ -171,6 +171,11 @@ const lab = (() => {
     ])
       $("labMetric").add(new Option(title(k), k));
     for (const [key, label] of [
+      ["orders", "Open trade orders"],
+      ["caravans", "Active caravans"],
+      ["escrow", "Trade escrow (coins)"],
+      ["delivered", "Delivered trade goods"],
+      ["gini", "Treasury inequality (Gini, 0–100)"],
       ["moves", "Recorded migrant departures"],
       ["perPerson", "Meals per person"],
       ["birthRate", "Births per 1,000 in 30 days"],

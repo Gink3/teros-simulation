@@ -49,3 +49,13 @@ and metric before treating it as a regression.
 
 Run `python3 tools/observatory/check_lab.py` from the repository root with the
 release simulator, Chromium and Playwright installed for the browser checks.
+
+### Trade and treasury measures
+
+Open orders, active caravans and escrow are recorded census values. Delivered
+goods sum the delivery counts in retained group commerce records at full
+checkpoints. Compare checkpoints with similar retention. This measure can
+fall if groups leave the archive. The Gini index measures inequality among
+recorded commerce wallet balances, including empty wallets. Zero means
+equal balances. The index is unavailable for fewer than two wallets or a
+zero total. It excludes personal purses, property and other assets.

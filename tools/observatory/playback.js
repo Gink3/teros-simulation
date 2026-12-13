@@ -11,7 +11,18 @@ const replay = {
     this.epoch++;
     this.frame = null;
     this.day = run.info.day;
+    this.totals = new Map(run.series.map((row) => [row[0], row]));
+    this.trends = new Map(run.trends.map((row) => [row.day, row]));
     this.days = run.frames.map(([day]) => day);
+    const windows = $("historyWindow");
+    windows.replaceChildren();
+    for (let i = this.days.length - 1; i >= 0; i -= 2000) {
+      const first = this.days[Math.max(0, i - 1999)],
+        end = this.days[i];
+      windows.add(new Option("Days " + fmt(first) + "–" + fmt(end), end));
+    }
+    windows.hidden = windows.length < 2;
+    windows.onchange = () => this.local();
     this.exact = new Set(run.frames.filter((a) => a[1]).map((a) => a[0]));
     const last = Math.max(0, this.days.length - 1);
     $("seek").max = last;
@@ -19,20 +30,130 @@ const replay = {
     $("seek").disabled = $("play").disabled = last === 0;
     $("seek").oninput = () => {
       this.stop();
+      $("follow").checked = false;
       this.jump(+$("seek").value);
     };
     $("latest").onclick = () => {
       this.stop();
       this.jump(last);
     };
+    $("follow").onchange = () => {
+      if ($("follow").checked) {
+        this.stop();
+        this.jump(last);
+        refresh();
+      } else $("latest").disabled = false;
+    };
     $("play").onclick = () => {
       if (this.playing) return this.stop();
+      $("follow").checked = false;
       this.playing = true;
       $("play").textContent = "Ⅱ Pause";
       if (+$("seek").value === last) this.jump(0);
       else this.advance();
     };
     this.describe();
+  },
+  local() {
+    const site = mapSites().find((s) => s.id === selected);
+    const panel = $("development");
+    panel.hidden = !site;
+    if (!site) {
+      this.key = null;
+      return;
+    }
+    panel.querySelector("summary").textContent =
+      site.name + " · Settlement history";
+    const end = $("historyWindow").value || data.info.day;
+    const key = JSON.stringify([
+      data.info.id,
+      data.info.revision,
+      site.id,
+      end,
+    ]);
+    panel.ontoggle = () => this.local();
+    if (!panel.open || key === this.key) return;
+    this.key = key;
+    $("milestones").replaceChildren();
+    $("localRange").textContent = "Reading recorded changes…";
+    get(
+      "/api/runs/" +
+        data.info.id +
+        "/development/" +
+        encodeURIComponent(site.id) +
+        "/" +
+        end,
+    )
+      .then((rows) => {
+        if (this.key !== key) return;
+        if (!rows.length) {
+          $("localRange").textContent =
+            "No records for this settlement in this window.";
+          return;
+        }
+        const changes = rows.filter(
+          (row, i) =>
+            i === 0 ||
+            i === rows.length - 1 ||
+            [1, 3, 4, 5].some((k) => row[k] !== rows[i - 1][k]),
+        );
+        $("localRange").textContent =
+          rows.length +
+          " observations in this window · Days " +
+          rows[0][0] +
+          "–" +
+          rows.at(-1)[0] +
+          ". Select a day to see changes in population, fields, structures or status.";
+        table(
+          "milestones",
+          [
+            ["day", "Day"],
+            ["status", "Status"],
+            ["residents", "Residents"],
+            ["food", "Meals"],
+            ["fields", "Fields"],
+            ["structures", "Structures"],
+            ["condition", "Condition"],
+          ],
+          changes
+            .reverse()
+            .map(
+              ([
+                day,
+                residents,
+                food,
+                fields,
+                status,
+                structures,
+                condition,
+              ]) => ({
+                id: String(day),
+                day,
+                residents,
+                food,
+                fields,
+                status: title(status),
+                structures,
+                condition,
+              }),
+            ),
+          (r) => {
+            const index = this.days.indexOf(r.day);
+            if (index < 0) return;
+            this.stop();
+            $("follow").checked = false;
+            this.jump(index);
+            $("timeline").scrollIntoView({ block: "start" });
+          },
+        );
+      })
+      .catch(() => {
+        if (this.key === key) {
+          this.key = null;
+          $("localRange").textContent =
+            "Could not read history. Reopen to retry.";
+        }
+      });
   },
   describe() {
     $("stamp").textContent = "Day " + fmt(this.day);
@@ -52,7 +173,30 @@ const replay = {
         (this.frame
           ? " · Only the atlas and settlement details are rewound."
           : "");
-    $("latest").disabled = !this.frame;
+    $("latest").disabled = !this.frame && $("follow").checked;
+    const [, population, food, settlements] = this.totals.get(this.day) || [];
+    const point = this.trends.get(this.day) || {};
+    const measures = {
+      population,
+      food,
+      settlements,
+      births: point.births,
+      deaths: point.deaths,
+      fields: point.fields,
+      roads: point.roads,
+      ruins: point.ruins,
+      buildings: point.buildings,
+      livestock: point.livestock,
+    };
+    $("historyReadout").replaceChildren(
+      ...Object.entries(measures)
+        .filter(([, v]) => v != null)
+        .map(([name, v]) => {
+          const label = document.createElement("span");
+          label.textContent = title(name) + " " + fmt(v);
+          return label;
+        }),
+    );
   },
   stop() {
     clearTimeout(this.timer);

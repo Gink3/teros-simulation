@@ -14,7 +14,7 @@ along the stored downstream path. The drainage button disappears at an outlet.
   climate in °C. Water variables use the simulation's own units.
 * **Resources** shows purple diamonds and remaining stock at recorded resource
   sites. Select a diamond to inspect the sector's stocks and renewal details.
-  These records are available at the latest checkpoint. A world can have
+  Playback uses the stock recorded on the selected day. A world can have
   settlements without separate regional resource sites.
 * **Fields** and **Structures** add counts to settlement labels, including
   during playback where retained. Structures count the site's structure
@@ -24,11 +24,22 @@ along the stored downstream path. The drainage button disappears at an outlet.
   trees do not add detail to the simulation. The static atlas and climate
   fields stay fixed while the timeline moves.
 
+* **Groups** shows located groups, with caravans in orange. Inspect their
+  sector for recorded population, destination and status. Historical records
+  without coordinates or a known location stay off the map.
+* **Trade** draws direct links between the endpoints of recorded trips at
+  the latest checkpoint. Thicker lines indicate more deliveries. Dashed
+  links do not imply a particular journey path.
+* **Control** labels settlements by their recorded controller. **Food
+  capacity** labels them with the engine's estimated number of residents
+  that local food production, labor, and recent trade can support.
+
 Select a settlement marker or a table row. The settlement panel below the
 map lists housing, timber, condition and other recorded attributes. Expand its
 sections to inspect public works and their builders, field ownership and
 harvests, herd management, catchment attributes, household equipment and
-resident skills. Select a named resident, builder, keeper or plot owner to
+resident skills. Where recorded, the panel includes plot fertility,
+merchant coins and declared origin and household profiles. Select a named resident, builder, keeper or plot owner to
 open their family and migration records under **Population**.
 
 Households are grouped by ID within each site. The directory counts living

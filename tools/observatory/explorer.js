@@ -10,7 +10,15 @@ const explorer = {
   init() {
     for (const [key, [label]] of Object.entries(this.layers))
       $("layer").add(new Option(label, key));
-    for (const label of ["Fields", "Structures", "Resources"])
+    for (const label of [
+      "Fields",
+      "Structures",
+      "Resources",
+      "Control",
+      "Food capacity",
+      "Groups",
+      "Trade",
+    ])
       $("layer").add(new Option(label));
     $("map").insertAdjacentHTML(
       "beforeend",
@@ -96,9 +104,63 @@ const explorer = {
   shape() {
     return data.terrain.dimensions.map((v) => v / data.terrain.size);
   },
+  resources() {
+    return replay.frame ? replay.frame.resources : data.explorer?.resources;
+  },
+  groups() {
+    return replay.frame ? replay.frame.groups : data.groups;
+  },
+  network(c, W, H) {
+    const layer = $("layer").value;
+    const [gx, gy] = data.terrain.grid;
+    const x = (a) => (W * (a + 0.5)) / gx,
+      y = (b) => (H * (b + 0.5)) / gy;
+    let note;
+    if (layer === "Groups") {
+      const groups = this.groups();
+      note = groups
+        ? groups.length + " located groups · select a sector for details"
+        : "No group records";
+      for (const group of groups || []) {
+        const [a, b] = group.chunk;
+        c.fillStyle = group.kind === "caravan" ? "#cc7538" : "#3d4194";
+        c.strokeStyle = "#fcf8ed";
+        c.lineWidth = 1.5;
+        c.fillRect(x(a) - 8, y(b) - 8, 16, 16);
+        c.strokeRect(x(a) - 8, y(b) - 8, 16, 16);
+      }
+    } else if (layer === "Trade") {
+      const sectors = new Map(data.sites.map((s) => [s.id, s.chunk]));
+      let count = 0;
+      if (!replay.frame)
+        for (const route of data.economy?.routes || []) {
+          const a = sectors.get(route.origin),
+            b = sectors.get(route.destination);
+          if (!a || !b) continue;
+          count++;
+          c.strokeStyle = "#87371b";
+          c.setLineDash([8, 4]);
+          c.lineWidth = 2 + Math.min(6, Math.log2(1 + route.delivered));
+          c.beginPath();
+          c.moveTo(x(a[0]), y(a[1]));
+          c.lineTo(x(b[0]), y(b[1]));
+          c.stroke();
+        }
+      note = replay.frame
+        ? "Trade links available at Latest"
+        : count + " trade links · direct endpoints, width by deliveries";
+    } else if (layer === "Control")
+      note = "Recorded settlement controller · borders unknown";
+    else if (layer === "Food capacity")
+      note = "Estimated residents supported by local food policy";
+    if (note) {
+      $("atlasKey").hidden = false;
+      $("atlasKey").textContent = note;
+    }
+  },
   pins() {
-    return $("layer").value === "Resources" && !replay.frame
-      ? [...(data.explorer?.resources || []), ...mapSites()]
+    return $("layer").value === "Resources"
+      ? [...(this.resources() || []), ...mapSites()]
       : [...mapSites()];
   },
   label(site) {
@@ -113,6 +175,8 @@ const explorer = {
       Forage: site.forage,
       Fields: site.fields,
       Structures: structures,
+      Control: site.controller === "" ? "Unclaimed" : site.controller,
+      "Food capacity": site.support,
     };
     return (
       site.name +
@@ -130,9 +194,9 @@ const explorer = {
   },
   overlay(c, W, H) {
     if ($("layer").value === "Resources") {
-      const note = replay.frame
-        ? "Resources available at Latest"
-        : data.explorer?.resources.length
+      const note = !this.resources()
+        ? "No resource observations"
+        : this.resources().length
           ? "◆ Resource · units remaining"
           : "No resource sites recorded";
       if ($("atlasKey").textContent !== note) $("atlasKey").textContent = note;
@@ -145,6 +209,7 @@ const explorer = {
       h = H / rows;
     c.save();
     c.translate(dx, dy);
+    this.network(c, W, H);
     if (Math.min(w, h) > 30) {
       c.strokeStyle = "#2f432e52";
       c.beginPath();
@@ -300,14 +365,23 @@ const explorer = {
         "muted",
       ),
     );
-    if (!replay.frame) {
+    for (const group of this.groups() || []) {
+      if (group.chunk[0] !== chunk[0] || group.chunk[1] !== chunk[1]) continue;
+      box.append(this.element("b", title(group.kind) + " · " + group.id));
+      this.facts(box, {
+        population: group.population,
+        status: group.status,
+        destination: group.destination,
+      });
+    }
+    if (this.resources()) {
       for (const {
         name,
         resource,
         chunk: [a, b],
         id,
         ...stats
-      } of data.explorer?.resources || []) {
+      } of this.resources()) {
         if (a !== chunk[0] || b !== chunk[1]) continue;
         box.append(this.element("b", name || title(resource)));
         this.facts(box, stats);
@@ -338,6 +412,17 @@ const explorer = {
     );
     if (!site) return;
     const detail = data.explorer?.sites[site.id];
+    if (replay.frame)
+      this.facts(box, {
+        status: site.status,
+        condition: site.condition,
+        housing_capacity: site.housing_capacity,
+        households: site.households,
+        food_capacity: site.support,
+        structures: site.structures,
+        fields: site.fields,
+        controller: site.controller,
+      });
     if (replay.frame || !detail) {
       box.append(
         this.element(
@@ -355,7 +440,7 @@ const explorer = {
     if (facts.owner_household)
       facts.owner_household =
         households[facts.owner_household]?.name || facts.owner_household;
-    this.facts(box, facts);
+    this.facts(box, { ...facts, food_capacity: site.support });
     const section = (label) => {
       const node = this.element("details", "");
       node.append(this.element("summary", label));

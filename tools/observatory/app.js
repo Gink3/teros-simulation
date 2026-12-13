@@ -49,6 +49,7 @@ async function refresh(id) {
     if (version !== request) return;
     runs = list;
     if (view === "compare") compare();
+    if (view === "quality" && data) review.sweep();
     if (!runs.length) {
       $("empty").hidden = ["controls", "compare"].includes(view);
       $("empty").textContent =
@@ -57,12 +58,15 @@ async function refresh(id) {
     }
     const run = runs.find((r) => r.id === (id || urlRun())) || runs[0];
     const changed = run.id !== data?.info.id;
-    const reviewing = view === "overview" && (replay.playing || replay.frame);
+    const reviewing =
+      view === "overview" &&
+      (!$("follow").checked || replay.playing || replay.frame);
     if (changed || (!reviewing && data.info.revision !== run.revision)) {
       const next = await get("/api/runs/" + run.id);
       if (version !== request) return;
       data = next;
       if (changed) {
+        $("follow").checked = true;
         selected = null;
         page = 100;
         zoom = 1;
@@ -99,6 +103,7 @@ function tab(name) {
   if (view === "overview") draw();
   else if (view === "population") renderPopulation(data.population);
   else if (view === "economy") renderEconomy(data.economy);
+  else if (view === "quality") review.render();
   else if (view === "events") events();
 }
 document
@@ -143,6 +148,8 @@ function render() {
   tab(view);
 }
 function focusSite() {
+  explorer.render();
+  replay.local();
   const s = mapSites().find((s) => s.id === selected),
     node = $("focus");
   if (!s) {
@@ -480,6 +487,7 @@ let relief,
   pins = [],
   drag;
 function terrain() {
+  if (explorer.raster()) return;
   const t = data.terrain,
     cols = t.dimensions[0] / t.size,
     rows = t.dimensions[1] / t.size;
@@ -614,7 +622,9 @@ function paint() {
     H = Math.max(h, (w / aspect) * 0.88) * zoom;
   dx = Math.max(w - W, Math.min(0, dx));
   dy = Math.max(h - H, Math.min(0, dy));
+  c.imageSmoothingEnabled = !explorer.numeric();
   c.drawImage(relief, dx, dy, W, H);
+  explorer.overlay(c, W, H);
   const occupied = [
     [10, 60, 47],
     [10, 81, 47],
@@ -623,10 +633,13 @@ function paint() {
   ];
   const pop = $("layer").value === "Population";
   replay.layers(c, grid, W, H);
-  const ordered = [...mapSites()].sort(
-    (a, b) =>
-      (b.id === selected) - (a.id === selected) || b.population - a.population,
-  );
+  const ordered = explorer
+    .pins()
+    .sort(
+      (a, b) =>
+        (b.id === selected) - (a.id === selected) ||
+        (b.population ?? -1) - (a.population ?? -1),
+    );
   pins = ordered
     .map((site) => ({
       site,
@@ -643,7 +656,14 @@ function paint() {
     c.lineWidth = 2;
     c.strokeStyle = "#fff9e7";
     c.beginPath();
-    c.arc(x, y, radius, 0, 7);
+    if (site.resource) {
+      c.fillStyle = "#76467c";
+      c.moveTo(x, y - 7);
+      c.lineTo(x + 7, y);
+      c.lineTo(x, y + 7);
+      c.lineTo(x - 7, y);
+      c.closePath();
+    } else c.arc(x, y, radius, 0, 7);
     c.fill();
     c.stroke();
     if (active) {
@@ -652,13 +672,7 @@ function paint() {
       c.stroke();
     }
     c.font = "600 12px system-ui";
-    const text =
-      site.name +
-      (pop
-        ? " · " + site.population
-        : $("layer").value === "Forage"
-          ? " · " + (site.forage ?? "—")
-          : "");
+    const text = explorer.label(site);
     const width = c.measureText(text).width + 14;
     const mid = Math.min(w - width - 3, Math.max(3, x - width / 2));
     const label = [
@@ -728,7 +742,11 @@ map.onpointerup = (e) => {
           e.offsetY <= top + 21)
       );
     });
-    if (hit) selectSite(hit.site);
+    if (hit?.site.resource) explorer.resource(hit.site);
+    else if (hit) {
+      explorer.cell = null;
+      selectSite(hit.site);
+    } else explorer.inspect(e.offsetX, e.offsetY);
   }
   drag = null;
 };
@@ -739,7 +757,7 @@ function scale(z) {
   zoom = z;
   paint();
 }
-$("plus").onclick = () => scale(Math.min(8, zoom * 1.5));
+$("plus").onclick = () => scale(Math.min(64, zoom * 1.5));
 $("minus").onclick = () => scale(Math.max(1, zoom / 1.5));
 $("reset").onclick = () => scale(1);
 $("layer").onchange = () => {
@@ -768,6 +786,9 @@ document.addEventListener("themechange", draw);
 new ResizeObserver(draw).observe($("map"));
 tab("overview");
 controls.init();
+explorer.init();
+lab.init();
+review.init();
 refresh();
 setInterval(() => {
   if (!document.hidden) refresh();

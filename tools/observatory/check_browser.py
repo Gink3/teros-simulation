@@ -8,6 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from check_explorer import check_explorer
 import jobs
 import server
 
@@ -51,6 +52,31 @@ def check_batch(page):
     page.set_viewport_size({"width": 390, "height": 930})
 
 
+def check_review(page):
+    page.click('[data-tab="quality"]')
+    assert page.locator("#checks strong").count() == 15
+    maximum = page.get_by_label("Extinction maximum", exact=True)
+    maximum.fill("-1")
+    maximum.press("Tab")
+    page.check("#flagged")
+    assert "Extinction" in page.inner_text("#outliers")
+    with page.expect_download() as export:
+        page.click("#saveChecks")
+    checks = list(csv.DictReader(export.value.path().read_text().splitlines()))
+    assert len(checks) == 15 and checks[0]["status"] == "Review"
+    page.click("#defaults")
+    assert maximum.input_value() == "0"
+    page.click('[data-tab="overview"]')
+    page.click("#development summary")
+    page.locator("#milestones button").last.click()
+    page.wait_for_function('document.getElementById("stamp").textContent !== "Day 60"')
+    assert not page.is_checked("#follow")
+    assert "Births" in page.inner_text("#historyReadout")
+    page.check("#follow")
+    page.wait_for_selector('#stamp:text-is("Day 60")')
+    page.click("#development summary")
+
+
 def exercise(browser, root, token):
     errors = []
     page = browser.new_page(viewport={"width": 1360, "height": 930})
@@ -68,6 +94,7 @@ def exercise(browser, root, token):
         page.fill(f'#generator [name="{field}"]', str(value))
     page.click('#generator [type="submit"]')
     page.wait_for_selector('.job span:text-is("Complete")')
+    assert page.locator(".telemetry .traces svg").count() == 3
     page.click('.job button:text-is("View results")')
     page.wait_for_selector('#day:text("60")')
     for width in (1360, 390):
@@ -75,10 +102,12 @@ def exercise(browser, root, token):
         for theme in ("light", "dark"):
             page.click("#theme")
             assert page.get_attribute("html", "data-theme") == theme
-            for tab in ("population", "economy", "compare", "events", "controls", "overview"):
+            for tab in ("population", "economy", "compare", "quality", "events", "controls", "overview"):
                 page.click(f'[data-tab="{tab}"]')
                 page.wait_for_selector(f"#{tab} :is(h1,h2)")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (tab, width)
+        check_explorer(page)
+        check_review(page)
         page.select_option("#layer", "Wildlife")
         page.select_option("#step", "0")
         page.click("#play")
@@ -132,7 +161,7 @@ def main():
             finally:
                 http.shutdown()
                 http.manager.close()
-    print("Batch submission and CSV, parallel queue, themes, managed run, playback, dashboard tabs and CSV passed at 1360 and 390 pixels")
+    print("Explorer, world checks, settlement history, telemetry, batch submission and CSV, parallel queue, themes, managed run, playback, dashboard tabs and CSV passed at 1360 and 390 pixels")
 
 
 if __name__ == "__main__":

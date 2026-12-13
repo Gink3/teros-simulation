@@ -5,6 +5,10 @@ Run the dashboard on the machine doing the simulations. Only the
 Build the Rust engine once for generation and validation. No browser dependencies,
 Godot, or external database are required on the server.
 
+* [Daily telemetry](telemetry.md) covers live activity, alerts and performance.
+* [World explorer](explorer.md) describes map layers and settlement inspection.
+* [Comparison lab](lab.md) explains synchronized maps, overlays and paired statistics.
+
 ## Start on Linux
 
 These examples assume a clone at `~/teros-simulation`. Keep the database and
@@ -178,6 +182,11 @@ selection in this browser. No control token is needed.
 
 ## Explore the results
 
+**Follow live** tracks the most recent indexed checkpoint. Turn it off to
+hold a view while the simulation continues. Scrubbing or playing history
+automatically disables following. **Latest** jumps to the most recent loaded
+checkpoint. Re-enable **Follow live** to fetch updates.
+
 The overview timeline rewinds the atlas, settlement inspector and table.
 Use the slider for individual retained days or play through samples. Weekly
 and monthly steps advance to the next available sample at least 7 or 30 days
@@ -186,12 +195,44 @@ full saves. Terrain is the world's static atlas. Historical roads use saved
 road membership and known paths. The **Forage** layer shows local settlement
 stocks. Purple circles on **Wildlife** scale with animals per chunk at full
 checkpoints. Intermediate history samples have no animal coordinates.
-The top totals, charts and other tabs describe the latest indexed world.
+The counters under the slider show the selected day. Births and deaths
+count dated person records since day zero. The top totals, charts and other
+tabs describe the latest loaded checkpoint.
+
+Select a settlement and expand **Settlement history** to see observed changes
+to population, status, structures and fields. Select a row to rewind the map.
+The history selector pages through 2,000 frames at a time. The first and
+last observations in a window are included even if nothing changed. Gaps
+between observations can hide intermediate changes.
+
+### World checks
+
+**World checks** evaluates the selected checkpoint against editable ranges
+and lists all indexed runs in descending order of flagged checks. Pick a
+run to investigate. **Only flagged** filters the list. **Export checks**
+downloads all runs, raw measurements, limits and statuses as CSV. Limits
+apply across runs in this browser and can be restored to their defaults.
+
+* The default thresholds are exploratory. Choose bounds suited to the age,
+  region and scenario before judging an experiment. A run in progress may
+  appear beside a finished one. Compare their days.
+* A blank minimum or maximum leaves that side unbounded. With both blank,
+  a value is reported without a flag. Unknown measurements never trigger a
+  flag. A world with no occupied sites has unknown settlement stress.
+* Water describes catchment access. Road access requires a positive-condition
+  direct road between inhabited sites. Food capacity compares the recorded
+  estimate with current residents. Empty stores alone do not prove starvation.
+* Region density includes water area. Wildlife persistence uses the species
+  present in the cohort records as the denominator. Origin diversity counts
+  declared backgrounds of surviving founders, without inferring their
+  current beliefs or extending these traits to their children.
 
 See [Population](population.md) for the family tree, migration and mortality
 records and [Economy](economy.md) for settlement food accounts and trade.
-Existing databases upgrade in place. Reimport older saves manually to add
-details or leave them in the watched directory for automatic reindexing.
+Existing databases upgrade in place when the new server starts. The watcher
+reindexes available unmanaged files. To refresh completed managed runs,
+import the retained saves under the same name using the command below, with
+the actual paths to the managed `day-*.json` or `world.json` files.
 Historical days already lost to retention cannot be inferred.
 
 ## Run an example from the CLI
@@ -228,7 +269,7 @@ python3 tools/observatory/server.py --db ~/teros-data/results.sqlite import ambe
   `runs/<name>/day-*.json` and `runs/<name>/world.json` every 30 seconds.
   Set `--interval 5` for more frequent scans. Only point it at trusted local
   simulation output. A visible browser refreshes its index every 15 seconds.
-  Updates follow saved checkpoints, with no connection to the running engine.
+  The watcher reads files. Managed jobs also provide live daily telemetry.
 * Each changed export goes through the Rust validator. A failed import leaves
   the previous dashboard available. The server reads a full JSON world in
   memory during import. Allow RAM for the simulator, validator and indexer.
@@ -246,6 +287,10 @@ python3 tools/observatory/server.py --db ~/teros-data/results.sqlite import ambe
   grows with recorded days. Use SQLite's backup API or `.backup` when live.
 * Read-only JSON endpoints are `GET /api/runs` and `GET /api/runs/<name>`.
   The latter's series columns are day, population, meals stored, inhabited sites.
+  The additional `trends` array holds dated observations for the lab and replay.
+  `info.quality` holds the latest raw checks. The settlement history endpoint
+  `GET /api/runs/<name>/development/<encoded-site-id>/<end-day>` returns
+  observations from up to 2,000 frames ending on or before that day.
 
 Fetch an indexed map with `GET /api/runs/<name>/frames/<day>`. Server health
 and managed jobs are at `GET /api/status`. Only `POST /api/jobs` changes jobs.
@@ -265,4 +310,5 @@ python3 -m unittest discover -s tools/observatory
 For an optional end-to-end test with Playwright for Python and Chromium installed,
 run `python3 tools/observatory/check_browser.py`. It uses an isolated database,
 an ephemeral local port and a temporary token. It exercises both desktop and
-phone layouts without touching the installed service.
+phone layouts without touching the installed service. Run
+`python3 tools/observatory/check_lab.py` for the matched-seed and map tests.

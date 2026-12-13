@@ -1,0 +1,97 @@
+@media (min-width: 951px) {
+  .bar {
+    gap: 2%;
+  }
+  nav {
+    gap: clamp(10px, 1.6vw, 26px);
+  }
+}
+#quality .heading {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#quality p,
+#defaults {
+  margin: 0 20px 18px;
+}
+#checks > div {
+  display: grid;
+  grid-template-columns: 1fr 100px 118px 118px 86px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  gap: 10px;
+  padding: 13px 20px;
+}
+#checks small {
+  display: block;
+  color: var(--sub);
+  margin-top: 4px;
+}
+#checks input {
+  width: 79px;
+}
+#checks [data-result="Review"] {
+  color: var(--danger);
+  background: var(--waiting);
+}
+#checks strong {
+  font-size: 17px;
+}
+#checks span {
+  font-weight: 600;
+}
+#outliers,
+#milestones {
+  overflow: auto;
+}
+#outliers td:last-child {
+  white-space: normal;
+  min-width: 225px;
+}
+#historyReadout {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--green);
+  margin-top: 10px;
+}
+#development {
+  margin: 18px 0;
+  overflow: hidden;
+}
+#development summary {
+  padding: 18px 20px;
+  font: 22px var(--serif);
+  cursor: pointer;
+}
+#development p {
+  margin: 0 20px 15px;
+}
+#milestones {
+  max-height: 320px;
+}
+#milestones thead {
+  position: sticky;
+  top: 0;
+}
+#timeline input[type="checkbox"] {
+  width: auto;
+}
+@media (max-width: 800px) {
+  #checks > div {
+    grid-template-columns: 1fr 1fr;
+    padding: 14px;
+  }
+  #checks > div > div {
+    grid-column: span 2;
+  }
+  #checks span {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+#historyWindow {
+  margin: 0 20px 12px;
+  max-width: 85%;
+}

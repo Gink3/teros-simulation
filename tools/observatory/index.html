@@ -15,6 +15,12 @@
     <link rel="stylesheet" href="/batches.css" />
     <script src="/batches.js" defer></script>
     <script src="/controls.js" defer></script>
+    <link rel="stylesheet" href="/explorer.css" />
+    <script src="/explorer.js" defer></script>
+    <link rel="stylesheet" href="/lab.css" />
+    <script src="/lab.js" defer></script>
+    <link rel="stylesheet" href="/review.css" />
+    <script src="/review.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -38,6 +44,7 @@
           <button data-tab="population">Population</button>
           <button data-tab="economy">Economy</button>
           <button data-tab="compare">Compare runs</button>
+          <button data-tab="quality">World checks</button>
           <button data-tab="events">Event log</button>
           <button data-tab="controls">Server</button>
         </nav>
@@ -194,6 +201,29 @@
         </section>
         <section id="population" hidden></section>
         <section id="economy" hidden></section>
+        <section id="quality" hidden>
+          <section class="panel">
+            <div class="heading">
+              <h2>World checks</h2>
+              <button id="saveChecks">Export checks</button>
+            </div>
+            <p id="assessment" aria-live="polite"></p>
+            <p class="muted">
+              These ranges are starting points for investigation. Adjust them
+              for the biome and age of your world. Blank limits are ignored.
+              Changes are saved in this browser when storage is available.
+            </p>
+            <div id="checks"></div>
+            <button id="defaults">Restore defaults</button>
+          </section>
+          <section class="panel list">
+            <div class="heading">
+              <h2>Latest checkpoints</h2>
+              <label><input type="checkbox" id="flagged" /> Only flagged</label>
+            </div>
+            <div id="outliers"></div>
+          </section>
+        </section>
         <div id="overview">
           <section id="stats"></section>
           <div id="timeline" class="panel">
@@ -217,8 +247,13 @@
                 <option value="0">Checkpoints</option>
               </select>
               <button id="latest">Latest</button>
+              <label
+                ><input id="follow" type="checkbox" checked /> Follow
+                live</label
+              >
             </div>
             <div class="muted" id="frameInfo"></div>
+            <div id="historyReadout"></div>
           </div>
           <div class="split">
             <section class="panel">
@@ -266,6 +301,16 @@
               <section class="panel" id="focus" aria-live="polite"></section>
             </aside>
           </div>
+          <details class="panel" id="development" hidden>
+            <summary>Settlement history</summary>
+            <select
+              id="historyWindow"
+              aria-label="History window"
+              hidden
+            ></select>
+            <p class="muted" id="localRange"></p>
+            <div id="milestones"></div>
+          </details>
           <section class="panel list">
             <div class="heading">
               <h2>Settlements</h2>
