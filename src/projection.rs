@@ -17,6 +17,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
     let y = i(&site["chunk"][1]);
     let mut ground = vec![vec!["grass"; 2]; 2];
     let mut land = None;
+    let mut dry = Vec::new();
     for dy in 0..2 {
         for dx in 0..2 {
             let cell = &atlas["cells"][((2 * y + dy) * 2 * cols + 2 * x + dx) as usize];
@@ -31,6 +32,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
                 _ => "grass",
             };
             ground[dy as usize][dx as usize] = family;
+            if family != "water" { dry.push((dx*64,dy*64)); }
             if family != "water" && land.is_none() {
                 land = Some((dx * 64, dy * 64));
             }
@@ -41,12 +43,17 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
     let id = s(&site["id"]);
     let vacant = matches!(s(&site["status"]), "ruined" | "abandoned");
     let structures = array(&site["structures"]);
-    if structures.len() > 36 {
+    let developed = crate::geography::developed(atlas);
+    let housing_slots = if developed { 18 + (dry.len()-1)*36 } else {36};
+    if structures.len() > housing_slots {
         return Err("Settlement exceeds the local shelter window".into());
     }
     for (idx, row) in structures.iter().enumerate() {
-        let left = ox + 2 + (idx as i64 % 6) * 10;
-        let top = oy + 2 + (idx as i64 / 6) * 10;
+        let (base,slot) = if developed && idx>=18 {
+            (dry[1+(idx-18)/36],(idx-18)%36)
+        } else {((ox,oy),idx)};
+        let left = base.0 + 2 + (slot as i64 % 6) * 10;
+        let top = base.1 + 2 + (slot as i64 / 6) * 10;
         let mut name = s(&row["kind"]).replace('_', " ");
         if name.is_empty() {
             return Err("Missing structure kind".into());
@@ -58,6 +65,25 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
             "owner":row["builder_household"].as_str().or(site["owner_household"].as_str()).unwrap_or(""),"building":format!("shelter_{idx}"),
             "stage":"complete","bounds":[left,top,7,6],"entrance":[left+3,top+5],"owner_chunk":"0,0",
             "interior":{"name":name,"exit":[4,5],"start":[4,4],"dimensions":[9,8],"rendering":{"cell_pitch_px":26,"outdoor":false}}}));
+    }
+    let state = &world["society"];
+    let facilities = &state["works"]["sites"][id]["buildings"];
+    if developed {
+        for (kind,work) in facilities.as_object().into_iter().flat_map(|o|o.iter()) {
+            if matches!(kind.as_str(),"well"|"pasture"|"reservoir"|"canal") {continue;}
+            let slot=i(&work["slot"]);
+            let left=ox+2+(slot%6)*10;
+            let top=oy+32+(slot/6)*10;
+            let complete = work["status"]!="foundation";
+            let mut record=json!({"version":1,"world_id":graph["world"],"site":id,"owner":"",
+                "building":format!("works_{kind}"),"stage":if complete{"complete"}else{"foundation"},
+                "bounds":[left,top,7,6],"entrance":[left+3,top+5],"owner_chunk":"0,0"});
+            if complete {
+                record["interior"]=json!({"name":kind.replace('_'," "),"exit":[4,5],"start":[4,4],
+                    "dimensions":[9,8],"rendering":{"cell_pitch_px":26,"outdoor":false}});
+            }
+            buildings.push(record);
+        }
     }
     let transition=journal.events(id).rev().find(|e|e["kind"]=="lifecycle_transition")
         .map(|e|json!({"sequence":e["sequence"],"day":e["day"],"from":e["from"],"to":e["to"],"food":e["food_reserve"]}));
@@ -97,6 +123,18 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
             report[key] = herd[key].clone();
         }
         bundle["census"]["livestock"] = report;
+    }
+    if developed {
+        let support=&state["food_support"]["sites"][id];
+        bundle["census"]["development"]=json!({
+            "stage":crate::residents::works::tier(state,site),
+            "facilities":facilities,"irrigation":support["irrigation"],"preservation":support["preservation"]});
+        if let Some(herd)=bundle["census"].get_mut("livestock"){
+            let m=&state["husbandry"]["sites"][id]["management"];
+            for key in ["health","sick_days","illnesses","fodder","traits","generations","selection","exchanges"] {
+                herd[key]=m[key].clone();
+            }
+        }
     }
     Ok(bundle)
 }

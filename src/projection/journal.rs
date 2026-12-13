@@ -134,6 +134,8 @@ impl Journal {
             "required",
             "proposal_id",
             "species",
+            "facility",
+            "material",
             "generation",
             "product",
             "quantity",
