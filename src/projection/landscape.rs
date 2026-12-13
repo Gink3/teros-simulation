@@ -60,6 +60,41 @@ impl Sample {
     }
 }
 
+/// Sample a neighboring district in the same atlas coordinate space. Regions
+/// extend their outermost samples. Planet longitudes wrap through the seam.
+pub(super) fn district(
+    world: &Value,
+    site: &Value,
+    dx: usize,
+    dy: usize,
+) -> (Vec<Vec<u8>>, Vec<Vec<&'static str>>) {
+    let atlas = &world["regional_plan"];
+    let (width, height) = (i(&atlas["chunk_grid"][0]), i(&atlas["chunk_grid"][1]));
+    let mut x = i(&site["chunk"][0]) + dx as i64;
+    let y = i(&site["chunk"][1]) + dy as i64;
+    if atlas["climate"]["scope"] == "planet" {
+        x = x.rem_euclid(width);
+    }
+    let mut ground = vec![vec!["grass"; 2]; 2];
+    for (b, row) in ground.iter_mut().enumerate() {
+        for (a, v) in row.iter_mut().enumerate() {
+            let col = (x * 2 + a as i64).min(width * 2 - 1);
+            let line = (y * 2 + b as i64).min(height * 2 - 1);
+            let cell = &atlas["cells"][(line * width * 2 + col) as usize];
+            *v = match s(&cell["biome"]) {
+                "ocean" => "water",
+                _ if geography::watershed::active(atlas) && !s(&cell["lake"]).is_empty() => "water",
+                "hills" | "mountains" | "ice" => "rock",
+                "desert" | "savanna" => "sand",
+                "wetland" | "rainforest" => "wetland",
+                _ => "grass",
+            };
+        }
+    }
+    let local = serde_json::json!({"chunk":[x,y]});
+    (generate(world, &local, &ground), ground)
+}
+
 pub(super) fn generate(world: &Value, site: &Value, ground: &[Vec<&str>]) -> Vec<Vec<u8>> {
     let atlas = &world["regional_plan"];
     let cols = 2 * i(&atlas["chunk_grid"][0]);
@@ -203,6 +238,20 @@ mod tests {
     fn fixture() -> Value {
         let cell = json!({"biome":"grassland","elevation":0.35,"moisture":0.45,"lake":""});
         json!({"regional_plan":{"generator_version":3,"seed":42,"chunk_grid":[2,2],"cells":vec![cell;16],"rivers":[]}})
+    }
+
+    #[test]
+    fn expansion_samples_the_next_chunk_and_wraps_planet_longitudes() {
+        let mut world = fixture();
+        world["regional_plan"]["cells"][2]["biome"] = json!("ocean");
+        let west = json!({"chunk":[0,0]});
+        let east = json!({"chunk":[1,0]});
+        let (tiles, ground) = district(&world, &west, 1, 0);
+        assert_eq!(ground[0][0], "water");
+        assert_eq!(tiles[32][32], WATER);
+        assert_eq!(tiles, generate(&world, &east, &ground));
+        world["regional_plan"]["climate"] = json!({"scope":"planet"});
+        assert_eq!(district(&world, &east, 1, 0), district(&world, &west, 0, 0));
     }
 
     #[test]

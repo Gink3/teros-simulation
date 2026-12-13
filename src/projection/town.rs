@@ -108,10 +108,6 @@ fn lots(tiles: &[Vec<u8>], seed: u32) -> crate::Result<(Point, Vec<Lot>)> {
                 taken[b * SIDE + x - 1..=b * SIDE + x + lot.w].fill(true);
             }
             lots.push(lot);
-            // 126 shelters, 13 civic works, 8 crop fields and one grazing lot.
-            if lots.len() == 148 {
-                return Ok(((cx, cy), lots));
-            }
         }
     }
     Ok(((cx, cy), lots))
@@ -139,15 +135,17 @@ fn routes(
     (cx, cy): Point,
     steps: &[Point],
 ) -> crate::Result<()> {
-    let mut pending = vec![false; SIZE];
+    let side = tiles.len();
+    let size = side * side;
+    let mut pending = vec![false; size];
     for &(x, y) in steps {
-        pending[y * SIDE + x] = true;
+        pending[y * side + x] = true;
     }
     let mut remaining = pending.iter().filter(|&&v| v).count();
     tiles[cy][cx] = LANE;
-    let start = cy * SIDE + cx;
-    let mut cost = vec![usize::MAX; SIZE];
-    let mut prev = vec![start; SIZE];
+    let start = cy * side + cx;
+    let mut cost = vec![usize::MAX; size];
+    let mut prev = vec![start; size];
     cost[start] = 0;
     let mut queue = BinaryHeap::from([Reverse((0, start))]);
     while let Some(Reverse((total, at))) = queue.pop() {
@@ -161,7 +159,7 @@ fn routes(
             remaining -= 1;
             let mut cursor = at;
             while cost[cursor] != 0 {
-                let tile = &mut tiles[cursor / SIDE][cursor % SIDE];
+                let tile = &mut tiles[cursor / side][cursor % side];
                 *tile = if *tile == WATER { BRIDGE } else { LANE };
                 cost[cursor] = 0;
                 queue.push(Reverse((0, cursor)));
@@ -174,11 +172,11 @@ fn routes(
         if remaining == 0 {
             return Ok(());
         }
-        for next in [at.wrapping_sub(SIDE), at + SIDE, at.wrapping_sub(1), at + 1] {
-            if next >= SIZE || blocked[next] || (next % SIDE).abs_diff(at % SIDE) > 1 {
+        for next in [at.wrapping_sub(side), at + side, at.wrapping_sub(1), at + 1] {
+            if next >= size || blocked[next] || (next % side).abs_diff(at % side) > 1 {
                 continue;
             }
-            let step = match tiles[next / SIDE][next % SIDE] {
+            let step = match tiles[next / side][next % side] {
                 WATER => 24,
                 ROCK => 5,
                 2 => 2,
@@ -195,19 +193,129 @@ fn routes(
     Err("No approach to settlement plot".into())
 }
 
-pub(super) fn layout(bundle: &mut Value, tiles: &mut [Vec<u8>]) -> crate::Result<()> {
+/// Extend east and south in complete 128-tile districts. The home sector
+/// remains at (0, 0) and the central arrival is independent of expansion.
+pub(super) fn expand(
+    world: &Value,
+    site: &Value,
+    bundle: &mut Value,
+    tiles: &mut Vec<Vec<u8>>,
+    minimum: usize,
+) -> crate::Result<()> {
+    if !matches!(minimum, 128 | 256 | 384) {
+        return Err("Unsupported saved district extent".into());
+    }
+    let census = &bundle["census"];
+    let facilities = &census["development"]["facilities"];
+    let buildings = array(&bundle["buildings"]);
+    let homes = buildings
+        .iter()
+        .filter(|r| s(&r["building"]).starts_with("shelter_"))
+        .count();
+    let fields = array(&census["fields"]).len();
+    let grazing = i(&census["livestock"]["population"]) > 0;
+    let works = facilities.as_object().map_or(0, |m| m.len());
+    let occupied = homes + works + fields + usize::from(grazing);
+    let population = i(&census["population"]);
+    let requested = minimum.max(if population >= 320 || occupied >= 96 {
+        384
+    } else if population >= 100 || occupied >= 32 {
+        256
+    } else {
+        128
+    });
+    // Work slots may contain gaps. Check the highest required reserved ID.
+    let required = homes
+        .checked_sub(1)
+        .map(shelter)
+        .into_iter()
+        .chain(fields.checked_sub(1).map(field))
+        .chain(grazing.then_some(field(8)))
+        .chain(
+            facilities
+                .as_object()
+                .into_iter()
+                .flat_map(|m| m.values())
+                .map(|v| work(i(&v["slot"]) as usize)),
+        )
+        .max()
+        .map_or(0, |last| last + 1);
     let seed =
         crate::geography::geography_seed(i(&bundle["world_seed"]), s(&bundle["window"]["site"]));
-    let (common, lots) = lots(tiles, seed)?;
+    let (common, mut plots) = lots(tiles, seed)?;
+    for ring in 1..=2 {
+        if tiles.len() >= requested && plots.len() >= required {
+            break;
+        }
+        let side = (ring + 1) * SIDE;
+        tiles.resize_with(side, Vec::new);
+        for row in tiles.iter_mut() {
+            row.resize(side, WATER);
+        }
+        let ground = bundle["window"]["ground"]
+            .as_array_mut()
+            .ok_or("Missing district ground")?;
+        ground.resize_with(2 * (ring + 1), || json!([]));
+        for row in ground.iter_mut() {
+            row.as_array_mut()
+                .ok_or("Invalid district row")?
+                .resize(2 * (ring + 1), Value::Null);
+        }
+        let mut added = Vec::new();
+        for y in 0..=ring {
+            for x in 0..=ring {
+                if x.max(y) != ring {
+                    continue;
+                }
+                let (natural, cover) = super::landscape::district(world, site, x, y);
+                for b in 0..2 {
+                    for a in 0..2 {
+                        ground[2 * y + b][2 * x + a] = json!(cover[b][a]);
+                    }
+                }
+                for (j, row) in natural.iter().enumerate() {
+                    tiles[y * SIDE + j][x * SIDE..(x + 1) * SIDE].copy_from_slice(row);
+                }
+                if natural.iter().flatten().all(|&v| v == WATER) {
+                    continue;
+                }
+                let district_seed =
+                    crate::geography::geography_seed(seed as i64, &format!("district/{x}/{y}"));
+                if let Ok((_, local)) = lots(&natural, district_seed) {
+                    added.extend(local.into_iter().map(|lot| Lot {
+                        x: x * SIDE + lot.x,
+                        y: y * SIDE + lot.y,
+                        ..lot
+                    }));
+                }
+            }
+        }
+        // The 32nd and 96th homes start each new ring, filling from the
+        // nearest edge outward. Previous owners always retain their indices.
+        added.sort_by_key(|l| l.x.abs_diff(common.0).pow(2) + l.y.abs_diff(common.1).pow(2));
+        let start = plots.len().min(shelter(if ring == 1 { 31 } else { 95 }));
+        plots.splice(start..start, added);
+    }
+    bundle["dimensions"] = json!([tiles.len(), tiles.len()]);
+    occupy(bundle, tiles, common, &plots)
+}
+
+fn occupy(
+    bundle: &mut Value,
+    tiles: &mut [Vec<u8>],
+    common: Point,
+    lots: &[Lot],
+) -> crate::Result<()> {
+    let side = tiles.len();
     bundle["window"]["arrival"] = json!(common);
-    let mut blocked = vec![false; SIZE];
+    let mut blocked = vec![false; side * side];
     let mut steps = Vec::new();
     let mut reserve = |slot: usize| -> crate::Result<Lot> {
         let lot = *lots
             .get(slot)
             .ok_or("Not enough dry land for settlement plots")?;
         for y in lot.y..lot.y + lot.h {
-            let row = &mut blocked[y * SIDE + lot.x..y * SIDE + lot.x + lot.w];
+            let row = &mut blocked[y * side + lot.x..y * side + lot.x + lot.w];
             if row.contains(&true) {
                 return Err("Settlement plot claimed twice".into());
             }
@@ -270,23 +378,38 @@ pub(super) fn layout(bundle: &mut Value, tiles: &mut [Vec<u8>]) -> crate::Result
         let lot = reserve(slot)?;
         let record = &mut bundle["buildings"][idx];
         record["bounds"] = lot.bounds();
+        record["owner_chunk"] = json!(format!("{},{}", lot.x / SIDE, lot.y / SIDE));
         record["entrance"] = json!(lot.entry(common).0);
         for row in &mut tiles[lot.y..lot.y + lot.h] {
             row[lot.x..lot.x + lot.w].fill(3);
         }
     }
     bundle["plots"] = Value::Array(plots);
-    for gateway in array(&bundle["gateways"]) {
-        let (x, y) = (
-            i(&gateway["point"][0]) as usize,
-            i(&gateway["point"][1]) as usize,
-        );
-        if x >= SIDE || y >= SIDE || (x != 0 && x != SIDE - 1 && y != 0 && y != SIDE - 1) {
-            return Err("Road gateway is outside the settlement perimeter".into());
+    if let Some(gates) = bundle["gateways"].as_array_mut() {
+        for gateway in gates {
+            let move_edge = |k: usize| match i(&gateway["point"][k]) {
+                0 => Ok(0),
+                64 => Ok(side / 2),
+                127 => Ok(side - 1),
+                _ => Err("Invalid road gateway"),
+            };
+            let step = (move_edge(0)?, move_edge(1)?);
+            if step == (side / 2, side / 2) {
+                return Err("Road gateway outside perimeter".into());
+            }
+            gateway["point"] = json!(step);
+            steps.push(step);
         }
-        steps.push((x, y));
     }
     routes(tiles, &blocked, common, &steps)
+}
+
+#[cfg(test)]
+fn layout(bundle: &mut Value, tiles: &mut [Vec<u8>]) -> crate::Result<()> {
+    let seed =
+        crate::geography::geography_seed(i(&bundle["world_seed"]), s(&bundle["window"]["site"]));
+    let (common, lots) = lots(tiles, seed)?;
+    occupy(bundle, tiles, common, &lots)
 }
 
 #[cfg(test)]
@@ -307,6 +430,59 @@ mod tests {
             row[56..72].fill(WATER);
         }
         tiles
+    }
+
+    fn growing(n: usize, population: i64, minimum: usize) -> (Value, Vec<Vec<u8>>) {
+        let cell = json!({"biome":"woodland","elevation":0.35,"moisture":0.63,"lake":""});
+        let world = json!({"regional_plan":{"generator_version":3,"chunk_grid":[3,3],"seed":32,"cells":vec![cell;36],"rivers":[]}});
+        let site = json!({"chunk":[0,0]});
+        let mut bundle = village(n);
+        bundle["window"]["ground"] = json!([["grass", "grass"], ["grass", "grass"]]);
+        bundle["gateways"] = json!([{"road":"south","point":[64,127]}]);
+        bundle["census"]["population"] = json!(population);
+        let mut tiles = river();
+        expand(&world, &site, &mut bundle, &mut tiles, minimum).unwrap();
+        (bundle, tiles)
+    }
+
+    #[test]
+    fn expansion_uses_adjacent_districts_without_moving_earlier_plots() {
+        let (core, _) = growing(31, 90, 128);
+        let (middle, _) = growing(95, 310, 128);
+        let (city, tiles) = growing(160, 520, 128);
+        assert_eq!(core["dimensions"], json!([128, 128]));
+        assert_eq!(middle["dimensions"], json!([256, 256]));
+        assert_eq!(city["dimensions"], json!([384, 384]));
+        for smaller in [core, middle] {
+            assert_eq!(smaller["window"]["arrival"], city["window"]["arrival"]);
+            let records = array(&smaller["buildings"]);
+            assert_eq!(records, &array(&city["buildings"])[..records.len()]);
+        }
+        for (n, ring) in [(31, 1), (95, 2), (159, 2)] {
+            let row = &city["buildings"][n];
+            let x = i(&row["bounds"][0]) as usize / SIDE;
+            let y = i(&row["bounds"][1]) as usize / SIDE;
+            assert_eq!(x.max(y), ring);
+            assert_eq!(row["owner_chunk"], format!("{x},{y}"));
+        }
+        assert_eq!(city["gateways"][0]["point"], json!([192, 383]));
+        assert_eq!(tiles[383][192], LANE);
+        assert!(tiles.iter().all(|row| row.len() == 384));
+        assert!(array(&city["window"]["ground"])
+            .iter()
+            .all(|row| array(row).len() == 6));
+    }
+
+    #[test]
+    fn population_and_saved_extent_set_a_floor_independent_of_shelter_count() {
+        let (village, _) = growing(1, 100, 128);
+        let (city, _) = growing(1, 320, 128);
+        let (declined, _) = growing(1, 0, 384);
+        assert_eq!(village["dimensions"], json!([256, 256]));
+        assert_eq!(city["dimensions"], json!([384, 384]));
+        assert_eq!(declined["dimensions"], city["dimensions"]);
+        assert_eq!(declined["window"], city["window"]);
+        assert_eq!(declined["buildings"], village["buildings"]);
     }
 
     #[test]
