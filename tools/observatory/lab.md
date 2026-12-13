@@ -59,3 +59,17 @@ fall if groups leave the archive. The Gini index measures inequality among
 recorded commerce wallet balances, including empty wallets. Zero means
 equal balances. The index is unavailable for fewer than two wallets or a
 zero total. It excludes personal purses, property and other assets.
+
+### Environmental differences
+
+Select **Biome and lakes**, **Elevation**, **Mean temperature**, **Moisture**,
+**Runoff** or **Discharge** in the shared map selector. These are static
+atlas samples, so playback changes the selected day on the chart while the
+terrain stays fixed. The numeric maps share a gold-to-teal scale. Point at
+a cell for values in both runs.
+
+The difference panel requires matching seeds, extent, chunk grid and atlas
+resolution. For numeric samples blue means higher in B, orange means lower,
+and intensity scales with the largest absolute difference. For biome and
+lake classes blue means the class changed. Gray indicates missing evidence.
+The count includes only cells recorded in both worlds.

@@ -205,6 +205,8 @@ const lab = (() => {
       $("labSeek").value = i;
       seek();
     };
+    for (const [key, label] of Object.entries(geography))
+      $("labLayer").add(new Option(label, key));
     $("labLayer").onchange = maps;
     $("labSeek").oninput = () => {
       stop();
@@ -408,7 +410,16 @@ const lab = (() => {
       s.days = a.frames.map((r) => r[0]).filter((d) => days.has(d));
       // Retain just the map and observations needed for this comparison.
       s.worlds = worlds.map(
-        ({ info, terrain, series, trends = [], sites, population }) => ({
+        ({
+          info,
+          terrain,
+          series,
+          trends = [],
+          sites,
+          population,
+          explorer,
+        }) => ({
+          fields: explorer?.fields,
           info,
           terrain,
           series,
@@ -617,6 +628,26 @@ const lab = (() => {
     if (!s?.frames) return;
     const x = s.x + (e.offsetX / el.clientWidth - 0.5) / s.z,
       y = s.y + (e.offsetY / el.clientHeight - 0.5) / s.z;
+    if (Object.hasOwn(geography, $("labLayer").value) && s.atlas) {
+      const labels = s.atlas.grids.map(({ width, height, values }, i) => {
+        const a = Math.min(width - 1, Math.max(0, Math.floor(width * x))),
+          b = Math.min(height - 1, Math.max(0, Math.floor(height * y)));
+        const v = values?.[a + b * width];
+        const text =
+          v == null
+            ? "—"
+            : s.atlas.key === "biome"
+              ? i === 2
+                ? v
+                  ? "Changed"
+                  : "Same"
+                : title(v)
+              : v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+        return ["A", "B", "Δ"][i] + " (" + a + "," + b + ") " + text;
+      });
+      $("labCell").textContent = labels.join("   ·   ");
+      return;
+    }
     const labels = s.worlds.map((w, i) => {
       const [cols, rows] = w.terrain.grid;
       const id = [Math.floor(cols * x), Math.floor(rows * y)].join();
@@ -629,6 +660,118 @@ const lab = (() => {
       );
     });
     $("labCell").textContent = labels.join("   ·   ");
+  }
+  const geography = {
+    biome: "Biome and lakes",
+    elevation: "Elevation",
+    temperature_c: "Mean temperature (°C)",
+    moisture: "Moisture",
+    runoff: "Runoff",
+    discharge: "Discharge",
+  };
+  function atlasLayer(s, key) {
+    const grids = s.worlds.map(({ terrain: t, fields }) => {
+      const [width, height] = t.dimensions.map((n) => n / t.size);
+      const values =
+        key === "biome"
+          ? t.cells.map(([id, , lake]) => (lake ? "lake" : id))
+          : key === "elevation"
+            ? t.cells.map((cell) => cell[1])
+            : fields?.[key];
+      return { width, height, values };
+    });
+    const [a, b] = grids,
+      compatible = s.compatible && a.width === b.width && a.height === b.height;
+    let low = Infinity,
+      high = -Infinity,
+      delta = 0,
+      count = 0,
+      changed = 0;
+    if (key !== "biome")
+      for (const grid of grids) {
+        for (const value of grid.values || [])
+          if (Number.isFinite(value)) {
+            low = Math.min(low, value);
+            high = Math.max(high, value);
+          }
+      }
+    if (compatible) {
+      const values = new Array(a.width * a.height);
+      for (let i = 0; i < values.length; i++) {
+        const x = a.values?.[i],
+          y = b.values?.[i];
+        if (x == null || y == null) continue;
+        count++;
+        const v = key === "biome" ? Number(x !== y) : y - x;
+        if (v !== 0) changed++;
+        delta = Math.max(delta, Math.abs(v));
+        values[i] = v;
+      }
+      grids.push({ width: a.width, height: a.height, values });
+    }
+    const images = grids.map(({ width, height, values }, i) => {
+      if (key === "biome" && i < 2) return raster(s.worlds[i].terrain);
+      const image = document.createElement("canvas");
+      image.width = width;
+      image.height = height;
+      const ctx = image.getContext("2d"),
+        raw = ctx.createImageData(width, height);
+      const neutral = [238, 238, 230],
+        cold = i === 2 ? [192, 79, 20] : [238, 213, 151],
+        hot = i === 2 ? [25, 104, 163] : [13, 89, 92];
+      for (let j = 0; j < width * height; j++) {
+        const value = values?.[j];
+        const intensity =
+          i === 2
+            ? Math.abs(value) / (delta || 1)
+            : (value - low) / (high - low || 1);
+        const start = i === 2 ? neutral : cold;
+        const end = value < 0 && i === 2 ? cold : hot;
+        for (let k = 0; k < 3; k++)
+          raw.data[j * 4 + k] =
+            value == null ? 120 : start[k] + intensity * (end[k] - start[k]);
+        raw.data[j * 4 + 3] = 255;
+      }
+      ctx.putImageData(raw, 0, 0);
+      return image;
+    });
+    const legend =
+      key === "biome"
+        ? "Blue marks changed terrain."
+        : Number.isFinite(low)
+          ? "Gold to teal · " +
+            num(low) +
+            " to " +
+            num(high) +
+            ". Blue marks increases and orange decreases."
+          : "No measurements.";
+    const change = compatible
+      ? fmt(changed) + " of " + fmt(count) + " comparable cells changed."
+      : "Seeds, extent or resolution differ. Only relative positions are shared.";
+    return {
+      key,
+      grids,
+      images,
+      note:
+        "Static atlas · " + legend + " " + change + " Gray marks missing data.",
+    };
+  }
+  function physicalMaps(s, key) {
+    if (s.atlas?.key !== key) s.atlas = atlasLayer(s, key);
+    const { images, note } = s.atlas;
+    $("labDelta").hidden = images.length < 3;
+    $("labMapNote").textContent = note;
+    $("labCell").textContent = "Point to a cell to compare recorded samples.";
+    const canvases = document.querySelectorAll(".lab-maps canvas");
+    images.forEach((image, i) => {
+      const el = canvases[i];
+      el.style.aspectRatio = image.width + " / " + image.height;
+      const [c, w, h] = canvas(el),
+        W = w * s.z,
+        H = h * s.z;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(image, w / 2 - W * s.x, h / 2 - H * s.y, W, H);
+    });
   }
   function raster(t) {
     const el = document.createElement("canvas");
@@ -657,6 +800,8 @@ const lab = (() => {
     const s = session;
     if (!s?.frames || !$("lab").open || !$("lab").clientWidth) return;
     const key = $("labLayer").value;
+    if (Object.hasOwn(geography, key)) return physicalMaps(s, key);
+    $("labDelta").hidden = !s.compatible;
     s.cells = s.frames.map((f) => aggregate(f.sites, key));
     if (s.compatible) {
       const [a, b] = s.cells,

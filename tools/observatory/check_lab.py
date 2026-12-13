@@ -28,6 +28,11 @@ def check(page, root):
     for metric in ("births", "orders", "caravans", "escrow", "delivered", "gini"):
         page.select_option("#labMetric", metric)
         assert "Day 5" in page.inner_text("#labRead"), metric
+    for field in ("biome", "elevation", "temperature_c", "moisture", "runoff", "discharge"):
+        page.select_option("#labLayer", field)
+        assert "comparable cells" in page.inner_text("#labMapNote")
+        page.click("#labDelta canvas")
+        assert "Δ (" in page.inner_text("#labCell") and "—" not in page.inner_text("#labCell")
     page.select_option("#labLayer", "fields")
     page.click("#labIn")
     page.click("#labDelta canvas")
