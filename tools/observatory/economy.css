@@ -1,0 +1,69 @@
+#economy > .heading {
+  padding: 0 0 16px;
+  flex-wrap: wrap;
+}
+#economy .eco-body,
+#economy .eco-stats {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#economy .eco-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#economy small {
+  display: block;
+  color: var(--sub);
+}
+#economy .panel h2 {
+  padding: 17px 20px 0;
+}
+#economy p {
+  color: var(--sub);
+  line-height: 1.5;
+  margin: 6px 20px 16px;
+}
+#economy .eco-scroll {
+  overflow-x: auto;
+}
+#economy :is(td, th) {
+  text-align: right;
+  padding: 13px 12px;
+}
+#economy :is(td, th):first-child {
+  text-align: left;
+  padding-left: 20px;
+  font-weight: 600;
+}
+#economy :is(td, th):last-child {
+  padding-right: 20px;
+}
+#economy meter {
+  width: 62px;
+  vertical-align: middle;
+  margin-right: 9px;
+}
+#economy meter::-webkit-meter-optimum-value {
+  background: var(--green);
+}
+#economy .eco-risk {
+  color: #a74525;
+}
+#economy .eco-risk meter::-webkit-meter-optimum-value {
+  background: #b65a2e;
+}
+@media (max-width: 740px) {
+  #economy .eco-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #economy select {
+    max-width: 100%;
+  }
+}
+#economy .eco-route {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
