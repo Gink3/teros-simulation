@@ -40,6 +40,26 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(row["state"], state, row["error"])
         return row
 
+    def test_player_sync(self):
+        slot = self.watch / "player" / "slot_1.json"
+        self.assertEqual(jobs.Worker._player_args(self.watch), [])
+        slot.parent.mkdir()
+        slot.write_text("{}")
+        self.assertEqual(jobs.Worker._player_args(self.watch), [f"--player-save={slot}"])
+        slot.unlink()
+        slot.symlink_to(self.db)
+        with self.assertRaises(ValueError):
+            jobs.Worker._player_args(self.watch)
+
+    def test_pack_limit(self):
+        self.assertEqual(jobs.configuration({})["pack_limit"], 96)
+        self.assertEqual(jobs.configuration({"pack_limit": 256})["pack_limit"], 256)
+        for bad in (95, 513, "256", False):
+            with self.assertRaises(ValueError):
+                jobs.configuration({"pack_limit": bad})
+        with self.assertRaises(ValueError):
+            jobs.configuration({"pack_limit": 256, "landscape": "living_v2"})
+
     def test_resident_races(self):
         self.assertEqual(jobs.configuration({})["resident_races"], "human")
         self.assertEqual(jobs.configuration({"resident_races":"mixed"})["resident_races"], "mixed")

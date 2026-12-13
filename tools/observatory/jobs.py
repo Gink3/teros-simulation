@@ -19,6 +19,7 @@ import telemetry
 
 # key: (default, minimum, maximum). No free-form CLI options or paths.
 NUMBERS = {
+    "pack_limit": (96, 96, 512),
     "seed": (73, 0, 2147483647), "days": (365, 1, 1000000),
     "width": (24, 2, 512), "height": (14, 2, 512),
     "width_km": (384, 1, 25000000), "settler_parties": (24, 1, 3584),
@@ -68,6 +69,8 @@ def configuration(values):
         if choice not in options:
             raise ValueError(f"Invalid {key}")
         config[key] = choice
+    if config["landscape"] != "living_v3" and config["pack_limit"] != 96:
+        raise ValueError("Pack limits require living_v3")
     if config["width"] * config["height"] > 131072:
         raise ValueError("Atlas exceeds 131072 sectors")
     if planetary and (config["width"] != 2 * config["height"] or config["biome"] != "mixed"):
@@ -391,6 +394,20 @@ class Worker(threading.Thread):
             raise ValueError("Managed save was replaced externally")
         return path
 
+    @staticmethod
+    def _player_args(folder):
+        # Server-local opt-in. Never accept a path from the browser or put a
+        # save slot among the published world JSON files.
+        directory = folder / "player"
+        slot = directory / "slot_1.json"
+        if directory.is_symlink() or slot.is_symlink():
+            raise ValueError("Unsafe player save path")
+        if not slot.exists():
+            return []
+        if not slot.is_file() or not 0 < slot.stat().st_size <= 512 * MIB:
+            raise ValueError("Invalid or oversized player save")
+        return [f"--player-save={slot}"]
+
     def _trim(self, folder, job):
         files, config = job["files"], job["config"]
         size = sum(row["size"] for row in files)
@@ -485,11 +502,14 @@ class Worker(threading.Thread):
                     days = min(config["interval"], config["days"] - saved)
                     target = saved + days
                     args = ["advance", f"--input={previous}", f"--days={days}"]
+                    args.extend(self._player_args(folder))
                     if self.manager.telemetry:
                         args.append("--telemetry")
                 else:
                     target = 0
                     args = ["generate", *(f"--{k.replace('_', '-')}={config[k]}" for k in GENERATION)]
+                    if config.get("pack_limit", 96) != 96:
+                        args.append(f"--pack-limit={config['pack_limit']}")
                     race_weights = RACES[config.get("resident_races", "human")]
                     if race_weights:
                         args.append(f"--resident-races={race_weights}")

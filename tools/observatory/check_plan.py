@@ -57,8 +57,10 @@ def check(page, base, site, output):
     assert page.request.get(url.replace("/plan/", "/plan/not-a-site")).status == 409
     if "infestations" in bundle:
         assert page.locator("#parameters select[name=resident_races]").input_value() == "human"
+        assert page.locator("#parameters input[name=pack_limit]").input_value() == "96"
         page.select_option("#layer", "Infestations")
         page.wait_for_function("document.querySelector('#atlasKey').textContent.includes('living packs')")
+        assert "pack records" in page.inner_text("#atlasKey")
     assert not errors, errors
 
 

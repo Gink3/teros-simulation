@@ -16,6 +16,7 @@ const controls = {
         "Resident races",
         ["human", "mixed", "equal", "elf", "dwarf"],
       ],
+      ["pack_limit", "Pack records (living v3)", 96, 96, 512],
       ["scope", "Scope", ["region", "planet"]],
       ["biome", "Biome", ["mixed", "forest", "desert", "tundra"]],
       ["width", "Width in chunks", 24, 2, 512],

@@ -98,3 +98,10 @@ The layer reads the latest checkpoint. Older worlds need the infestation
 model enabled before they have pack records. **Resident races** in run and
 batch configuration defaults to human. Mixed uses 8:1:1 weights for humans,
 elves and dwarves. Equal gives each the same probability.
+
+The Infestations legend shows total records against capacity, including
+extinct packs. Select a sector to see threat at hunting time, the last prey,
+remaining meals, wildlife and monster kills, losses to predators, player
+kills and resident hunts. For long living_v3 runs choose **Pack records**
+in the run or batch form. A larger limit gives splinter groups room to form
+and does not increase the number of starting packs.

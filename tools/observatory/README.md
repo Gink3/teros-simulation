@@ -312,3 +312,18 @@ run `python3 tools/observatory/check_browser.py`. It uses an isolated database,
 an ephemeral local port and a temporary token. It exercises both desktop and
 phone layouts without touching the installed service. Run
 `python3 tools/observatory/check_lab.py` for the matched-seed and map tests.
+
+### Sync one player campaign
+
+On a managed living_v3 run, put the matching Teros save in
+`runs/<name>/player/slot_1.json`. Use a private server-side directory and
+replace the slot atomically, or mount the game's saves directory there.
+Symlinks are refused. The server checks this location at each checkpoint
+before starting the next advance. The slot stays outside the results index
+and checkpoint rotation. No save is sent over the network by the game.
+
+Use one campaign per run. The simulator applies each cumulative increase
+once, even if the same file stays in place. An invalid or conflicting save
+stops the advance and preserves the previous checkpoint. Correct or remove
+the slot before resuming. For an older campaign, refresh the settlement
+from a newly exported plan and save again before enabling sync.

@@ -126,7 +126,8 @@ const explorer = {
         : living.length +
           " living packs · " +
           fmt(living.reduce((sum, p) => sum + p.population, 0)) +
-          " creatures · Red spiders, green trolls, violet wisps · × lost pack" +
+          " creatures · " + packs.length + "/" + (model.pack_limit ?? 96) +
+          " pack records · Red spiders, green trolls, violet wisps · × lost pack" +
           (model.extinct.length
             ? " · Extinct " + model.extinct.map(title).join(", ")
             : "");
@@ -425,6 +426,13 @@ const explorer = {
           births: p.births,
           starved: p.starved,
           hunted: p.hunted,
+          player_kills: p.player_kills || 0,
+          threat: p.threat,
+          wildlife_kills: p.wildlife_kills || 0,
+          pack_kills: p.pack_kills || 0,
+          lost_to_predators: p.monster_losses || 0,
+          last_prey: p.last_prey ? p.last_prey.prey + " · day " + p.last_prey.day : null,
+          remaining_meals: p.meals || 0,
           departures: p.departures,
           extinct_day: p.extinct_day >= 0 ? p.extinct_day : null,
         });

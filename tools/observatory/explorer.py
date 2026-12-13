@@ -74,5 +74,5 @@ def extract(world):
                 info.update(subset(wallet, "coins"))
     result = dict(fields=fields, sites=sites, resources=resources)
     if "infestations" in world:
-        result["infestations"] = subset(world["infestations"], "packs", "extinct", "drops")
+        result["infestations"] = subset(world["infestations"], "packs", "extinct", "drops", "pack_limit")
     return result
