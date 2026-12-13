@@ -11,7 +11,28 @@ use std::{
     sync::OnceLock,
 };
 
-const MAX_PACKS: usize = 96;
+pub(crate) mod food;
+pub mod player;
+const DEFAULT_PACKS: usize = 96;
+const MAX_PACKS: usize = 512;
+
+fn limit(model: &Value) -> usize {
+    model["pack_limit"]
+        .as_u64()
+        .map_or(DEFAULT_PACKS, |v| v as usize)
+}
+
+pub fn set_limit(world: &mut Value, value: i64) -> Result<()> {
+    if !world["infestations"].is_object()
+        || world["regional_graph"].get("day_work").is_some()
+        || !(DEFAULT_PACKS as i64..=MAX_PACKS as i64).contains(&value)
+        || value < array(&world["infestations"]["packs"]).len() as i64
+    {
+        return Err("Set --pack-limit=96..512 on a completed infestation day, at least as high as the number of recorded packs".into());
+    }
+    world["infestations"]["pack_limit"] = json!(value);
+    Ok(())
+}
 const DROP_LIMIT: usize = 256;
 
 fn rules() -> &'static serde_json::Map<String, Value> {
@@ -312,6 +333,7 @@ pub(crate) fn advance(world: &mut Value, day: i64) -> Result<()> {
     if i(&model["day"]) + 1 != day {
         return Err("Infestation calendar gap".into());
     }
+    let capacity = limit(&model);
     let packs = model["packs"]
         .as_array_mut()
         .ok_or("Missing monster packs")?;
@@ -326,9 +348,11 @@ pub(crate) fn advance(world: &mut Value, day: i64) -> Result<()> {
         let period = i(&rule["meal_days"]);
         let demand = (n + (day + index as i64) % period) / period;
         let point = (i(&p["chunk"][0]) as usize, i(&p["chunk"][1]) as usize);
-        let eaten = watershed::graze(world, point, day, demand);
+        let meat = demand.min(i(&p["meals"]));
+        p["meals"] = json!(i(&p["meals"]) - meat);
+        let eaten = meat + watershed::graze(world, point, day, demand - meat);
         feed(p, rule, day, demand, eaten);
-        if packs.len() >= MAX_PACKS
+        if packs.len() >= capacity
             || day % 90 != 0
             || i(&packs[index]["population"]) < i(&rule["split"])
             || eaten < demand
@@ -368,7 +392,9 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
         || model["day"] != day
         || !whole(&model["started_day"], 0, day)
         || !model["packs"].is_array()
-        || packs.len() > MAX_PACKS
+        || model.get("pack_limit").is_some()
+            && !whole(&model["pack_limit"], DEFAULT_PACKS as i64, MAX_PACKS as i64)
+        || packs.len() > limit(model)
         || model["extinct"] != extinction(packs)
         || !model["drops"].is_array()
         || array(&model["drops"]).len() > DROP_LIMIT
@@ -436,7 +462,26 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
         }
         let elapsed = today - i(&p["founded"]);
         let live = i(&p["population"]);
-        if !whole(&p["population"], 0, 2 * i(&rule["max"]))
+        if [
+            "pack_kills",
+            "wildlife_kills",
+            "monster_losses",
+            "player_kills",
+            "meals",
+        ]
+        .iter()
+        .any(|key| {
+            p.get(*key).is_some()
+                && !whole(
+                    &p[*key],
+                    0,
+                    match *key {
+                        "meals" => 12,
+                        "player_kills" | "monster_losses" => 1000000,
+                        _ => (elapsed + 6) / 7,
+                    },
+                )
+        }) || !whole(&p["population"], 0, 2 * i(&rule["max"]))
             || !whole(&p["hunted"], 0, elapsed)
             || i(&p["hunted"]) > 0
                 && (p["last_hunt"]["pack"] != p["id"]
@@ -453,11 +498,17 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
             || !whole(&p["departures"], 0, 2000)
             || live
                 != i(&p["opening_population"]) + i(&p["arrivals"]) + i(&p["births"])
+                    - i(&p["monster_losses"])
+                    - i(&p["player_kills"])
                     - i(&p["starved"])
                     - i(&p["hunted"])
                     - i(&p["departures"])
             || if live == 0 {
-                !whole(&p["extinct_day"], i(&p["founded"]) + 1, today)
+                !whole(
+                    &p["extinct_day"],
+                    i(&p["founded"]) + i64::from(i(&p["player_kills"]) == 0),
+                    today,
+                )
             } else {
                 p["extinct_day"] != -1 || p["last_day"] != day
             }
@@ -468,6 +519,16 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
     if packs
         .iter()
         .any(|p| i(&p["departures"]) != departures.get(s(&p["id"])).copied().unwrap_or(0))
+    {
+        return invalid();
+    }
+    let sum = |key: &str| packs.iter().map(|p| i(&p[key])).sum::<i64>();
+    if sum("pack_kills") != sum("monster_losses")
+        || sum("wildlife_kills")
+            != array(&world["regional_wildlife"]["cohorts"])
+                .iter()
+                .map(|c| i(&c["monster_losses"]))
+                .sum::<i64>()
     {
         return invalid();
     }
@@ -511,8 +572,7 @@ pub(crate) fn project(world: &Value, site: &Value, bundle: &mut Value) {
         .iter()
         .filter(|d| d["site"] == site["id"])
         .collect();
-    bundle["infestations"] =
-        json!({"version":1,"packs":packs,"drops":drops,"extinct":model["extinct"]});
+    bundle["infestations"] = json!({"version":1,"started_day":model["started_day"],"packs":packs,"drops":drops,"extinct":model["extinct"]});
     let mut gems = vec![];
     for (item, biomes) in [
         ("teros:ember_opal", ["desert", "savanna"]),
@@ -543,6 +603,29 @@ mod tests {
         w["regional_graph"]["simulation_day"] = json!(d);
         advance(w, d).unwrap();
         assert_eq!(errors(w), Vec::<String>::new());
+    }
+    #[test]
+    fn player_save_and_limits() {
+        let mut w = world(42, "hills", 10000);
+        assert!(set_limit(&mut w, 513).is_err());
+        set_limit(&mut w, 256).unwrap();
+        let p = &w["infestations"]["packs"][0];
+        let mut save = json!({"kind":"teros_save","format_version":1,
+        "interior_state":{"instances":{"town":{"scenario":{"floor":{"rendering":{
+            "construction_window":{"world_id":"w","world_seed":42},
+            "pack_history":{(s(&p["id"])):{"slain":p["population"],"source_start":0,"source_chunk":p["chunk"],"source_day":0}}
+        }}}}}}});
+        player::apply(&mut w, &save).unwrap();
+        let applied = w.clone();
+        player::apply(&mut w, &save).unwrap();
+        assert_eq!(applied, w);
+        assert_eq!(w["infestations"]["extinct"], json!(["troll"]));
+        assert!(errors(&w).is_empty());
+        save["interior_state"]["instances"]["town"]["scenario"]["floor"]["rendering"]
+            ["construction_window"]["world_id"] = json!("other");
+        assert!(player::apply(&mut w, &save).is_err());
+        run(&mut w, 1);
+        assert_eq!(limit(&w["infestations"]), 256);
     }
     #[test]
     fn feeding_and_starvation() {

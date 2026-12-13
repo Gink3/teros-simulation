@@ -1,0 +1,71 @@
+//! One local campaign per simulation branch. Cumulative counters also make
+//! retries safe after a checkpoint has already incorporated a save.
+use super::*;
+
+pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
+    let graph = &world["regional_graph"];
+    let day = i(&graph["simulation_day"]);
+    if graph.get("day_work").is_some() || !world["infestations"]["packs"].is_array() {
+        return Err("Player saves need a completed day with infestations".into());
+    }
+    if save["kind"] != "teros_save" || save["format_version"] != 1 {
+        return Err("Expected a Teros save slot".into());
+    }
+    let mut updates = BTreeMap::new();
+    let suspended = save["interior_state"]["instances"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+        .map(|v| &v["scenario"]);
+    let mut matched = false;
+    for scene in std::iter::once(&save["fixture"]).chain(suspended) {
+        let rendering = &scene["floor"]["rendering"];
+        let Some(log) = rendering["pack_history"].as_object() else {
+            continue;
+        };
+        let window = &rendering["construction_window"];
+        if window["world_id"] != graph["world"]
+            || window["world_seed"] != world["regional_plan"]["seed"]
+        {
+            return Err("Player save belongs to a different world".into());
+        }
+        matched = true;
+        for (id, entry) in log {
+            let pack = crate::util::find(&world["infestations"]["packs"], id)
+                .ok_or("Unknown player pack")?;
+            if !whole(&entry["slain"], 0, 1000000) {
+                return Err("Invalid player kill count".into());
+            }
+            let total = i(&entry["slain"]);
+            let delta = total - i(&pack["player_kills"]);
+            if delta <= 0 {
+                continue;
+            }
+            if !whole(&entry["source_day"], i(&pack["founded"]), day)
+                || entry["source_chunk"] != pack["chunk"]
+                || entry["source_start"] != world["infestations"]["started_day"]
+                || delta > i(&pack["population"])
+                || updates.insert(id, delta).is_some()
+            {
+                return Err(format!(
+                    "Conflicting or outdated campaign for {id}. Use its matching world checkpoint."
+                ));
+            }
+        }
+    }
+    if !matched {
+        return Err("No imported pack history in this save".into());
+    }
+    let packs = world["infestations"]["packs"].as_array_mut().unwrap();
+    for pack in packs.iter_mut() {
+        if let Some(delta) = updates.get(&s(&pack["id"]).to_owned()) {
+            pack["player_kills"] = json!(i(&pack["player_kills"]) + delta);
+            pack["population"] = json!(i(&pack["population"]) - delta);
+            if pack["population"] == 0 {
+                pack["extinct_day"] = json!(day);
+            }
+        }
+    }
+    world["infestations"]["extinct"] = extinction(packs);
+    Ok(())
+}

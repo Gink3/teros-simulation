@@ -3,7 +3,7 @@
 use crate::util::{i, s, whole};
 use serde_json::{json, Value};
 
-fn yield_per_animal(species: &str) -> i64 {
+pub(crate) fn yield_per_animal(species: &str) -> i64 {
     match species {
         "waterfowl" => 2,
         "boar" => 8,

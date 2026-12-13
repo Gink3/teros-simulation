@@ -1,15 +1,18 @@
 {
   "giant_spider": {
+    "threat":5,"yield":3,"prey":["waterfowl","deer","wisp"],
     "biomes":["dense_woods","woodland","rainforest","wetland"],
     "min":3,"max":22,"split":12,"meal_days":3,"starvation_days":15,"birth_days":240,
     "drop":"teros:spider_silk","drop_percent":15
   },
   "troll": {
+    "threat":9,"yield":10,"prey":["deer","boar","caribou","giant_spider"],
     "biomes":["hills","mountains","tundra"],
     "min":2,"max":10,"split":7,"meal_days":1,"starvation_days":21,"birth_days":480,
     "drop":"teros:troll_amber","drop_percent":10
   },
   "wisp": {
+    "threat":2,"yield":2,"prey":[],
     "biomes":["wetland","rainforest","dense_woods"],
     "min":2,"max":16,"split":10,"meal_days":6,"starvation_days":30,"birth_days":365,
     "drop":"teros:wisp_heart","drop_percent":8

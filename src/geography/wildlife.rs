@@ -1,5 +1,6 @@
 //! Tracked regional animal cohorts, seasonal weather and persisted travel.
 mod food_web;
+pub(crate) use food_web::yield_per_animal;
 pub use food_web::{feed, hunt};
 use serde_json::{json, Map, Value};
 use sha2::Digest;
@@ -463,6 +464,9 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
             if !food_web::valid(c, model, plan, day, partial) {
                 return err("Invalid animal grazing, hunting or predation receipt");
             }
+            if c.get("monster_losses").is_some() && !crate::util::whole(&c["monster_losses"],0,day*512) {
+                return err("Invalid monster prey losses");
+            }
             kills += crate::util::i(&c["kills"]);
             prey += crate::util::i(&c["predated"]);
         } else if matches!(species_name, "wolf" | "caribou") {
@@ -472,6 +476,7 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
             let removals = if living {
                 crate::util::i(&c["hunted"])
                     + crate::util::i(&c["predated"])
+                    + crate::util::i(&c["monster_losses"])
                     + if super::agrarian(plan) {
                         crate::util::i(&c["captured"])
                     } else {

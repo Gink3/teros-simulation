@@ -406,17 +406,41 @@ teros-simulation advance --input=next.json --days=1 --hunt-pack=pack/giant_spide
 ```
 
 A hunt needs an available resident and costs work time. Automatic patrols run
-every 30 days. Food comes from shared regional forage. The model does not yet
-track individual prey. Shortages cause starvation. With at least two members,
+every 30 days. Once a week, packs without stored meat can hunt in their own sector or one
+orthogonal neighbor. Spiders hunt waterfowl, deer and wisps. Trolls hunt
+deer, boar, caribou and spiders. Wisps forage. The diet, base threat and
+meal yield of each monster species live in `data/infestations.json`.
+
+Each four members add one threat point, up to four. A pack needs a positive
+threat advantage after paying one point to reach a neighbor. It favors
+numerous, nearby, less dangerous prey. Hunger increases its chance of
+success. Each kill immediately removes one animal or monster and supplies
+a finite number of meals. Wolves and human hunters compete for the same
+wildlife. Packs draw on shared forage for unmet demand. Shortages cause
+starvation. With at least two members,
 a pack can gain one spider every 240 fed days, one wisp every 365 or one troll
 every 480. Every 90 days a sufficiently large, fed pack can send a third of
 its population into a compatible neighboring sector. Extinct species stay
-extinct. The checkpoint retains up to 96 packs including dead ones and the
-latest 256 magical drops. See `data/infestations.json` for species rules.
+extinct. The default limit is 96 pack records, including extinct packs.
+Set `--pack-limit=256` on generate or advance to allow more splits.
+The range is 96–512. The limit persists and cannot be lowered below the
+number of existing records. Adjusting it leaves opening populations and
+the separate retention of 256 magical drops unchanged. See `data/infestations.json` for species rules.
 
 Physical settlement exports include nearby packs, hunt drops and rare finds.
-Hunts in a local Teros save remain local. Use the command above for regional
-hunts.
+To apply actual player kills from one Teros expedition to its regional
+checkpoint, save after playing an updated physical export and run
+
+```sh
+teros-simulation advance --input=next.json --days=1 --player-save=slot_1.json --output=played.json
+```
+
+This reads the active map and suspended maps, checks world and pack identity,
+and applies only the increase in cumulative kills. Reusing a slot is safe.
+Refresh the settlement from a new export to see the acknowledged population.
+Use one campaign per branch. Separate playthroughs have independent counters
+and cannot be merged. A future save, wrong world or excess loss is rejected.
+For older plans, refresh from a new export and save before syncing.
 
 Residents default to human. Add `--resident-races=human:8,elf:1,dwarf:1` to
 `generate` to choose relative weights for founders. Children inherit from a
