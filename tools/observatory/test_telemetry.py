@@ -34,6 +34,12 @@ class TelemetryTest(unittest.TestCase):
         resumed.record(sample(100, 75), 512)
         self.assertIn("100 to 75", resumed.snapshot()["alerts"][1][1])
 
+    def test_frontier_loss(self):
+        monitor = telemetry.Monitor({})
+        monitor.record(dict(day=9, population=18, food=4, settlements=1, famine=0,
+                            events=[dict(kind="frontier_starvation", subject="A")]), 1024)
+        self.assertEqual(monitor.snapshot()["alerts"], [[9, "Famine or starvation reports · 1"]])
+
     def test_legacy_capabilities(self):
         with patch("subprocess.check_output", return_value=b'{"protocols":{}}'):
             self.assertFalse(telemetry.supported(self.exe))

@@ -44,8 +44,11 @@ class Monitor:
                 before = self.series[-30][1]
                 if before and pop and abs(pop - before) * 4 >= before and day % 30 == 0:
                     self.alerts.appendleft([day, f"Population changed from {before} to {pop} in 30 days"])
-        if sample["famine"]:
-            self.alerts.appendleft([day, f'Famine or starvation reports · {sample["famine"]}'])
+        # Frontier losses have their own population receipt, separate from
+        # settlement and group famine notices counted by the engine.
+        losses = sample["famine"] + sum(e["kind"] == "frontier_starvation" for e in sample["events"])
+        if losses:
+            self.alerts.appendleft([day, f"Famine or starvation reports · {losses}"])
         for event in reversed(sample["events"]):
             self.events.appendleft([day, event["kind"], event["subject"]])
         speed = round(1 / elapsed, 3) if elapsed else None
