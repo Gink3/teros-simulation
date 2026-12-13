@@ -80,8 +80,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
         .filter_map(|p| world["society"]["people"][s(p)]["name"].as_str())
         .take(8)
         .collect();
-    Ok(
-        json!({"kind":"teros_construction_projection","version":1,"world_id":graph["world"],
+    let mut bundle = json!({"kind":"teros_construction_projection","version":1,"world_id":graph["world"],
         "world_seed":atlas["seed"],"profile_id":atlas["profile_id"],"dimensions":[128,128],
         "day":graph["simulation_day"],"sequence":world["setting_history"]["sequence"],
         "window":{"version":1,"origin":[x*128,y*128],"site":site["id"],"name":site["name"],
@@ -90,8 +89,16 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
         "terrain_records":[],"buildings":buildings,
         "census":{"status":site["status"],"founders":founders,"events":events,"public_food":held,"blocked_roads":blocked,"transition":transition,"population":site["population"],"food":site["food_reserve"],"condition":site["condition"],
             "founding_day":site["founding_day"],"services":site["services"],"owner":site["owner_household"],
-            "fields":world["society"]["sites"][s(&site["id"])]["farming"]["plots"]}}),
-    )
+            "fields":world["society"]["sites"][s(&site["id"])]["farming"]["plots"]}});
+    if let Some(herd) = world["society"]["husbandry"]["sites"].get(id) {
+        let mut report = json!({});
+        for key in ["species", "status", "population", "generation", "capture_day",
+                    "product", "produced", "collected", "manure_used", "keeper"] {
+            report[key] = herd[key].clone();
+        }
+        bundle["census"]["livestock"] = report;
+    }
+    Ok(bundle)
 }
 
 pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {

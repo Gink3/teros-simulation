@@ -77,6 +77,7 @@ impl Journal {
                 | "politics"
                 | "commerce"
                 | "farming"
+                | "animal_husbandry"
                 | "development"
                 | "ruin"
                 | "settlement"
@@ -121,6 +122,9 @@ impl Journal {
         };
         let mut entry = json!({"sequence":row["id"],"day":i(&row["at"])/crate::DAY,"domain":domain,"kind":kind,
             "cause":row["cause"],"actor_id":attr["actor_id"],"actor_name":attr["actor_name"]});
+        if domain == "animal_husbandry" {
+            entry["actor_id"] = data["actor_id"].clone();
+        }
         for k in [
             "from",
             "to",
@@ -129,6 +133,12 @@ impl Journal {
             "approvals",
             "required",
             "proposal_id",
+            "species",
+            "generation",
+            "product",
+            "quantity",
+            "crop",
+            "fertility",
         ] {
             if data[k].is_string() || data[k].is_number() {
                 entry[k] = data[k].clone();
