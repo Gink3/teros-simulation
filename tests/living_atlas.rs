@@ -7,6 +7,13 @@ fn rules_are_bound_to_the_atlas_identity() {
     let mut plan = regional_world::build(42, &config, "planet");
     assert!(living(&plan));
     assert!(regional_world::validate(&plan).is_empty());
+    config["landscape"] = json!("living_v2");
+    let farms = regional_world::build(42, &config, "planet");
+    assert!(living(&farms));
+    assert!(teros_simulation::geography::agrarian(&farms));
+    assert!(regional_world::validate(&farms).is_empty());
+    assert_ne!(farms["profile_id"], plan["profile_id"]);
+    assert_eq!(farms["cells"], plan["cells"]);
     config["landscape"] = json!("watershed_v1");
     let old = regional_world::build(42, &config, "planet");
     assert!(!living(&old));

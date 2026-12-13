@@ -50,7 +50,7 @@ pub fn errors(config: &Value) -> Vec<String> {
             }
         }
     }
-    if config.get("landscape").is_some_and(|v|v!="watershed_v1" && v!="living_v1"){out.push("Unknown landscape".into());}
+    if config.get("landscape").is_some_and(|v|v!="watershed_v1" && v!="living_v1" && v!="living_v2"){out.push("Unknown landscape".into());}
     let scope = config.get("scope").and_then(Value::as_str).unwrap_or("region");
     let biome = config
         .get("region_biome")
@@ -120,7 +120,7 @@ pub fn biome(e: f64, m: f64, t: f64, c: &Value) -> &'static str {
     if e >= 0.54 {
         return "hills";
     }
-    if c["scope"] == "region" && c["landscape"]!="watershed_v1" && c["landscape"]!="living_v1" {
+    if c["scope"] == "region" && c["landscape"]!="watershed_v1" && c["landscape"]!="living_v1" && c["landscape"]!="living_v2" {
         match c["region_biome"].as_str().unwrap_or("mixed") {
             "forest" => return "dense_woods",
             "desert" => return "desert",

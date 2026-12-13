@@ -9,6 +9,7 @@ pub mod names;
 pub mod regional_graph;
 pub mod regional_world;
 pub mod wildlife;
+pub mod husbandry;
 
 use serde_json::{json, Value};
 
@@ -70,7 +71,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     let biome = option_s(options, "biome", "mixed");
     let mut config = json!({"version":1,"scope":scope,"chunk_grid":grid,"region_biome":biome});
     if let Some(v) = options.get("landscape") {
-        if v != "watershed_v1" && v != "living_v1" {return Err("Unknown landscape model".into());}
+        if v != "watershed_v1" && v != "living_v1" && v != "living_v2" {return Err("Unknown landscape model".into());}
         config["landscape"] = v.clone();
     }
     if let Some(v) = options.get("width-km") {
@@ -303,9 +304,14 @@ use sha2::Digest;
 
 /// A distinct profile hash keeps the new rules opt-in on physical atlases.
 pub fn living(plan: &Value) -> bool {
-    plan["climate"]["landscape"] == "living_v1"
+    agrarian(plan) || plan["climate"]["landscape"] == "living_v1"
 }
 
 pub fn wraps(plan: &Value) -> bool {
     living(plan) && plan["climate"]["scope"] == "planet"
+}
+
+/// Domestication and climate-adapted cultivation require a distinct atlas.
+pub fn agrarian(plan: &Value) -> bool {
+    plan["climate"]["landscape"] == "living_v2"
 }

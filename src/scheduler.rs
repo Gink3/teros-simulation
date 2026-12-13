@@ -109,6 +109,7 @@ fn validate_state(world: &Value, day: i64) -> Vec<String> {
 // them from validate_state's temporarily advanced observed-day calendar.
 pub(crate) fn validate_food_ledgers(world:&Value)->Vec<String>{
     let mut errors=crate::government::food_grants::errors(world);
+    errors.extend(geography::husbandry::errors(world));
     errors.extend(crate::government::food_notices::errors(world));
     errors.extend(crate::government::food_stores::errors(world));
     errors.extend(residents::food_aid::stores::errors(world));errors
@@ -669,6 +670,7 @@ fn process_job_with_indices(
             rounds::collect(world).map_err(|e|format!("Public food collection failed on day {day}: {e:?}"))?;
         } else if stage=="subsistence" && index+1>=count {
             rounds::after_meals(world,day).map_err(|e|format!("Public food council failed on day {day}: {e:?}"))?;
+            if geography::agrarian(&world["regional_plan"]) { geography::husbandry::advance(world,day)?; }
         }
     }
     if stage == "frontier" && residents::food_aid::stores::policy::enabled(world) {
