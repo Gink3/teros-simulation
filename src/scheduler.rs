@@ -679,17 +679,28 @@ fn process_job_with_indices(
     }
     Ok(None)
 }
-fn progress_stamp(world: &Value) -> Value {
+// Most jobs only move the outer cursor. Keep the exact JSON values for
+// resumed subjobs without allocating a map and field names for every step.
+#[derive(PartialEq)]
+struct Progress {
+    outer: [Value; 3],
+    inner: Vec<(String, [Value; 4])>,
+}
+
+fn progress_stamp(world: &Value) -> Progress {
     let w = &world["regional_graph"]["day_work"];
-    let mut result = json!({"phase":w["stage"],"index":w["index"],"day":w["day"]});
-    if let Some(w) = w.as_object() {
-        for (k, v) in w {
+    let mut inner = Vec::new();
+    if let Some(fields) = w.as_object() {
+        for (k, v) in fields {
             if k.ends_with("_work") {
-                result[k] = json!({"serial":v["serial"],"phase":v["phase"],"index":v["index"],"member":v["member"]});
+                inner.push((k.clone(), ["serial", "phase", "index", "member"].map(|key| v[key].clone())));
             }
         }
     }
-    result
+    Progress {
+        outer: ["stage", "index", "day"].map(|key| w[key].clone()),
+        inner,
+    }
 }
 pub type StageProfile = std::collections::BTreeMap<&'static str, (u64, f64)>;
 pub fn process_day(world: &mut Value) -> Result<Value> {
@@ -704,8 +715,8 @@ fn process_day_measured(
 ) -> Result<Value> {
     let mut food_index = None;
     let mut association_index = None;
+    let mut before = progress_stamp(world);
     loop {
-        let before = progress_stamp(world);
         let stage = STAGES
             .get(i(&world["regional_graph"]["day_work"]["stage"]) as usize)
             .copied()
@@ -738,9 +749,11 @@ fn process_day_measured(
         if let Some(sample) = result {
             return Ok(sample);
         }
-        if before == progress_stamp(world) {
+        let after = progress_stamp(world);
+        if before == after {
             return Err("Regional job did not advance its durable cursor".into());
         }
+        before = after;
     }
 }
 #[cfg(test)]
