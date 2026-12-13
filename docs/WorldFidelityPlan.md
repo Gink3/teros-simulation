@@ -123,3 +123,19 @@ Run `benchmark` against the same input on both builds. Compare `state_sha256` be
 For 30 days from the mixed day-365 world, the medians across three alternating runs went from 0.72 s to 0.53 s. A separate batch measured 0.45 s and 0.96 s under differing concurrent workloads. The final digest matched across every run. These are simulation times only. Timing variance prevents a general speed claim.
 
 An active council remains expensive. Starting at day 1095 of a seed-42 tundra world with one party, 30 days took 4.33 s. Authority observation, public store replay and grant replay were the largest measured components. Component timings may overlap. The next performance work should index the durable records for each charter, vote and grant, with fresh replay at checkpoint boundaries and parity tests against the full history. Verify a populated decade before treating century runs as practical.
+
+### Developing settlements, first year
+
+Run `python3 tools/measure_watersheds.py --landscape=living_v3 --annual` and compare the day-365 records with the same command for `living_v2`. Each row below combines seeds 42, 43 and 44 on 16 × 16 regions 256 km wide, with 16 opening parties per world. Figures are totals across the three seeds. Harvest counts food from fields. The tool leaves per-crop totals unset in v3 because a plot can change species over its lifetime.
+
+| Biome | Survivors v2 | Survivors v3 | Harvest v2 | Harvest v3 | Inhabited sites v2 | Inhabited sites v3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Desert | 120 | 109 | 9,870 | 7,070 | 10 | 9 |
+| Forest | 249 | 236 | 19,385 | 16,987 | 21 | 20 |
+| Mixed | 243 | 235 | 13,790 | 13,758 | 21 | 19 |
+| Tundra | 233 | 233 | 8,482 | 7,922 | 21 | 21 |
+| Total | 845 | 813 | 51,527 | 45,737 | 73 | 69 |
+
+The developed worlds recorded 1,546 construction workdays, 403 completed facilities still standing and two ruined facilities. Farmers drew 5,567 water units and held 436 emergency seed units. Keepers fed 329 units of hay and recorded 169 sick days. Animal meals collected increased from 13 to 23, while spoiled animal products increased from 49 to 61. Both models ended with two domestic lines across these twelve worlds.
+
+These outcomes show a cost to first-year food security in this sample. The comparison changes construction, field practices and herd care together. To isolate the cause, compare seasonal labor allocation and food stocks in the desert and forest cases and test the same openings over multiple rotations before changing the default landscape.

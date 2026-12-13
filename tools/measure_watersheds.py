@@ -66,9 +66,25 @@ def observations(path, day):
     cohorts = world["regional_wildlife"]["cohorts"]
     plots = [plot for site in state["sites"].values() for plot in site.get("farming", {}).get("plots", [])]
     herds = list(state.get("husbandry", {}).get("sites", {}).values())
+    facilities = [b for row in state.get("works", {}).get("sites", {}).values()
+                  for b in row["buildings"].values()]
+    support = list(state.get("food_support", {}).get("sites", {}).values())
+    # Harvest totals are cumulative per plot. After rotation a plot's current
+    # crop cannot identify the source of meals harvested in earlier seasons.
+    rotation = world["regional_plan"].get("climate", {}).get("landscape") == "living_v3"
     return dict(
-        crop_meals={crop: sum(p["harvested_food"] for p in plots if p.get("crop") == crop)
-                    for crop in ("barley", "millet", "wheat")},
+        crop_meals=None if rotation else {
+            crop: sum(p["harvested_food"] for p in plots if p.get("crop") == crop)
+            for crop in ("barley", "millet", "wheat")},
+        rotated_fields=sum(bool(p.get("previous_crop")) for p in plots),
+        saved_seed=sum(p.get("seed_reserve", 0) for p in plots),
+        irrigation_used=sum(r.get("irrigation", {}).get("withdrawn", 0) for r in support),
+        protected_slots=sum(r.get("preservation", {}).get("slots", 0) for r in support),
+        works_complete=sum(b["status"] == "complete" for b in facilities),
+        works_ruined=sum(b["status"] == "ruined" for b in facilities),
+        construction_labor=sum(b["labor"] for b in facilities),
+        fodder_fed=sum(h.get("management", {}).get("fodder_fed", 0) for h in herds),
+        sick_days=sum(h.get("management", {}).get("sick_days", 0) for h in herds),
         manure_applied=sum(p.get("manure_total", 0) for p in plots),
         captures=sum(h["wild_captures"] for h in herds),
         livestock=sum(h["population"] for h in herds),
@@ -99,7 +115,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", default="target/release/teros-simulation")
     parser.add_argument("--annual", action="store_true", help="Extend all twelve openings through day 365")
-    parser.add_argument("--landscape", choices=["living_v2", "living_v1", "watershed_v1"], default="watershed_v1")
+    parser.add_argument("--landscape", choices=["living_v3", "living_v2", "living_v1", "watershed_v1"], default="watershed_v1")
     parser.add_argument("--years", type=int, help="Run one scenario with cold validation at years 1, 3, 10, 30, 100 and the final year")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--grid", type=int, default=16)

@@ -4,6 +4,8 @@ Rust execution core for Teros setting generation and resident-driven macro histo
 The Python atlas, detail pages, charts and background execution controls remain in the
 sibling `teros` repository. The core runs without Godot or a scripting interpreter.
 
+For settlement growth, generate with `--landscape=living_v3`. See [Settlement works](docs/SettlementWorks.md) for a playable example, [crop rotation and storage](docs/DevelopedFields.md) and [livestock management](docs/LivestockManagement.md). Existing worlds keep their original rules.
+
 ## Build and run
 
 Rust 1.75 or newer is required. Dependencies are pinned in Cargo.lock.
