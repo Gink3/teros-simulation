@@ -47,7 +47,24 @@ fn settlements_and_their_resources_have_dry_access() {
         json!({"regional_plan":plan,"regional_graph":graph,"setting_history":{"sequence":0}});
     let region = teros_simulation::projection::export(&world, start.unwrap(), true).unwrap();
     assert!(!region["roads"].as_array().unwrap().is_empty());
-    for package in region["settlements"].as_object().unwrap().values() {
+    let physical = teros_simulation::projection::export_layout(&world, start.unwrap(), true, true).unwrap();
+    assert_eq!(physical["roads"], region["roads"]);
+    assert_eq!(physical["start"], region["start"]);
+    for (key, package) in region["settlements"].as_object().unwrap() {
+        assert!(package.get("physical").is_none());
+        let local = &physical["settlements"][key];
+        assert_eq!(local["census"], package["census"]);
+        let rows = local["physical"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 128);
+        assert!(rows.iter().all(|row| {
+            let line = row.as_str().unwrap();
+            line.len() == 128 && line.bytes().all(|tile| (b'0'..=b'7').contains(&tile))
+        }));
+        for gate in local["gateways"].as_array().unwrap() {
+            let x = gate["point"][0].as_u64().unwrap() as usize;
+            let y = gate["point"][1].as_u64().unwrap() as usize;
+            assert!(matches!(rows[y].as_str().unwrap().as_bytes()[x], b'6' | b'7'));
+        }
         assert!(package["window"]["ground"]
             .as_array()
             .unwrap()

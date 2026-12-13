@@ -269,10 +269,27 @@ Choose a settlement ID from the saved regional graph. For example, if settlement
 
 ```sh
 target/release/teros-simulation construction-export --input=build/day365.json \
-  --region=settlement/15/12 --output=build/region.json
+  --region=settlement/15/12 --physical=terrain_v1 --output=build/region.json
 ```
 
-Use `--site=ID` instead for a single settlement. A region contains at most 32 connected settlements. The exporter validates a completed checkpoint, maps sampled ground and recorded shelters to a local window, and includes the census and latest transition still present in recent history. Building positions and interiors are schematic. Each window supports up to 36 shelters. Open the export from Teros with Play settlement.
+Use `--site=ID` instead for a single settlement. A region contains at most 32 connected settlements. The exporter validates a completed checkpoint, maps sampled ground and recorded shelters to a local window, and includes the census and latest transition still present in recent history. Open the export from Teros with **Play settlement**.
+
+Use `--physical=terrain_v1` for new expeditions. Omit the option to keep
+the classic building grid when updating an existing classic expedition.
+The new layout projects a 128 × 128 tile window from neighboring atlas
+samples, world-space noise and saved river paths. Local channels use a
+quarter of the atlas stroke width, bounded to 3–16 tiles. Plot reservations
+depend on terrain and site identity. Recorded shelters, works, fields and
+livestock occupy those slots. Lanes connect entrances and approach open
+road exits, with a high cost for water crossings. Too little dry space
+causes an explicit export error.
+
+The optional `physical.rows` strings encode grass (0), sparse grass (1),
+lush grass (2), soil (3), water (4), rock (5), lanes (6) and bridges (7).
+The `plots` list contains outdoor bounds and `gateways` links local edge
+coordinates to regional roads. These positions are deterministic local
+interpretations. Interiors remain schematic. Export leaves the macro
+simulation, its decisions and the source checkpoint unchanged.
 
 ## Living worlds
 

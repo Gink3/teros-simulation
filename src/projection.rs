@@ -1,5 +1,8 @@
 //! Frozen projections of recorded sites for Godot. No invented construction jobs.
 mod journal;
+mod landscape;
+mod gateways;
+mod town;
 use crate::{
     economy::travel,
     util::{array, i, s},
@@ -9,7 +12,7 @@ use journal::Journal;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
+fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool) -> Result<Value> {
     let atlas = &world["regional_plan"];
     let graph = &world["regional_graph"];
     let cols = i(&atlas["chunk_grid"][0]);
@@ -136,10 +139,25 @@ fn settlement(world: &Value, site: &Value, journal: &Journal) -> Result<Value> {
             }
         }
     }
+    if physical {
+        let mut tiles = landscape::generate(world, site, &ground);
+        bundle["gateways"] = Value::Array(gateways::project(graph, site));
+        town::layout(&mut bundle, &mut tiles)?;
+        let rows: Vec<String> = tiles.iter()
+            .map(|row| row.iter().map(|v| char::from(b'0' + *v)).collect())
+            .collect();
+        bundle["physical"] = json!({"version":1,"rows":rows});
+    }
     Ok(bundle)
 }
 
 pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
+    export_layout(world, start, region, false)
+}
+
+/// Physical layout is an optional projection of the same immutable checkpoint.
+/// Keep established expeditions on their original plot coordinate system.
+pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -> Result<Value> {
     let graph = &world["regional_graph"];
     if graph.get("day_work").is_some() {
         return Err("Export requires a completed simulation day".into());
@@ -152,7 +170,7 @@ pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
     let first = sites.get(start).ok_or("Choose a founded settlement")?;
     let journal = Journal::read(world)?;
     if !region {
-        return settlement(world, first, &journal);
+        return settlement(world, first, &journal, physical);
     }
     let policy = travel::policy(&world["regional_plan"], 0, false);
     let mut links = BTreeMap::new();
@@ -189,7 +207,7 @@ pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
         if selected.contains_key(id) {
             continue;
         }
-        selected.insert(id, settlement(world, sites[id], &journal)?);
+        selected.insert(id, settlement(world, sites[id], &journal, physical)?);
         if selected.len() == 32 {
             break;
         }
