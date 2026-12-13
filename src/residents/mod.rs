@@ -11,6 +11,7 @@ pub mod cofounding;
 pub mod neighborhoods;
 pub mod contested;
 pub mod development;
+pub mod works;
 pub mod frontier;
 pub mod frontier_day;
 pub mod leadership;
@@ -1971,7 +1972,8 @@ pub fn run_stage(world: &mut Value, stage: &str, day: i64) -> Result<(), String>
         return politics::advance(world, day);
     }
     if stage == "shelter" {
-        return development::advance(world, day);
+        development::advance(world, day)?;
+        return works::advance(world, day);
     }
     if stage == "frontier" {
         return frontier_day::advance(world, day);

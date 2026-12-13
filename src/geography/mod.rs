@@ -71,7 +71,7 @@ pub fn generate(options: &Value) -> Result<Value, String> {
     let biome = option_s(options, "biome", "mixed");
     let mut config = json!({"version":1,"scope":scope,"chunk_grid":grid,"region_biome":biome});
     if let Some(v) = options.get("landscape") {
-        if v != "watershed_v1" && v != "living_v1" && v != "living_v2" {return Err("Unknown landscape model".into());}
+        if v != "watershed_v1" && v != "living_v1" && v != "living_v2" && v != "living_v3" {return Err("Unknown landscape model".into());}
         config["landscape"] = v.clone();
     }
     if let Some(v) = options.get("width-km") {
@@ -313,5 +313,9 @@ pub fn wraps(plan: &Value) -> bool {
 
 /// Domestication and climate-adapted cultivation require a distinct atlas.
 pub fn agrarian(plan: &Value) -> bool {
-    plan["climate"]["landscape"] == "living_v2"
+    developed(plan) || plan["climate"]["landscape"] == "living_v2"
+}
+
+pub fn developed(plan: &Value) -> bool {
+    plan["climate"]["landscape"] == "living_v3"
 }

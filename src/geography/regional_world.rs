@@ -70,7 +70,7 @@ pub fn build(seed: i64, config: &Value, profile_id: &str) -> Value {
     let extent_y = (gy as i32) * CHUNK;
     let modern = config.as_object().unwrap().len() > 2;
     let mut climate = crate::geography::climate::settings(config);
-    let physical = matches!(config["landscape"].as_str(), Some("watershed_v1" | "living_v1" | "living_v2"));
+    let physical = matches!(config["landscape"].as_str(), Some("watershed_v1" | "living_v1" | "living_v2" | "living_v3"));
     if physical {climate["landscape"]=config["landscape"].clone();}
     let planetary = modern && climate["scope"] == "planet";
     let mut height = FastNoiseLite::new();
