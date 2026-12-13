@@ -139,3 +139,14 @@ Run `python3 tools/measure_watersheds.py --landscape=living_v3 --annual` and com
 The developed worlds recorded 1,546 construction workdays, 403 completed facilities still standing and two ruined facilities. Farmers drew 5,567 water units and held 436 emergency seed units. Keepers fed 329 units of hay and recorded 169 sick days. Animal meals collected increased from 13 to 23, while spoiled animal products increased from 49 to 61. Both models ended with two domestic lines across these twelve worlds.
 
 These outcomes show a cost to first-year food security in this sample. The comparison changes construction, field practices and herd care together. To isolate the cause, compare seasonal labor allocation and food stocks in the desert and forest cases and test the same openings over multiple rotations before changing the default landscape.
+
+### Indexed civic replay
+
+The [municipal evidence index](MunicipalFoodAuthority.md) now reuses matching receipts and decoded history within replay. Independent save validation remains enabled. On the documented day-1095 input, three alternating pairs of single-trial default release builds gave the following seconds for 30 simulated days with function profiling enabled.
+
+| Source fingerprint prefix | Simulation times | Median | Median authority observation |
+|---|---|---:|---:|
+| 5f609c9e53 | 3.677, 3.429, 3.411 | 3.429 | 1.281 |
+| eac1a58fe3 | 2.103, 2.030, 2.057 | 2.057 | 0.360 |
+
+All six final state hashes matched the reference. The 40% median reduction applies to simulation only on this seven-person agrarian save. Tests ran concurrently on the same machine. Grant and delivery replay still require work as records accumulate. A separate one-party tundra opening with developing settlements (8 × 8, 128 km, seed 42) passed independent validation at day 1460 with seven inhabitants. Long-run cost remains sensitive to civic activity.
