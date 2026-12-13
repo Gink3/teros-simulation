@@ -47,6 +47,17 @@ const controls = {
       inputs.biome.value = "mixed";
       inputs.biome.disabled = planet;
     };
+    $("limits").onsubmit = async (e) => {
+      e.preventDefault();
+      const concurrency = $("concurrency").valueAsNumber;
+      if (await this.submit({ action: "configure", concurrency })) {
+        this.editingLimit = false;
+        $("concurrency").value = concurrency;
+      }
+    };
+    $("concurrency").oninput = () => {
+      this.editingLimit = true;
+    };
     $("generator").onsubmit = async (e) => {
       e.preventDefault();
       const params = { action: "start" };
@@ -131,12 +142,29 @@ const controls = {
           : n < 3600
             ? Math.floor(n / 60) + "m " + Math.floor(n % 60) + "s"
             : Math.floor(n / 3600) + "h " + Math.floor((n % 3600) / 60) + "m";
-    const rate = s.jobs.find((j) => j.name === s.active)?.days_per_second;
+    const active = new Set(s.running);
+    const rate = s.jobs.reduce(
+      (sum, j) => sum + (active.has(j.name) ? j.days_per_second : 0),
+      0,
+    );
+    const full = active.size >= s.concurrency;
+    $("scheduler").hidden = !s.available;
+    $("concurrency").max = s.max_concurrency;
+    if (!this.editingLimit) $("concurrency").value = s.concurrency;
+    $("capacity").textContent =
+      active.size +
+      " active · " +
+      s.queue.length +
+      " queued · limit " +
+      s.concurrency;
+    $("generator").querySelector('[type="submit"]').textContent = full
+      ? "Add to queue"
+      : "Generate and start";
     $("heartbeat").textContent = "Updated " + new Date().toLocaleTimeString();
     $("vitals").innerHTML = [
       [
-        "Simulation speed",
-        rate ? rate.toFixed(2) + " days/s" : s.active ? "Starting" : "Idle",
+        "Combined speed",
+        rate ? rate.toFixed(2) + " days/s" : active.size ? "Starting" : "Idle",
       ],
       ["Free disk", bytes(s.free_bytes)],
       ["Available RAM", bytes(s.memory_available_bytes)],
@@ -152,7 +180,7 @@ const controls = {
       )
       .join("");
     $("newrun").hidden = $("access").hidden = !s.available;
-    $("newrun").disabled = !!s.active;
+
     const list = $("joblist");
     if (!s.jobs.length) {
       list.textContent = s.available
@@ -161,7 +189,16 @@ const controls = {
       return;
     }
     list.replaceChildren();
-    for (const j of s.jobs) {
+    const byName = new Map(s.jobs.map((j) => [j.name, j]));
+    const order = [
+      ...active,
+      ...s.queue,
+      ...s.jobs
+        .filter((j) => !active.has(j.name) && !j.queue_position)
+        .map((j) => j.name),
+    ];
+    for (const key of order) {
+      const j = byName.get(key);
       const row = document.createElement("article");
       row.className = "panel job";
       const name = document.createElement("h2");
@@ -169,7 +206,10 @@ const controls = {
       const header = document.createElement("div");
       header.className = "heading";
       const tag = document.createElement("span");
-      tag.textContent = title(j.state);
+      row.dataset.state = j.state;
+      tag.textContent = j.queue_position
+        ? "Queued · #" + j.queue_position
+        : title(j.state);
       header.append(name, tag);
       const progress = document.createElement("progress");
       progress.max = j.days;
@@ -217,8 +257,12 @@ const controls = {
       };
       if (s.available && ["generating", "running"].includes(j.state))
         button("Pause", () => this.submit({ action: "pause", name: j.name }));
-      if (s.available && !s.active && ["paused", "failed"].includes(j.state))
-        button("Resume", () => {
+      if (s.available && j.state === "queued")
+        button("Remove from queue", () =>
+          this.submit({ action: "dequeue", name: j.name }),
+        );
+      if (s.available && ["paused", "failed"].includes(j.state))
+        button(full ? "Requeue" : "Resume", () => {
           const cmd = { action: "resume", name: j.name };
           if (j.error?.includes("max_mb")) {
             const size = prompt(

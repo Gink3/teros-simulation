@@ -56,7 +56,7 @@ nav button {
 }
 #controls #jobmsg,
 .job p:last-of-type:not(:first-of-type) {
-  color: #a5391a;
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 #newrun,
@@ -88,7 +88,7 @@ button:disabled {
 }
 .job .heading span {
   color: var(--green);
-  background: #eaf1e9;
+  background: var(--selected);
   padding: 6px 12px;
   border-radius: 20px;
 }
@@ -180,5 +180,61 @@ button:disabled {
   }
   .scrub {
     gap: 7px;
+  }
+}
+#scheduler,
+#limits {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#scheduler {
+  padding: 18px 20px;
+  justify-content: space-between;
+}
+#capacity {
+  margin: 6px 0 0;
+  font-weight: 500;
+  color: var(--green);
+}
+#scheduler small {
+  width: 100%;
+  line-height: 1.5;
+}
+#concurrency {
+  width: 82px;
+}
+#limits button {
+  background: var(--green);
+  color: var(--paper);
+  border-color: var(--green);
+}
+.job[data-state="queued"] .heading span {
+  background: var(--waiting);
+  color: var(--ochre);
+}
+.job[data-state="queued"] progress {
+  accent-color: var(--ochre);
+}
+.job[data-state="failed"] .heading span {
+  color: var(--danger);
+}
+.job[data-state="paused"] .heading span {
+  color: var(--sub);
+}
+.stat strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  #limits label {
+    width: 100%;
+  }
+  #limits input {
+    flex: 1;
+    min-width: 60px;
+  }
+  #controls h1 {
+    font-size: 29px;
   }
 }

@@ -208,7 +208,8 @@ def frame_at(path, name, day):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
-        assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+        assets = {"/theme.js": ("theme.js", "text/javascript"),
+                  "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
         for module in ("population", "economy", "controls", "playback"):
             assets[f"/{module}.js"] = (f"{module}.js", "text/javascript")

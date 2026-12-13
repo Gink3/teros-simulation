@@ -85,8 +85,30 @@ Read access to data and server metrics still relies on the private network.
 
 Select **New simulation**, choose a unique run name and settings, then
 **Generate and start**. Closing the browser leaves the server job running.
-Only one managed simulation can run per database. Existing CLI simulations
-remain independent. Use **View results** once a checkpoint is indexed.
+Use **View results** once a checkpoint is indexed.
+
+### Run several simulations
+
+In **Server → Run queue**, set **Max parallel runs** and click **Apply** with
+the control token entered. The default is 1. The setting accepts 1–32 and
+persists across restarts for this database and run directory. This limit
+applies to Observatory jobs only. Independent CLI processes are outside it.
+
+* When all slots are occupied, **Add to queue** reserves the run name and
+  settings. The oldest waiting job starts when a worker finishes, fails or
+  finishes pausing. Increasing the limit fills available slots immediately.
+  Lowering it leaves active jobs running until enough slots are free.
+* **Remove from queue** moves a waiting job to Paused without deleting saves.
+  **Resume** or **Requeue** sends it to the back of the queue. Each job has its
+  own progress, estimated time, save budget and pause control.
+* On restart, previously waiting jobs start automatically in queue order.
+  Interrupted active jobs stay paused until explicitly resumed.
+* Start with a small limit. Concurrent simulations share CPU, RAM and disk.
+  Budget space for each run's retained and temporary saves and allow memory
+  for overlapping validation and indexing. Combined speed sums the active
+  jobs' average days per second.
+
+### Checkpoint and resource behavior
 
 * **Pause** interrupts the current interval. **Resume** continues from the
   last completed save, regenerating the opening if needed. A service restart
@@ -106,6 +128,12 @@ remain independent. Use **View results** once a checkpoint is indexed.
   remaining assumes that pace continues. Later days may cost more. Host
   figures come from Linux and can differ from container quotas. Per-job
   measurements apply only to managed simulations.
+
+## Appearance
+
+Use the moon or sun button in the header to switch between light and dark mode.
+Observatory initially follows the device color scheme and remembers your
+selection in this browser. No control token is needed.
 
 ## Explore the results
 
@@ -180,8 +208,12 @@ python3 tools/observatory/server.py --db ~/teros-data/results.sqlite import ambe
 
 Fetch an indexed map with `GET /api/runs/<name>/frames/<day>`. Server health
 and managed jobs are at `GET /api/status`. Only `POST /api/jobs` changes jobs.
-It requires a bearer token and JSON with an action of `start`, `pause` or
-`resume` and a run name in `name`. See `jobs.py` for allowed start parameters.
+It requires a bearer token. Send `{"action":"configure","concurrency":2}` to set
+the parallel limit. Job actions `start`, `pause`, `dequeue` and `resume` require
+a run name in `name`. See `jobs.py` for allowed start parameters. Status returns
+`running` and `queue` as ordered name lists, `concurrency` as the configured
+limit and `queue_position` on waiting jobs (one-based). The legacy `active`
+field contains the first running name or null.
 
 Run the integration checks from the repository root after building release.
 

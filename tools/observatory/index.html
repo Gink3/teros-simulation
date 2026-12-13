@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <script src="/theme.js"></script>
     <title>Teros · World Observatory</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/controls.css" />
@@ -39,6 +40,26 @@
           <button data-tab="controls">Server</button>
         </nav>
         <div id="sync" role="status">Connecting</div>
+        <button id="theme" aria-label="Dark mode" aria-pressed="false">
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              />
+            </g>
+          </svg>
+        </button>
       </div>
     </header>
     <main class="wrap">
@@ -61,6 +82,21 @@
           />
           <button id="forget">Clear token</button>
         </div>
+        <section class="panel" id="scheduler" hidden>
+          <div>
+            <h2>Run queue</h2>
+            <p id="capacity" aria-live="polite"></p>
+          </div>
+          <form id="limits">
+            <label for="concurrency">Max parallel runs</label>
+            <input type="number" id="concurrency" min="1" required />
+            <button type="submit">Apply</button>
+          </form>
+          <small
+            >Jobs start in queue order. Lowering the limit lets active runs
+            finish.</small
+          >
+        </section>
         <p id="jobmsg" role="status"></p>
         <form class="panel" id="generator" hidden>
           <div class="heading">

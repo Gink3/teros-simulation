@@ -1,4 +1,5 @@
 "use strict";
+const darkMode = () => document.documentElement.dataset.theme === "dark";
 const $ = (id) => document.getElementById(id);
 const fmt = (value) => value.toLocaleString("en-US");
 const title = (s) =>
@@ -393,15 +394,15 @@ function line(el, key, color, at) {
   const y = (v) =>
     bottom - ((v - base) / Math.max(1, high - base)) * (bottom - top);
   if (!small) {
-    c.fillStyle = "#75817a";
+    c.fillStyle = darkMode() ? "#adbfba" : "#64736e";
     c.font = "11px system-ui";
     c.textAlign = "right";
     for (let n = 0; n <= 4; n++) {
       const py = y((n * high) / 4);
       c.fillText(fmt((n * high) / 4), left - 8, py + 4);
-      c.fillStyle = "#e7e9e1";
+      c.fillStyle = darkMode() ? "#364c45" : "#e7e9e1";
       c.fillRect(left, py, right - left, 1);
-      c.fillStyle = "#75817a";
+      c.fillStyle = darkMode() ? "#adbfba" : "#64736e";
     }
     c.textAlign = "center";
     const step = Math.min(4, b - a);
@@ -439,7 +440,7 @@ function line(el, key, color, at) {
 }
 let cursor;
 function chart() {
-  line(plot, +$("metric").value, "#21755c", cursor);
+  line(plot, +$("metric").value, darkMode() ? "#86dbb5" : "#21755c", cursor);
 }
 $("metric").onchange = chart;
 plot.onpointermove = (e) => {
@@ -748,11 +749,18 @@ function draw() {
   document
     .querySelectorAll(".stat canvas")
     .forEach((el, i) =>
-      line(el, [1, 3, 2][i], ["#368169", "#9b833e", "#337693"][i]),
+      line(
+        el,
+        [1, 3, 2][i],
+        (darkMode()
+          ? ["#86dbb5", "#efc988", "#93c9ee"]
+          : ["#368169", "#9b833e", "#337693"])[i],
+      ),
     );
   chart();
   paint();
 }
+document.addEventListener("themechange", draw);
 new ResizeObserver(draw).observe($("map"));
 tab("overview");
 controls.init();

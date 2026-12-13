@@ -48,7 +48,7 @@
   background: var(--green);
 }
 #economy .eco-risk {
-  color: #a74525;
+  color: var(--danger);
 }
 #economy .eco-risk meter::-webkit-meter-optimum-value {
   background: #b65a2e;

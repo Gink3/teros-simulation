@@ -1,4 +1,15 @@
 :root {
+  --page: #f5f5ef;
+  --hover: #eef3ed;
+  --soft: #f7f8f3;
+  --selected: #edf4ed;
+  --label: #51635b;
+  --danger: #a5391a;
+  --ochre: #915533;
+  --waiting: #fbefd7;
+  --shine: #e4f1e9;
+  --rule: #e8e8e2;
+
   --ink: #20352f;
   --sub: #64736e;
   --line: #dedfd7;
@@ -11,7 +22,7 @@
 }
 body {
   margin: 0;
-  background: #f5f5ef;
+  background: var(--page);
   color: var(--ink);
   font:
     14px system-ui,
@@ -71,7 +82,7 @@ button {
 }
 button:hover,
 tbody tr[data-id]:hover {
-  background: #eef3ed;
+  background: var(--hover);
 }
 nav button {
   height: 100%;
@@ -96,7 +107,7 @@ nav button.active {
   width: 7px;
   height: 7px;
   background: #42946e;
-  box-shadow: 0 0 0 4px #e4f1e9;
+  box-shadow: 0 0 0 4px var(--shine);
   border-radius: 50%;
 }
 #sync.bad:before {
@@ -186,7 +197,7 @@ aside,
 }
 .stat label {
   gap: 9px;
-  color: #51635b;
+  color: var(--label);
   font-size: 14px;
   font-weight: 500;
 }
@@ -358,11 +369,11 @@ table {
 }
 th,
 td {
-  border-top: 1px solid #e8e8e2;
+  border-top: 1px solid var(--rule);
   padding: 13px 20px;
 }
 th {
-  background: #f7f8f3;
+  background: var(--soft);
   letter-spacing: 0.8px;
 }
 td button,
@@ -381,7 +392,7 @@ tr[data-id] {
   cursor: pointer;
 }
 tr.selected {
-  background: #edf4ed;
+  background: var(--selected);
 }
 #more {
   margin: 16px auto;
@@ -485,5 +496,50 @@ tr.selected {
   }
   .stat .muted {
     font-size: 11px;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eaf4ec;
+  --sub: #adbfba;
+  --line: #364c45;
+  --paper: #182723;
+  --green: #86dbb5;
+  --page: #101a18;
+  --hover: #263d35;
+  --soft: #1c2f2a;
+  --selected: #254639;
+  --label: #b9cfc5;
+  --danger: #ffab91;
+  --ochre: #f1c086;
+  --waiting: #44341e;
+  --shine: #284638;
+  --rule: #30443e;
+}
+#theme {
+  padding: 9px;
+  flex: none;
+}
+#theme[aria-pressed="true"] .moon,
+#theme[aria-pressed="false"] .sun {
+  display: none;
+}
+#theme[aria-pressed="true"] {
+  color: var(--ochre);
+}
+:root[data-theme="dark"] #map canvas {
+  filter: brightness(0.82) saturate(0.9);
+}
+@media (max-width: 420px) {
+  #sync {
+    font-size: 11px;
+  }
+  .brand {
+    font-size: 24px;
+    gap: 5px;
+  }
+  #theme {
+    padding: 7px;
   }
 }
