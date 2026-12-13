@@ -1,0 +1,11 @@
+{
+  "prefixes": ["Amber", "Silver", "Sun", "Lace", "Honey", "Ashen", "Rose", "Dusk", "Star", "Copper", "Red", "Frost"],
+  "families": [
+    {"biomes":["rainforest","wetland"],"name":"Cypress","style":"Raised galleries","color":"#937049","density":106,"weather":142},
+    {"biomes":["tundra","ice","mountains"],"name":"Larch","style":"Steep gables","color":"#b4784e","density":93,"weather":126},
+    {"biomes":["dense_woods","woodland"],"name":"Oak","style":"Heavy timber frames","color":"#8f5f37","density":131,"weather":108},
+    {"biomes":["desert","savanna"],"name":"Acacia","style":"Shaded courtyards","color":"#bc7d43","density":123,"weather":99},
+    {"biomes":["hills"],"name":"Pine","style":"Log courses","color":"#d09757","density":81,"weather":95},
+    {"biomes":[],"name":"Elm","style":"Open trusses","color":"#ab7346","density":101,"weather":100}
+  ]
+}

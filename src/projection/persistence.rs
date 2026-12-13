@@ -2,7 +2,7 @@
 //! from the journal, current census and historical appraisals.
 use super::{gateways, settlement, Journal};
 use crate::{
-    heritage,
+    heritage, materials,
     util::{array, i, s},
     Result,
 };
@@ -159,7 +159,18 @@ pub(crate) fn sync(world: &mut Value) -> Result<()> {
         let id = s(&site["id"]);
         let entry = &saved[id];
         let key = inputs(world, site);
-        let artifacts = heritage::update(world, site, &entry["artifacts"]);
+        let mut artifacts = heritage::update(world, site, &entry["artifacts"]);
+        let new_craft = entry
+            .get("craftsmanship")
+            .is_none()
+            .then(|| materials::generate(world, site));
+        if new_craft.is_some() || entry["artifacts"].is_null() {
+            materials::provenance(
+                &mut artifacts,
+                site,
+                new_craft.as_ref().unwrap_or(&entry["craftsmanship"]),
+            );
+        }
         let map = if entry["map"]["inputs"] != key {
             Some(
                 plan(world, site, &entry["map"], key)
@@ -168,17 +179,20 @@ pub(crate) fn sync(world: &mut Value) -> Result<()> {
         } else {
             None
         };
-        if map.is_some() || artifacts != entry["artifacts"] {
-            changes.push((id.to_owned(), map, artifacts));
+        if map.is_some() || new_craft.is_some() || artifacts != entry["artifacts"] {
+            changes.push((id.to_owned(), map, artifacts, new_craft));
         }
     }
-    for (id, map, artifacts) in changes {
+    for (id, map, artifacts, new_craft) in changes {
         let entry = &mut world["settlement_layouts"]["sites"][&id];
         if let Some(map) = map {
-            *entry = json!({"checksum":digest(&map)});
+            entry["checksum"] = json!(digest(&map));
             entry["map"] = map;
         }
         entry["artifacts"] = artifacts;
+        if let Some(c) = new_craft {
+            entry["craftsmanship"] = c;
+        }
     }
     Ok(())
 }
@@ -217,10 +231,23 @@ pub(super) fn restore(bundle: &mut Value, entry: &Value) -> Result<()> {
     ] {
         bundle[field] = map[field].clone();
     }
+    materials::project(bundle, entry);
     let day = i(&bundle["day"]);
+    let works = bundle["census"]["development"]["facilities"].clone();
     for ruin in bundle["ruins"].as_array_mut().ok_or("Missing ruins")? {
         let age = (day - i(&ruin["day"])).max(0);
-        ruin["condition"] = json!((100 - age / 30).max(0));
+        let kind = s(&ruin["kind"]);
+        let work = &works[kind];
+        let mat = materials::material(&entry["craftsmanship"], work);
+        ruin["condition"] = json!((100 - age / materials::weather_interval(mat)).max(0));
+        if mat.is_object() {
+            ruin["material"] = mat["id"].clone();
+            ruin["salvage"] = json!(i64::from(
+                ruin["reclaimed"] == false
+                    && (work.is_object() || ruin["kind"] == "shelter")
+                    && materials::recoverable(mat, age)
+            ));
+        }
         if ruin["reclaimed"] == true {
             continue;
         }
@@ -273,6 +300,9 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
             errors.push(format!("Invalid or stale settlement layout for {id}"));
         }
         errors.extend(heritage::errors(world, site, &entry["artifacts"]));
+        if !materials::valid(world, site, entry) {
+            errors.push(format!("Invalid craftsmanship at {id}"));
+        }
     }
     errors
 }
@@ -337,7 +367,10 @@ mod tests {
         let back = export(&w);
         assert_eq!(back["ruins"][0]["reclaimed"], true);
         assert_eq!(back["ruins"][1]["reclaimed"], false);
-        assert_eq!(back["ruins"][1]["condition"], 99);
+        assert_eq!(
+            i(&back["ruins"][1]["condition"]),
+            100 - 30 / materials::weather_interval(&back["craftsmanship"]["material"])
+        );
         assert_eq!(back["plots"], json!([]));
         assert_eq!(back["artifacts"][0]["id"], first["artifacts"][0]["id"]);
         w["society"] = world()["society"].clone();

@@ -661,9 +661,10 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
             })
             .filter(|p| p.get("kind").is_some())
             .collect();
+        let route_value = |p:&Value| expected_profit(p) + crate::materials::route_bonus(world,p);
         proposals.sort_by(|a, b| {
-            expected_profit(b)
-                .cmp(&expected_profit(a))
+            route_value(b)
+                .cmp(&route_value(a))
                 .then(s(&a["target"]).cmp(s(&b["target"])))
         });
         let Some(p) = proposals.first() else { continue };
@@ -771,6 +772,9 @@ pub fn commit_departure(world: &mut Value, p: &Value) -> Result<Value, String> {
         quantity + rations,
     );
     let mut purchase=json!({"action_id":id,"group":group_id,"merchant_id":person,"quantity":quantity,"rations":rations,"paid":cost,"information":p["information"]});
+    if let Some(mat) = crate::materials::load(world, &source_id, &target, &group_id) {
+        purchase["timber"] = mat;
+    }
     if let Some(terms)=p.get("export_terms") {purchase["export_terms"]=terms.clone();}
     let receipt = crate::history::record(
         world,
@@ -2389,6 +2393,11 @@ fn deliver(world: &mut Value, group_id: &str, day: i64) -> Value {
         json!(i(&world["society"]["groups"][group_id]["commerce"]["earned"]) + paid);
     world["society"]["groups"][group_id]["commerce"]["phase"] = json!("returning");
     let mut result = json!({"outcome":if qty>0{"accepted"}else{"rejected"},"order_id":order_id,"delivered":qty,"paid":paid,"cargo_remaining":i(&world["regional_graph"]["groups"].as_array().and_then(|g|g.iter().find(|g|s(&g["id"])==group_id)).unwrap_or(&Value::Null)["provision_batches"][&batch])});
+    if valid {
+        if let Some(mat) = crate::materials::unload(world, group_id) {
+            result["timber_received"] = mat;
+        }
+    }
     if trip["routing"].get("plan").is_some() {
         let person = s(&trip["person_id"]).to_owned();
         let observer = world["society"]["people"][&person].clone();

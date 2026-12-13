@@ -309,8 +309,8 @@ arrival point and existing lots. The extent never shrinks. These districts
 do not claim additional regional territory or change the population rules.
 
 Abandonment or collapse leaves walkable ruins on the last occupied lots.
-Each footprint retains its most recent loss date. Its displayed condition
-falls by one point per 30 days. Reuse marks the footprint reclaimed.
+Each footprint retains its most recent loss date. The timber’s durability scales the
+30-day interval between condition losses. Reuse marks the footprint reclaimed.
 A ruined public work stays closed until repaired.
 
 A founding heirloom keeps its name and ID through collapse and resettlement.
@@ -320,6 +320,37 @@ and has no trade or inventory effects. Upgrades use known dates and current
 evidence. They cannot recover unrecorded population peaks. Classic exports
 keep their original grid. Physical exports from unconverted saves still
 derive the map on demand.
+
+### Timber, construction and trade
+
+Sites with persistent layouts get a `craftsmanship` ledger. Older layouts
+acquire it on the next completed day. The first matching biome family in
+[`data/woodlands.json`](data/woodlands.json) sets the architecture and wood
+color. A reproducible roll from the atlas seed and site ID sets the timber
+variety, density, weather resistance and rarity. Keep the version-one family
+rules stable when extending the catalogue because validation replays the roll.
+
+Each paid construction step records the builder’s experience with that
+settlement’s craft. Experience breaks ties among equally skilled eligible
+builders. Durable frames last longer after abandonment. A repair can recover
+one sound beam from a ruined work, saving one extraction while still charging
+labor. The public works ledger balances extraction, imported frames and
+reclaimed units against labor. The founding heirloom carries local wood,
+origin and the first recorded founder as its attributed maker. The maker is
+blank where the founders are unknown.
+
+Rare timber sites reserve one lot of offcuts per six local work units.
+Existing food caravans can carry one lot. A valid receiving household pays
+from its available coins after the food order settles. Unsold shipments
+remain spent at the source. Repeat buyers improve the route score when
+the source has stock. A delivered lot can frame one new work and sets
+its durability. The remaining labor and local construction costs still
+apply. `customers` and `suppliers` record quantities and actual payments.
+
+Physical exports include material IDs by building in
+`craftsmanship.structures`, profiles in `craftsmanship.material` and
+`craftsmanship.suppliers`, and any recoverable timber in `ruins[].salvage`.
+Expedition salvage leaves the macro checkpoint untouched.
 
 ## Living worlds
 

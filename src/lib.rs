@@ -44,3 +44,4 @@ pub mod snapshot_storage;
 pub mod native_document;
 pub mod projection;
 pub mod heritage;
+pub(crate) mod materials;

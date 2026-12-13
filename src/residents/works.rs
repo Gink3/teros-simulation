@@ -1,4 +1,5 @@
 //! Earthen and stone works. Plots have stable slots in the playable settlement.
+use crate::materials::{self, Source};
 use crate::util::{array, i, s, whole};
 use serde_json::{json, Value};
 const TYPES: [&str; 13] = [
@@ -103,7 +104,12 @@ fn receipt(
     let id = s(&site["id"]).to_owned();
     let chunk = site["chunk"].clone();
     let b = &w["society"]["works"]["sites"][&id]["buildings"][kind];
-    let data = json!({"action_id":action,"facility":kind,"labor":b["labor"],"material":b["material"],"status":b["status"]});
+    let mut data = json!({"action_id":action,"facility":kind,"labor":b["labor"],"material":b["material"],"status":b["status"]});
+    let timber = materials::material(materials::local(w, &id), b);
+    if timber.is_object() {
+        data["timber"] = timber["id"].clone();
+        data["reclaimed"] = json!(i(&b["reclaimed"]));
+    }
     let seq = crate::history::record(
         w,
         "development",
@@ -144,20 +150,23 @@ pub fn advance(w: &mut Value, day: i64) -> crate::Result<()> {
         let state = &w["society"];
         let pop = i(&site["population"]);
         if pop <= 0 || matches!(s(&site["status"]), "abandoned" | "ruined") {
-            if let Some(row) = w["society"]["works"]["sites"].get_mut(&id) {
+            if let Some(row) = w["society"]["works"]["sites"].get(&id) {
                 let days = i(&row["vacant_days"]) + 1;
-                row["vacant_days"] = json!(days);
+
+                let craft = &w["settlement_layouts"]["sites"][&id]["craftsmanship"];
                 if days >= 90 && days % 30 == 0 {
-                    if let Some(k) = TYPES
-                        .iter()
-                        .rev()
-                        .find(|k| row["buildings"][**k]["status"] == "complete")
-                    {
+                    if let Some(k) = TYPES.iter().rev().find(|k| {
+                        let b = &row["buildings"][**k];
+                        b["status"] == "complete"
+                            && days >= materials::lost_after(materials::material(craft, b))
+                    }) {
+                        let row = &mut w["society"]["works"]["sites"][&id];
                         row["buildings"][*k]["status"] = json!("ruined");
                         row["buildings"][*k]["ruin_day"] = json!(day);
                         receipt(w, idx, day, k, "works_ruined", "")?;
                     }
                 }
+                w["society"]["works"]["sites"][&id]["vacant_days"] = json!(days);
             }
             continue;
         }
@@ -176,12 +185,19 @@ pub fn advance(w: &mut Value, day: i64) -> crate::Result<()> {
         let kind = TYPES[n];
         let state = &w["society"];
         let row = &state["works"]["sites"][&id];
-        if i(&row["extracted"]) >= cap {
+        let craft = materials::local(w, &id);
+        let source = materials::choose(craft, &row["buildings"][kind], day);
+        if i(&row["extracted"]) >= cap && matches!(source, Source::Local) {
             continue;
         }
         let Some(worker) = super::available_workers_in_state(state, &id, day, "settlement_build")
             .into_iter()
-            .max_by_key(|p| i(&state["people"][p]["skills"]["building"]))
+            .max_by_key(|p| {
+                (
+                    i(&state["people"][p]["skills"]["building"]),
+                    i(&craft["experience"][p]),
+                )
+            })
         else {
             continue;
         };
@@ -195,14 +211,22 @@ pub fn advance(w: &mut Value, day: i64) -> crate::Result<()> {
         if actor != &worker {
             return Err("Construction claim changed builder".into());
         }
+        materials::record(w, &id, &worker, &source);
         let row = &mut w["society"]["works"]["sites"][&id];
         if row.is_null() {
             *row = json!({"extracted":0,"vacant_days":0,"buildings":{}});
         }
-        row["extracted"] = json!(i(&row["extracted"]) + 1);
+        if matches!(source, Source::Local) {
+            row["extracted"] = json!(i(&row["extracted"]) + 1);
+        }
         let b = &mut row["buildings"][kind];
         if b.is_null() {
             *b = json!({"started":day,"labor":0,"material":0,"slot":n,"status":"foundation","repairs":0});
+        }
+        match source {
+            Source::Imported(site) => b["timber_supplier"] = json!(site),
+            Source::Reclaimed => b["reclaimed"] = json!(i(&b["reclaimed"]) + 1),
+            Source::Local => {}
         }
         let repair = b["status"] == "ruined";
         let labor = i(&b["labor"]) + 1;
@@ -263,6 +287,7 @@ pub fn errors(w: &Value) -> Vec<String> {
             return vec!["Missing building ledger".into()];
         };
         let mut spent = 0;
+        let mut other = 0;
         let mut unfinished = 0;
         for (kind, b) in buildings {
             let Some(n) = TYPES.iter().position(|k| k == kind) else {
@@ -274,9 +299,11 @@ pub fn errors(w: &Value) -> Vec<String> {
             let repair = i(&b["repairs"]);
             let broken = b["status"] == "ruined";
             if b["slot"] != n
-                || !whole(&b["material"], 1, capacity(site))
+                || b.get("reclaimed").is_some_and(|v| !whole(v, 1, repair))
+                || b.get("timber_supplier").is_some_and(|v| s(v).is_empty())
+                || !whole(&b["material"], 1, day / 3)
                 || b["material"] != b["labor"]
-                || !whole(&b["repairs"], 0, capacity(site))
+                || !whole(&b["repairs"], 0, day / 3)
                 || !whole(&b["started"], 1, day)
                 || !whole(&b["last_day"], start, day)
                 || last % 3 != 0
@@ -307,11 +334,13 @@ pub fn errors(w: &Value) -> Vec<String> {
                 return vec![format!("Invalid {kind} ledger at {id}")];
             }
             spent += labor;
+            other += i(&b["reclaimed"]) + i64::from(b.get("timber_supplier").is_some());
         }
         if buildings.is_empty()
             || unfinished > 1
-            || row["extracted"] != spent
-            || spent > capacity(site)
+            || row["extracted"] != spent - other
+            || (other > 0 && !materials::local(w, id).is_object())
+            || spent - other > capacity(site)
             || spent > day / 3
             || !whole(&row["vacant_days"], 0, day)
         {
