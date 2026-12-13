@@ -35,6 +35,19 @@ class ResultsTest(unittest.TestCase):
                         "--settler-parties=4", f"--seed={seed}", f"--output={self.start}"],
                        check=True, capture_output=True)
 
+    def test_history_window(self):
+        import playback
+        import zlib
+        point = dict(id="s", population=8, food=1, fields=2, status="stable")
+        blob = zlib.compress(json.dumps(dict(sites=[point])).encode())
+        with server.connect(self.db) as db:
+            db.executemany("INSERT INTO frames VALUES(?,?,?,?)",
+                           (("demo", day, 0, blob) for day in range(2002)))
+            recent = playback.development(db, "demo", "s", 2001)
+            self.assertEqual((recent[0][0], recent[-1][0]), (2, 2001))
+            first = playback.development(db, "demo", "s", 1)
+            self.assertEqual([row[0] for row in first], [0, 1])
+
     def test_rotation_restart_and_older_backfill(self):
         checkpoints = self.folder / "checkpoints"
         subprocess.run([self.exe, "advance", f"--input={self.start}", f"--output={self.end}",
@@ -50,6 +63,12 @@ class ResultsTest(unittest.TestCase):
         days = [row[0] for row in result["series"]]
         self.assertEqual(days, sorted(set(days)))
         self.assertEqual(days[-1], 35)
+        self.assertIn("water", result["info"]["quality"])
+        trends = {row["day"]: row for row in result["trends"]}
+        self.assertIsNone(trends[1]["wildlife"])
+        self.assertIsNotNone(trends[30]["wildlife"])
+        self.assertEqual(trends[35]["buildings"], result["info"]["buildings"])
+        self.assertEqual(trends[35]["fields"], sum(s["fields"] for s in result["sites"]))
         self.assertTrue(result["terrain"]["cells"])
         self.assertTrue(result["events"])
         self.assertIn("people", result["population"])

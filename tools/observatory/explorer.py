@@ -45,7 +45,7 @@ def extract(world):
                                "timber", "builder_household") for s in source.get("structures", [])],
             works={kind: subset(item, "status", "builder", "labor", "material", "started",
                                 "repairs", "condition") for kind, item in works.items()},
-            plots=[subset(p, "owner", "phase", "biomass", "harvest_count", "harvested_food",
+            plots=[subset(p, "owner", "phase", "fertility", "initial_fertility", "biomass", "harvest_count", "harvested_food",
                           "harvested_seeds", "labor") for p in local.get("farming", {}).get("plots", [])],
             herd={**subset(herd, "species", "population", "keeper", "capture_day", "births",
                            "deaths", "generation", "hunger", "grazed"),
@@ -57,7 +57,12 @@ def extract(world):
         if not site or not person["alive"]:
             continue
         household = site["households"].setdefault(person.get("household_id") or "", {})
-        household.setdefault("members", []).append([pid, person.get("skills", {})])
+        traits = dict(person.get("skills", {}))
+        if "merchant_purse" in person:
+            traits["merchant_coins"] = person["merchant_purse"].get("coins")
+        background = person.get("politics", {}).get("cultural_background", {})
+        traits.update(subset(background, "origin_profile", "household_profile"))
+        household.setdefault("members", []).append([pid, traits])
     for key, site in sites.items():
         for owner, info in site["households"].items():
             info["name"] = groups.get(owner, {}).get("name") or owner or "Unaffiliated"

@@ -1,5 +1,6 @@
 """Private Teros results service with optional job controls. Run from the simulator checkout."""
 import argparse
+import gzip
 import hmac
 import signal
 import contextlib
@@ -14,7 +15,10 @@ import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
+import assessments
+import explorer
 import playback
 from population import project as population_stats
 import economy
@@ -29,6 +33,7 @@ def project(world, name):
     graph, plan = world["regional_graph"], world["regional_plan"]
     state, settings = world["society"], world["generation_settings"]
     history = world["setting_history"]
+    sample = playback.current_sample(world)
     sites = []
     for site in graph["sites"]:
         if site["kind"] != "settlement":
@@ -37,7 +42,9 @@ def project(world, name):
         herd = state.get("husbandry", {}).get("sites", {}).get(key, {})
         works = state.get("works", {}).get("sites", {}).get(key, {}).get("buildings", {})
         fields = state["sites"].get(key, {}).get("farming", {}).get("plots", [])
-        sites.append(dict(id=key, name=site["name"], chunk=site["chunk"], status=site["status"],
+        local = sample.get("regional_sites", {}).get(key, {})
+        sites.append(dict(controller=site.get("controller"), support=local.get("food_support", {}).get("capacity"),
+                          id=key, name=site["name"], chunk=site["chunk"], status=site["status"],
                           population=site["population"], food=site.get("food_reserve", 0), forage=site.get("forage_stock"),
                           livestock=herd.get("population", 0), species=herd.get("species", ""),
                           fields=len(fields), harvest=sum(p["harvested_food"] for p in fields),
@@ -59,6 +66,7 @@ def project(world, name):
                 settlements=inhabited, livestock=sum(s["livestock"] for s in sites),
                 harvest=sum(s["harvest"] for s in sites),
                 buildings=sum(len(s["buildings"]) for s in sites))
+    info["quality"] = assessments.measure(world, info, sites)
     terrain = dict(grid=graph["chunk_grid"], dimensions=plan["dimensions"], size=plan["cell_size"],
                    cells=[[c["biome"], c["elevation"], bool(c["lake"])] for c in plan["cells"]],
                    rivers=[r["points"] for r in plan["rivers"]],
@@ -67,9 +75,9 @@ def project(world, name):
                    subject=e["data"].get("subject_name") or e["subject"],
                    actor=e["data"].get("attribution", {}).get("actor_name", ""))
               for e in reversed(history["events"])]
-    return info, series, dict(sites=sites, terrain=terrain, events=events,
+    return info, series, dict(sites=sites, terrain=terrain, events=events, explorer=explorer.extract(world),
                               population=population_stats(world), economy=economy.project(world),
-                              wildlife=playback.cohorts(world))
+                              wildlife=playback.cohorts(world), groups=playback.map_records(world, sample)["groups"])
 
 
 @contextlib.contextmanager
@@ -88,6 +96,8 @@ def initialize(path):
         CREATE TABLE IF NOT EXISTS indexed(path TEXT PRIMARY KEY, stamp TEXT, run TEXT);
         CREATE TABLE IF NOT EXISTS frames(
             run TEXT, day INTEGER, exact INTEGER, detail BLOB, PRIMARY KEY(run, day));
+        CREATE TABLE IF NOT EXISTS trends(
+            run TEXT, day INTEGER, exact INTEGER, detail TEXT, PRIMARY KEY(run,day));
         CREATE TABLE IF NOT EXISTS samples(
             run TEXT, day INTEGER, population INTEGER, food INTEGER, settlements INTEGER,
             PRIMARY KEY(run,day));
@@ -97,7 +107,7 @@ def initialize(path):
 def ingest(db_path, exe, name, path, *, watched=False):
     # Reject replacements during validation, including atomic checkpoint rotation.
     before = path.stat()
-    signature = f"v2/{before.st_dev}/{before.st_ino}/{before.st_mtime_ns}/{before.st_size}"
+    signature = f"v3/{before.st_dev}/{before.st_ino}/{before.st_mtime_ns}/{before.st_size}"
     source = str(path.resolve())
     if watched:
         with connect(db_path) as db:
@@ -126,7 +136,11 @@ def ingest(db_path, exe, name, path, *, watched=False):
         known = {r[0] for r in db.execute(
             "SELECT day FROM frames WHERE run=? AND day BETWEEN ? AND ?",
             (name, earliest, info["day"]))}
-    frames = list(playback.frames(world, known))
+        measured = {r[0] for r in db.execute(
+            "SELECT day FROM trends WHERE run=? AND day BETWEEN ? AND ?",
+            (name, earliest, info["day"]))}
+    trends = list(playback.trends(world, info, measured))
+    frames = list(playback.frames(world, known & measured))
     packed = zlib.compress(json.dumps(detail, allow_nan=False).encode(), 3)
     with connect(db_path) as db:
         db.execute("BEGIN IMMEDIATE")
@@ -135,6 +149,10 @@ def ingest(db_path, exe, name, path, *, watched=False):
             raise ValueError("Use a separate run directory for each world and configuration")
         db.executemany("INSERT OR REPLACE INTO samples VALUES(?,?,?,?,?)",
                        ((name, *row) for row in series))
+        db.executemany("""INSERT INTO trends VALUES(?,?,?,?)
+                          ON CONFLICT(run,day) DO UPDATE SET exact=excluded.exact, detail=excluded.detail
+                          WHERE excluded.exact >= trends.exact""",
+                       ((name, *row) for row in trends))
         db.executemany("""INSERT INTO frames VALUES(?,?,?,?)
                           ON CONFLICT(run,day) DO UPDATE SET exact=excluded.exact, detail=excluded.detail
                           WHERE excluded.exact >= frames.exact""",
@@ -196,7 +214,9 @@ def read(path, name):
                                 "WHERE run=? ORDER BY day", (name,)).fetchall()
             frames = db.execute("SELECT day,exact FROM frames WHERE run=? ORDER BY day",
                                 (name,)).fetchall()
-            return dict(info=json.loads(row[0]), frames=frames, series=series, **json.loads(zlib.decompress(row[1])))
+            trends = [json.loads(t[0]) for t in db.execute(
+                "SELECT detail FROM trends WHERE run=? ORDER BY day", (name,))]
+            return dict(info=json.loads(row[0]), trends=trends, frames=frames, series=series, **json.loads(zlib.decompress(row[1])))
 
 
 def frame_at(path, name, day):
@@ -228,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
         assets = {"/theme.js": ("theme.js", "text/javascript"),
                   "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
-        for module in ("population", "economy", "controls", "playback", "batches"):
+        for module in ("population", "economy", "controls", "playback", "batches", "lab", "explorer", "review"):
             assets[f"/{module}.js"] = (f"{module}.js", "text/javascript")
             if module != "playback":
                 assets[f"/{module}.css"] = (f"{module}.css", "text/css")
@@ -236,6 +256,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(batch_results(self.server.database))
         if path == "/api/status":
             return self.send_json(self.server.manager.status())
+        if site := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]{1,80})/development/([^/]{1,300})/([0-9]{1,12})", path):
+            with connect(self.server.database) as db:
+                history = playback.development(db, site[1], unquote(site[2]), int(site[3]))
+            return self.send_json(history)
         if frame := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]+)/frames/([0-9]{1,12})", path):
             result = frame_at(self.server.database, frame[1], int(frame[2]))
             if result is None:
@@ -259,6 +283,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def respond(self, body, mime, code):
         self.send_response(code)
+        if len(body) > 8192 and "gzip" in self.headers.get("Accept-Encoding", "").split(", "):
+            body = gzip.compress(body, compresslevel=1)
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
