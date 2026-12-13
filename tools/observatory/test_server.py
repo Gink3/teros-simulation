@@ -111,9 +111,14 @@ class ResultsTest(unittest.TestCase):
                     with self.assertRaises(urllib.error.HTTPError) as err:
                         post(invalid)
                     self.assertEqual(err.exception.code, 400)
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    post(dict(action="configure", concurrency=2), b"wrong")
+                self.assertEqual(err.exception.code, 403)
+                self.assertEqual(http.manager.status()["concurrency"], 1)
+                self.assertEqual(post(dict(action="configure", concurrency=2))["concurrency"], 2)
                 self.assertFalse(http.manager.jobs)
                 self.assertEqual(post(command)["active"], "test")
-                http.manager.worker.join(timeout=30)
+                self.assertTrue(http.manager.idle.wait(30))
                 with urllib.request.urlopen(root + "/api/status") as res:
                     status = json.load(res)
                     self.assertEqual(status["jobs"][0]["state"], "complete", status)

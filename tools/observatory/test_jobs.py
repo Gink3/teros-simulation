@@ -32,7 +32,7 @@ class JobsTest(unittest.TestCase):
         return manager
 
     def result(self, manager, state):
-        manager.worker.join(30)
+        self.assertTrue(manager.idle.wait(30))
         status = manager.status()
         json.dumps(status, allow_nan=False)
         self.assertIsNone(status["active"])
@@ -56,7 +56,7 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(manager.command(self.start)["active"], "north")
         self.assertTrue(event.wait(15))
         with self.assertRaises(ValueError):
-            manager.command(self.start | {"name": "other"})
+            manager.command(self.start)
         manager.command({"action": "pause", "name": "north"})
         release.set()
         self.assertEqual(self.result(manager, "paused")["saved_day"], 4)
@@ -150,3 +150,88 @@ class JobsTest(unittest.TestCase):
         (self.watch / "elsewhere").symlink_to(self.watch, target_is_directory=True)
         with self.assertRaises(ValueError):
             manager.command(self.start | {"name": "elsewhere"})
+
+    def test_fifo_resize_and_independent_pause(self):
+        ready = {name: threading.Event() for name in ("one", "two", "three", "four")}
+        gates = {name: threading.Event() for name in ready}
+
+        def hold(db, exe, name, path):
+            server.ingest(db, exe, name, path)
+            if path.name == "day-0.json":
+                ready[name].set()
+                gates[name].wait(20)
+
+        manager = self.manager(hold)
+        for gate in gates.values():
+            self.addCleanup(gate.set)
+        for name in ready:
+            manager.command(self.start | dict(name=name))
+        self.assertTrue(ready["one"].wait(15))
+        self.assertEqual(manager.status()["queue"], ["two", "three", "four"])
+        manager.command(dict(action="configure", concurrency=2))
+        self.assertTrue(ready["two"].wait(15))
+        self.assertEqual(manager.status()["running"], ["one", "two"])
+        with self.assertRaisesRegex(ValueError, "left the queue"):
+            manager.command(dict(action="dequeue", name="two"))
+        manager.command(dict(action="dequeue", name="three"))
+        manager.command(dict(action="resume", name="three"))
+        self.assertEqual(manager.status()["queue"], ["four", "three"])
+        manager.command(dict(action="configure", concurrency=1))
+        manager.command(dict(action="pause", name="one"))
+        with manager.lock:
+            first = manager.workers["one"]
+        gates["one"].set()
+        first.join(15)
+        self.assertEqual(manager.status()["running"], ["two"])
+        self.assertEqual(manager.status()["queue"], ["four", "three"])
+        gates["two"].set()
+        self.assertTrue(ready["four"].wait(15))
+        self.assertFalse(ready["three"].is_set())
+        gates["four"].set()
+        gates["three"].set()
+        self.assertTrue(manager.idle.wait(30))
+        rows = {j["name"]: j for j in manager.status()["jobs"]}
+        self.assertEqual(rows["one"]["state"], "paused")
+        for name in ("two", "three", "four"):
+            self.assertEqual(rows[name]["state"], "complete")
+            self.assertEqual(server.read(self.db, name)["info"]["day"], 11)
+
+    def test_concurrent_processes_restart_and_queued_work(self):
+        manager = self.manager()
+        manager.command(dict(action="configure", concurrency=2))
+        for name in ("east", "west"):
+            manager.command(self.start | dict(name=name, days=10000, interval=10000))
+        manager.command(self.start | dict(name="waiting"))
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            rows = manager.status()["jobs"]
+            if sum(j["rss_bytes"] > 0 and j["day"] > 0 for j in rows) == 2:
+                break
+            time.sleep(.01)
+        else:
+            self.fail("Two live engine processes did not overlap")
+        manager.close()
+        self.assertEqual(manager.status()["queue"], ["waiting"])
+        restored = self.manager()
+        self.assertEqual(restored.status()["concurrency"], 2)
+        self.assertTrue(restored.idle.wait(20))
+        self.assertEqual({r["name"]: r["state"] for r in restored.status()["jobs"]},
+                         {"east": "paused", "west": "paused", "waiting": "complete"})
+
+    def test_failure_releases_slot_and_config_validation(self):
+        def reject(db, exe, name, path):
+            if name == "bad":
+                raise ValueError("Fixture refused")
+            server.ingest(db, exe, name, path)
+
+        manager = self.manager(reject)
+        for value in (0, -1, True, 1.5, "2", jobs.MAX_PARALLEL + 1):
+            with self.assertRaises(ValueError):
+                manager.command(dict(action="configure", concurrency=value))
+        self.assertEqual(manager.status()["concurrency"], 1)
+        with self.assertLogs(level="ERROR"):
+            manager.command(self.start | dict(name="bad"))
+            manager.command(self.start | dict(name="good"))
+            self.assertTrue(manager.idle.wait(20))
+        self.assertEqual({r["name"]: r["state"] for r in manager.status()["jobs"]},
+                         {"bad": "failed", "good": "complete"})
