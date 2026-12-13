@@ -511,6 +511,9 @@ fn generate(opts: &BTreeMap<String, String>) -> Result<()> {
         teros_simulation::residents::cultures::initialize(&mut world, &definitions)?;
     }
     if let Some(rules) = magic_rules { teros_simulation::residents::magic::initialize(&mut world, &rules)?; }
+    if teros_simulation::geography::developed(&world["regional_plan"]) {
+        teros_simulation::projection::persistence::enable(&mut world)?;
+    }
     history::sample(&mut world, 0);
     let errors = scheduler::validate(&world);
     if !errors.is_empty() {
@@ -573,6 +576,7 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
             "checkpoint-max-bytes",
             "reuse-final-checkpoint",
             "enable-food-support",
+            "enable-settlement-layouts",
             "enable-cooperative-founding",
             "enable-household-planning",
             "enable-recovery-planning",
@@ -688,6 +692,9 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         return Err(errors.join("; "));
     }
     let initial_validation_seconds = initial_validation.elapsed().as_secs_f64();
+    if enabled_flag(opts, "enable-settlement-layouts")? {
+        teros_simulation::projection::persistence::enable(&mut world)?;
+    }
     if let Some(value) = opts.get("enable-food-support") {
         if value != "true" { return Err("Use --enable-food-support without a value, or =true".into()); }
         if world["regional_graph"].get("day_work").is_some() { return Err("Enable food support only at a completed-day boundary".into()); }

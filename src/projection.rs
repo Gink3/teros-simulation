@@ -3,6 +3,7 @@ mod journal;
 mod landscape;
 mod gateways;
 mod town;
+pub mod persistence;
 use crate::{
     economy::travel,
     util::{array, i, s},
@@ -12,7 +13,7 @@ use journal::Journal;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool) -> Result<Value> {
+fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, minimum: usize) -> Result<Value> {
     let atlas = &world["regional_plan"];
     let graph = &world["regional_graph"];
     let cols = i(&atlas["chunk_grid"][0]);
@@ -48,11 +49,11 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool) ->
     let structures = array(&site["structures"]);
     let developed = crate::geography::developed(atlas);
     let housing_slots = if developed { 18 + (dry.len()-1)*36 } else {36};
-    if structures.len() > housing_slots {
+    if !physical && structures.len() > housing_slots {
         return Err("Settlement exceeds the local shelter window".into());
     }
     for (idx, row) in structures.iter().enumerate() {
-        let (base,slot) = if developed && idx>=18 {
+        let (base,slot) = if !physical && developed && idx>=18 {
             (dry[1+(idx-18)/36],(idx-18)%36)
         } else {((ox,oy),idx)};
         let left = base.0 + 2 + (slot as i64 % 6) * 10;
@@ -140,9 +141,15 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool) ->
         }
     }
     if physical {
+        if minimum == 0 {
+            if let Some(saved) = world["settlement_layouts"]["sites"].get(id) {
+                persistence::restore(&mut bundle, saved)?;
+                return Ok(bundle);
+            }
+        }
         let mut tiles = landscape::generate(world, site, &ground);
         bundle["gateways"] = Value::Array(gateways::project(graph, site));
-        town::layout(&mut bundle, &mut tiles)?;
+        town::expand(world, site, &mut bundle, &mut tiles, minimum.max(128))?;
         let rows: Vec<String> = tiles.iter()
             .map(|row| row.iter().map(|v| char::from(b'0' + *v)).collect())
             .collect();
@@ -170,7 +177,7 @@ pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -
     let first = sites.get(start).ok_or("Choose a founded settlement")?;
     let journal = Journal::read(world)?;
     if !region {
-        return settlement(world, first, &journal, physical);
+        return settlement(world, first, &journal, physical, 0);
     }
     let policy = travel::policy(&world["regional_plan"], 0, false);
     let mut links = BTreeMap::new();
@@ -207,7 +214,7 @@ pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -
         if selected.contains_key(id) {
             continue;
         }
-        selected.insert(id, settlement(world, sites[id], &journal, physical)?);
+        selected.insert(id, settlement(world, sites[id], &journal, physical, 0)?);
         if selected.len() == 32 {
             break;
         }

@@ -133,6 +133,7 @@ pub fn validate(world: &Value) -> Vec<String> {
         i(&world["regional_graph"]["simulation_day"]),
     ));
     errors.extend(validate_food_ledgers(world));
+    errors.extend(crate::projection::persistence::errors(world));
     errors
 }
 /// Validate an atomic job boundary without copying the entire resident registry.
@@ -648,6 +649,7 @@ fn process_job_with_indices(
             .as_object_mut()
             .map(|m| m.remove("day_work"));
         world.as_object_mut().map(|m| m.remove("rust_execution"));
+        crate::projection::persistence::sync(world)?;
         let sample = history::sample(world, day);
         if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {
             return Err(error.to_owned());

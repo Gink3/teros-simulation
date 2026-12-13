@@ -276,20 +276,50 @@ Use `--site=ID` instead for a single settlement. A region contains at most 32 co
 
 Use `--physical=terrain_v1` for new expeditions. Omit the option to keep
 the classic building grid when updating an existing classic expedition.
-The new layout projects a 128 × 128 tile window from neighboring atlas
+The physical map starts at 128 × 128 tiles and uses neighboring atlas
 samples, world-space noise and saved river paths. Local channels use a
 quarter of the atlas stroke width, bounded to 3–16 tiles. Plot reservations
 depend on terrain and site identity. Recorded shelters, works, fields and
 livestock occupy those slots. Lanes connect entrances and approach open
 road exits, with a high cost for water crossings. Too little dry space
-causes an explicit export error.
+after expansion causes a layout error.
 
 The optional `physical.rows` strings encode grass (0), sparse grass (1),
-lush grass (2), soil (3), water (4), rock (5), lanes (6) and bridges (7).
+lush grass (2), soil (3), water (4), rock (5), lanes (6), bridges (7) and rubble (8).
 The `plots` list contains outdoor bounds and `gateways` links local edge
-coordinates to regional roads. These positions are deterministic local
-interpretations. Interiors remain schematic. Export leaves the macro
-simulation, its decisions and the source checkpoint unchanged.
+coordinates to regional roads. Interiors remain schematic.
+
+### Persistent settlements
+
+New CLI worlds with `--landscape=living_v3` save physical plans at each
+completed day. To upgrade an older completed checkpoint, enable the feature
+once when advancing it. Keep the original file for earlier history.
+
+```sh
+target/release/teros-simulation advance --input=build/day365.json \
+  --days=1 --enable-settlement-layouts --output=build/day366.json
+```
+
+Each `settlement_layouts.sites` entry stores compressed terrain, buildings,
+plots, road exits, ruins and a named heirloom. Unchanged plans reuse the saved
+map. The side grows to 256 tiles at 100 residents or 32 occupied plots and
+384 tiles at 320 residents or 96 plots. Scarce dry land can force earlier
+expansion. Growth adds local districts east and south and preserves the
+arrival point and existing lots. The extent never shrinks. These districts
+do not claim additional regional territory or change the population rules.
+
+Abandonment or collapse leaves walkable ruins on the last occupied lots.
+Each footprint retains its most recent loss date. Its displayed condition
+falls by one point per 30 days. Reuse marks the footprint reclaimed.
+A ruined public work stays closed until repaired.
+
+A founding heirloom keeps its name and ID through collapse and resettlement.
+Its appraisal adds each documented milestone bonus once, including population
+thresholds, public works, ruin and refounding. The object stays with the site
+and has no trade or inventory effects. Upgrades use known dates and current
+evidence. They cannot recover unrecorded population peaks. Classic exports
+keep their original grid. Physical exports from unconverted saves still
+derive the map on demand.
 
 ## Living worlds
 
