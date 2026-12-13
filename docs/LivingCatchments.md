@@ -38,3 +38,17 @@ Cold fields wait until late spring. Millet can use an early or late planting win
 Each planting withdraws nutrients from a finite 1,000-point soil account. A field rests for at least 30 days after harvest or spoilage. It recovers one point for each full two days of rest, credited at the next sowing. At a settlement only, a named farmer can also use up to two units of actual manure, each worth 60 points, limited by available nutrient capacity. The field ledger reconciles initial fertility, nutrient use, rest and manure credits. Milk and eggs enter settlement stores through accepted food work and consume the same gathering allowance as other sources.
 
 Plots report the selected `crop`, remaining `fertility`, last `fallow_days`, `manure_applied`, `manure_total` and the latest weather multiplier `season_factor` in thousandths. A growing crop has no weather multiplier until maturity. Seed varieties are not traded separately. Weather thresholds and nutrient costs are simulation parameters rather than measured agricultural yields.
+
+## From wild animals to livestock
+
+A settlement needs residents, at least one day of food, two units of forage, an available keeper and an eligible wild cohort of at least four animals in the settlement's chunk. Capture removes two actual animals. The keeper selects the fastest breeding eligible species. This first model allows one line per site and keeps a lost line on record.
+
+| Wild founders | First birth after at least | Additional wait to second birth | Domestic product |
+|---|---:|---:|---|
+| Waterfowl | 30 days | 180 days | Eggs |
+| Boar | 115 days | 325 days | Pork |
+| Deer or caribou | 220 days | 760 days | Milk |
+
+The first captive birth marks a managed line. The second marks domestication. The dates are lower bounds because births require a fed pair and a named keeper with available labor. Repeated care can occur at most weekly. Manure is recoverable during captivity. Edible products require domestication. A pork harvest reduces herd size and milk requires a recent birth. Each line tracks births, deaths, slaughter, production, collection and spoilage. Generations here represent two successful breeding milestones. There is no genetic simulation or individual pedigree.
+
+Each animal consumes one fifth of a forage ration per day, carried forward until a whole ration is due. The settlement pays this from local forage after subsistence. Hunger and missed care can kill animals. A later food action can collect animal products within the worker's gathering allowance. A well-stocked household can leave the entire harvest to spoil. The model has no winter fodder store, herd exchange or cross-settlement breeding yet.

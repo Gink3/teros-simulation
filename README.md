@@ -290,3 +290,21 @@ To inspect a settlement use `construction-export --input=build/year.json --histo
 A chartered municipality can ask owners to fund up to four meals in two-meal increments after the weekly meal. The ordinary source and labor checks apply. Owners must retain three meals per resident. Shared holdings require actual unanimous votes followed by a separate paid deposit. Two days after the weekly review, eligible voters can approve a temporary two-meal allowance for a visitor or a local recipient in a low-stock settlement. At day opening the actual closing voter can give notice. An informed beneficiary can collect one unit per opportunity or decline. Expiry, office changes, travel, lack of labor or insufficient stock can prevent action. Generated founders receive seeded choice weights. No approval, public inventory, charter or entitlement is created by initialization.
 
 The journal links grants to notice, delivery, and where available, a separate settlement meal receipt on that day. It does not infer who ate a fungible unit. See [catchments](docs/LivingCatchments.md), [work reports and trade](docs/ReportedOpportunities.md) and [campaign results](docs/WorldFidelityPlan.md).
+
+## Agrarian worlds
+
+Choose `living_v2` for climate-dependent grains, soil nutrients and animal husbandry. Existing `living_v1` worlds keep their rules. See [Living catchments](docs/LivingCatchments.md) for crop requirements and breeding times.
+
+```sh
+mkdir -p build
+cargo build --release --locked
+target/release/teros-simulation generate --scope=region --width=16 --height=16 \
+  --width-km=256 --biome=desert --seed=42 --landscape=living_v2 --output=build/seed.json
+target/release/teros-simulation advance --input=build/seed.json --days=230 --output=build/year.json
+target/release/teros-simulation construction-export --input=build/year.json \
+  --site=settlement/3/4 --output=build/millet.teros.json
+python3 tools/measure_watersheds.py --landscape=living_v2 --years=10 \
+  --grid=8 --width-km=128 --parties=1 --biome=tundra > build/decade.jsonl
+```
+
+The measurement command retains a compact JSON line for each observation. It cold-validates intermediate saves and removes the temporary scenario files at exit. Use `--annual` instead of `--years` for the matched twelve-world campaign. A century run uses `--years=100` and can be expensive. Checkpoint budgets constrain retained checkpoints only. The final world still contains its required history.
