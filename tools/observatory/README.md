@@ -1,6 +1,6 @@
 # Teros Observatory
 
-Run the read-only dashboard on the machine doing the simulations. Only the
+Run the dashboard on the machine doing the simulations. Only the
 `teros-simulation` checkout is needed. Python 3.10+ uses its standard library.
 Build the Rust engine once for generation and validation. No browser dependencies,
 Godot, or external database are required on the server.
@@ -30,8 +30,7 @@ journalctl --user -u teros-results.service -f
 ```
 
 For unattended service after logout, a Linux administrator can enable user
-lingering with `loginctl enable-linger "$USER"`. This unit runs only the
-viewer and indexer. Start each simulation independently, for example in tmux.
+lingering with `loginctl enable-linger "$USER"`. The base unit runs the viewer and indexer. Use the optional override below to run simulations from the browser.
 After code updates rebuild the engine and restart the user service.
 
 ## Connect privately
@@ -48,7 +47,85 @@ on loopback. It has no account system. Other users with local access to that
 machine can also read results. Keep it behind SSH or an authenticated reverse
 proxy with TLS. Never forward the unauthenticated listener to the public internet.
 
-## Run an example
+## Enable simulation controls on Linux
+
+By default the Server tab shows host metrics and all writes are disabled.
+To let the dashboard launch the Rust simulator, set up a private bearer token
+on the server. Use a dedicated unprivileged account. The commands below keep
+the token outside the repository and refuse to overwrite an existing token.
+
+```sh
+mkdir -p ~/teros-data/runs
+(umask 077; set -C; python3 -c 'import secrets; print(secrets.token_hex(32))' > ~/teros-data/control.token)
+```
+
+For the systemd user service installed above, add the optional override.
+
+```sh
+cd ~/teros-simulation
+mkdir -p ~/.config/systemd/user/teros-results.service.d
+cp tools/observatory/controls.conf ~/.config/systemd/user/teros-results.service.d/
+systemctl --user daemon-reload
+systemctl --user restart teros-results.service
+```
+
+For a foreground session use this command instead of the read-only command.
+
+```sh
+cd ~/teros-simulation
+python3 tools/observatory/server.py --db ~/teros-data/results.sqlite serve \
+  --watch ~/teros-data/runs --token-file ~/teros-data/control.token
+```
+
+Connect via the SSH tunnel above. Read the token from your private server
+session and enter it in **Server → Control token**. It remains in that page
+until cleared or reloaded. Keep the token private. Anyone holding it can
+launch potentially expensive jobs. Restart the service after rotating it.
+Read access to data and server metrics still relies on the private network.
+
+Select **New simulation**, choose a unique run name and settings, then
+**Generate and start**. Closing the browser leaves the server job running.
+Only one managed simulation can run per database. Existing CLI simulations
+remain independent. Use **View results** once a checkpoint is indexed.
+
+* **Pause** interrupts the current interval. **Resume** continues from the
+  last completed save, regenerating the opening if needed. A service restart
+  leaves interrupted jobs paused. Lower checkpoint intervals reduce lost work
+  and increase serialization, validation and indexing costs.
+* The save count includes the latest world. The MiB budget bounds retained
+  simulator saves per job. Allow temporary space for another save up to that
+  limit plus SQLite, its journal and any independent runs. If a single save
+  outgrows the budget, resume with a larger budget. The budget does not limit
+  RAM or CPU. Large settings can exhaust host resources.
+* Managed folders contain recovery metadata. Leave their files, location and
+  database together. The worker uses Linux process controls, advisory locks
+  and hard links. Choose a local filesystem. Keep the managed job database
+  and data directory private. Back up both while the server is stopped.
+* **Server** samples host RAM, free disk, one-minute load, worker resident
+  memory and peak memory. Throughput uses elapsed active time. Estimated time
+  remaining assumes that pace continues. Later days may cost more. Host
+  figures come from Linux and can differ from container quotas. Per-job
+  measurements apply only to managed simulations.
+
+## Explore the results
+
+The overview timeline rewinds the atlas, settlement inspector and table.
+Use the slider for individual retained days or play through samples. Weekly
+and monthly steps advance to the next available sample at least 7 or 30 days
+later, ending at the latest day. The **Checkpoints** option selects imported
+full saves. Terrain is the world's static atlas. Historical roads use saved
+road membership and known paths. The **Forage** layer shows local settlement
+stocks. Purple circles on **Wildlife** scale with animals per chunk at full
+checkpoints. Intermediate history samples have no animal coordinates.
+The top totals, charts and other tabs describe the latest indexed world.
+
+See [Population](population.md) for the family tree, migration and mortality
+records and [Economy](economy.md) for settlement food accounts and trade.
+Existing databases upgrade in place. Reimport older saves manually to add
+details or leave them in the watched directory for automatic reindexing.
+Historical days already lost to retention cannot be inferred.
+
+## Run an example from the CLI
 
 Use a fresh run directory per independent simulation, including diverging
 branches with identical seeds. Names allow letters, digits, underscores and
@@ -88,21 +165,31 @@ python3 tools/observatory/server.py --db ~/teros-data/results.sqlite import ambe
   memory during import. Allow RAM for the simulator, validator and indexer.
   Keep enough checkpoints for validation to finish before rotation. Snapshots
   already discarded before indexing cannot be recovered.
-* SQLite stores one row per run and sampled day plus the latest compressed map,
+* SQLite stores a time series and compressed layers for recorded days plus the latest map,
   settlement detail and retained event window. Backfills update overlapping
   samples. Missing intervals on charts are joined by straight lines. CSV exports
   contain the actual sampled days. The food series sums settlement reserves,
   excluding carried provisions. Population includes people outside settlements.
   Harvest is cumulative food on recorded plots. Compare runs uses each latest
   day, which can differ. Terrain shading interpolates cell values for display.
-* Raw saves remain separate. The dashboard database cannot resume a simulation.
+* Raw saves remain separate. The database alone cannot resume a simulation.
   Checkpoint rotation does not delete indexed history. Disk use for samples
   grows with recorded days. Use SQLite's backup API or `.backup` when live.
 * Read-only JSON endpoints are `GET /api/runs` and `GET /api/runs/<name>`.
   The latter's series columns are day, population, meals stored, inhabited sites.
+
+Fetch an indexed map with `GET /api/runs/<name>/frames/<day>`. Server health
+and managed jobs are at `GET /api/status`. Only `POST /api/jobs` changes jobs.
+It requires a bearer token and JSON with an action of `start`, `pause` or
+`resume` and a run name in `name`. See `jobs.py` for allowed start parameters.
 
 Run the integration checks from the repository root after building release.
 
 ```sh
 python3 -m unittest discover -s tools/observatory
 ```
+
+For an optional end-to-end test with Playwright for Python and Chromium installed,
+run `python3 tools/observatory/check_browser.py`. It uses an isolated database,
+an ephemeral local port and a temporary token. It exercises both desktop and
+phone layouts without touching the installed service.

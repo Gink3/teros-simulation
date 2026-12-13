@@ -1,0 +1,184 @@
+.bar {
+  gap: 3%;
+}
+nav {
+  gap: 22px;
+}
+nav button {
+  white-space: nowrap;
+}
+#controls h1 {
+  font: 36px var(--serif);
+  margin: 6px 0;
+}
+#controls {
+  margin-bottom: 50px;
+}
+#vitals,
+#parameters,
+.readings {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#vitals strong {
+  font-size: 27px;
+}
+#access,
+.scrub,
+#controls footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#access,
+#generator,
+.job,
+#timeline {
+  padding: 18px 20px;
+  margin: 16px 0;
+}
+#access input {
+  flex: 1;
+  min-width: 0;
+}
+#controls footer {
+  justify-content: flex-end;
+  margin-top: 16px;
+  color: var(--sub);
+}
+#controls .heading {
+  padding: 12px 0;
+}
+#controls .job .heading {
+  padding: 0;
+}
+#controls #jobmsg,
+.job p:last-of-type:not(:first-of-type) {
+  color: #a5391a;
+  overflow-wrap: anywhere;
+}
+#newrun,
+#generator button[type="submit"],
+#play {
+  color: white;
+  background: #205640;
+  border-color: #205640;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#generator input,
+#generator select {
+  margin-top: 6px;
+  width: 100%;
+  font-size: 15px;
+}
+#generator label,
+.job p,
+#controls small,
+#access label {
+  color: var(--sub);
+  font-size: 13px;
+}
+.job h2 {
+  overflow-wrap: anywhere;
+}
+.job .heading span {
+  color: var(--green);
+  background: #eaf1e9;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+.job progress {
+  accent-color: var(--green);
+  width: 100%;
+  height: 12px;
+}
+.readings {
+  grid-template-columns: repeat(6, 1fr);
+  margin: 16px 0;
+}
+.readings b {
+  display: block;
+  margin-top: 5px;
+  font-weight: 500;
+}
+#timeline {
+  padding: 13px 18px;
+}
+#seek {
+  flex: 1;
+  accent-color: var(--green);
+  min-width: 90px;
+  padding: 0;
+}
+#play,
+#stamp {
+  min-width: 88px;
+}
+#frameInfo {
+  margin-top: 9px;
+}
+#timeline button,
+#step {
+  font-size: 13px;
+  padding: 6px 11px;
+}
+@media (max-width: 1050px) {
+  .bar {
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: 12px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    height: 50px;
+    gap: 16px;
+    overflow: auto;
+  }
+  #parameters,
+  .readings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 730px) {
+  #vitals,
+  #parameters,
+  .readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #vitals strong {
+    font-size: 21px;
+  }
+  .bar nav {
+    height: auto;
+    flex-wrap: wrap;
+    justify-content: start;
+    gap: 0 16px;
+    padding: 6px 0;
+  }
+  nav button {
+    height: 38px;
+  }
+  #access label {
+    width: 100%;
+  }
+  #play,
+  #stamp {
+    min-width: 65px;
+  }
+  #seek {
+    width: 25%;
+  }
+  #timeline {
+    padding: 12px;
+  }
+  .scrub {
+    gap: 7px;
+  }
+}

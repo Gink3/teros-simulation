@@ -6,7 +6,7 @@ sibling `teros` repository. The core runs without Godot or a scripting interpret
 
 For settlement growth, generate with `--landscape=living_v3`. See [Settlement works](docs/SettlementWorks.md) for a playable example, [crop rotation and storage](docs/DevelopedFields.md) and [livestock management](docs/LivestockManagement.md). Existing worlds keep their original rules.
 
-[Host the web dashboard](tools/observatory/README.md) to watch checkpoints, explore settlement maps, compare simulation results and export history from your server.
+[Host the web dashboard](tools/observatory/README.md) to manage simulations, replay maps, trace families, compare economies and monitor server resources.
 
 ## Build and run
 

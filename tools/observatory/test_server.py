@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import server
+from jobs import Manager
 
 
 class ResultsTest(unittest.TestCase):
@@ -51,6 +52,14 @@ class ResultsTest(unittest.TestCase):
         self.assertEqual(days[-1], 35)
         self.assertTrue(result["terrain"]["cells"])
         self.assertTrue(result["events"])
+        self.assertIn("people", result["population"])
+        self.assertIn("routes", result["economy"])
+        exact = [day for day, checkpoint in result["frames"] if checkpoint]
+        self.assertEqual(exact, [30, 35])
+        self.assertEqual(server.frame_at(self.db, "north", 0)["sites"], [])
+        self.assertIsNone(server.frame_at(self.db, "north", 1)["wildlife"])
+        self.assertIsNotNone(server.frame_at(self.db, "north", 30)["wildlife"])
+        self.assertIsNone(server.frame_at(self.db, "north", 36))
         self.assertEqual(server.scan(self.args, {}), seen)
         self.assertEqual(server.read(self.db, "north"), result)
         shutil.rmtree(checkpoints)
@@ -60,6 +69,61 @@ class ResultsTest(unittest.TestCase):
         latest = server.read(self.db, "north")
         self.assertEqual(latest["info"]["day"], 35)
         self.assertEqual(latest["sites"], result["sites"])
+        self.assertIn((0, 1), latest["frames"])
+        self.assertIn((30, 1), latest["frames"])
+        self.assertIsNotNone(server.frame_at(self.db, "north", 30)["wildlife"])
+
+    def test_upgrade_and_reindex(self):
+        server.ingest(self.db, self.exe, "north", self.start)
+        with server.connect(self.db) as db:
+            db.execute("DROP TABLE frames")
+        server.initialize(self.db)
+        self.assertEqual(server.read(self.db, "north")["frames"], [])
+        server.ingest(self.db, self.exe, "north", self.start)
+        self.assertEqual(server.read(self.db, "north")["frames"], [(0, 1)])
+
+    def test_authenticated_jobs(self):
+        with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as http:
+            http.database = self.db
+            http.manager = Manager(self.db, self.exe, self.folder.parent, server.ingest)
+            root = f"http://127.0.0.1:{http.server_port}"
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            token = b"private-test-token-" * 2
+            command = dict(name="test", action="start", days=3, interval=1, keep=1,
+                           width=8, height=8, width_km=128, settler_parties=2)
+
+            def post(params, auth=token):
+                req = urllib.request.Request(root + "/api/jobs", json.dumps(params).encode(),
+                    {"Authorization": "Bearer " + auth.decode(), "Content-Type": "application/json"})
+                with urllib.request.urlopen(req) as res:
+                    return json.load(res)
+
+            try:
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    post(command)
+                self.assertEqual(err.exception.code, 403)
+                http.token = token
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    post(command, b"wrong")
+                self.assertEqual(err.exception.code, 403)
+                for invalid in ([], command | {"name": "../test"}, command | {"days": -1},
+                                command | {"output": "/tmp/no"}, command | {"name": "a" * 4100}):
+                    with self.assertRaises(urllib.error.HTTPError) as err:
+                        post(invalid)
+                    self.assertEqual(err.exception.code, 400)
+                self.assertFalse(http.manager.jobs)
+                self.assertEqual(post(command)["active"], "test")
+                http.manager.worker.join(timeout=30)
+                with urllib.request.urlopen(root + "/api/status") as res:
+                    status = json.load(res)
+                    self.assertEqual(status["jobs"][0]["state"], "complete", status)
+                    self.assertNotIn("token", status["jobs"][0])
+                with urllib.request.urlopen(root + "/api/runs/test/frames/1") as res:
+                    self.assertIsNotNone(json.load(res)["wildlife"])
+                self.assertEqual(server.scan(self.args, {}), {})
+            finally:
+                http.shutdown()
+                http.manager.close()
 
     def test_bad_replacement_and_mixed_seed_do_not_destroy_results(self):
         server.ingest(self.db, self.exe, "north", self.start)
@@ -90,6 +154,6 @@ class ResultsTest(unittest.TestCase):
                     self.assertEqual(err.exception.code, 404)
                 with self.assertRaises(urllib.error.HTTPError) as err:
                     urllib.request.urlopen(root + "/api/runs", data=b"write")
-                self.assertEqual(err.exception.code, 501)
+                self.assertEqual(err.exception.code, 405)
             finally:
                 http.shutdown()

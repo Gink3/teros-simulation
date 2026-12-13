@@ -48,14 +48,15 @@ async function refresh(id) {
     if (version !== request) return;
     runs = list;
     if (!runs.length) {
-      $("empty").hidden = false;
+      $("empty").hidden = view === "controls";
       $("empty").textContent =
         "Waiting for a validated checkpoint. Import a save or add a run to the watched directory.";
       return status(true);
     }
     const run = runs.find((r) => r.id === (id || urlRun())) || runs[0];
     const changed = run.id !== data?.info.id;
-    if (changed || data.info.revision !== run.revision) {
+    const reviewing = view === "overview" && (replay.playing || replay.frame);
+    if (changed || (!reviewing && data.info.revision !== run.revision)) {
       const next = await get("/api/runs/" + run.id);
       if (version !== request) return;
       data = next;
@@ -67,7 +68,7 @@ async function refresh(id) {
         $("search").value = $("filter").value = "";
       }
       history.replaceState(null, "", "?run=" + run.id);
-      $("dashboard").hidden = false;
+      $("dashboard").hidden = view === "controls";
       $("empty").hidden = true;
       render();
     }
@@ -84,6 +85,10 @@ async function refresh(id) {
 $("run").onchange = () => refresh($("run").value);
 function tab(name) {
   view = name;
+  $("dashboard").hidden = !data || name === "controls";
+  $("empty").hidden = !!data || name === "controls";
+  if (name !== "overview") replay.stop();
+  if (name === "controls") controls.poll();
   document.querySelectorAll("[data-tab]").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === name);
     $(b.dataset.tab).hidden = b.dataset.tab !== name;
@@ -91,7 +96,9 @@ function tab(name) {
   if (!data) return;
   if (view === "overview") draw();
   else if (view === "compare") compare();
-  else events();
+  else if (view === "population") renderPopulation(data.population);
+  else if (view === "economy") renderEconomy(data.economy);
+  else if (view === "events") events();
 }
 document
   .querySelectorAll("[data-tab]")
@@ -125,6 +132,7 @@ function render() {
         "</div>",
     )
     .join("");
+  replay.load(data);
   if (!data.sites.some((s) => s.id === selected))
     selected = [...data.sites].sort((a, b) => b.population - a.population)[0]
       ?.id;
@@ -134,10 +142,33 @@ function render() {
   tab(view);
 }
 function focusSite() {
-  const s = data.sites.find((s) => s.id === selected),
+  const s = mapSites().find((s) => s.id === selected),
     node = $("focus");
   if (!s) {
     node.textContent = "No settlements have formed yet.";
+    return;
+  }
+  if (replay.frame) {
+    node.innerHTML =
+      '<div class="eyebrow"></div><h2></h2><div class="numbers"></div><span class="muted"></span>';
+    node.querySelector(".eyebrow").textContent = "Map · Day " + replay.day;
+    node.querySelector("h2").textContent = s.name;
+    node.querySelector(".numbers").innerHTML = [
+      ["Residents", s.population],
+      ["Meals", s.food],
+      ["Forage", s.forage],
+    ]
+      .map(
+        ([label, value]) =>
+          "<div><b>" +
+          fmt(value ?? "—") +
+          "</b><span class='muted'>" +
+          label +
+          "</span></div>",
+      )
+      .join("");
+    node.querySelector(":scope > .muted").textContent =
+      title(s.status) + " · " + (s.fields ?? "—") + " fields";
     return;
   }
   node.innerHTML =
@@ -233,14 +264,14 @@ function selectSite(s, center = false) {
   paint();
 }
 function sites() {
-  const rows = data.sites
+  const rows = mapSites()
     .filter((s) =>
       s.name.toLowerCase().includes($("search").value.toLowerCase()),
     )
     .map((s) => ({
       ...s,
       status: title(s.status),
-      buildings: s.buildings.length,
+      buildings: s.buildings?.length,
     }))
     .sort(
       (a, b) =>
@@ -257,9 +288,13 @@ function sites() {
       ["population", "Population"],
       ["food", "Meals stored"],
       ["fields", "Fields"],
-      ["harvest", "Harvest"],
-      ["livestock", "Livestock"],
-      ["buildings", "Buildings"],
+      ...(replay.frame
+        ? [["forage", "Forage"]]
+        : [
+            ["harvest", "Harvest"],
+            ["livestock", "Livestock"],
+            ["buildings", "Buildings"],
+          ]),
     ],
     rows,
     (s) => {
@@ -564,8 +599,6 @@ function terrain() {
   }
   paths(t.rivers, "#c0dcce", 4, t.dimensions, 0);
   paths(t.rivers, "#478fa6", 2.5, t.dimensions, 0);
-  c.setLineDash([7, 5]);
-  paths(t.roads, "#705135", 3, t.grid, 0.5);
 }
 function paint() {
   if (!data || view !== "overview") return;
@@ -584,7 +617,8 @@ function paint() {
     [10, 30, 47],
   ];
   const pop = $("layer").value === "Population";
-  const ordered = [...data.sites].sort(
+  replay.layers(c, grid, W, H);
+  const ordered = [...mapSites()].sort(
     (a, b) =>
       (b.id === selected) - (a.id === selected) || b.population - a.population,
   );
@@ -613,7 +647,13 @@ function paint() {
       c.stroke();
     }
     c.font = "600 12px system-ui";
-    const text = site.name + (pop ? " · " + site.population : "");
+    const text =
+      site.name +
+      (pop
+        ? " · " + site.population
+        : $("layer").value === "Forage"
+          ? " · " + (site.forage ?? "—")
+          : "");
     const width = c.measureText(text).width + 14;
     const mid = Math.min(w - width - 3, Math.max(3, x - width / 2));
     const label = [
@@ -699,6 +739,7 @@ $("minus").onclick = () => scale(Math.max(1, zoom / 1.5));
 $("reset").onclick = () => scale(1);
 $("layer").onchange = () => {
   terrain();
+  replay.describe();
   paint();
 };
 function draw() {
@@ -714,6 +755,7 @@ function draw() {
 }
 new ResizeObserver(draw).observe($("map"));
 tab("overview");
+controls.init();
 refresh();
 setInterval(() => {
   if (!document.hidden) refresh();

@@ -1,5 +1,7 @@
-"""Private, read-only Teros results service. Run from the simulator checkout."""
+"""Private Teros results service with optional job controls. Run from the simulator checkout."""
 import argparse
+import hmac
+import signal
 import contextlib
 import hashlib
 import json
@@ -12,6 +14,10 @@ import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import playback
+from population import project as population_stats
+import economy
 
 ROOT = Path(__file__).resolve().parent
 SLUG = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")
@@ -32,7 +38,7 @@ def project(world, name):
         works = state.get("works", {}).get("sites", {}).get(key, {}).get("buildings", {})
         fields = state["sites"].get(key, {}).get("farming", {}).get("plots", [])
         sites.append(dict(id=key, name=site["name"], chunk=site["chunk"], status=site["status"],
-                          population=site["population"], food=site.get("food_reserve", 0),
+                          population=site["population"], food=site.get("food_reserve", 0), forage=site.get("forage_stock"),
                           livestock=herd.get("population", 0), species=herd.get("species", ""),
                           fields=len(fields), harvest=sum(p["harvested_food"] for p in fields),
                           buildings=[k for k, b in works.items() if b["status"] == "complete"]))
@@ -61,7 +67,9 @@ def project(world, name):
                    subject=e["data"].get("subject_name") or e["subject"],
                    actor=e["data"].get("attribution", {}).get("actor_name", ""))
               for e in reversed(history["events"])]
-    return info, series, dict(sites=sites, terrain=terrain, events=events)
+    return info, series, dict(sites=sites, terrain=terrain, events=events,
+                              population=population_stats(world), economy=economy.project(world),
+                              wildlife=playback.cohorts(world))
 
 
 @contextlib.contextmanager
@@ -78,6 +86,8 @@ def initialize(path):
         CREATE TABLE IF NOT EXISTS runs(
             id TEXT PRIMARY KEY, identity TEXT, day INTEGER, info TEXT, detail BLOB);
         CREATE TABLE IF NOT EXISTS indexed(path TEXT PRIMARY KEY, stamp TEXT, run TEXT);
+        CREATE TABLE IF NOT EXISTS frames(
+            run TEXT, day INTEGER, exact INTEGER, detail BLOB, PRIMARY KEY(run, day));
         CREATE TABLE IF NOT EXISTS samples(
             run TEXT, day INTEGER, population INTEGER, food INTEGER, settlements INTEGER,
             PRIMARY KEY(run,day));
@@ -87,7 +97,7 @@ def initialize(path):
 def ingest(db_path, exe, name, path, *, watched=False):
     # Reject replacements during validation, including atomic checkpoint rotation.
     before = path.stat()
-    signature = f"{before.st_dev}/{before.st_ino}/{before.st_mtime_ns}/{before.st_size}"
+    signature = f"v2/{before.st_dev}/{before.st_ino}/{before.st_mtime_ns}/{before.st_size}"
     source = str(path.resolve())
     if watched:
         with connect(db_path) as db:
@@ -109,6 +119,14 @@ def ingest(db_path, exe, name, path, *, watched=False):
         config["width_km"] = int(width)
     identity = hashlib.sha256(json.dumps([info['world'], config],
                                          sort_keys=True).encode()).hexdigest()
+    # Checkpoints usually repeat hundreds of retained samples. Only encode new
+    # historical days. A full checkpoint always upgrades a matching sample.
+    with connect(db_path) as db:
+        earliest = min(row[0] for row in series)
+        known = {r[0] for r in db.execute(
+            "SELECT day FROM frames WHERE run=? AND day BETWEEN ? AND ?",
+            (name, earliest, info["day"]))}
+    frames = list(playback.frames(world, known))
     packed = zlib.compress(json.dumps(detail, allow_nan=False).encode(), 3)
     with connect(db_path) as db:
         db.execute("BEGIN IMMEDIATE")
@@ -117,6 +135,10 @@ def ingest(db_path, exe, name, path, *, watched=False):
             raise ValueError("Use a separate run directory for each world and configuration")
         db.executemany("INSERT OR REPLACE INTO samples VALUES(?,?,?,?,?)",
                        ((name, *row) for row in series))
+        db.executemany("""INSERT INTO frames VALUES(?,?,?,?)
+                          ON CONFLICT(run,day) DO UPDATE SET exact=excluded.exact, detail=excluded.detail
+                          WHERE excluded.exact >= frames.exact""",
+                       ((name, *row) for row in frames))
         if watched:
             db.execute("INSERT OR REPLACE INTO indexed VALUES(?,?,?)", (source, signature, name))
         revision = str(time.time_ns())
@@ -136,6 +158,8 @@ def scan(args, seen):
     paths = list(args.watch.glob("*/*.json")) + list(args.watch.glob("*/checkpoints/day-*.json"))
     for path in sorted(paths):
         folder = args.watch / path.relative_to(args.watch).parts[0]
+        if (folder / ".observatory-managed").exists():
+            continue
         if not SLUG.fullmatch(folder.name) or any(p.is_symlink() for p in (path, path.parent, folder)):
             continue
         if path.name != "world.json" and not re.fullmatch(r"day-\d+\.json", path.name):
@@ -170,7 +194,15 @@ def read(path, name):
         if row:
             series = db.execute("SELECT day,population,food,settlements FROM samples "
                                 "WHERE run=? ORDER BY day", (name,)).fetchall()
-            return dict(info=json.loads(row[0]), series=series, **json.loads(zlib.decompress(row[1])))
+            frames = db.execute("SELECT day,exact FROM frames WHERE run=? ORDER BY day",
+                                (name,)).fetchall()
+            return dict(info=json.loads(row[0]), frames=frames, series=series, **json.loads(zlib.decompress(row[1])))
+
+
+def frame_at(path, name, day):
+    with connect(path) as db:
+        row = db.execute("SELECT detail FROM frames WHERE run=? AND day=?", (name, day)).fetchone()
+        return json.loads(zlib.decompress(row[0])) if row else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -178,6 +210,17 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
+        for module in ("population", "economy", "controls", "playback"):
+            assets[f"/{module}.js"] = (f"{module}.js", "text/javascript")
+            if module != "playback":
+                assets[f"/{module}.css"] = (f"{module}.css", "text/css")
+        if path == "/api/status":
+            return self.send_json(self.server.manager.status())
+        if frame := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]+)/frames/([0-9]{1,12})", path):
+            result = frame_at(self.server.database, frame[1], int(frame[2]))
+            if result is None:
+                return self.send_error(404)
+            return self.send_json(result)
         if path in assets:
             file, mime = assets[path]
             body = (ROOT / file).read_bytes()
@@ -189,7 +232,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps(result, allow_nan=False, separators=(",", ":")).encode()
         else:
             return self.send_error(404)
-        self.send_response(200)
+        self.respond(body, mime, 200)
+
+    def send_json(self, value, code=200):
+        self.respond(json.dumps(value, allow_nan=False).encode(), "application/json", code)
+
+    def respond(self, body, mime, code):
+        self.send_response(code)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -197,6 +246,31 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
+
+
+    def do_POST(self):
+        if self.path != "/api/jobs":
+            return self.send_error(405)
+        token = getattr(self.server, "token", None)
+        if not token:
+            return self.send_json({"error": "Controls are disabled"}, 403)
+        if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), b"Bearer " + token):
+            return self.send_json({"error": "Invalid control token"}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096 or self.headers.get_content_type() != "application/json":
+                raise ValueError("Send a JSON object up to 4096 bytes")
+            self.connection.settimeout(10)
+            request = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(request, dict):
+                raise ValueError("Expected a JSON object")
+            result = self.server.manager.command(request)
+        except (ValueError, RecursionError) as exc:
+            return self.send_json({"error": str(exc)}, 400)
+        except (OSError, sqlite3.Error):
+            logging.exception("Simulation command failed")
+            return self.send_json({"error": "Operation failed. Check server logs."}, 500)
+        self.send_json(result)
 
 
 def main():
@@ -211,6 +285,7 @@ def main():
     serve = sub.add_parser("serve")
     serve.add_argument("--port", type=int, default=3000)
     serve.add_argument("--watch", type=Path)
+    serve.add_argument("--token-file", type=Path, help="Enable controls with a private bearer token")
     serve.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
     initialize(args.db)
@@ -220,12 +295,27 @@ def main():
         return
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.database = args.db
+        server.token = None
+        if args.token_file:
+            if not args.watch or args.token_file.stat().st_mode & 0o077:
+                parser.error("Controls require --watch and a private token file (mode 600)")
+            server.token = args.token_file.read_bytes().strip()
+            if not re.fullmatch(rb"[!-~]{32,256}", server.token):
+                parser.error("Use 32 to 256 printable ASCII characters without spaces")
         if args.watch:
             if args.interval < 1 or not args.watch.is_dir() or not args.exe.is_file():
                 parser.error("Watching requires a directory, simulator and positive interval")
             threading.Thread(target=watch, args=(args,), daemon=True).start()
+        from jobs import Manager
+        server.manager = Manager(args.db, args.exe, args.watch if server.token else None, ingest)
         logging.info("Listening on http://127.0.0.1:%d", args.port)
-        server.serve_forever()
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.manager.close()
 
 
 if __name__ == "__main__":

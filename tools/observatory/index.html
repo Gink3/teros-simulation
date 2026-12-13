@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Teros · World Observatory</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/controls.css" />
+    <link rel="stylesheet" href="/population.css" />
+    <link rel="stylesheet" href="/economy.css" />
+    <script src="/population.js" defer></script>
+    <script src="/economy.js" defer></script>
+    <script src="/playback.js" defer></script>
+    <script src="/controls.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -24,14 +31,54 @@
           >Teros
         </div>
         <nav>
-          <button data-tab="overview">Overview</button
-          ><button data-tab="compare">Compare runs</button
-          ><button data-tab="events">Event log</button>
+          <button data-tab="overview">Overview</button>
+          <button data-tab="population">Population</button>
+          <button data-tab="economy">Economy</button>
+          <button data-tab="compare">Compare runs</button>
+          <button data-tab="events">Event log</button>
+          <button data-tab="controls">Server</button>
         </nav>
         <div id="sync" role="status">Connecting</div>
       </div>
     </header>
     <main class="wrap">
+      <section id="controls" hidden>
+        <div class="title">
+          <div>
+            <div class="eyebrow">Observatory</div>
+            <h1>Simulation server</h1>
+          </div>
+          <button id="newrun" hidden>+ New simulation</button>
+        </div>
+        <div id="vitals"></div>
+        <div id="access" class="panel">
+          <label for="token">Control token</label
+          ><input
+            type="password"
+            id="token"
+            autocomplete="off"
+            placeholder="Required for job changes"
+          />
+          <button id="forget">Clear token</button>
+        </div>
+        <p id="jobmsg" role="status"></p>
+        <form class="panel" id="generator" hidden>
+          <div class="heading">
+            <h2>Generate a world</h2>
+            <button type="button" id="cancel">Cancel</button>
+          </div>
+          <div id="parameters"></div>
+          <footer>
+            <span>Pausing returns to the last saved checkpoint.</span
+            ><button type="submit">Generate and start</button>
+          </footer>
+        </form>
+        <div class="heading">
+          <h2>Managed simulations</h2>
+          <small id="heartbeat"></small>
+        </div>
+        <div id="joblist"></div>
+      </section>
       <div id="empty" hidden></div>
       <div id="dashboard" hidden>
         <section class="title">
@@ -47,8 +94,34 @@
             <span id="day"></span><button id="csv">Export CSV</button>
           </div>
         </section>
+        <section id="population" hidden></section>
+        <section id="economy" hidden></section>
         <div id="overview">
           <section id="stats"></section>
+          <div id="timeline" class="panel">
+            <div class="scrub">
+              <button id="play" aria-label="Play or pause map history">
+                ▶ Play
+              </button>
+              <input
+                id="seek"
+                type="range"
+                min="0"
+                max="0"
+                value="0"
+                aria-label="Map history"
+              />
+              <output id="stamp"></output>
+              <select id="step" aria-label="Playback step">
+                <option value="1">Every sample</option>
+                <option value="7" selected>Weekly</option>
+                <option value="30">Monthly</option>
+                <option value="0">Checkpoints</option>
+              </select>
+              <button id="latest">Latest</button>
+            </div>
+            <div class="muted" id="frameInfo"></div>
+          </div>
           <div class="split">
             <section class="panel">
               <div class="heading">
@@ -57,6 +130,8 @@
                   <option>Terrain</option>
                   <option>Elevation</option>
                   <option>Population</option>
+                  <option>Forage</option>
+                  <option>Wildlife</option>
                 </select>
               </div>
               <div id="map">
