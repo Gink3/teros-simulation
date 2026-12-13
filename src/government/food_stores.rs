@@ -8,6 +8,7 @@ use serde::{Serialize,Deserialize};use serde_json::{json,Value};use std::collect
 #[path="food_stores/incoming.rs"]mod incoming;
 #[path="food_stores/delivery.rs"]pub mod delivery;
 #[path="food_stores/collective.rs"]pub mod collective;
+pub(crate) mod sequence;
 pub const MODEL:&str="municipal_food_stores_v1";
 pub const MARKER:&str="municipal_food_stores";
 const FIELD:&str="public_food";
@@ -90,7 +91,7 @@ pub fn prepare(w:&Value,site:&str,actor:&str,quantity:i64,retained_meals:i64)->R
     if b.actions.contains(s(&decision["id"]))||w["society"]["decisions"].get(s(&decision["id"])).is_some(){return Err(Error::Action("duplicate_action".into()));}
     Ok(Intent{owner,authority,actor,quantity,retained_meals,decision,stock,pool,storage:storage::preview(w)?})
 }
-pub fn load(w:&Value)->Result<Book,Error>{crate::native_document::with_aid_history_proofs(w,||journal::load(w))}
+pub fn load(w:&Value)->Result<Book,Error>{sequence::load(w,||crate::native_document::with_aid_history_proofs(w,||journal::load(w)))}
 fn poison(w:&mut Value,e:Error)->Error{w["rust_execution"]["error"]=json!(format!("Public food store failed after mutation: {e:?}"));e}
 pub fn contribute(w:&mut Value,intent:&Intent)->Result<i64,Error>{
     let fresh=prepare(w,&intent.owner.store,&intent.actor.id,intent.quantity,intent.retained_meals)?;if canonical(&json!(fresh))!=canonical(&json!(intent)){return Err(Error::Stale);}

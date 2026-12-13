@@ -740,9 +740,9 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         }
     }
     let mut last_report = Instant::now();
+    let mut sequence = scheduler::DaySequence::new(world);
     for completed in 1..=days {
-        let sample = if stage_timings { scheduler::process_day_profiled(&mut world, &mut stage_profile)? }
-            else { scheduler::process_day(&mut world)? };
+        let sample = sequence.step(stage_timings.then_some(&mut stage_profile))?;
         let day = start_day + completed;
         if live || completed == days || last_report.elapsed().as_millis() >= 100 {
             println!(
@@ -756,17 +756,17 @@ fn advance(opts: &BTreeMap<String, String>) -> Result<()> {
         }
         if let Some(directory) = &checkpoint_directory {
             if completed % checkpoint_interval == 0 || completed == days {
-                refresh_export_metadata(&mut world);
+                let world = sequence.checkpoint();
                 let checking = Instant::now();
-                let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Checkpoint, || validator.validate(&world))??;
+                let errors = validation_profile.measure(teros_simulation::validation_profile::Phase::Checkpoint, || validator.validate(world))??;
                 if !errors.is_empty() { return Err(errors.join("; ")); }
                 checkpoint_validation_seconds += checking.elapsed().as_secs_f64();
                 let writing = Instant::now();
                 let destination = directory.join(format!("day-{day:010}.json"));
                 if reuse_final && completed == days {
-                    final_checkpoint = Some(ValidatedCheckpoint::save_limited(&world, &destination, retention.limit)?);
+                    final_checkpoint = Some(ValidatedCheckpoint::save_limited(world, &destination, retention.limit)?);
                 } else {
-                    publish_atomic(&destination, |file| write_export(&world, LimitedWriter(file, retention.limit)))?;
+                    publish_atomic(&destination, |file| write_export(world, LimitedWriter(file, retention.limit)))?;
                 }
                 let bytes = retention.published(&destination)?;
                 let write_seconds = writing.elapsed().as_secs_f64();
@@ -1035,8 +1035,9 @@ fn benchmark(opts: &BTreeMap<String, String>) -> Result<()> {
             };
             let sim = Instant::now();
             let mut stage_profile = scheduler::StageProfile::new();
+            let mut sequence = scheduler::DaySequence::new(world);
             for _ in 0..days {
-                scheduler::process_day_profiled(&mut world, &mut stage_profile)?;
+                sequence.step(Some(&mut stage_profile))?;
             }
             let simulate = sim.elapsed().as_secs_f64();
             let functions = match function_profile {
@@ -1258,12 +1259,7 @@ fn probe(opts: &BTreeMap<String, String>) -> Result<()> {
     Ok(())
 }
 
-fn refresh_export_metadata(world: &mut Value) {
-    world["simulated_through_day"] = world["regional_graph"]["simulation_day"].clone();
-    if world.get("regional_wildlife").is_some() {
-        world["regional_wildlife_version"] = json!(1);
-    }
-}
+use teros_simulation::scheduler::refresh_export_metadata;
 
 #[cfg(test)]
 mod terminal_publication_tests {

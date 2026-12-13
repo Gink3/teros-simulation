@@ -131,6 +131,7 @@ pub(super) fn load(w:&Value)->Result<Book,Error>{
 }
 pub(super) fn advance(w:&mut Value,d:i64)->Result<(),Error>{
     let b=super::load(w)?;if day(w)?!=d||w["regional_graph"]["day_work"]["stage"]!=0{return Err(Error::Frame);}
+    if b.pools.values().all(|p|p.food==0||p.last_day==d){return Ok(());}
     let rows=crate::chronicle::rows(&w["setting_history"]).map_err(|_|Error::History)?;
     let mut allocated=BTreeMap::<String,i64>::new();
     for p in b.pools.values(){

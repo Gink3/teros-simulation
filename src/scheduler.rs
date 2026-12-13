@@ -779,3 +779,39 @@ mod tests {
         );
     }
 }
+
+/// Only the scheduler can mutate the world during a sequence. Inspection
+/// between days borrows it immutably and runs outside the replay cache.
+pub struct DaySequence<'a> {
+    world: &'a mut Value,
+    book: Option<crate::government::food_stores::Book>,
+    failed: bool,
+}
+
+impl<'a> DaySequence<'a> {
+    pub fn new(world: &'a mut Value) -> Self {
+        Self { world, book: None, failed: false }
+    }
+
+    pub fn step(&mut self, profile: Option<&mut StageProfile>) -> Result<Value> {
+        if self.failed {
+            return Err("Cannot continue a failed day".into());
+        }
+        self.failed = true;
+        let sample = crate::government::food_stores::sequence::step(self.world, &mut self.book, profile)?;
+        self.failed = false;
+        Ok(sample)
+    }
+
+    pub fn checkpoint(&mut self) -> &Value {
+        refresh_export_metadata(self.world);
+        self.world
+    }
+}
+
+pub fn refresh_export_metadata(world: &mut Value) {
+    world["simulated_through_day"] = world["regional_graph"]["simulation_day"].clone();
+    if world.get("regional_wildlife").is_some() {
+        world["regional_wildlife_version"] = json!(1);
+    }
+}

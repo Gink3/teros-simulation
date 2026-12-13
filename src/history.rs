@@ -109,6 +109,7 @@ pub fn record(
     chunk: Value,
 ) -> i64 {
     let _profile_scope = crate::profiling::scope("history.record");
+    if domain == "public_food" { crate::government::food_stores::sequence::invalidate(); }
     if domain.is_empty() || kind.is_empty() {
         return 0;
     }

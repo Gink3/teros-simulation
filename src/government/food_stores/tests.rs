@@ -50,7 +50,11 @@ pub(super) fn funded()->(Value,String,String){let(mut w,town,actor)=ready();let 
 #[test]fn complete_native_reload_and_actual_daily_open_keep_food_perishable(){
     use crate::native_document::NativeDocument;
     let(mut ordinary,_,_)=funded();let w=ordinary.clone();let mut native=NativeDocument::from_value(w.clone());native.with_world(|v|load(v)).unwrap().unwrap();native.with_world(crate::scheduler::process_job).unwrap().unwrap();crate::scheduler::process_job(&mut ordinary).unwrap();let mut copy=NativeDocument::read(serde_json::to_vec(&native).unwrap().as_slice()).unwrap();
-    for _ in 0..35{crate::scheduler::process_day(&mut ordinary).unwrap();native.with_world(crate::scheduler::process_day).unwrap().unwrap();copy.with_world(crate::scheduler::process_day).unwrap().unwrap();}
+    for _ in 0..35{crate::scheduler::process_day(&mut ordinary).unwrap();native.with_world(crate::scheduler::process_day).unwrap().unwrap();}
+    copy.with_world(|world| {
+        let mut sequence = crate::scheduler::DaySequence::new(world);
+        for _ in 0..35 { sequence.step(None).unwrap(); }
+    }).unwrap();
     assert!(canonical(&serde_json::to_value(&native).unwrap())==canonical(&serde_json::to_value(&copy).unwrap()));
     assert_eq!(canonical(&ordinary),canonical(&serde_json::to_value(&native).unwrap()));
     native.with_world(|w|{let b=load(w).unwrap();let p=b.pools.values().next().unwrap();assert!(p.spoiled>0);assert_eq!(p.food+p.spoiled,3);assert_eq!(p.released,0);}).unwrap();
