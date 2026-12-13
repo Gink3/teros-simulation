@@ -136,6 +136,9 @@ pub fn initialize(plan: &Value, day: i64) -> Value {
             c["deaths"] = json!(0);
             if super::living(plan) {
                 food_web::init(c);
+                if super::agrarian(plan) {
+                    c["captured"] = json!(0);
+                }
             }
         }
     }
@@ -467,7 +470,13 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
         }
         if super::watershed::active(plan) {
             let removals = if living {
-                crate::util::i(&c["hunted"]) + crate::util::i(&c["predated"])
+                crate::util::i(&c["hunted"])
+                    + crate::util::i(&c["predated"])
+                    + if super::agrarian(plan) {
+                        crate::util::i(&c["captured"])
+                    } else {
+                        0
+                    }
             } else {
                 0
             };

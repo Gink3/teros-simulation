@@ -192,6 +192,15 @@ pub fn valid(c: &Value, model: &Value, plan: &Value, day: i64, partial: bool) ->
     let hunted = i(&c["hunted"]);
     let kills = i(&c["kills"]);
     let extinct = i(&c["extinct_day"]);
+    if crate::geography::agrarian(plan)
+        && (!whole(
+            &c["captured"],
+            0,
+            if wolf { 0 } else { 2 * (today - start) },
+        ) || i(&c["captured"]) % 2 != 0)
+    {
+        return false;
+    }
     if !whole(&c["hunted"], 0, if wolf { 0 } else { today - start })
         || !whole(&c["kills"], 0, if wolf { (elapsed + 6) / 7 } else { 0 })
         || !whole(
