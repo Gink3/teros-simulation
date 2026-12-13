@@ -1,0 +1,13 @@
+[Unit]
+Description=Teros private simulation results
+
+[Service]
+WorkingDirectory=%h/teros-simulation
+ExecStart=/usr/bin/python3 tools/observatory/server.py --db %h/teros-data/results.sqlite serve --watch %h/teros-data/runs
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

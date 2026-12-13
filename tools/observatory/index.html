@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Teros · World Observatory</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg viewBox="0 0 44 44" width="39" height="39" aria-hidden="true">
+            <path fill="#235645" d="M22 0 42 11V33L22 44 2 33V11Z" />
+            <path
+              d="M5 28 15 14l4 5 5-10 15 21-16-15-4 9-4-5z"
+              fill="#fffaf0"
+            />
+            <path
+              d="m9 30 7-7 6 7 3-8 10 10-12-4-1 10-3-8z"
+              fill="#dcb875"
+            /></svg
+          >Teros
+        </div>
+        <nav>
+          <button data-tab="overview">Overview</button
+          ><button data-tab="compare">Compare runs</button
+          ><button data-tab="events">Event log</button>
+        </nav>
+        <div id="sync" role="status">Connecting</div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="empty" hidden></div>
+      <div id="dashboard" hidden>
+        <section class="title">
+          <div>
+            <div class="eyebrow">Simulation run</div>
+            <div class="chooser">
+              <select id="run" aria-label="Simulation run"></select
+              ><span>⌄</span>
+            </div>
+            <div id="meta"></div>
+          </div>
+          <div class="actions">
+            <span id="day"></span><button id="csv">Export CSV</button>
+          </div>
+        </section>
+        <div id="overview">
+          <section id="stats"></section>
+          <div class="split">
+            <section class="panel">
+              <div class="heading">
+                <h2>Regional atlas</h2>
+                <select id="layer" aria-label="Map layer">
+                  <option>Terrain</option>
+                  <option>Elevation</option>
+                  <option>Population</option>
+                </select>
+              </div>
+              <div id="map">
+                <canvas aria-label="Regional terrain and settlements"></canvas>
+                <div class="zoom">
+                  <button id="plus" aria-label="Zoom in">+</button
+                  ><button id="minus" aria-label="Zoom out">−</button
+                  ><button id="reset" aria-label="Reset map">⌖</button>
+                </div>
+              </div>
+              <div class="legend">
+                <span>Settlement</span><span>Uninhabited</span><span>River</span
+                ><span id="scale"></span>
+              </div>
+            </section>
+            <aside>
+              <section class="panel">
+                <div class="heading">
+                  <h2>History</h2>
+                  <select id="metric" aria-label="Chart metric">
+                    <option value="2">Food reserves</option>
+                    <option value="1">Population</option>
+                    <option value="3">Settlements</option>
+                  </select>
+                </div>
+                <div id="summary"></div>
+                <div id="chart">
+                  <canvas
+                    tabindex="0"
+                    aria-label="History. Use arrow keys to explore."
+                  ></canvas>
+                </div>
+              </section>
+              <section class="panel" id="focus" aria-live="polite"></section>
+            </aside>
+          </div>
+          <section class="panel list">
+            <div class="heading">
+              <h2>Settlements</h2>
+              <input
+                id="search"
+                type="search"
+                placeholder="Find a settlement"
+                aria-label="Find a settlement"
+              />
+            </div>
+            <div id="sites"></div>
+          </section>
+        </div>
+        <section id="compare" class="panel list" hidden>
+          <div class="heading"><h2>Latest checkpoints</h2></div>
+          <div id="runs"></div>
+        </section>
+        <section id="events" class="panel list" hidden>
+          <div class="heading">
+            <h2>Retained events</h2>
+            <input
+              id="filter"
+              type="search"
+              placeholder="Filter by event or actor"
+              aria-label="Filter events"
+            />
+          </div>
+          <div id="log"></div>
+          <button id="more">Show more</button>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

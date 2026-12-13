@@ -6,6 +6,8 @@ sibling `teros` repository. The core runs without Godot or a scripting interpret
 
 For settlement growth, generate with `--landscape=living_v3`. See [Settlement works](docs/SettlementWorks.md) for a playable example, [crop rotation and storage](docs/DevelopedFields.md) and [livestock management](docs/LivestockManagement.md). Existing worlds keep their original rules.
 
+[Host the web dashboard](tools/observatory/README.md) to watch checkpoints, explore settlement maps, compare simulation results and export history from your server.
+
 ## Build and run
 
 Rust 1.75 or newer is required. Dependencies are pinned in Cargo.lock.
