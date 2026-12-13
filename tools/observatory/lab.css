@@ -1,0 +1,116 @@
+#paired,
+#lab {
+  margin: 16px 0;
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+#lab summary {
+  cursor: pointer;
+  font: 23px var(--serif);
+}
+#lab summary small {
+  display: inline-block;
+  font: 14px system-ui;
+  color: var(--sub);
+  margin-inline-start: 8px;
+}
+#labStatus:empty,
+#pairFlag:empty {
+  display: none;
+}
+.lab-line,
+#labKey {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.lab-line label {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.lab-line select,
+.lab-line input {
+  max-width: 100%;
+  font-size: 14px;
+}
+.lab-line label :is(select, input) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+#pairFlag,
+#labCell {
+  margin-bottom: 0;
+}
+#pairFlag.decline {
+  color: var(--danger);
+  font-weight: 600;
+}
+.pair-scroll {
+  overflow: auto;
+}
+#pairRows tr:last-child {
+  color: var(--green);
+  font-weight: 600;
+}
+#labSeek {
+  flex: 1;
+  min-width: 110px;
+  accent-color: var(--green);
+}
+#labPlot {
+  height: 190px;
+  margin-top: 12px;
+}
+.lab-maps {
+  display: flex;
+  gap: 12px;
+}
+.lab-maps figure {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.lab-maps figcaption {
+  margin-bottom: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab-maps canvas {
+  height: auto;
+  aspect-ratio: 1.6;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 7px;
+}
+.lab-maps canvas:active {
+  cursor: grabbing;
+}
+@media (max-width: 780px) {
+  .lab-maps {
+    flex-direction: column;
+  }
+  #paired,
+  #lab {
+    padding: 14px;
+  }
+  #lab summary small {
+    display: block;
+    margin: 6px 0;
+  }
+}
+#declines:empty {
+  display: none;
+}
+#declines button {
+  color: var(--danger);
+}
+#labPlot {
+  cursor: crosshair;
+}

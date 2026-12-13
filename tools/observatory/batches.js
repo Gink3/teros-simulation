@@ -157,6 +157,7 @@ const batches = {
     return this.items.find((b) => b.name === this.selected);
   },
   draw() {
+    lab.update(this.current());
     const batch = this.current();
     $("analysis").hidden = $("batchDownload").hidden = !batch;
     if (!batch) return compareAll();
