@@ -21,32 +21,40 @@ const controls = {
       ["keep", "Saves to keep", 2, 1, 100],
       ["max_mb", "Save budget (MiB)", 1024, 1, 65536],
     ];
-    const inputs = {};
-    for (const [key, text, value, min, max] of fields) {
-      const label = document.createElement("label");
-      label.textContent = text;
-      const el = document.createElement(
-        Array.isArray(value) ? "select" : "input",
-      );
-      if (Array.isArray(value))
-        value.forEach((v) => el.add(new Option(title(v), v)));
-      else if (key === "name")
-        Object.assign(el, { placeholder: "amber-vale", maxLength: 80 });
-      else Object.assign(el, { type: "number", min, max, value });
-      el.name = key;
-      el.required = true;
-      inputs[key] = el;
-      label.append(el);
-      $("parameters").append(label);
-    }
-    inputs.scope.onchange = () => {
-      const planet = inputs.scope.value === "planet";
-      inputs.width.value = planet ? 32 : 24;
-      inputs.height.value = planet ? 16 : 14;
-      inputs.width_km.value = planet ? 40000 : 384;
-      inputs.biome.value = "mixed";
-      inputs.biome.disabled = planet;
+    const makeFields = (container, specs) => {
+      const inputs = {};
+      for (const [key, text, value, min, max] of specs) {
+        const label = document.createElement("label");
+        label.textContent = text;
+        const el = document.createElement(
+          Array.isArray(value) ? "select" : "input",
+        );
+        if (Array.isArray(value))
+          value.forEach((v) => el.add(new Option(title(v), v)));
+        else if (["name", "seeds", "label"].includes(key))
+          Object.assign(el, {
+            placeholder: key === "seeds" ? "42, 43, 44" : "amber-vale",
+            maxLength: key === "seeds" ? 1400 : 80,
+          });
+        else Object.assign(el, { type: "number", min, max, value });
+        el.name = key;
+        el.required = true;
+        inputs[key] = el;
+        label.append(el);
+        container.append(label);
+      }
+      inputs.scope.onchange = () => {
+        const planet = inputs.scope.value === "planet";
+        inputs.width.value = planet ? 32 : 24;
+        inputs.height.value = planet ? 16 : 14;
+        inputs.width_km.value = planet ? 40000 : 384;
+        inputs.biome.value = "mixed";
+        inputs.biome.disabled = planet;
+      };
+      return inputs;
     };
+    const inputs = makeFields($("parameters"), fields);
+    batches.init(makeFields, fields.slice(2));
     $("limits").onsubmit = async (e) => {
       e.preventDefault();
       const concurrency = $("concurrency").valueAsNumber;
@@ -69,6 +77,7 @@ const controls = {
       }
     };
     $("newrun").onclick = () => {
+      $("batchForm").hidden = true;
       $("generator").hidden = false;
       inputs.name.focus();
     };
@@ -179,7 +188,10 @@ const controls = {
           "</strong></div>",
       )
       .join("");
-    $("newrun").hidden = $("access").hidden = !s.available;
+    $("newbatch").hidden =
+      $("newrun").hidden =
+      $("access").hidden =
+        !s.available;
 
     const list = $("joblist");
     if (!s.jobs.length) {
@@ -217,6 +229,7 @@ const controls = {
       progress.setAttribute("aria-label", "Days simulated");
       const caption = document.createElement("p");
       caption.textContent =
+        (j.batch ? j.variant + " · " : "") +
         "Day " +
         fmt(j.day) +
         " / " +
@@ -274,6 +287,7 @@ const controls = {
           }
           this.submit(cmd);
         });
+      if (j.batch) button("Compare · " + j.batch, () => batches.open(j.batch));
       if (j.saved_day || runs.some((r) => r.id === j.name))
         button("View results", async () => {
           await refresh(j.name);

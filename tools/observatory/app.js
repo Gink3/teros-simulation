@@ -48,8 +48,9 @@ async function refresh(id) {
     const list = await get("/api/runs");
     if (version !== request) return;
     runs = list;
+    if (view === "compare") compare();
     if (!runs.length) {
-      $("empty").hidden = view === "controls";
+      $("empty").hidden = ["controls", "compare"].includes(view);
       $("empty").textContent =
         "Waiting for a validated checkpoint. Import a save or add a run to the watched directory.";
       return status(true);
@@ -69,14 +70,13 @@ async function refresh(id) {
         $("search").value = $("filter").value = "";
       }
       history.replaceState(null, "", "?run=" + run.id);
-      $("dashboard").hidden = view === "controls";
+      $("dashboard").hidden = ["controls", "compare"].includes(view);
       $("empty").hidden = true;
       render();
     }
     $("run").replaceChildren(
       ...runs.map((r) => new Option(title(r.id), r.id, false, r.id === run.id)),
     );
-    if (view === "compare") compare();
     status(true);
   } catch (e) {
     console.error(e);
@@ -86,17 +86,17 @@ async function refresh(id) {
 $("run").onchange = () => refresh($("run").value);
 function tab(name) {
   view = name;
-  $("dashboard").hidden = !data || name === "controls";
-  $("empty").hidden = !!data || name === "controls";
+  $("dashboard").hidden = !data || ["controls", "compare"].includes(name);
+  $("empty").hidden = !!data || ["controls", "compare"].includes(name);
   if (name !== "overview") replay.stop();
   if (name === "controls") controls.poll();
   document.querySelectorAll("[data-tab]").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === name);
     $(b.dataset.tab).hidden = b.dataset.tab !== name;
   });
+  if (view === "compare") return compare();
   if (!data) return;
   if (view === "overview") draw();
-  else if (view === "compare") compare();
   else if (view === "population") renderPopulation(data.population);
   else if (view === "economy") renderEconomy(data.economy);
   else if (view === "events") events();
@@ -224,18 +224,19 @@ function table(id, columns, rows, action, sortable = false) {
   }
   for (const r of rows) {
     const tr = body.insertRow();
-    if (action) {
+    const clickable = action && r.available !== false;
+    if (clickable) {
       tr.dataset.id = r.id;
       tr.onclick = () => action(r);
       tr.classList.toggle(
         "selected",
-        r.id === (id === "runs" ? data.info.id : selected),
+        r.id === (id === "runs" ? data?.info.id : selected),
       );
     }
     for (const [i, [key]] of columns.entries()) {
       const td = tr.insertCell();
       const target =
-        action && !i ? td.appendChild(document.createElement("button")) : td;
+        clickable && !i ? td.appendChild(document.createElement("button")) : td;
       target.textContent = fmt(r[key] ?? "—");
     }
   }
@@ -306,6 +307,9 @@ function sites() {
   );
 }
 function compare() {
+  batches.load();
+}
+function compareAll() {
   table(
     "runs",
     [

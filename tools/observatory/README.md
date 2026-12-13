@@ -108,6 +108,47 @@ applies to Observatory jobs only. Independent CLI processes are outside it.
   for overlapping validation and indexing. Combined speed sums the active
   jobs' average days per second.
 
+### Compare a batch
+
+With controls enabled, open **Server → New batch** and name the experiment.
+Give each configuration a unique name and enter comma-separated seeds
+(0–2147483647, unique within that configuration). Choose **Duplicate last
+configuration** to keep the same seeds while changing a setting, such as
+biome. For a fair comparison, keep the target day and seed list consistent.
+
+* Queue 2–100 runs per batch. Names start with a letter or digit and allow
+  letters, digits, hyphens and underscores. Batch names allow 76 characters
+  and configuration names allow 80. The queue assigns names such as
+  `climate-001` in configuration and seed order. Invalid settings or a name
+  collision reject the entire submission.
+* Check the combined save budget before submitting. Reserve extra space for
+  temporary files and the results database. Runs share the normal parallel
+  limit. You can pause or resume individual members. A failed run leaves the
+  others in the queue.
+* Open **Compare runs** and choose the batch to see each run's latest
+  checkpoint. Select a metric to compare the mean and range for each
+  configuration. Only completed runs at their target day count. The view
+  flags different target days or seed sets. Click an indexed run to inspect
+  it or use **Export batch CSV** for all settings, states and metrics.
+  Members without a checkpoint have blank result fields.
+
+The authenticated `POST /api/jobs` accepts a batch as JSON (up to 64 KiB).
+For example, this request queues four runs using defaults for omitted settings.
+
+```json
+{
+  "action": "batch",
+  "name": "climate",
+  "variants": [
+    {"label": "forest", "seeds": [42, 43], "config": {"biome": "forest", "days": 365}},
+    {"label": "desert", "seeds": [42, 43], "config": {"biome": "desert", "days": 365}}
+  ]
+}
+```
+
+`GET /api/batches` returns saved batches and their latest results, including
+when the same database is reopened with controls disabled.
+
 ### Checkpoint and resource behavior
 
 * **Pause** interrupts the current interval. **Resume** continues from the

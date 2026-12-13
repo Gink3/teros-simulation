@@ -1,4 +1,5 @@
 """Optional browser integration test. Requires Playwright and local Chromium."""
+import csv
 import secrets
 import shutil
 import tempfile
@@ -9,6 +10,45 @@ from playwright.sync_api import sync_playwright
 
 import jobs
 import server
+
+
+def check_batch(page):
+    page.click('[data-tab="controls"]')
+    page.click("#newbatch")
+    page.fill("#batchName", "climate")
+    for field, value in dict(label="forest", seeds="42, 43", days=30, width=8, height=8,
+                             width_km=128, settler_parties=4, interval=15).items():
+        page.fill(f'[name="variant-1-{field}"]', str(value))
+    page.select_option('[name="variant-1-biome"]', "forest")
+    page.click("#duplicate")
+    page.fill('[name="variant-2-label"]', "desert")
+    page.select_option('[name="variant-2-biome"]', "desert")
+    assert page.input_value('[name="variant-2-seeds"]') == "42, 43"
+    assert "4 runs" in page.inner_text("#estimate")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#queueBatch")
+    page.wait_for_selector('#batchProgress:text("4 of 4 completed")')
+    assert page.locator("#runs tbody tr").count() == 4
+    assert page.locator(".variant-result").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.select_option("#batchMetric", "harvest")
+    with page.expect_download() as download:
+        page.click("#batchDownload")
+    rows = list(csv.DictReader(download.value.path().read_text().splitlines()))
+    assert [(r["seed"],r["biome"]) for r in rows] == [
+        ("42","forest"), ("43","forest"), ("42","desert"), ("43","desert")]
+    assert all(r["checkpoint_day"]=="30" and r["harvest"].isdigit() for r in rows)
+    page.set_viewport_size({"width": 1360, "height": 930})
+    page.select_option("#batchSelect", "")
+    page.select_option("#batchSelect", "climate")
+    page.select_option("#batchMetric", "food")
+    for i, biome in enumerate(("forest", "desert")):
+        meals = [int(r["food"]) for r in rows if r["biome"] == biome]
+        assert page.locator("#means progress").nth(i).evaluate("(el) => el.value") == sum(meals) / len(meals)
+    page.click('#runs button:text-is("climate-002")')
+    page.wait_for_selector('#day:text("30")')
+    assert page.input_value("#run") == "climate-002"
+    page.set_viewport_size({"width": 390, "height": 930})
 
 
 def exercise(browser, root, token):
@@ -50,6 +90,7 @@ def exercise(browser, root, token):
         with page.expect_download() as export:
             page.click("#csv")
         assert export.value.path().read_text().splitlines()[-1].startswith("60,")
+    check_batch(page)
     page.click('[data-tab="controls"]')
     for name in ("highlands", "pine-river", "north-shore"):
         page.click("#newrun")
@@ -91,7 +132,7 @@ def main():
             finally:
                 http.shutdown()
                 http.manager.close()
-    print("Parallel queue, themes, managed run, playback, dashboard tabs and CSV passed at 1360 and 390 pixels")
+    print("Batch submission and CSV, parallel queue, themes, managed run, playback, dashboard tabs and CSV passed at 1360 and 390 pixels")
 
 
 if __name__ == "__main__":

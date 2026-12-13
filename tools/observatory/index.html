@@ -12,6 +12,8 @@
     <script src="/population.js" defer></script>
     <script src="/economy.js" defer></script>
     <script src="/playback.js" defer></script>
+    <link rel="stylesheet" href="/batches.css" />
+    <script src="/batches.js" defer></script>
     <script src="/controls.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
@@ -69,7 +71,10 @@
             <div class="eyebrow">Observatory</div>
             <h1>Simulation server</h1>
           </div>
-          <button id="newrun" hidden>+ New simulation</button>
+          <div class="batch-actions">
+            <button id="newbatch" hidden>+ New batch</button>
+            <button id="newrun" hidden>+ New simulation</button>
+          </div>
         </div>
         <div id="vitals"></div>
         <div id="access" class="panel">
@@ -98,6 +103,33 @@
           >
         </section>
         <p id="jobmsg" role="status"></p>
+        <form class="panel" id="batchForm" hidden>
+          <div class="heading">
+            <h2>New batch</h2>
+            <button type="button" id="closeBatch">Cancel</button>
+          </div>
+          <label
+            >Batch name<input
+              id="batchName"
+              required
+              maxlength="76"
+              placeholder="harvest-study"
+          /></label>
+          <p class="muted">
+            Use letters, numbers, hyphens or underscores. Each configuration
+            creates one run per seed. Duplicate a configuration to test the same
+            seeds under different conditions.
+          </p>
+          <div id="variants"></div>
+          <footer>
+            <button id="duplicate" type="button">
+              + Duplicate last configuration
+            </button>
+            <span id="estimate" aria-live="polite"></span
+            ><button id="queueBatch" type="submit">Queue batch</button>
+          </footer>
+          <p id="batchError" role="alert"></p>
+        </form>
         <form class="panel" id="generator" hidden>
           <div class="heading">
             <h2>Generate a world</h2>
@@ -116,6 +148,36 @@
         <div id="joblist"></div>
       </section>
       <div id="empty" hidden></div>
+      <section id="compare" hidden>
+        <div class="title">
+          <div>
+            <div class="eyebrow">Experiments</div>
+            <h2>Compare runs</h2>
+          </div>
+          <div class="batch-actions">
+            <select id="batchSelect" aria-label="Select batch">
+              <option value="">All runs</option>
+            </select>
+            <button id="batchDownload" hidden>Export batch CSV</button>
+          </div>
+        </div>
+        <p id="compareError" role="alert"></p>
+        <div id="analysis" hidden>
+          <section class="panel">
+            <div class="heading">
+              <h2>Results by configuration</h2>
+              <select id="batchMetric" aria-label="Comparison metric"></select>
+            </div>
+            <p id="batchProgress" class="muted"></p>
+            <div id="means"></div>
+            <p id="batchNote" class="muted"></p>
+          </section>
+        </div>
+        <section class="panel list">
+          <div class="heading"><h2>Latest checkpoints</h2></div>
+          <div id="runs"></div>
+        </section>
+      </section>
       <div id="dashboard" hidden>
         <section class="title">
           <div>
@@ -217,10 +279,6 @@
             <div id="sites"></div>
           </section>
         </div>
-        <section id="compare" class="panel list" hidden>
-          <div class="heading"><h2>Latest checkpoints</h2></div>
-          <div id="runs"></div>
-        </section>
         <section id="events" class="panel list" hidden>
           <div class="heading">
             <h2>Retained events</h2>
