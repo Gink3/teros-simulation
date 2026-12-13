@@ -1,6 +1,7 @@
 //! Selected breeding lines at inhabited settlements. Capturing a founding
 //! pair transfers two living animals from the actual local cohort. A keeper
 //! must then sustain two captive-born generations to establish a domestic line.
+mod management;
 use crate::util::{array, i, s, whole};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -97,16 +98,23 @@ fn capture(w: &mut Value, site: usize, day: i64) -> Option<Value> {
 }
 
 /// Fractional demand is in fifths of a ration per animal-day.
-fn feed(town: &mut Value, h: &mut Value, day: i64) {
+fn feed(town: &mut Value, h: &mut Value, day: i64, barn: bool, pasture: bool) {
     let demand = i(&h["feed_due"]) + i(&h["population"]);
     h["feed_due"] = json!(demand % 5);
     let due = demand / 5;
-    let n = due.min(i(&town["forage_stock"]));
-    if n > 0 {
-        add(town, "forage_stock", -n);
-        if i(&town["forage_ledger_period"]) >= 0 {
-            add(town, "forage_ledger_gathered", n);
+    let n = if h.get("management").is_some() {
+        management::ration(town, h, day, due, barn, pasture)
+    } else {
+        let n = due.min(i(&town["forage_stock"]));
+        if n > 0 {
+            add(town, "forage_stock", -n);
+            if i(&town["forage_ledger_period"]) >= 0 {
+                add(town, "forage_ledger_gathered", n);
+            }
         }
+        n
+    };
+    if n > 0 {
         add(town, "livestock_grazed", n);
         add(h, "grazed", n);
     }
@@ -123,7 +131,7 @@ fn feed(town: &mut Value, h: &mut Value, day: i64) {
 }
 
 /// A keeper selects a captive-born breeding pair and waits for it to mature.
-fn tend(h: &mut Value, day: i64, worker: &str) {
+fn tend(h: &mut Value, day: i64, worker: &str, seed: i64) {
     let (gestation, maturity, _) = cycle(s(&h["species"])).unwrap();
     h["keeper"] = json!(worker);
     h["last_care"] = json!(day);
@@ -134,6 +142,12 @@ fn tend(h: &mut Value, day: i64, worker: &str) {
     let surplus = (i(&h["manure"]) - 40).max(0);
     add(h, "manure", -surplus);
     add(h, "composted", surplus);
+    if let Some(m) = h.get_mut("management") {
+        m["health"] = json!((i(&m["health"]) + 6).min(100));
+        if i(&m["health"]) < 50 || day <= i(&m["illness_until"]) {
+            return;
+        }
+    }
     if i(&h["hunger"]) > 0 || i(&h["population"]) < 2 {
         return;
     }
@@ -141,6 +155,9 @@ fn tend(h: &mut Value, day: i64, worker: &str) {
         add(h, "births", 2);
         add(h, "population", 2);
         h["last_birth"] = json!(day);
+        if h.get("management").is_some() {
+            management::breed(h, seed, day);
+        }
         if i(&h["generation"]) < 2 {
             add(h, "generation", 1);
             let gen = i(&h["generation"]);
@@ -156,9 +173,10 @@ fn tend(h: &mut Value, day: i64, worker: &str) {
         return;
     }
     let allowance = i(&h["grazed"]) / 2 - i(&h["produced"]);
+    let bonus = i64::from(i(&h["management"]["traits"]["yield"]) >= 60);
     let output = match s(&h["product"]) {
-        "eggs" => ((i(&h["population"]) - 2) / 2).min(allowance),
-        "milk" if day - i(&h["last_birth"]) <= 90 => 1.min(allowance),
+        "eggs" => ((i(&h["population"]) - 2) / 2 + bonus).min(allowance),
+        "milk" if day - i(&h["last_birth"]) <= 90 => (1 + bonus).min(allowance),
         "pork" if i(&h["population"]) > 4 && allowance >= 8 => {
             add(h, "slaughtered", 1);
             add(h, "population", -1);
@@ -209,6 +227,8 @@ pub fn advance(w: &mut Value, day: i64) -> Result<(), String> {
     if last == 0 {
         w["society"]["husbandry"] = json!({"day":0,"version":1,"sites":{}});
     }
+    let developed = super::developed(&w["regional_plan"]);
+    let seed = i(&w["regional_plan"]["seed"]);
     let sites: Vec<_> = array(&w["regional_graph"]["sites"])
         .iter()
         .enumerate()
@@ -217,27 +237,36 @@ pub fn advance(w: &mut Value, day: i64) -> Result<(), String> {
         .collect();
     for (idx, id) in sites {
         if w["society"]["husbandry"]["sites"].get(&id).is_none() {
-            if let Some(h) = capture(w, idx, day) {
+            if let Some(mut h) = capture(w, idx, day) {
+                if developed {
+                    management::initialize(&mut h, seed);
+                }
                 receipt(w, &id, &h, day, "livestock_capture", 2)?;
                 w["society"]["husbandry"]["sites"][&id] = h;
             }
             continue;
         }
+        if developed {
+            management::deliver(w, idx, &id, day)?;
+        }
+        let barn = developed && crate::residents::works::has(&w["society"], &id, "barn");
+        let pasture = developed && crate::residents::works::has(&w["society"], &id, "pasture");
         let mut h = w["society"]["husbandry"]["sites"][&id].take();
         let town = &mut w["regional_graph"]["sites"][idx];
         let spoil = (i(&h["food"]) + 6) / 7;
         add(&mut h, "food", -spoil);
         add(&mut h, "spoiled", spoil);
         if i(&h["population"]) > 0 {
-            feed(town, &mut h, day);
-            if i(&town["population"]) > 0
-                && i(&h["population"]) > 0
-                && day - i(&h["last_care"]) >= 7
-            {
+            feed(town, &mut h, day, barn, pasture);
+            let inhabited = i(&town["population"]) > 0;
+            if developed {
+                management::health(town, &mut h, day, seed, barn, pasture);
+            }
+            if inhabited && i(&h["population"]) > 0 && day - i(&h["last_care"]) >= 7 {
                 if let Some(worker) = keeper(w, &id, day, s(&h["keeper"])) {
                     let before = i(&h["produced"]);
                     let births = i(&h["births"]);
-                    tend(&mut h, day, &worker);
+                    tend(&mut h, day, &worker, seed);
                     if i(&h["births"]) > births {
                         receipt(
                             w,
@@ -265,7 +294,13 @@ pub fn advance(w: &mut Value, day: i64) -> Result<(), String> {
                 }
             }
         }
+        if developed && i(&h["population"]) > 0 {
+            management::cut(w, idx, &id, &mut h, day);
+        }
         w["society"]["husbandry"]["sites"][&id] = h;
+    }
+    if developed {
+        management::exchange(w, day)?;
     }
     w["society"]["husbandry"]["day"] = json!(day);
     Ok(())
@@ -345,6 +380,13 @@ fn valid(w: &Value, id: &str, h: &Value, day: i64, today: i64) -> bool {
         || !h["lineage"].is_array()
         || array(&h["lineage"]).len() != gen as usize
     {
+        return false;
+    }
+    if super::developed(&w["regional_plan"]) {
+        if !management::valid(w, town, h, day) {
+            return false;
+        }
+    } else if h.get("management").is_some() {
         return false;
     }
     let mut earliest = capture + gestation;
