@@ -1,0 +1,379 @@
+"""Single-writer, checkpointed Rust simulations for the Linux Observatory."""
+from contextlib import closing
+import fcntl
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+
+# key: (default, minimum, maximum). No free-form CLI options or paths.
+NUMBERS = {
+    "seed": (73, 0, 2147483647), "days": (365, 1, 1000000),
+    "width": (24, 2, 512), "height": (14, 2, 512),
+    "width_km": (384, 1, 25000000), "settler_parties": (24, 1, 3584),
+    "interval": (30, 1, 10000), "keep": (2, 1, 100), "max_mb": (1024, 1, 65536),
+}
+CHOICES = {"scope": ("region", "planet"),
+           "biome": ("mixed", "forest", "desert", "tundra"),
+           "landscape": ("living_v3", "living_v2", "living_v1", "watershed_v1")}
+GENERATION = ("seed", "width", "height", "width_km", "settler_parties", *CHOICES)
+NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")
+ACTIVE = ("generating", "running", "pausing")
+MIB = 1024 * 1024
+
+# Set the file ceiling before exec without preexec_fn in the threaded server.
+# Linux also stops a stranded child on abrupt server death.
+_LAUNCH = """
+import ctypes, os, resource, signal, sys
+limit, parent = map(int, sys.argv[1:3])
+resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+if ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0) or os.getppid() != parent:
+    sys.exit(1)
+os.execv(sys.argv[3], sys.argv[3:])
+"""
+
+
+def configuration(values):
+    if values.keys() - NUMBERS.keys() - CHOICES.keys():
+        raise ValueError("Unknown job setting")
+    config = {}
+    planetary = values.get("scope") == "planet"
+    defaults = {"width": 32, "height": 16, "width_km": 40000} if planetary else {}
+    for key, (default, lo, hi) in NUMBERS.items():
+        number = values.get(key, defaults.get(key, default))
+        if type(number) is not int or not lo <= number <= hi:
+            raise ValueError(f"{key} must be an integer from {lo} to {hi}")
+        config[key] = number
+    for key, options in CHOICES.items():
+        choice = values.get(key, options[0])
+        if choice not in options:
+            raise ValueError(f"Invalid {key}")
+        config[key] = choice
+    if config["width"] * config["height"] > 131072:
+        raise ValueError("Atlas exceeds 131072 sectors")
+    if planetary and (config["width"] != 2 * config["height"] or config["biome"] != "mixed"):
+        raise ValueError("Planet needs a 2:1 grid and mixed biome")
+    return config
+
+
+def memory(path):
+    try:
+        return {key: int(kb) * 1024 for key, kb in re.findall(
+            r"^(\w+):\s+(\d+) kB", Path(path).read_text(), re.M)}
+    except OSError:
+        return {}
+
+
+class Manager:
+    def __init__(self, db, exe, watch, ingest):
+        self.db, self.exe, self.ingest = Path(db), Path(exe).resolve(), ingest
+        self.root = Path(watch).resolve() if watch else None
+        self.lock = threading.RLock()
+        self.jobs = {}
+        self.active = self.process = self.worker = self.writer = None
+        self.closed = False
+        if not self.root:
+            return
+        self.writer = self.db.with_name(self.db.name + ".jobs.lock").open("a")
+        try:
+            fcntl.flock(self.writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with closing(sqlite3.connect(self.db)) as sql, sql:
+                sql.execute("""CREATE TABLE IF NOT EXISTS observatory_jobs(
+                    name TEXT PRIMARY KEY, root TEXT NOT NULL, data TEXT NOT NULL)""")
+                for name, data in sql.execute(
+                        "SELECT name,data FROM observatory_jobs WHERE root=? ORDER BY rowid",
+                        (str(self.root),)).fetchall():
+                    if not NAME.fullmatch(name):
+                        raise ValueError("Invalid job name in database")
+                    job = self.jobs[name] = json.loads(data)
+                    if job["state"] in ACTIVE:
+                        job["state"] = "paused"
+                        self._persist(name)
+        except Exception:
+            self.writer.close()
+            raise
+
+    def _persist(self, name, *, new=False):
+        data = json.dumps(self.jobs[name], allow_nan=False)
+        with closing(sqlite3.connect(self.db, timeout=10)) as sql, sql:
+            if new:
+                sql.execute("BEGIN IMMEDIATE")
+                if (sql.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'").fetchone()
+                        and sql.execute("SELECT 1 FROM runs WHERE id=?", (name,)).fetchone()):
+                    raise ValueError("Run name already indexed")
+                sql.execute("INSERT INTO observatory_jobs VALUES(?,?,?)",
+                            (name, str(self.root), data))
+            else:
+                sql.execute("UPDATE observatory_jobs SET data=? WHERE name=? AND root=?",
+                            (data, name, str(self.root)))
+
+    def _folder(self, name):
+        folder = self.root / name
+        marker = folder / ".observatory-managed"
+        if (folder.is_symlink() or marker.is_symlink() or not marker.is_file()
+                or marker.read_text() != self.jobs[name]["token"]):
+            raise ValueError("Managed run folder is missing or replaced")
+        return folder
+
+    def _create(self, name, config):
+        folder = self.root / name
+        token = secrets.token_hex(16)
+        try:
+            folder.mkdir(mode=0o700)
+        except FileExistsError:
+            raise ValueError("Run folder already exists") from None
+        marker = folder / ".observatory-managed"
+        try:
+            marker.write_text(token)
+            (folder / ".staging").mkdir(mode=0o700)
+            self.jobs[name] = dict(config=config, state="generating", saved_day=-1,
+                                   elapsed_seconds=0, peak_rss_bytes=0, error=None,
+                                   token=token, files=[], needs_index=False)
+            self._persist(name, new=True)
+        except Exception:
+            self.jobs.pop(name, None)
+            marker.unlink(missing_ok=True)
+            if (folder / ".staging").is_dir():
+                (folder / ".staging").rmdir()
+            folder.rmdir()
+            raise
+
+    def _pause(self):
+        self.jobs[self.active]["state"] = "pausing"
+        if self.process:
+            self.process.terminate()
+
+    def command(self, request):
+        if not isinstance(request, dict):
+            raise ValueError("Expected a job command")
+        name, action = request.get("name"), request.get("action")
+        if not isinstance(name, str) or not NAME.fullmatch(name):
+            raise ValueError("Invalid run name")
+        options = {k: v for k, v in request.items() if k not in ("name", "action")}
+        if (action not in ("start", "pause", "resume") or (options and action == "pause")
+                or (action == "resume" and options.keys() - {"max_mb"})):
+            raise ValueError("Invalid job command")
+        with self.lock:
+            if self.closed or not self.root:
+                raise ValueError("Job controls are unavailable")
+            if action == "pause":
+                if self.active != name:
+                    raise ValueError("This job is not running")
+                self._pause()
+                return self.status()
+            if self.active:
+                raise ValueError("Another simulation is running")
+            if action == "start":
+                if name in self.jobs:
+                    raise ValueError("Name already in use")
+                try:
+                    self._create(name, configuration(options))
+                except sqlite3.IntegrityError:
+                    raise ValueError("Name already in use") from None
+            else:
+                if name not in self.jobs or self.jobs[name]["state"] not in ("paused", "failed"):
+                    raise ValueError("Only paused or failed jobs can resume")
+                self._folder(name)
+                job = self.jobs[name]
+                if options:
+                    config = configuration(job["config"] | options)
+                    if config["max_mb"] < job["config"]["max_mb"]:
+                        raise ValueError("Resume cannot decrease max_mb")
+                    job["config"] = config
+                job.update(state="running" if job["files"] else "generating", error=None)
+                self._persist(name)
+            self.active = name
+            self.started = time.monotonic()
+            self.day = max(0, self.jobs[name]["saved_day"])
+            self.worker = threading.Thread(target=self._run, args=(name,), daemon=True)
+            self.worker.start()
+            return self.status()
+
+    def _rss(self, job):
+        if not self.process:
+            return 0
+        info = memory(f"/proc/{self.process.pid}/status")
+        job["peak_rss_bytes"] = max(job["peak_rss_bytes"], info.get("VmHWM", 0))
+        return info.get("VmRSS", 0)
+
+    def status(self):
+        with self.lock:
+            usage = shutil.disk_usage(self.root or self.db.parent)
+            mem = memory("/proc/meminfo")
+            rows = []
+            for name, job in reversed(self.jobs.items()):
+                config = job["config"]
+                active = self.active == name
+                day = self.day if active else max(0, job["saved_day"])
+                elapsed = job["elapsed_seconds"] + (time.monotonic() - self.started if active else 0)
+                rate = day / elapsed if elapsed else 0
+                rss = self._rss(job) if active else 0
+                rows.append(dict(name=name, config=config.copy(), state=job["state"],
+                                 error=job["error"], day=day, days=config["days"],
+                                 saved_day=max(0, job["saved_day"]), elapsed_seconds=elapsed,
+                                 days_per_second=rate, rss_bytes=rss,
+                                 peak_rss_bytes=job["peak_rss_bytes"],
+                                 disk_bytes=sum(row["size"] for row in job["files"]),
+                                 eta_seconds=(config["days"] - day) / rate if rate else None))
+            return dict(available=bool(self.root and not self.closed), active=self.active, jobs=rows,
+                        free_bytes=usage.free, total_bytes=usage.total,
+                        memory_total_bytes=mem.get("MemTotal"), memory_available_bytes=mem.get("MemAvailable"),
+                        cpu_count=os.cpu_count(), load_average=os.getloadavg()[0])
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            if self.active:
+                self._pause()
+        if self.worker:
+            self.worker.join()
+        if self.writer:
+            self.writer.close()
+
+    @staticmethod
+    def _checked(folder, row):
+        path = folder / row["file"]
+        if (not re.fullmatch(r"world\.json|day-\d+\.json", row["file"])
+                or path.is_symlink() or not path.is_file()):
+            raise ValueError("Missing or unsafe job save")
+        stat = path.stat()
+        if (stat.st_ino, stat.st_size, stat.st_mtime_ns) != (row["inode"], row["size"], row["mtime"]):
+            raise ValueError("Managed save was replaced externally")
+        return path
+
+    def _trim(self, folder, job):
+        files, config = job["files"], job["config"]
+        size = sum(row["size"] for row in files)
+        while len(files) > config["keep"] or size > config["max_mb"] * MIB:
+            if len(files) <= 1:
+                raise ValueError("Save exceeds max_mb")
+            row = files[0]
+            try:
+                (folder / row["file"]).lstat()
+            except FileNotFoundError:
+                pass  # Interrupted between removing an expired file and persisting its removal.
+            else:
+                self._checked(folder, row).unlink()
+            size -= files.pop(0)["size"]
+
+    def _execute(self, job, args, output):
+        limit = job["config"]["max_mb"] * MIB
+        command = [sys.executable, "-I", "-c", _LAUNCH, str(limit), str(os.getpid()),
+                   str(self.exe), *args, f"--output={output}"]
+        with self.lock:
+            if job["state"] == "pausing":
+                return False
+            proc = self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                                   text=True, errors="replace")
+        last = ""
+        try:
+            with proc.stdout:
+                for line in proc.stdout:
+                    if line.startswith("SETTING_ADVANCE_PROGRESS "):
+                        with self.lock:
+                            self.day = json.loads(line.split(" ", 1)[1])["day"]
+                            self._rss(job)
+                    else:
+                        last = line.strip()[-512:]
+            code = proc.wait()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            with self.lock:
+                self.process = None
+            (output.parent / f".teros-simulation-{proc.pid}.tmp").unlink(missing_ok=True)
+        if job["state"] == "pausing":
+            return False
+        if code:
+            if "File too large" in last or code == -25:
+                raise ValueError("Save exceeds max_mb. The last checkpoint is retained.")
+            raise ValueError(last or f"Simulation exited with code {code}")
+        if not output.is_file() or output.is_symlink() or not 0 < output.stat().st_size <= limit:
+            raise ValueError("Missing or oversized simulation output")
+        return True
+
+    def _run(self, name):
+        job = self.jobs[name]
+        config = job["config"]
+        outcome, error = "paused", None
+        try:
+            folder = self._folder(name)
+            staging = folder / ".staging"
+            if staging.is_symlink() or not staging.is_dir():
+                raise ValueError("Managed staging area is missing or replaced")
+            # A killed server can leave an unfinished atomic write here.
+            for path in staging.glob(".teros-simulation-*.tmp"):
+                if re.fullmatch(r"\.teros-simulation-\d+\.tmp", path.name):
+                    path.unlink()
+            candidate = staging / "next"
+            while True:
+                with self.lock:
+                    self._trim(folder, job)
+                    if job["state"] == "pausing":
+                        break
+                    saved = job["saved_day"]
+                    previous = self._checked(folder, job["files"][-1]) if job["files"] else None
+                if previous and candidate.exists() and candidate.samefile(previous):
+                    candidate.unlink()
+                if job["needs_index"]:
+                    self.ingest(self.db, self.exe, name, previous)
+                    with self.lock:
+                        job["needs_index"] = False
+                        self._persist(name)
+                if saved == config["days"]:
+                    outcome = "complete"
+                    break
+                if previous:
+                    days = min(config["interval"], config["days"] - saved)
+                    target = saved + days
+                    args = ["advance", f"--input={previous}", f"--days={days}"]
+                else:
+                    target = 0
+                    args = ["generate", *(f"--{k.replace('_', '-')}={config[k]}" for k in GENERATION)]
+                final = target == config["days"]
+                destination = folder / ("world.json" if final else f"day-{target}.json")
+                # Never replace an existing run file. The second link allows
+                # recovery from a crash between publication and the DB commit.
+                if destination.is_symlink() or candidate.is_symlink():
+                    raise ValueError("Unsafe output file")
+                if destination.exists():
+                    if not candidate.exists() or not candidate.samefile(destination):
+                        raise ValueError("Output path already in use")
+                else:
+                    candidate.unlink(missing_ok=True)
+                    if not self._execute(job, args, candidate):
+                        candidate.unlink(missing_ok=True)
+                        break
+                    os.link(candidate, destination)
+                stat = destination.stat()
+                with self.lock:
+                    job["files"].append(dict(file=destination.name, inode=stat.st_ino,
+                                             size=stat.st_size, mtime=stat.st_mtime_ns))
+                    job.update(saved_day=target, needs_index=True)
+                    if job["state"] != "pausing":
+                        job["state"] = "running"
+                    self.day = target
+                    now = time.monotonic()
+                    job["elapsed_seconds"] += now - self.started
+                    self.started = now
+                    self._persist(name)  # Durable new recovery point before pruning the old one.
+                    candidate.unlink()
+        except Exception as exc:
+            logging.exception("Job %s failed", name)
+            outcome, error = "failed", str(exc)[:512]
+        finally:
+            with self.lock:
+                job["elapsed_seconds"] += time.monotonic() - self.started
+                job.update(state=outcome, error=error)
+                self.active = None
+                self._persist(name)
