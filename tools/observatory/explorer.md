@@ -55,9 +55,14 @@ Layers absent from the original save remain unavailable.
 ## Local plan
 
 Select a settlement on the latest checkpoint and expand **Local plan**.
-Select a building or outdoor plot in the map or menu. Zoom to inspect
+Select a building, ruin or outdoor plot in the map or menu. Zoom to inspect
 doors and lanes. **Download for Teros** saves the same playable JSON that
 supplied the map. Use **Play settlement** in the updated Godot client.
+
+**Saved settlement** identifies a persistent plan. Check the village center
+for the number of ruined and reclaimed lots. Select a ruin to see its collapse date and its remaining condition. The heirloom
+summary lists each dated event that increased the artifact’s value.
+**Derived terrain** indicates an older save without a stored plan.
 
 The Rust simulator needs the `physical_settlement_v1` capability. Rebuild
 and restart the service after updating. Observatory records a reference

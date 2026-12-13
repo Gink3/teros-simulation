@@ -9,6 +9,7 @@ const sitePlan = {
     "#999887",
     "#ebd3a0",
     "#8e6542",
+    "#766b60",
   ],
   names: [
     "Grass",
@@ -19,6 +20,7 @@ const sitePlan = {
     "Rock",
     "Lane",
     "Bridge",
+    "Rubble",
   ],
   show(site) {
     const panel = $("localPlan");
@@ -30,7 +32,7 @@ const sitePlan = {
     this.bundle = null;
     $("planView").hidden = true;
     $("planHint").textContent =
-      "Open to prepare a 128 × 128 tile map from the latest saved checkpoint.";
+      "Open to prepare a local map from the latest saved checkpoint.";
     panel.querySelector("summary").textContent = site.name + " · Local plan";
     panel.ontoggle = () => {
       if (panel.open && !this.bundle && !this.busy) this.load(site, key);
@@ -56,7 +58,12 @@ const sitePlan = {
       $("planHint").textContent =
         "Day " +
         fmt(bundle.day) +
-        " · Terrain and footprints derived from the saved atlas and settlement inventory. Select a plot for details.";
+        " · " +
+        bundle.dimensions.join(" × ") +
+        (bundle.physical.persistent
+          ? " · Saved settlement"
+          : " · Derived terrain") +
+        " · Select a plot for details.";
       $("planView").hidden = false;
       this.draw(bundle);
     } catch (error) {
@@ -73,17 +80,22 @@ const sitePlan = {
       ctx = canvas.getContext("2d");
     const tiles = b.physical.rows,
       unit = 8;
-    const shapes = [...b.buildings, ...b.plots];
+    const side = tiles.length;
+    canvas.width = canvas.height = side * unit;
+    const ruins = (b.ruins || []).filter((r) => !r.reclaimed);
+    const shapes = [...b.buildings, ...b.plots, ...ruins];
     const name = (s) =>
-      s.building
-        ? title(
-            s.building
-              .replace(/^works_/, "")
-              .replace(/^shelter_(\d+)$/, (_, n) => "shelter_" + (+n + 1)),
-          )
-        : s.kind === "field"
-          ? "Field " + (s.index + 1)
-          : title(s.kind);
+      s.day != null
+        ? "Ruined " + title(s.kind)
+        : s.building
+          ? title(
+              s.building
+                .replace(/^works_/, "")
+                .replace(/^shelter_(\d+)$/, (_, n) => "shelter_" + (+n + 1)),
+            )
+          : s.kind === "field"
+            ? "Field " + (s.index + 1)
+            : title(s.kind);
     const select = $("planLots");
     select.replaceChildren(
       new Option("Village center", ""),
@@ -97,8 +109,8 @@ const sitePlan = {
     const sample = () =>
       ((noise = (Math.imul(noise, 1664525) + 1013904223) | 0) >>> 0) /
       4294967296;
-    for (let y = 0; y < 128; y++)
-      for (let x = 0; x < 128; x++) {
+    for (let y = 0; y < side; y++)
+      for (let x = 0; x < side; x++) {
         const code = +tiles[y][x],
           left = x * unit,
           top = y * unit;
@@ -130,7 +142,7 @@ const sitePlan = {
       ctx.drawImage(surface, 0, 0);
       for (const [i, s] of shapes.entries()) {
         const [x, y, w, h] = s.bounds.map((n) => n * unit);
-        if (s.kind === "field") {
+        if (s.day == null && s.kind === "field") {
           ctx.fillStyle = "#47210b4d";
           for (let offset = 4; offset < w; offset += unit)
             ctx.fillRect(x + offset, y, 2, h);
@@ -180,7 +192,9 @@ const sitePlan = {
       if (plot) {
         const [x, y, w, h] = plot.bounds;
         const field =
-          plot.kind === "field" ? b.census.fields[plot.index] : null;
+          plot.day == null && plot.kind === "field"
+            ? b.census.fields[plot.index]
+            : null;
         const facility =
           b.census.development?.facilities?.[
             plot.kind || plot.building?.replace(/^works_/, "")
@@ -190,7 +204,9 @@ const sitePlan = {
           footprint: w + " × " + h,
           door: plot.entrance?.join(", "),
           owner: plot.owner || field?.owner,
-          stage: facility?.status || plot.stage,
+          stage: plot.day == null ? facility?.status || plot.stage : "Ruined",
+          collapse_day: plot.day,
+          condition: plot.condition == null ? undefined : plot.condition + "%",
           crop: field?.crop,
           phase: field?.phase,
           harvest: field?.harvested_food,
@@ -200,23 +216,44 @@ const sitePlan = {
           arrival: focus.join(", "),
           buildings: b.buildings.length,
           land_plots: b.plots.length,
+          ruins: ruins.length,
+          reclaimed: (b.ruins || []).length - ruins.length,
           road_exits: b.gateways.length,
           bridge_tiles: tiles.join("").split("7").length - 1,
         });
       }
+      for (const artifact of b.artifacts || []) {
+        details.append(explorer.element("h3", artifact.name));
+        explorer.facts(details, {
+          base_value: artifact.base_value,
+          historical_value: artifact.value,
+        });
+        for (const event of artifact.history) {
+          details.append(
+            explorer.element(
+              "p",
+              "Day " +
+                fmt(event.day) +
+                " · " +
+                title(event.kind) +
+                (event.bonus ? " +" + fmt(event.bonus) : ""),
+            ),
+          );
+        }
+      }
       canvas.style.width = $("planZoom").value + "%";
       const port = canvas.parentElement;
       port.scrollLeft =
-        ((focus[0] + (focus[2] || 1) / 2) / 128) * canvas.clientWidth -
+        ((focus[0] + (focus[2] || 1) / 2) / side) * canvas.clientWidth -
         port.clientWidth / 2;
       port.scrollTop =
-        ((focus[1] + (focus[3] || 1) / 2) / 128) * canvas.clientHeight -
+        ((focus[1] + (focus[3] || 1) / 2) / side) * canvas.clientHeight -
         port.clientHeight / 2;
     };
     select.onchange = $("planZoom").onchange = paint;
     canvas.onclick = (e) => {
-      const x = Math.floor((128 * e.offsetX) / canvas.clientWidth),
-        y = Math.floor((128 * e.offsetY) / canvas.clientHeight);
+      const x = Math.floor((side * e.offsetX) / canvas.clientWidth),
+        y = Math.floor((side * e.offsetY) / canvas.clientHeight);
       const i = shapes.findIndex(
         ({ bounds: [a, b, w, h] }) =>
           x >= a && y >= b && x < a + w && y < b + h,

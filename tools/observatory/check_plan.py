@@ -37,7 +37,13 @@ def check(page, base, site, output):
         page.click("#planSave")
     bundle = json.loads(download.value.path().read_bytes())
     assert bundle["window"]["site"] == site
-    assert len(bundle["physical"]["rows"]) == 128
+    side = len(bundle["physical"]["rows"])
+    assert bundle["dimensions"] == [side, side]
+    assert page.locator("#planCanvas").get_attribute("width") == str(8 * side)
+    if bundle["physical"].get("persistent"):
+        assert bundle["artifacts"][0]["name"] in page.inner_text("#planDetails")
+        if bundle["ruins"] and not bundle["buildings"]:
+            assert "Ruined" in page.inner_text("#planDetails")
     if output:
         download.value.save_as(output)
     url = f"{base}/api/runs/world/plan/{quote(site, safe='')}/{bundle['day']}"
