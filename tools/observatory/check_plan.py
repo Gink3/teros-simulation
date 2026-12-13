@@ -40,6 +40,12 @@ def check(page, base, site, output):
     side = len(bundle["physical"]["rows"])
     assert bundle["dimensions"] == [side, side]
     assert page.locator("#planCanvas").get_attribute("width") == str(8 * side)
+    if craft := bundle.get("craftsmanship"):
+        page.select_option("#planLots", "")
+        assert craft["material"]["name"] in page.inner_text("#planDetails")
+        page.click("#planDetails summary")
+        assert "Durability" in page.inner_text("#planDetails")
+        page.select_option("#planLots", "0")
     if bundle["physical"].get("persistent"):
         assert bundle["artifacts"][0]["name"] in page.inner_text("#planDetails")
         if bundle["ruins"] and not bundle["buildings"]:

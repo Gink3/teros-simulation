@@ -81,3 +81,13 @@ completed checkpoint and a settlement containing buildings.
 ```sh
 python3 tools/observatory/check_plan.py build/day365.json settlement/15/12
 ```
+
+### Timber and craftsmanship
+
+In **Local plan**, select the village center to see local timber, building
+style, leading artisan, practice and trade counts. Choose a building or
+ruin to inspect its timber. Open **Material properties** for the multipliers
+and supplier deliveries, usage and payments. Eligible ruins show their
+recoverable timber count. An heirloom lists its material, origin and first
+founder when known. Older persistent plans gain this information after the
+next completed day on the updated engine.

@@ -80,6 +80,15 @@ const sitePlan = {
       ctx = canvas.getContext("2d");
     const tiles = b.physical.rows,
       unit = 8;
+    const craft = b.craftsmanship;
+    const woods = new Map();
+    if (craft) {
+      woods.set(craft.material.id, craft.material);
+      for (const { material } of Object.values(craft.suppliers))
+        woods.set(material.id, material);
+    }
+    const woodFor = (plot) =>
+      woods.get(plot?.material ?? craft?.structures?.[plot?.building]);
     const side = tiles.length;
     canvas.width = canvas.height = side * unit;
     const ruins = (b.ruins || []).filter((r) => !r.reclaimed);
@@ -153,9 +162,8 @@ const sitePlan = {
           ctx.fillStyle =
             s.stage === "foundation"
               ? "#cba993"
-              : s.building.startsWith("works_")
-                ? "#704d43"
-                : "#a84e33";
+              : (woodFor(s)?.color ??
+                (s.building.startsWith("works_") ? "#704d43" : "#a84e33"));
           ctx.fillRect(x, y, w, h);
           ctx.fillStyle = "#ffffff32";
           ctx.fillRect(x, y, w, h / 2);
@@ -206,6 +214,8 @@ const sitePlan = {
           owner: plot.owner || field?.owner,
           stage: plot.day == null ? facility?.status || plot.stage : "Ruined",
           collapse_day: plot.day,
+          timber: woodFor(plot)?.name,
+          salvage: plot.salvage,
           condition: plot.condition == null ? undefined : plot.condition + "%",
           crop: field?.crop,
           phase: field?.phase,
@@ -222,9 +232,51 @@ const sitePlan = {
           bridge_tiles: tiles.join("").split("7").length - 1,
         });
       }
+      if (craft) {
+        const wood = woodFor(plot) ?? craft.material;
+        details.append(
+          explorer.element(
+            "h3",
+            wood.name +
+              (wood.id === craft.material.id
+                ? " · Local timber"
+                : " · Imported timber"),
+          ),
+        );
+        explorer.facts(details, {
+          style: craft.style,
+          artisan: craft.artisan || undefined,
+          practice: craft.practice,
+          recovered: craft.salvaged,
+          imports: craft.imports,
+          exports: craft.exports,
+        });
+        const specs = document.createElement("details");
+        specs.append(explorer.element("summary", "Material properties"));
+        explorer.facts(
+          specs,
+          Object.fromEntries(
+            Object.entries(wood.properties).map(([key, v]) => [key, "×" + v]),
+          ),
+        );
+        for (const [source, batch] of Object.entries(craft.suppliers)) {
+          specs.append(
+            explorer.element("p", batch.material.name + " from " + source),
+          );
+          explorer.facts(specs, {
+            delivered: batch.delivered,
+            used: batch.used,
+            paid: batch.paid,
+          });
+        }
+        details.append(specs);
+      }
       for (const artifact of b.artifacts || []) {
         details.append(explorer.element("h3", artifact.name));
         explorer.facts(details, {
+          material: artifact.material?.name,
+          creator: artifact.creator || undefined,
+          origin: artifact.origin,
           base_value: artifact.base_value,
           historical_value: artifact.value,
         });
