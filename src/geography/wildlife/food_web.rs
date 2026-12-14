@@ -3,12 +3,11 @@
 use crate::util::{i, s, whole};
 use serde_json::{json, Value};
 
-pub(crate) fn yield_per_animal(species: &str) -> i64 {
-    match species {
-        "waterfowl" => 2,
-        "boar" => 8,
-        "deer" | "caribou" => 12,
-        _ => 0,
+fn yield_per_animal(species: &str) -> i64 {
+    if species == "wolf" {
+        0
+    } else {
+        super::prey(species).1
     }
 }
 
@@ -140,11 +139,11 @@ pub fn locations(plan: &Value, species: &str) -> Vec<usize> {
         / 4.;
     let mut cumulative = Vec::new();
     let mut total = 0.;
-    let prefs = super::species(species).unwrap().3;
+    let prefs = &super::species(species).unwrap().biomes;
     for (index, sample) in crate::util::array(&plan["cells"]).iter().enumerate() {
         let biome = s(&sample["biome"]);
         let point = (index % (2 * columns) / 2, index / (4 * columns));
-        if !prefs.iter().any(|&(name, w)| name == biome && w >= 3)
+        if prefs.get(biome).copied().unwrap_or(0) < 3
             || sample["lake"] != ""
             || super::habitat(plan, point, species) < 3
         {

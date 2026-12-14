@@ -428,6 +428,7 @@ const explorer = {
           hunted: p.hunted,
           player_kills: p.player_kills || 0,
           threat: p.threat,
+          resident_kills: p.resident_kills || 0,
           wildlife_kills: p.wildlife_kills || 0,
           pack_kills: p.pack_kills || 0,
           lost_to_predators: p.monster_losses || 0,

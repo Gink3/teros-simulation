@@ -1,88 +1,37 @@
 //! Tracked regional animal cohorts, seasonal weather and persisted travel.
 mod food_web;
-pub(crate) use food_web::yield_per_animal;
 pub use food_web::{feed, hunt};
 use serde_json::{json, Map, Value};
 use sha2::Digest;
 use std::collections::{HashMap, HashSet};
 
-const SPECIES: [(&str, &str, i64, &[(&str, i64)]); 5] = [
-    (
-        "deer",
-        "herd",
-        20,
-        &[
-            ("woodland", 8),
-            ("dense_woods", 7),
-            ("grassland", 6),
-            ("rainforest", 4),
-            ("hills", 3),
-            ("wetland", 2),
-        ],
-    ),
-    (
-        "boar",
-        "resident",
-        5,
-        &[
-            ("woodland", 8),
-            ("dense_woods", 9),
-            ("rainforest", 7),
-            ("wetland", 4),
-            ("grassland", 2),
-        ],
-    ),
-    (
-        "waterfowl",
-        "seasonal_migrant",
-        300,
-        &[
-            ("wetland", 12),
-            ("grassland", 5),
-            ("woodland", 3),
-            ("dense_woods", 2),
-            ("hills", 2),
-            ("rainforest", 3),
-            ("tundra", 2),
-            ("desert", 1),
-            ("ice", 1),
-            ("mountains", 1),
-            ("ocean", 1),
-        ],
-    ),
-    (
-        "caribou",
-        "herd",
-        25,
-        &[
-            ("tundra", 8),
-            ("hills", 2),
-            ("mountains", 2),
-            ("woodland", 2),
-        ],
-    ),
-    (
-        "wolf",
-        "pack",
-        32,
-        &[
-            ("tundra", 6),
-            ("woodland", 7),
-            ("hills", 4),
-            ("dense_woods", 7),
-            ("grassland", 4),
-            ("mountains", 2),
-            ("wetland", 2),
-            ("rainforest", 3),
-            ("savanna", 3),
-        ],
-    ),
-];
+// Keep catalog order stable for seeded population and migration decisions.
+#[derive(serde::Deserialize)]
+struct Species {
+    id: String,
+    behavior: String,
+    km_per_day: i64,
+    threat: i64,
+    meals: i64,
+    biomes: std::collections::BTreeMap<String, i64>,
+}
+
+fn catalog() -> &'static [Species] {
+    static DATA: std::sync::OnceLock<Vec<Species>> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/wildlife.json")).expect("wildlife catalog")
+    })
+}
+
+pub(crate) fn prey(id: &str) -> (i64, i64) {
+    species(id).map_or((0, 0), |v| (v.threat, v.meals))
+}
 
 pub fn initialize(plan: &Value, day: i64) -> Value {
     let mut cohorts = Vec::new();
     let gx = plan["chunk_grid"][0].as_i64().unwrap_or(0) as usize;
-    for (species, behavior, _, _) in SPECIES {
+    for row in catalog() {
+        let (species, behavior) = (row.id.as_str(), row.behavior.as_str());
         if !super::living(plan) && matches!(species, "caribou" | "wolf") {
             continue;
         }
@@ -317,7 +266,7 @@ pub fn advance(model: &mut Value, plan: &Value, day: i64) {
                     journey = json!({"target":[target.0,target.1],"remaining_m":leg_metres(plan,p,target)})
                 }
                 let speed = species(c["species"].as_str().unwrap_or(""))
-                    .map(|s| s.2)
+                    .map(|s| s.km_per_day)
                     .unwrap_or(1);
                 journey["remaining_m"] =
                     json!((journey["remaining_m"].as_i64().unwrap_or(0) - speed * 1000).max(0));
@@ -464,7 +413,9 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
             if !food_web::valid(c, model, plan, day, partial) {
                 return err("Invalid animal grazing, hunting or predation receipt");
             }
-            if c.get("monster_losses").is_some() && !crate::util::whole(&c["monster_losses"],0,day*512) {
+            if c.get("monster_losses").is_some()
+                && !crate::util::whole(&c["monster_losses"], 0, day * 512)
+            {
                 return err("Invalid monster prey losses");
             }
             kills += crate::util::i(&c["kills"]);
@@ -500,7 +451,7 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
         }
         if id.is_empty()
             || !seen.insert(id.to_owned())
-            || c["behavior"] != sp.1
+            || c["behavior"] != sp.behavior
             || c["name"].as_str().is_none()
             || x >= gx
             || y >= gy
@@ -698,15 +649,8 @@ fn decision_valid(m: &Value, c: &Value, plan: &Value, start: i64, day: i64) -> b
     options.contains_key(&format!("{tx},{ty}"))
 }
 
-fn species(
-    name: &str,
-) -> Option<&'static (
-    &'static str,
-    &'static str,
-    i64,
-    &'static [(&'static str, i64)],
-)> {
-    SPECIES.iter().find(|s| s.0 == name)
+fn species(name: &str) -> Option<&'static Species> {
+    catalog().iter().find(|v| v.id == name)
 }
 fn habitat(plan: &Value, p: (usize, usize), sp: &str) -> i64 {
     let gx = plan["chunk_grid"][0].as_i64().unwrap_or(0) as usize;
@@ -722,7 +666,7 @@ fn habitat(plan: &Value, p: (usize, usize), sp: &str) -> i64 {
             biomes
                 .iter()
                 .filter_map(Value::as_str)
-                .filter_map(|b| s.3.iter().find(|h| h.0 == b).map(|h| h.1))
+                .filter_map(|b| s.biomes.get(b).copied())
                 .max()
                 .unwrap_or(0)
         })

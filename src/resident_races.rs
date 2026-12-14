@@ -48,7 +48,40 @@ pub fn sync(world: &mut Value) -> crate::Result<()> {
     }
     let weights = rules(world).ok_or("Invalid resident race weights")?;
     let seed = i(&world["regional_plan"]["seed"]);
-    let total = weights.values().sum::<u32>();
+    // Resolve only unassigned residents. Parentage wins over habitat.
+    let people = &world["society"]["people"];
+    if !people
+        .as_object()
+        .is_some_and(|m| m.values().any(|p| p.get("race_id").is_none()))
+    {
+        return Ok(());
+    }
+    let mut local = BTreeMap::new();
+    let plan = &world["regional_plan"];
+    for place in array(&world["regional_graph"]["sites"])
+        .iter()
+        .filter(|site| site["kind"] == "settlement")
+        .chain(
+            world["society"]["frontier"]["parties"]
+                .as_object()
+                .into_iter()
+                .flat_map(|m| m.values()),
+        )
+    {
+        let chunk = &place["chunk"];
+        let pos = i(&chunk[1]) * i(&plan["chunk_grid"][0]) + i(&chunk[0]);
+        let biomes = array(&plan["chunks"][pos as usize]["biomes"]);
+        let mut preferences = weights.clone();
+        for (race, n) in &mut preferences {
+            if array(&crate::infestations::food::web()["residents"][race]["homelands"])
+                .iter()
+                .any(|b| biomes.contains(b))
+            {
+                *n *= 2;
+            }
+        }
+        local.insert(s(&place["id"]).to_owned(), preferences);
+    }
     let Some(people) = world["society"]["people"].as_object_mut() else {
         return Ok(());
     };
@@ -60,7 +93,8 @@ pub fn sync(world: &mut Value) -> crate::Result<()> {
     pending.sort();
     for (_, id) in pending {
         let roll = crate::geography::geography_seed(seed, &format!("ancestry/{id}"));
-        let mut draw = roll % total;
+        let weights = local.get(s(&people[&id]["location"])).unwrap_or(&weights);
+        let mut draw = roll % weights.values().sum::<u32>();
         let inherited: Vec<_> = array(&people[&id]["parent_ids"])
             .iter()
             .filter_map(|p| people.get(s(p))?.get("race_id")?.as_str())

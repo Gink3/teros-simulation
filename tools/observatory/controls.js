@@ -44,8 +44,8 @@ const controls = {
           });
         else Object.assign(el, { type: "number", min, max, value });
         if (key === "resident_races") {
-          el.options[1].textContent = "Human 80%, elf 10%, dwarf 10%";
-          el.options[2].textContent = "Human, elf and dwarf equally";
+          el.options[1].textContent = "Human, elf, dwarf · 8:1:1 base weights";
+          el.options[2].textContent = "Human, elf, dwarf · equal base weights";
         }
         el.name = key;
         el.required = true;

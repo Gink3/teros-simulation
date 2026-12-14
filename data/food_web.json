@@ -1,0 +1,29 @@
+{
+  "residents": {
+    "human": {
+      "threat": 5,
+      "homelands": [
+        "grassland",
+        "savanna",
+        "woodland",
+        "wetland"
+      ]
+    },
+    "elf": {
+      "threat": 5,
+      "homelands": [
+        "woodland",
+        "dense_woods",
+        "rainforest"
+      ]
+    },
+    "dwarf": {
+      "threat": 6,
+      "homelands": [
+        "mountains",
+        "hills",
+        "tundra"
+      ]
+    }
+  }
+}

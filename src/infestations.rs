@@ -463,6 +463,7 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
         let elapsed = today - i(&p["founded"]);
         let live = i(&p["population"]);
         if [
+            "resident_kills",
             "pack_kills",
             "wildlife_kills",
             "monster_losses",
@@ -523,6 +524,26 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
         return invalid();
     }
     let sum = |key: &str| packs.iter().map(|p| i(&p[key])).sum::<i64>();
+    let mut victims = BTreeMap::new();
+    for person in world["society"]["people"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+    {
+        if let Some(pack) = person.get("predator") {
+            if person["alive"] != false || !whole(&person["died_day"], start + 1, today) {
+                return invalid();
+            }
+            *victims.entry(s(pack)).or_insert(0i64) += 1;
+        }
+    }
+    if packs
+        .iter()
+        .any(|p| victims.remove(s(&p["id"])).unwrap_or(0) != i(&p["resident_kills"]))
+        || !victims.is_empty()
+    {
+        return invalid();
+    }
     if sum("pack_kills") != sum("monster_losses")
         || sum("wildlife_kills")
             != array(&world["regional_wildlife"]["cohorts"])

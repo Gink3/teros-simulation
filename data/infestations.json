@@ -1,12 +1,12 @@
 {
   "giant_spider": {
-    "threat":5,"yield":3,"prey":["waterfowl","deer","wisp"],
+    "threat":5,"yield":3,"prey":["wildlife","monster","resident"],
     "biomes":["dense_woods","woodland","rainforest","wetland"],
     "min":3,"max":22,"split":12,"meal_days":3,"starvation_days":15,"birth_days":240,
     "drop":"teros:spider_silk","drop_percent":15
   },
   "troll": {
-    "threat":9,"yield":10,"prey":["deer","boar","caribou","giant_spider"],
+    "threat":9,"yield":10,"prey":["wildlife","monster","resident"],
     "biomes":["hills","mountains","tundra"],
     "min":2,"max":10,"split":7,"meal_days":1,"starvation_days":21,"birth_days":480,
     "drop":"teros:troll_amber","drop_percent":10

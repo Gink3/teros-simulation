@@ -97,7 +97,7 @@ their sector for population, food use, births, hunting and starvation.
 The layer reads the latest checkpoint. Older worlds need the infestation
 model enabled before they have pack records. **Resident races** in run and
 batch configuration defaults to human. Mixed uses 8:1:1 weights for humans,
-elves and dwarves. Equal gives each the same probability.
+elves and dwarves. Equal starts each with the same weight. A matching homeland doubles the local founder weight.
 
 The Infestations legend shows total records against capacity, including
 extinct packs. Select a sector to see threat at hunting time, the last prey,

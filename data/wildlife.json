@@ -1,0 +1,82 @@
+[
+  {
+    "id": "deer",
+    "behavior": "herd",
+    "km_per_day": 20,
+    "threat": 3,
+    "meals": 12,
+    "biomes": {
+      "woodland": 8,
+      "dense_woods": 7,
+      "grassland": 6,
+      "rainforest": 4,
+      "hills": 3,
+      "wetland": 2
+    }
+  },
+  {
+    "id": "boar",
+    "behavior": "resident",
+    "km_per_day": 5,
+    "threat": 5,
+    "meals": 8,
+    "biomes": {
+      "woodland": 8,
+      "dense_woods": 9,
+      "rainforest": 7,
+      "wetland": 4,
+      "grassland": 2
+    }
+  },
+  {
+    "id": "waterfowl",
+    "behavior": "seasonal_migrant",
+    "km_per_day": 300,
+    "threat": 1,
+    "meals": 2,
+    "biomes": {
+      "wetland": 12,
+      "grassland": 5,
+      "woodland": 3,
+      "dense_woods": 2,
+      "hills": 2,
+      "rainforest": 3,
+      "tundra": 2,
+      "desert": 1,
+      "ice": 1,
+      "mountains": 1,
+      "ocean": 1
+    }
+  },
+  {
+    "id": "caribou",
+    "behavior": "herd",
+    "km_per_day": 25,
+    "threat": 4,
+    "meals": 12,
+    "biomes": {
+      "tundra": 8,
+      "hills": 2,
+      "mountains": 2,
+      "woodland": 2
+    }
+  },
+  {
+    "id": "wolf",
+    "behavior": "pack",
+    "km_per_day": 32,
+    "threat": 7,
+    "meals": 8,
+    "biomes": {
+      "tundra": 6,
+      "woodland": 7,
+      "hills": 4,
+      "dense_woods": 7,
+      "grassland": 4,
+      "mountains": 2,
+      "wetland": 2,
+      "rainforest": 3,
+      "savanna": 3
+    }
+  }
+]

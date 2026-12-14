@@ -2,21 +2,22 @@
 //! monster victims are debited immediately, before the next predator chooses.
 use super::*;
 
+pub(crate) fn web() -> &'static Value {
+    static TABLE: OnceLock<Value> = OnceLock::new();
+    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../data/food_web.json")).unwrap())
+}
+
 fn threat(c: &Value) -> i64 {
-    let base = match s(&c["species"]) {
-        "waterfowl" => 1,
-        "deer" => 3,
-        "caribou" => 4,
-        "boar" => 5,
-        "wolf" => 7,
-        id => rules().get(id).map_or(0, |r| i(&r["threat"])),
-    };
+    let id = s(&c["species"]);
+    let base = rules()
+        .get(id)
+        .map_or_else(|| geography::wildlife::prey(id).0, |r| i(&r["threat"]));
     base + i(&c["population"]).min(16) / 4
 }
 
-pub(crate) fn hunt(world: &mut Value, day: i64) {
+pub(crate) fn hunt(world: &mut Value, day: i64) -> Result<()> {
     if world.get("infestations").is_none() || i(&world["infestations"]["day"]) + 1 != day {
-        return;
+        return Ok(());
     }
     let mut model = world["infestations"].take();
     let packs = model["packs"].as_array_mut().unwrap();
@@ -61,7 +62,15 @@ pub(crate) fn hunt(world: &mut Value, day: i64) {
                 } else {
                     &packs[j - rows.len()]
                 };
-                if i(&p["population"]) == 0 || !array(diet).contains(&p["species"]) {
+                let category = if j < rows.len() {
+                    "wildlife"
+                } else {
+                    "monster"
+                };
+                if i(&p["population"]) == 0
+                    || p["species"] == predator["species"]
+                    || !array(diet).iter().any(|k| k == category)
+                {
                     return None;
                 }
                 let range = distance(&world["regional_plan"], &predator["chunk"], &p["chunk"]);
@@ -74,6 +83,9 @@ pub(crate) fn hunt(world: &mut Value, day: i64) {
             })
             .max();
         let Some((_, j, margin)) = selected else {
+            if array(diet).iter().any(|v| v == "resident") {
+                raid(world, &mut packs[idx], day)?;
+            }
             continue;
         };
         let key = format!("hunt/{day}/{}/{}", predator["id"], j);
@@ -87,7 +99,7 @@ pub(crate) fn hunt(world: &mut Value, day: i64) {
             &mut packs[j - rows.len()]
         };
         let meals = if wild {
-            geography::wildlife::yield_per_animal(s(&victim["species"]))
+            geography::wildlife::prey(s(&victim["species"])).1
         } else {
             i(&rules()[s(&victim["species"])]["yield"])
         };
@@ -105,6 +117,70 @@ pub(crate) fn hunt(world: &mut Value, day: i64) {
     }
     model["extinct"] = extinction(packs);
     world["infestations"] = model;
+    Ok(())
+}
+
+// Exposed settlements are a last resort. Never charge a resident action
+// or award a second player drop for a monster's kill.
+fn raid(world: &mut Value, pack: &mut Value, day: i64) -> Result<()> {
+    let Some(site) = nearby(world, &pack["chunk"]) else {
+        return Ok(());
+    };
+    let id = s(&site);
+    let seed = i(&world["regional_plan"]["seed"]);
+    let sites = array(&world["regional_graph"]["sites"]);
+    let index = sites.iter().position(|v| v["id"] == site).unwrap();
+    let town = &sites[index];
+    let defense = distance(&world["regional_plan"], &town["chunk"], &pack["chunk"])
+        + i(&town["population"]).min(24) / 4
+        + if crate::residents::works::has(&world["society"], id, "hall") {
+            3
+        } else {
+            0
+        };
+    let power = threat(pack) - defense;
+    if power <= 0 || day - i(&town["last_predation"]) < 30 {
+        return Ok(());
+    }
+    let mut targets = crate::residents::members_in_state(&world["society"], id);
+    targets.retain(|pid| {
+        let p = &world["society"]["people"][pid];
+        let race = p["race_id"].as_str().unwrap_or("human");
+        let risk = web()["residents"][race]["threat"].as_i64().unwrap_or(5)
+            + i(&p["skills"]["combat"]) / 10;
+        day - i(&p["born_day"]) >= 16 * 365 && power > risk
+    });
+    if targets.is_empty() {
+        return Ok(());
+    }
+    let key = format!("raid/{day}/{}/{}", s(&pack["id"]), id);
+    if roll(seed, &key) % 100 >= (power + i(&pack["hunger"]) * 2).min(25) {
+        return Ok(());
+    }
+    let victim = &targets[roll(seed, &format!("{key}/victim")) as usize % targets.len()];
+    let p = &mut world["society"]["people"][victim];
+    let race = p["race_id"].as_str().unwrap_or("human").to_owned();
+    p["alive"] = json!(false);
+    p["died_day"] = json!(day);
+    p["predator"] = pack["id"].clone();
+    let site = &mut world["regional_graph"]["sites"][index];
+    site["population"] = json!(i(&site["population"]) - 1);
+    site["last_predation"] = json!(day);
+    let chunk = site["chunk"].clone();
+    pack["resident_kills"] = json!(i(&pack["resident_kills"]) + 1);
+    pack["meals"] = json!(6);
+    pack["last_prey"] = json!({"day":day,"prey":victim,"species":race,"chunk":chunk,"meals":6,"pack":pack["id"],"site":id});
+    crate::history::record(
+        world,
+        "ecology",
+        "monster_predation",
+        id,
+        pack["last_prey"].clone(),
+        day,
+        "settlement_raid",
+        chunk,
+    );
+    crate::government::reconcile(world, day)
 }
 
 #[cfg(test)]
@@ -112,20 +188,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn named_resident_predation_and_defenses() {
+        for race in ["human", "elf", "dwarf", "new_race"] {
+            let mut w = json!({"regional_plan":{"chunk_grid":[1,1],"seed":0},
+                "regional_graph":{"world":"w","sites":[{"id":"s","kind":"settlement","population":1,"chunk":[0,0]}]},
+                "society":{"people":{"a":{"alive":true,"location":"s","born_day":-8000,"race_id":race,"skills":{"combat":100}}}}});
+            let mut troll = colony("troll", json!([0, 0]), 8, "", 0, 0);
+            for seed in 0..100 {
+                w["regional_plan"]["seed"] = json!(seed);
+                raid(&mut w, &mut troll, 42).unwrap();
+            }
+            assert_eq!(w["society"]["people"]["a"]["alive"], true);
+            w["society"]["people"]["a"]["skills"]["combat"] = json!(0);
+            for seed in 0..100 {
+                w["regional_plan"]["seed"] = json!(seed);
+                raid(&mut w, &mut troll, 42).unwrap();
+            }
+            assert_eq!(w["society"]["people"]["a"]["alive"], false);
+            assert_eq!(w["regional_graph"]["sites"][0]["population"], 0);
+            assert_eq!(troll["resident_kills"], 1);
+            assert_eq!(troll["last_prey"]["species"], race);
+        }
+    }
+    #[test]
     fn local_threat_food_and_extinction() {
         let mut w = json!({"regional_plan":{"chunk_grid":[5,1],"seed":2},
             "infestations":{"day":6,"packs":[colony("giant_spider",json!([0,0]),2,"",0,0),colony("wisp",json!([3,0]),1,"",1,0)]},
             "regional_wildlife":{"cohorts":[{"id":"d","species":"deer","population":16,"chunk":[0,0]}]}});
         for seed in 0..32 {
             w["regional_plan"]["seed"] = json!(seed);
-            hunt(&mut w, 7);
+            hunt(&mut w, 7).unwrap();
             assert_eq!(w["regional_wildlife"]["cohorts"][0]["population"], 16);
             assert_eq!(w["infestations"]["packs"][1]["population"], 1);
         }
         w["infestations"]["packs"][0]["population"] = json!(22);
         for seed in 0..32 {
             w["regional_plan"]["seed"] = json!(seed);
-            hunt(&mut w, 7);
+            hunt(&mut w, 7).unwrap();
             if w["infestations"]["packs"][0]["wildlife_kills"] == 1 {
                 break;
             }
@@ -139,7 +238,7 @@ mod tests {
         w["infestations"]["day"] = json!(13);
         for seed in 0..32 {
             w["regional_plan"]["seed"] = json!(seed);
-            hunt(&mut w, 14);
+            hunt(&mut w, 14).unwrap();
             if w["infestations"]["packs"][1]["population"] == 0 {
                 break;
             }
