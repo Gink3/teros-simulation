@@ -2,7 +2,7 @@
 use crate::materials::{self, Source};
 use crate::util::{array, i, s, whole};
 use serde_json::{json, Value};
-const TYPES: [&str; 13] = [
+const TYPES: [&str; 18] = [
     "well",
     "granary",
     "pasture",
@@ -16,8 +16,13 @@ const TYPES: [&str; 13] = [
     "hall",
     "warehouse",
     "administration",
+    "inn",
+    "paving",
+    "windows",
+    "plaque",
+    "statue",
 ];
-const COST: [i64; 13] = [3, 4, 2, 5, 4, 6, 3, 3, 5, 6, 8, 8, 12];
+const COST: [i64; 18] = [3, 4, 2, 5, 4, 6, 3, 3, 5, 6, 8, 8, 12, 5, 4, 2, 1, 3];
 
 pub fn has(state: &Value, id: &str, kind: &str) -> bool {
     state["works"]["sites"][id]["buildings"][kind]["status"] == "complete"
@@ -29,9 +34,9 @@ fn capacity(site: &Value) -> i64 {
         .iter()
         .any(|b| matches!(s(b), "hills" | "mountains"))
     {
-        96
+        111
     } else {
-        72
+        87
     }
 }
 
@@ -82,6 +87,13 @@ fn next(state: &Value, site: &Value) -> Option<usize> {
                 "canal" | "reservoir" => crops && has(state, id, "well"),
                 "cellar" => crops || animals || i(&site["food_reserve"]) > pop * 7,
                 "smokehouse" => animals || i(&site["food_reserve"]) > pop * 10,
+                "inn" => {
+                    pop >= 4 && has(state, id, "granary") && i(&site["food_reserve"]) >= pop * 3
+                }
+                "paving" => pop >= 4 && has(state, id, "well"),
+                "windows" => !array(&site["structures"]).is_empty(),
+                "plaque" => has(state, id, "paving"),
+                "statue" => pop >= 5 && has(state, id, "plaque"),
                 "workshop" => pop >= 8,
                 "market" => pop >= 12 && has(state, id, "workshop"),
                 "hall" => pop >= 20 && has(state, id, "market"),
@@ -171,6 +183,7 @@ pub fn advance(w: &mut Value, day: i64) -> crate::Result<()> {
             continue;
         }
         let cap = capacity(site);
+        let homes = array(&site["structures"]).len();
         let choice = next(state, site);
         let fed = i(&site["food_reserve"]) >= pop;
         if let Some(row) = w["society"]["works"]["sites"].get_mut(&id) {
@@ -222,6 +235,11 @@ pub fn advance(w: &mut Value, day: i64) -> crate::Result<()> {
         let b = &mut row["buildings"][kind];
         if b.is_null() {
             *b = json!({"started":day,"labor":0,"material":0,"slot":n,"status":"foundation","repairs":0});
+        }
+        if kind == "inn" && b.get("lot").is_none() {
+            // Reserve a permanent lot after existing homes and the farm belt.
+            b["lot"] = json!(35 + homes.saturating_sub(13));
+            b["proprietor"] = json!(worker);
         }
         match source {
             Source::Imported(site) => b["timber_supplier"] = json!(site),
@@ -299,6 +317,9 @@ pub fn errors(w: &Value) -> Vec<String> {
             let repair = i(&b["repairs"]);
             let broken = b["status"] == "ruined";
             if b["slot"] != n
+                || kind == "inn"
+                    && (!whole(&b["lot"], 35, 10000)
+                        || !w["society"]["people"][s(&b["proprietor"])].is_object())
                 || b.get("reclaimed").is_some_and(|v| !whole(v, 1, repair))
                 || b.get("timber_supplier").is_some_and(|v| s(v).is_empty())
                 || !whole(&b["material"], 1, day / 3)

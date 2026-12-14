@@ -407,9 +407,27 @@ teros-simulation advance --input=next.json --days=1 --hunt-pack=pack/giant_spide
 
 A hunt needs an available resident and costs work time. Automatic patrols run
 every 30 days. Once a week, packs without stored meat can hunt in their own sector or one
-orthogonal neighbor. Spiders hunt waterfowl, deer and wisps. Trolls hunt
-deer, boar, caribou and spiders. Wisps forage. The diet, base threat and
-meal yield of each monster species live in `data/infestations.json`.
+orthogonal neighbor. Giant spiders and trolls hunt across species. Wisps
+forage. To add a monster, define its biomes, threat, yield, population rules
+and prey categories in `data/infestations.json`. Choose any combination of
+`wildlife`, `monster` and `resident`, or an empty list for a forager. The
+monster category excludes the hunter's own species. Adding a weaker species
+makes it eligible prey without changing existing predators.
+
+Wildlife habitat scores, threat, travel speed and meal yields are in
+`data/wildlife.json`. Scores of three or more permit initial spawning on
+suitable cells. Lower positive scores allow passage. Keep the array order
+stable for seeded worlds. Race threat and homeland preferences live in
+`data/food_web.json`. Matching a homeland doubles a founder's relative
+weight among enabled races. Migration and parentage can bring residents
+outside those biomes. Rebuild after changing the catalogs.
+
+If there is no eligible animal or monster nearby, predators that hunt
+residents can attack the nearest occupied settlement. Distance, population,
+a completed hall, the resident's combat skill and race contribute to defense.
+Only residents aged 16 or older can be targeted. A town can lose at most one
+resident to predation per 30 days. Each death records a named victim, a
+pack and a history event. Custom races default to five threat points.
 
 Each four members add one threat point, up to four. A pack needs a positive
 threat advantage after paying one point to reach a neighbor. It favors
@@ -446,3 +464,20 @@ Residents default to human. Add `--resident-races=human:8,elf:1,dwarf:1` to
 `generate` to choose relative weights for founders. Children inherit from a
 known parent when possible. Ancestry is independent of faction. Physical
 settlement exports report counts in `census.races`.
+
+## Town improvements and hospitality
+
+In living_v3, the public works queue prioritizes basic services. With enough
+food, materials and labor, named residents can then build an inn (five work
+units), pave the streets (four), fit windows (two), make a plaque (one) and
+raise a statue (three). Local extraction capacity includes 15 additional
+units to cover these projects. Work still consumes the builder's time and
+materials. Paving, windows and monuments are visual improvements.
+
+An inn needs a granary, four residents and at least three meals per resident
+when work begins. The founding builder gets the first opportunity to keep
+the inn. If absent, the export selects an adult resident by cooking skill.
+Physical plans identify the keeper, the entrance and the makers of monuments.
+The Observatory settlement view draws these details. In Teros, speak to
+the keeper outside the inn to purchase food or pay for overnight rest.
+The local save owns these purchases. They do not change the regional treasury.

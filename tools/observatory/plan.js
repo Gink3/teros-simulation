@@ -127,7 +127,13 @@ const sitePlan = {
         ground.fillRect(left, top, unit, unit);
         ground.fillStyle = sample() < 0.5 ? "#31271e0c" : "#fff9c711";
         ground.fillRect(left, top, unit, unit);
-        if (code === 7) {
+        if (code === 6 && b.civic?.paved) {
+          ground.fillStyle = "#877961";
+          ground.fillRect(left, top, unit, unit);
+          ground.fillStyle = "#cfbd97";
+          for (const col of [0,4])
+            for (const row of [0,4]) ground.fillRect(left+col,top+row,3,3);
+        } else if (code === 7) {
           ground.fillStyle = "#563e2d";
           ground.fillRect(left, top, unit, 1);
           ground.fillRect(left, top + 4, unit, 1);
@@ -183,6 +189,17 @@ const sitePlan = {
           ctx.fillRect(s.entrance[0] * unit, s.entrance[1] * unit, unit, unit);
         }
       }
+      for (const detail of b.civic?.details || []) {
+        const [x,y] = detail.point.map(v => v * unit);
+        ctx.fillStyle = "#302d27";
+        ctx.fillRect(x, y, unit, unit);
+        ctx.fillStyle = detail.kind === "statue" ? "#c4ccbf" : "#ffd889";
+        ctx.fillRect(x+1, y+1, 6, 5);
+        ctx.fillStyle = "#493622";
+        if (detail.kind === "window") ctx.fillRect(x+3, y, 1, 7);
+        if (detail.kind === "plaque") ctx.fillRect(x+2, y+3, 4, 1);
+        if (detail.kind === "statue") ctx.fillRect(x+1, y+5, 6, 1);
+      }
       const [a, c] = b.window.arrival;
       ctx.strokeStyle = "#184837";
       ctx.fillStyle = "#fffbe3";
@@ -231,6 +248,13 @@ const sitePlan = {
           road_exits: b.gateways.length,
           bridge_tiles: tiles.join("").split("7").length - 1,
         });
+      }
+      if (b.civic) {
+        if (b.civic.inn)
+          details.append(explorer.element("p", "Inn · " + b.civic.inn.name + " offers food and lodging"));
+        if (b.civic.paved) details.append(explorer.element("p", "Paved streets"));
+        for (const d of b.civic.details.filter(d => d.maker))
+          details.append(explorer.element("p", title(d.kind) + " by " + d.maker + " · day " + d.day));
       }
       if (craft) {
         const wood = woodFor(plot) ?? craft.material;

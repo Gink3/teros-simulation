@@ -125,6 +125,21 @@ fn shelter(n: usize) -> usize {
 fn work(n: usize) -> usize {
     2 * n + 1
 }
+fn home_slot(works: &Value, n: usize) -> usize {
+    let base = shelter(n);
+    base + usize::from(
+        works["inn"]["lot"]
+            .as_u64()
+            .is_some_and(|slot| base >= slot as usize),
+    )
+}
+fn facility_slot(record: &Value) -> usize {
+    if record["slot"] == 13 {
+        i(&record["lot"]) as usize
+    } else {
+        work(i(&record["slot"]) as usize)
+    }
+}
 fn field(n: usize) -> usize {
     26 + n
 }
@@ -227,7 +242,7 @@ pub(super) fn expand(
     // Work slots may contain gaps. Check the highest required reserved ID.
     let required = homes
         .checked_sub(1)
-        .map(shelter)
+        .map(|n| home_slot(facilities, n))
         .into_iter()
         .chain(fields.checked_sub(1).map(field))
         .chain(grazing.then_some(field(8)))
@@ -236,7 +251,8 @@ pub(super) fn expand(
                 .as_object()
                 .into_iter()
                 .flat_map(|m| m.values())
-                .map(|v| work(i(&v["slot"]) as usize)),
+                .filter(|v| i(&v["slot"]) <= 13)
+                .map(facility_slot),
         )
         .max()
         .map_or(0, |last| last + 1);
@@ -366,11 +382,11 @@ fn occupy(
             let id = s(&row["building"]);
             if let Some(n) = id.strip_prefix("shelter_") {
                 n.parse::<usize>()
-                    .map(shelter)
+                    .map(|n| home_slot(works, n))
                     .map_err(|_| "Invalid shelter index")
             } else {
                 let kind = id.strip_prefix("works_").ok_or("Unknown building kind")?;
-                Ok(work(i(&works[kind]["slot"]) as usize))
+                Ok(facility_slot(&works[kind]))
             }
         })
         .collect::<Result<Vec<_>, &str>>()?;

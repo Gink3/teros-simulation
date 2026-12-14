@@ -1,5 +1,6 @@
 //! Frozen projections of recorded sites for Godot. No invented construction jobs.
 mod journal;
+mod civic;
 mod landscape;
 mod gateways;
 mod town;
@@ -74,7 +75,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, mi
     let facilities = &state["works"]["sites"][id]["buildings"];
     if developed {
         for (kind,work) in facilities.as_object().into_iter().flat_map(|o|o.iter()) {
-            if matches!(kind.as_str(),"well"|"pasture"|"reservoir"|"canal") {continue;}
+            if matches!(kind.as_str(),"well"|"pasture"|"reservoir"|"canal"|"paving"|"windows"|"statue"|"plaque") {continue;}
             let slot=i(&work["slot"]);
             let left=ox+2+(slot%6)*10;
             let top=oy+32+(slot/6)*10;
@@ -146,6 +147,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, mi
             crate::infestations::project(world,site,&mut bundle);
             if let Some(saved) = world["settlement_layouts"]["sites"].get(id) {
                 persistence::restore(&mut bundle, saved)?;
+                civic::decorate(world,site,&mut bundle);
                 return Ok(bundle);
             }
         }
@@ -156,6 +158,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, mi
             .map(|row| row.iter().map(|v| char::from(b'0' + *v)).collect())
             .collect();
         bundle["physical"] = json!({"version":1,"rows":rows});
+        if minimum==0 {civic::decorate(world,site,&mut bundle);}
     }
     Ok(bundle)
 }

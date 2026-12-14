@@ -55,6 +55,8 @@ def check(page, base, site, output):
     url = f"{base}/api/runs/world/plan/{quote(site, safe='')}/{bundle['day']}"
     assert page.request.get(url).json() == bundle
     assert page.request.get(url.replace("/plan/", "/plan/not-a-site")).status == 409
+    if keeper := bundle.get("civic", {}).get("inn"):
+        assert keeper["name"] in page.inner_text("#planDetails")
     if "infestations" in bundle:
         assert page.locator("#parameters select[name=resident_races]").input_value() == "human"
         assert page.locator("#parameters input[name=pack_limit]").input_value() == "96"
