@@ -495,3 +495,5 @@ Advance a living_v3 save across day 2 of any seven-day cycle. Each inhabited set
 * Seals can be delivered before or after a tool. An enchanted tool gives an additional production bonus. Teros applies the individual effects when equipping gear.
 
 In Observatory select a settlement at Latest and expand **Industry**. Search products and expand a row for stock, remaining supply, price, trade and material history. The ledger retains 24 recent operations per site alongside cumulative counters. Reimport an older indexed file after advancing it. Workshops represent commercial activity and can share existing buildings. They do not reserve individual lots.
+
+See the [resident decision review](docs/ResidentDecisionReview.md) for observed choices in a developed world and a proposed personality model.
