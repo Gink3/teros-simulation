@@ -55,6 +55,7 @@ fn strv(v: &Value) -> &str {
 
 const WORK_KINDS: &[&str] = &[
     "monster_hunt",
+    "artisan_work",
     "settlement_food_day",
     "road_maintenance",
     "road_construction",
@@ -138,6 +139,7 @@ const WORK_KINDS: &[&str] = &[
 ];
 const INTENTIONAL: &[&str] = &[
     "monster_hunt",
+    "artisan_work",
     "bandit_food_raid",
     "bandit_plan",
     "bandit_depart",
@@ -880,6 +882,14 @@ fn prepare_decision_with_physical_roster(
                 .as_object()
                 .map_or(true, |o| o.is_empty())
         });
+    }
+    if kind == "artisan_work" {
+        // Prefer the proprietor for repeat orders. Rotate other assignments
+        // with a stable draw independent of roster insertion order.
+        eligible.sort_by_key(|pid| (
+            pid != strv(&proposal["proprietor"]),
+            crate::geography::geography_seed(day, &format!("{id}/{pid}")),
+        ));
     }
     let available_adults = eligible.clone();
     let mut workers = vec![];

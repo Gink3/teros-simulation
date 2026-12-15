@@ -481,3 +481,17 @@ Physical plans identify the keeper, the entrance and the makers of monuments.
 The Observatory settlement view draws these details. In Teros, speak to
 the keeper outside the inn to purchase food or pay for overnight rest.
 The local save owns these purchases. They do not change the regional treasury.
+
+### Regional industries
+
+Advance a living_v3 save across day 2 of any seven-day cycle. Each inhabited settlement with at least two days of food can offer one resident a workday. Older saves start with empty ledgers. The native model consumes real labor and wallet balances, so enabling it by advancing a developed world can change subsequent history. The older workbench has no equivalent scheduler stage.
+
+[The catalog](data/industries.json) is identical to the one in Teros. Keep both copies together when editing. The simulator embeds it at compile time. A key denotes one product. Raw entries declare biomes, derived entries have one or two ordered inputs, and a co-product names its parent. A leading hash selects an available tag. For example, making boards can supply bark for charcoal and sawdust for paper. The first of two inputs supplies 70% of the material profile. The recipe planner reserves stock per branch and can schedule a parent specifically for its co-product.
+
+* Deposits track bulk units by settlement. Biological supplies recover seasonally. Mineral deposits deplete. These industry sources are independent of the wildlife, farmland and subsistence ledgers.
+* Stock pools like goods in a quality-weighted batch with shared provenance. Households retain serialised possessions keyed by purpose. Consumables support the next production week. Worn goods can use a matching component for repair or yield a degraded part on retirement.
+* A household requests one feasible item at a time per town. A proprietor builds up a workshop with supplies and labor. Experience is specific to the trade, workshop ratings reflect completed production, and inactivity closes shops after 180 days. A departing owner passes the shop to an adult with preference for household members and experience.
+* Quotes reflect local availability, demand, season and stock quality. Self-deliveries move goods without payment. Road exchanges transfer surplus and actual household coins directly between connected sites, with a distance and condition surcharge. They have no travel stage.
+* Seals can be delivered before or after a tool. An enchanted tool gives an additional production bonus. Teros applies the individual effects when equipping gear.
+
+In Observatory select a settlement at Latest and expand **Industry**. Search products and expand a row for stock, remaining supply, price, trade and material history. The ledger retains 24 recent operations per site alongside cumulative counters. Reimport an older indexed file after advancing it. Workshops represent commercial activity and can share existing buildings. They do not reserve individual lots.

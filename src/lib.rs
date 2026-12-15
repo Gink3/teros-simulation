@@ -2,6 +2,7 @@
 extern crate self as teros_simulation;
 
 pub mod economy;
+pub mod industry;
 pub mod capabilities;
 pub mod geography;
 pub mod history;

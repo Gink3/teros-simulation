@@ -121,6 +121,7 @@ fn settlement(world: &Value, site: &Value, journal: &Journal, physical: bool, mi
         "census":{"status":site["status"],"founders":founders,"events":events,"public_food":held,"blocked_roads":blocked,"transition":transition,"population":site["population"],"food":site["food_reserve"],"condition":site["condition"],
             "founding_day":site["founding_day"],"services":site["services"],"owner":site["owner_household"],
             "fields":world["society"]["sites"][s(&site["id"])]["farming"]["plots"]}});
+    if let Some(town) = world["industry"].get(id) { bundle["industry"] = town.clone(); }
     if minimum == 0 { bundle["census"]["races"] = crate::resident_races::census(world, id); }
     if let Some(herd) = world["society"]["husbandry"]["sites"].get(id) {
         let mut report = json!({});
