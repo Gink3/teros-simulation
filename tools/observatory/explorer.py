@@ -36,6 +36,7 @@ def extract(world):
         for owner, goods in assets.items():
             households[owner] = subset(goods, "timber", "axe", "tool_uses")
         sites[key] = dict(
+            industry=world.get("industry", {}).get(key),
             **subset(source, "settlement_type", "condition", "housing_capacity",
                      "founding_day", "controller", "owner_household", "forage_capacity"),
             **subset(local, "standing_timber", "timber"),

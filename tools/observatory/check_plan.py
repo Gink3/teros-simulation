@@ -36,6 +36,13 @@ def check(page, base, site, output):
     with page.expect_download() as download:
         page.click("#planSave")
     bundle = json.loads(download.value.path().read_bytes())
+    if bundle.get("industry", {}).get("produced"):
+        page.click("#industry > summary")
+        assert page.locator("#industry meter").count()
+        page.fill("#industry input", "missing product")
+        assert not page.locator("#industry meter").count()
+        page.fill("#industry input", "")
+        page.click("#industry > summary")
     assert bundle["window"]["site"] == site
     side = len(bundle["physical"]["rows"])
     assert bundle["dimensions"] == [side, side]

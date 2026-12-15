@@ -477,6 +477,64 @@ const explorer = {
     tab("population");
     $("population").querySelector(".pop-self h3")?.focus();
   },
+  showIndustry(section, t, resident) {
+    const box = section("Industry · " + fmt(t.fulfilled) + " deliveries");
+    box.id = "industry";
+    this.facts(box, {
+      failed_orders: t.failed, repairs: t.repairs, recovered_parts: t.salvaged,
+      export_income: t.revenue, import_cost: t.spent,
+    });
+    if (t.order) {
+      const o = t.order;
+      box.append(this.element("p", title(o.product) + " for " + o.buyer +
+        " · ordered day " + o.day + " · quoted " + o.price + " coins"));
+    }
+    const search = this.element("input", "");
+    search.type = "search";
+    search.placeholder = "Filter goods";
+    search.setAttribute("aria-label", "Filter goods");
+    const chart = this.element("div", "");
+    box.append(this.element("h4", "Production and stock"), search, chart);
+    const products = [...new Set([t.produced, t.deposits, t.stock, t.imports,
+      t.exports, t.consumed, t.prices].flatMap(Object.keys))]
+      .sort((a,b) => (t.produced[b] || 0) - (t.produced[a] || 0) || a.localeCompare(b));
+    const peak = Math.max(1, ...Object.values(t.produced));
+    search.oninput = () => {
+      chart.replaceChildren();
+      for (const k of products) {
+        if (!title(k).toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+        const row = this.element("details", "");
+        const b = t.stock[k];
+        const label = this.element("summary", title(k) + " · " + (t.produced[k] || 0) +
+          " made · " + (b?.quantity || 0) + " held ");
+        const bar = this.element("meter", "");
+        bar.max = peak;
+        bar.value = t.produced[k] || 0;
+        bar.setAttribute("aria-label", title(k) + " output relative to peak");
+        label.append(bar);
+        row.append(label);
+        this.facts(row, {local_supply:t.deposits[k], price:t.prices[k], consumed:t.consumed[k],
+          imported:t.imports[k], exported:t.exports[k], origin:b?.origin, quality:b?.quality,
+          maker:b?.maker, ...b?.materials});
+        chart.append(row);
+      }
+      if (!chart.childElementCount) chart.append(this.element("p", "No matching goods."));
+    };
+    search.oninput();
+    for (const [name, {owner, ...shop}] of Object.entries(t.shops)) {
+      box.append(this.element("h4", title(name)));
+      resident(box, owner);
+      this.facts(box, shop);
+    }
+    for (const [home, items] of Object.entries(t.homes)) {
+      box.append(this.element("h4", "Household · " + home));
+      for (const {lot, ...item} of Object.values(items)) {
+        this.facts(box, {...item, maker:lot.maker, origin:lot.origin, quality:lot.quality});
+      }
+    }
+    box.append(this.element("h4", "Recent activity"));
+    for (const {action_id, ...event} of [...t.recent].reverse()) this.facts(box, event);
+  },
   showSite(site) {
     const box = $("siteLedger");
     box.replaceChildren(
@@ -515,6 +573,7 @@ const explorer = {
       plots,
       herd,
       ecology,
+      industry,
       resident_races,
       ...facts
     } = detail;
@@ -546,6 +605,7 @@ const explorer = {
         );
       else node.append(this.element("span", id));
     };
+    if (industry) this.showIndustry(section, industry, resident);
     const homes = section("Households · " + Object.keys(households).length);
     for (const [id, { members = [], name, ...goods }] of Object.entries(
       households,

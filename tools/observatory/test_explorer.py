@@ -31,6 +31,12 @@ class ExplorerTest(unittest.TestCase):
             },
         }
 
+    def test_industry_is_site_local(self):
+        self.world["industry"] = {"a": {"produced": {"board": 2}}}
+        sites = explorer.extract(self.world)["sites"]
+        self.assertIsNone(sites["b"]["industry"])
+        self.assertEqual(sites["a"]["industry"]["produced"]["board"], 2)
+
     def test_columns_keep_missing_and_zero_distinct(self):
         self.world["regional_plan"]["cells"].append({})
         result = explorer.extract(self.world)["fields"]
