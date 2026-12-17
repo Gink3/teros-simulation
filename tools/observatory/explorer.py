@@ -71,6 +71,11 @@ def extract(world):
         races[race] = races.get(race, 0) + 1
         household = site["households"].setdefault(person.get("household_id") or "", {})
         traits = dict(person.get("skills", {}))
+        if practice := person.get("practice"):
+            traits.update(subset(practice, "lessons", "reserve", "throughput", "casts"))
+            if practice["known_spells"]:
+                traits["spells"] = ", ".join(practice["known_spells"])
+                site["trained"] = site.get("trained", 0) + 1
         if "merchant_purse" in person:
             traits["merchant_coins"] = person["merchant_purse"].get("coins")
         background = person.get("politics", {}).get("cultural_background", {})

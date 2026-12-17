@@ -45,6 +45,9 @@ def check(page, base, site, output):
     if bundle.get("industry", {}).get("produced"):
         page.click("#industry > summary")
         assert page.locator("#industry meter").count()
+        if "Magic and local resources" in page.inner_text("#industry"):
+            page.select_option("#layer", "Magic")
+            page.wait_for_function('document.querySelector("#atlasKey").textContent.includes("casts")')
         page.fill("#industry input", "missing product")
         assert not page.locator("#industry meter").count()
         page.fill("#industry input", "")

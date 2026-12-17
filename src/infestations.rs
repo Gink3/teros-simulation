@@ -587,7 +587,19 @@ pub(crate) fn project(world: &Value, site: &Value, bundle: &mut Value) {
     let plan = &world["regional_plan"];
     let packs: Vec<_> = array(&model["packs"])
         .iter()
-        .filter(|p| nearby(world, &p["chunk"]).as_ref() == Some(&site["id"]))
+        // A ruined site still projects the pack in its own chunk. Keep
+        // settlement patrol eligibility independent of map ownership.
+        .filter(|p| {
+            let exact = array(&world["regional_graph"]["sites"])
+                .iter()
+                .filter(|v| v["kind"] == "settlement" && v["chunk"] == p["chunk"])
+                .map(|v| &v["id"])
+                .min_by_key(|v| s(v));
+            exact.map_or_else(
+                || nearby(world, &p["chunk"]).as_ref() == Some(&site["id"]),
+                |id| *id == site["id"],
+            )
+        })
         .collect();
     let drops: Vec<_> = array(&model["drops"])
         .iter()

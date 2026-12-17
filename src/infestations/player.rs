@@ -11,6 +11,7 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     if save["kind"] != "teros_save" || save["format_version"] != 1 {
         return Err("Expected a Teros save slot".into());
     }
+    let mut sources = crate::industry::sources::Pending::default();
     let mut pending = crate::textiles::Pending::default();
     let mut updates = BTreeMap::new();
     let suspended = save["interior_state"]["instances"]
@@ -26,7 +27,9 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         let rendering = &scene["floor"]["rendering"];
         let order = rendering.get("textile_commission");
         let log = rendering["pack_history"].as_object();
-        if order.is_none() && log.is_none() {
+        let harvest = rendering.get("resource_harvest");
+        let surveys = rendering.get("prospect_history");
+        if order.is_none() && log.is_none() && harvest.is_none() && surveys.is_none() {
             continue;
         };
         let window = &rendering["construction_window"];
@@ -34,6 +37,15 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
             || window["world_seed"] != world["regional_plan"]["seed"]
         {
             return Err("Player save belongs to a different world".into());
+        }
+        if harvest.is_some() || surveys.is_some() {
+            sources.collect(
+                world,
+                window,
+                harvest.unwrap_or(&json!({})),
+                surveys.unwrap_or(&json!({})),
+            )?;
+            matched = true;
         }
         if let Some(receipt) = order {
             let residents = if index == 0 {
@@ -76,8 +88,9 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         }
     }
     if !matched {
-        return Err("No imported pack history or textile receipt in this save".into());
+        return Err("No imported pack, harvest or textile receipt in this save".into());
     }
+    sources.commit(world);
     pending.commit(world);
     if updates.is_empty() {
         return Ok(());

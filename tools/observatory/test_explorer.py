@@ -42,6 +42,15 @@ class ExplorerTest(unittest.TestCase):
         self.assertEqual(sites["a"]["garments"][0]["quality"], 47)
         self.assertEqual(sites["a"]["garments"][0]["primary"], "woad")
 
+    def test_trained_counts_only_live_residents_with_spells(self):
+        for pid in ["p", "r"]:
+            self.world["society"]["people"][pid]["practice"] = dict(known_spells=["prospect"], casts=3)
+        self.world["society"]["people"]["q"]["practice"] = dict(known_spells=[], lessons=1)
+        sites = explorer.extract(self.world)["sites"]
+        self.assertEqual(sites["a"]["trained"], 1)
+        self.assertEqual(sites["a"]["households"]["h"]["members"][0][1]["spells"], "prospect")
+        self.assertNotIn("trained", sites["b"])
+
     def test_industry_is_site_local(self):
         self.world["industry"] = {"a": {"produced": {"board": 2}}}
         sites = explorer.extract(self.world)["sites"]

@@ -420,13 +420,20 @@ pub fn capacity(state: &Value, id: &str) -> Value {
     if state["people"][id].get("magic").is_none() {
         return Value::Null;
     }
+    let p = &state["people"][id]["practice"];
+    if i(&p["lessons"]) >= 3 {
+        return json!({"latent":true,"can_cast":true,"reserve":p["reserve"],"throughput":p["throughput"],"known_spells":p["known_spells"]});
+    }
     json!({"latent":state["people"][id]["magic"]["latent"],"can_cast":false,"reserve":0,"throughput":0,"known_spells":[]})
 }
 pub fn errors(state: &Value, day: i64) -> Vec<String> {
     let result = (|| -> Result<()> {
         let people = state["people"].as_object().ok_or("Missing residents")?;
         if !enabled(state) {
-            if people.values().any(|p| p.get("magic").is_some()) {
+            if people
+                .values()
+                .any(|p| p.get("magic").is_some() || p.get("practice").is_some())
+            {
                 return Err("Magical residents have no shared rules".into());
             }
             return Ok(());
@@ -456,6 +463,9 @@ pub fn errors(state: &Value, day: i64) -> Vec<String> {
         }
         for (id, record) in &records {
             let person = &people[id];
+            if !crate::industry::practice::valid_person(person, day) {
+                return Err("Invalid spell training".into());
+            }
             let born = i(&person["born_day"]);
             let kind = if opening.contains(id) {
                 if 0_i64.saturating_sub(born) >= 18 * 365 {

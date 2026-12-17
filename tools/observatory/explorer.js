@@ -18,6 +18,7 @@ const explorer = {
       "Food capacity",
       "Groups",
       "Infestations",
+      "Magic",
       "Trade",
     ])
       $("layer").add(new Option(label));
@@ -117,7 +118,27 @@ const explorer = {
     const x = (a) => (W * (a + 0.5)) / gx,
       y = (b) => (H * (b + 0.5)) / gy;
     let note;
-    if (layer === "Infestations") {
+    if (layer === "Magic") {
+      let count = 0, casts = 0, trained = 0;
+      for (const site of replay.frame ? [] : data.sites) {
+        const town = data.explorer?.sites[site.id];
+        const lore = town?.industry?.lore;
+        if (!lore?.density) continue;
+        count++;
+        casts += lore.casts;
+        trained += town.trained || 0;
+        const [a, b] = site.chunk;
+        c.strokeStyle = town.trained ? "#ffde68" : "#8559ef";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.arc(x(a), y(b), 9 + lore.density / 8, 0, Math.PI * 2);
+        c.stroke();
+      }
+      note = replay.frame ? "Magic available at Latest" : !count ?
+        "No magic surveys recorded" :
+        count + " surveys · Larger rings indicate higher ambient magic · Gold marks trained residents · " +
+        trained + " trained · " + casts + " casts";
+    } else if (layer === "Infestations") {
       const model = !replay.frame && data.explorer?.infestations;
       const packs = model?.packs || [];
       const living = packs.filter((p) => p.population > 0);
@@ -214,6 +235,7 @@ const explorer = {
     const layer = $("layer").value;
     const values = {
       Population: site.population,
+      Magic: replay.frame ? null : data.explorer?.sites[site.id]?.industry?.lore?.density,
       Forage: site.forage,
       Fields: site.fields,
       Structures: structures,
@@ -484,6 +506,22 @@ const explorer = {
       failed_orders: t.failed, repairs: t.repairs, recovered_parts: t.salvaged,
       export_income: t.revenue, import_cost: t.spent,
     });
+    const lore = t.lore;
+    if (lore?.density) {
+      box.append(this.element("h4", "Magic and local resources"));
+      this.facts(box, {
+        ambient_magic: lore.density + "/100", casts: lore.casts,
+        discoveries: lore.discoveries, manuscripts: lore.manuscripts,
+        spoiled_units: lore.spoiled, spells: lore.known_spells.map(title).join(", ") || "None",
+      });
+      for (const [name, rows] of [["Opportunities", lore.opportunities], ["Recent traces", lore.traces]]) {
+        if (!rows.length) continue;
+        const log = this.element("details", "");
+        log.append(this.element("summary", name + " · " + rows.length));
+        for (const event of [...rows].reverse()) this.facts(log, event);
+        box.append(log);
+      }
+    }
     if (t.order) {
       const o = t.order;
       box.append(this.element("p", title(o.product) + " for " + o.buyer +
@@ -516,6 +554,12 @@ const explorer = {
         this.facts(row, {local_supply:t.deposits[k], price:t.prices[k], consumed:t.consumed[k],
           imported:t.imports[k], exported:t.exports[k], origin:b?.origin, quality:b?.quality,
           maker:b?.maker, ...b?.materials});
+        const source = lore?.sites[k];
+        if (source) this.facts(row, {
+          method: title(source.method), capacity: source.capacity,
+          status: source.hidden ? "Hidden" : "Surveyed", affinity: source.affinity,
+          player_harvest: source.taken, preserved_until: lore.preservation[k],
+        });
         chart.append(row);
       }
       if (!chart.childElementCount) chart.append(this.element("p", "No matching goods."));

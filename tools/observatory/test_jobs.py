@@ -51,6 +51,12 @@ class JobsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             jobs.Worker._player_args(self.watch)
 
+    def test_magic_policy(self):
+        self.assertEqual(jobs.configuration({})["magic"], "auto")
+        self.assertEqual(jobs.configuration({"magic": "off"})["magic"], "off")
+        with self.assertRaises(ValueError):
+            jobs.configuration({"magic": "invalid"})
+
     def test_pack_limit(self):
         self.assertEqual(jobs.configuration({})["pack_limit"], 96)
         self.assertEqual(jobs.configuration({"pack_limit": 256})["pack_limit"], 256)

@@ -16,6 +16,7 @@ const controls = {
         "Resident races",
         ["human", "mixed", "equal", "elf", "dwarf"],
       ],
+      ["magic", "Resident magic", ["auto", "low_magic", "off"]],
       ["pack_limit", "Pack records (living v3)", 96, 96, 512],
       ["scope", "Scope", ["region", "planet"]],
       ["biome", "Biome", ["mixed", "forest", "desert", "tundra"]],
@@ -43,6 +44,7 @@ const controls = {
             maxLength: key === "seeds" ? 1400 : 80,
           });
         else Object.assign(el, { type: "number", min, max, value });
+        if (key === "magic") el.options[0].textContent = "Low magic in Living V3";
         if (key === "resident_races") {
           el.options[1].textContent = "Human, elf, dwarf · 8:1:1 base weights";
           el.options[2].textContent = "Human, elf, dwarf · equal base weights";

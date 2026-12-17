@@ -51,12 +51,15 @@ RACES = {"human": None, "mixed": "human:8,elf:1,dwarf:1", "equal": "human:1,elf:
 
 
 def configuration(values):
-    if values.keys() - NUMBERS.keys() - CHOICES.keys() - {"resident_races"}:
+    if values.keys() - NUMBERS.keys() - CHOICES.keys() - {"resident_races", "magic"}:
         raise ValueError("Unknown job setting")
     choice = values.get("resident_races", "human")
     if not isinstance(choice, str) or choice not in RACES:
         raise ValueError("Invalid resident races")
-    config = {"resident_races": choice}
+    magic = values.get("magic", "auto")
+    if magic not in ("auto", "low_magic", "off"):
+        raise ValueError("Invalid magic policy")
+    config = {"resident_races": choice, "magic": magic}
     planetary = values.get("scope") == "planet"
     defaults = {"width": 32, "height": 16, "width_km": 40000} if planetary else {}
     for key, (default, lo, hi) in NUMBERS.items():
@@ -508,6 +511,9 @@ class Worker(threading.Thread):
                 else:
                     target = 0
                     args = ["generate", *(f"--{k.replace('_', '-')}={config[k]}" for k in GENERATION)]
+                    # Queued configurations predating this option keep the old default.
+                    if config.get("magic", "off") != "auto":
+                        args.append(f"--magic={config.get('magic', 'off')}")
                     if config.get("pack_limit", 96) != 96:
                         args.append(f"--pack-limit={config['pack_limit']}")
                     race_weights = RACES[config.get("resident_races", "human")]

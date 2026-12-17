@@ -7,10 +7,13 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap as Map, sync::OnceLock};
+pub(crate) mod practice;
+pub(crate) mod sources;
 type Counts = Map<String, i64>;
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Good {
+    method: String,
     industry: String,
     price: i64,
     inputs: Vec<String>,
@@ -66,6 +69,8 @@ struct Order {
 }
 #[derive(Default, Serialize, Deserialize)]
 struct Town {
+    #[serde(default)]
+    lore: sources::Lore,
     deposits: Counts,
     stock: Map<String, Batch>,
     shops: Map<String, Shop>,
@@ -134,6 +139,8 @@ fn put(t: &mut Town, k: &str, mut b: Batch) {
         if b.maker != old.maker {
             b.maker = "multiple".into()
         }
+        // Blending fresh stock cannot indefinitely renew an old batch.
+        b.day = b.day.min(old.day);
         b.quantity = total;
     }
     t.stock.insert(k.into(), b);
@@ -382,7 +389,11 @@ fn cycle(
         .as_ref()
         .is_some_and(|o| day - o.day > 112 || !households.contains(&o.buyer))
     {
-        t.order = None;
+        let order = t.order.take().unwrap();
+        record(
+            t,
+            json!({"operation":"cancel","reason":if day-order.day>112{"expired"}else{"buyer_left"},"buyer":order.buyer,"product":order.product,"day":day}),
+        );
         t.failed += 1;
     }
     if t.order.is_none() {
@@ -422,6 +433,10 @@ fn cycle(
                     .cloned();
             } else {
                 t.order = None;
+                record(
+                    t,
+                    json!({"operation":"cancel","reason":"inputs_unavailable","product":goal,"day":day}),
+                );
                 t.failed += 1;
             }
         }
@@ -459,13 +474,19 @@ fn cycle(
     if let Some(key) = gather {
         let g = &data[&key];
         let qty = count(&t.deposits, &key).min(4);
+        let mut materials = g.properties.clone();
+        if let Some(node) = t.lore.sites.get(&key) {
+            if node.affinity > 1.0 {
+                *materials.entry("magic_affinity".into()).or_insert(1.) *= node.affinity;
+            }
+        }
         add(&mut t.deposits, &key, -qty);
         put(
             t,
             &key,
             Batch {
                 quantity: qty,
-                materials: g.properties.clone(),
+                materials,
                 ..base
             },
         );
@@ -528,6 +549,9 @@ fn cycle(
             + 10
             + level * 5
             + skill.min(35)
+            + ((stat(&lot, "magic_affinity") - 1.) * 25.).round() as i64
+            + (roll(day, &format!("{actor}/{product}")) % 7) as i64
+            - 3
             + count(&t.provisions, house).clamp(0, 10)
             + tool
             + (stat(&lot, "workability") * 5.) as i64)
@@ -609,9 +633,7 @@ fn exchange(w: &mut Value, towns: &mut Map<String, Town>, day: i64) {
             let Some(k) = src
                 .stock
                 .iter()
-                .filter(|(k, v)| {
-                    v.quantity >= 2 && n(dst, k) == 0 && !dst.deposits.contains_key(*k)
-                })
+                .filter(|(k, v)| v.quantity >= 2 && n(dst, k) == 0 && count(&dst.deposits, k) == 0)
                 .min_by_key(|(k, _)| count(&dst.imports, k))
                 .map(|(k, _)| k.clone())
             else {
@@ -671,6 +693,7 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
     for (id, chunk, biomes, pop, food) in sites {
         if pop <= 0 {
             if let Some(t) = towns.get_mut(&id) {
+                t.lore.known_spells.clear();
                 for shop in t.shops.values_mut() {
                     shop.closed = true;
                 }
@@ -678,31 +701,21 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
             continue;
         }
         let t = towns.entry(id.clone()).or_default();
-        for (k, g) in catalog() {
-            if g.biomes.iter().any(|b| array(&biomes).contains(&json!(b))) {
-                let supply =
-                    t.deposits
-                        .entry(k.clone())
-                        .or_insert(if g.price >= 7 { 12 } else { 48 });
-                if day % 91 == 2
-                    && !matches!(
-                        g.tag.as_str(),
-                        "Stone"
-                            | "Copper"
-                            | "Tin"
-                            | "Iron"
-                            | "Silver"
-                            | "Crystal"
-                            | "Clay"
-                            | "Sand"
-                    )
-                {
-                    *supply = (*supply + 4).min(48)
-                }
-            }
-        }
+        sources::survey(t, w, &id, &biomes, day);
+        practice::weather(t, day);
         upkeep(t, day);
         let members = crate::residents::members_in_state(&w["society"], &id);
+        if t.lore.manuscripts == 0 {
+            t.lore.known_spells = members
+                .iter()
+                .flat_map(|person| {
+                    array(&w["society"]["people"][person]["practice"]["known_spells"])
+                })
+                .map(|v| s(v).to_owned())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect();
+        }
         let household = |actor: &str| {
             w["society"]["people"][actor]["household_id"]
                 .as_str()
@@ -733,7 +746,10 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
         if food < pop * 2 || homes.is_empty() {
             continue;
         }
+        let specialist = practice::candidate(&w["society"], &members, day);
         if t.order.is_none()
+            && specialist.is_none()
+            && !t.lore.sites.values().any(|n| n.hidden)
             && !t.deposits.iter().any(|(k, v)| *v > 0 && n(t, k) < 6)
             && !homes.iter().any(|h| commission(t, &id, h, day).is_some())
         {
@@ -746,6 +762,7 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
             .and_then(|o| t.shops.get(&catalog()[&o.product].industry))
             .filter(|shop| !shop.closed)
             .map(|shop| &shop.owner);
+        let owner = specialist.or(owner);
         let proposal = json!({"kind":"artisan_work","action_id":action,"day":day,"site":id,"workers":1,"proprietor":owner});
         match crate::actions::claim(w, &proposal) {
             Ok(()) => (),
@@ -760,7 +777,8 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
             .as_str()
             .unwrap_or(&actor)
             .to_owned();
-        let mut event = cycle(w, t, &id, day, &actor, &house, &homes);
+        let mut event = practice::work(w, t, &id, day, &actor, &chunk)
+            .unwrap_or_else(|| cycle(w, t, &id, day, &actor, &house, &homes));
         event["actor"] = json!(actor);
         event["day"] = json!(day);
         event["action_id"] = json!(action);
@@ -781,7 +799,13 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
         crate::actions::complete(w, &action, seq)?;
     }
     exchange(w, &mut towns, day);
-    for t in towns.values_mut() {
+    for (id, t) in &mut towns {
+        sources::refresh(t, id, day);
+        if let Some(site) = crate::util::find(&w["regional_graph"]["sites"], id) {
+            if i(&site["population"]) == 0 {
+                t.lore.opportunities.clear();
+            }
+        }
         update_prices(t, day)
     }
     w["industry"] = serde_json::to_value(towns).map_err(|e| e.to_string())?;
@@ -800,6 +824,7 @@ pub fn errors(w: &Value) -> Vec<String> {
     };
     for (site, t) in towns {
         if crate::util::find(&w["regional_graph"]["sites"], &site).is_none()
+            || !sources::valid(&t)
             || t.recent.len() > 24
             || [
                 t.revenue,

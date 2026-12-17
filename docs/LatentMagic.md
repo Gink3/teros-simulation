@@ -1,14 +1,56 @@
-# Optional latent magical potential
+# Ambient magic, rare practitioners and inherited potential
 
-Rust card **424** implements the innate-potential foundation of the fantasy design.
-Potential, awakening, theory, proficiency and usable energy remain separate. This
-component grants no spells, casting, school ranks, reserve, throughput or recovery.
-A gifted person must still discover and develop that ability through future actions.
+New CLI and Observatory `living_v3` regions use `low_magic` by default.
+`--magic=off` disables resident gifts, leaving ambient material properties intact.
+Other models default to no gifts. Advancing a save preserves its existing policy.
+
+## Regional work and discovery
+
+Weekly industry surveys use the seed, site and biome to locate sources from
+`data/industries.json`. Raw goods worth seven coins or more carry a small
+ambient multiplier (1.03–1.11) and occur in smaller deposits. One in five
+ordinary sources also carries this effect. Crafting passes affinity down the
+production chain and adjusts quality alongside maker skill, tools and workshop level.
+
+Mining, digging and quarrying deplete reserves permanently. A third of uncommon
+mineral sources require discovery through ordinary surveying or prospecting.
+Logging recovers annually, farming and beekeeping quarterly, and foraging every
+eight weeks. Milk needs fed goats that gave birth within 60 days. Wool needs fed
+sheep. Game enters stock only through successful wildlife hunts. Perishable
+stock spoils after 28 days, using the oldest date for blended batches.
+
+At most one artisan per operating settlement may pursue magic every third week,
+using the normal labor claim and food gate. Candidates must be adults with
+potential at least 71 (0.5% of founders under built-in rules). Three lessons
+awaken prospecting and cultivation. Further study adds preservation, reinforcement
+and inscription. A manuscript accelerates initial study. Casts reveal a deposit,
+restore up to two units of plant supply, protect a batch for 42 days, repair
+a worn household item or turn paper and ink into a manuscript. Affinity favors
+matching schools and reduces cost from seven to five. Reserve recovers one unit
+per three days between practice actions. Only this industrial subset runs autonomously.
+
+## Save and projection contract
+
+`society.people[id].practice` holds lessons, known spells, last practice day,
+reserve, throughput and casts. `industry[site].lore` projects as `industry.lore`
+with density, known_spells, up to 24 recent traces, up to 12 opportunity leads,
+and sites keyed by unprefixed material ID. Each node holds method, hidden,
+remaining, capacity, affinity and cumulative player quantity taken. An old
+checkpoint can preview sources before its next weekly survey.
+
+For one campaign on a branch, `advance --player-save=FILE` accepts
+`floor.rendering.prospect_history[material] = day` and
+`floor.rendering.resource_harvest[material] = {day, quantity}` on the active
+or suspended construction map. Use the exported checkpoint day. New claims must
+match world, seed and inhabited site, and fit available reserves. The quantity is
+cumulative. Acknowledged withdrawals can be replayed safely. Receipts are
+validated together with pack kills and textile deliveries before mutating the world.
+A commission lead names the buyer household. Leads do not reserve resources.
 
 ## Generate a world
 
 ```sh
-cargo run -- generate --seed=42 --scope=region --biome=forest \
+cargo run -- generate --seed=42 --landscape=living_v3 --scope=region --biome=forest \
   --width=32 --height=16 --settler-parties=16 --magic=low_magic \
   --output=build/magical-opening.json
 cargo run -- advance --input=build/magical-opening.json --days=30 \
@@ -17,8 +59,7 @@ cargo run -- validate --input=build/magical-month.json
 ```
 
 Magic is independent of learned values and culture. To combine them, add
-`--values-model=learned_v2 --cultures=frontier_v1` to generation. Without a magic
-option, no trait records or new random streams are created, and existing native
+`--values-model=learned_v2 --cultures=frontier_v1` to generation. With resident magic disabled, no trait records or new random streams are created, and existing native
 source outcomes remain unchanged. Existing physical genes are not extended or
 reinterpreted as magical potential.
 
@@ -53,7 +94,7 @@ unknown inputs; caregivers are not silently treated as biological parents.
 
 All records start unawakened. `latent` means potential is greater than zero, not
 that a person knows about it. `magic::capacity` is a developer-facing query returning
-`can_cast: false`, zero reserve/throughput and no known spells. Zero potential does
+`can_cast: false`, zero reserve/throughput and no known spells until training completes. Zero potential does
 not forbid future theory scholarship or externally powered equipment; those action
 systems are not implemented by this component.
 
@@ -149,7 +190,3 @@ made geography, graph, society, wildlife and history exactly equal to the earlie
 magic-off run on the same world. This is a single scenario's independence check,
 not a release benchmark or long-run demographic acceptance. Evidence is under
 `build/magic/` and `build/magic-results.json`.
-
-Awakening, detection, control, practical/theoretical skills, study/research jobs,
-energy ledgers, spell effects, artifacts, fantasy ancestry biology and local game
-adapters remain unfinished. No Python/Godot UI or player magic has changed.
