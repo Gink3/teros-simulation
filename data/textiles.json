@@ -11,6 +11,15 @@
     "woad": {"plant":"woad_leaf", "name":"Woad blue"},
     "weld": {"plant":"weld_flower", "name":"Weld yellow"}
   },
+  "channels": ["primary","trim"],
+  "sources": {
+    "guild:flax": {"method":"harvest", "capacity":8, "renews":true, "sprite":"frontier:rural_wheat"},
+    "guild:madder_root": {"method":"harvest", "capacity":4, "renews":true, "sprite":"frontier:rural_cabbage"},
+    "guild:woad_leaf": {"method":"harvest", "capacity":4, "renews":true, "sprite":"frontier:rural_cabbage"},
+    "guild:weld_flower": {"method":"harvest", "capacity":4, "renews":true, "sprite":"frontier:rural_cabbage"},
+    "guild:alum": {"method":"extract", "capacity":8, "renews":false, "sprite":"frontier:forge_ore_prop"},
+    "guild:dye_water": {"method":"draw", "capacity":8, "renews":true, "sprite":"frontier:scenery_water_barrel"}
+  },
   "commission": {
     "item":"guild:tunic", "fiber":"guild:linen",
     "primary":"woad", "trim":"weld", "reward":8
