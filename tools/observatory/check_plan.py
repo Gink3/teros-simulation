@@ -36,6 +36,12 @@ def check(page, base, site, output):
     with page.expect_download() as download:
         page.click("#planSave")
     bundle = json.loads(download.value.path().read_bytes())
+    order = bundle.get("civic", {}).get("commission") or {}
+    if order.get("delivered"):
+        page.click("#dyerOrders summary")
+        details = page.inner_text("#dyerOrders").lower()
+        assert order["primary"] in details and order["trim"] in details
+        page.click("#dyerOrders summary")
     if bundle.get("industry", {}).get("produced"):
         page.click("#industry > summary")
         assert page.locator("#industry meter").count()

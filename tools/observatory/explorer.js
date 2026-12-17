@@ -574,6 +574,7 @@ const explorer = {
       herd,
       ecology,
       industry,
+      garments,
       resident_races,
       ...facts
     } = detail;
@@ -605,6 +606,22 @@ const explorer = {
         );
       else node.append(this.element("span", id));
     };
+    if (garments?.length) {
+      const orders = section("Dyer’s commissions · " + garments.length);
+      orders.id = "dyerOrders";
+      for (const row of garments) {
+        resident(orders, row.person);
+        this.facts(orders, {
+          day: row.day,
+          garment: title(row.item.replace(/^guild:/, "")),
+          cloth: title(row.fiber.replace(/^guild:/, "")),
+          primary: title(row.primary),
+          trim: title(row.trim),
+          quality: row.quality,
+          coins_paid: row.reward,
+        });
+      }
+    }
     if (industry) this.showIndustry(section, industry, resident);
     const homes = section("Households · " + Object.keys(households).length);
     for (const [id, { members = [], name, ...goods }] of Object.entries(

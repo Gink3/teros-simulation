@@ -110,7 +110,7 @@ def initialize(path):
 def ingest(db_path, exe, name, path, *, watched=False):
     # Reject replacements during validation, including atomic checkpoint rotation.
     before = path.stat()
-    signature = "v6/" + site_plan.stamp(before)
+    signature = "v7/" + site_plan.stamp(before)
     source = str(path.resolve())
     if watched:
         with connect(db_path) as db:

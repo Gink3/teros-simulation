@@ -24,6 +24,14 @@ def extract(world):
     sites = {}
     groups = state.get("groups", {})
     wallets = state.get("commerce", {}).get("wallets", {})
+    garments = {}
+    for receipt in state.get("commerce", {}).get("textile_receipts", {}).values():
+        item = receipt["state"]
+        garments.setdefault(receipt["site"], []).append({
+            **subset(receipt, "person", "day", "reward", "item", "fiber"),
+            **subset(item["appearance"], "primary", "trim"),
+            **subset(item, "quality"),
+        })
     for source in world["regional_graph"]["sites"]:
         if source["kind"] != "settlement":
             continue
@@ -36,6 +44,7 @@ def extract(world):
         for owner, goods in assets.items():
             households[owner] = subset(goods, "timber", "axe", "tool_uses")
         sites[key] = dict(
+            garments=garments.get(key, []),
             industry=world.get("industry", {}).get(key),
             **subset(source, "settlement_type", "condition", "housing_capacity",
                      "founding_day", "controller", "owner_household", "forage_capacity"),

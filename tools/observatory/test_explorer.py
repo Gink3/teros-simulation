@@ -31,6 +31,17 @@ class ExplorerTest(unittest.TestCase):
             },
         }
 
+    def test_dyer_receipts_follow_site(self):
+        self.world["society"]["commerce"]["textile_receipts"] = {"dyer/a/p": {
+            "site": "a", "day": 42, "reward": 8, "person": "p",
+            "item": "guild:tunic", "fiber": "guild:linen",
+            "state": {"appearance": {"primary": "woad", "trim": "weld"}, "quality": 47},
+        }}
+        sites = explorer.extract(self.world)["sites"]
+        self.assertEqual(sites["b"]["garments"], [])
+        self.assertEqual(sites["a"]["garments"][0]["quality"], 47)
+        self.assertEqual(sites["a"]["garments"][0]["primary"], "woad")
+
     def test_industry_is_site_local(self):
         self.world["industry"] = {"a": {"produced": {"board": 2}}}
         sites = explorer.extract(self.world)["sites"]
