@@ -497,3 +497,18 @@ Advance a living_v3 save across day 2 of any seven-day cycle. Each inhabited set
 In Observatory select a settlement at Latest and expand **Industry**. Search products and expand a row for stock, remaining supply, price, trade and material history. The ledger retains 24 recent operations per site alongside cumulative counters. Reimport an older indexed file after advancing it. Workshops represent commercial activity and can share existing buildings. They do not reserve individual lots.
 
 See the [resident decision review](docs/ResidentDecisionReview.md) for observed choices in a developed world and a proposed personality model.
+
+### The dyer's commission
+
+A physical settlement export with a staffed inn can offer one linen tunic order per site and proprietor. The resident needs a local household wallet with enough coins. Both repositories ship the same [textile catalog](data/textiles.json). Rebuild the simulator after editing it.
+
+Save the Teros expedition after delivery and use the checkpoint from which the map was exported. For example, with the matching Sungate checkpoint from seed 73, day 784, run the following commands.
+
+```sh
+teros-simulation advance --input=day784.json --player-save=slot_1.json --days=1 --output=paid.json
+teros-simulation construction-export --input=paid.json --physical=terrain_v1 --site=settlement/2/8 --output=refreshed.json
+```
+
+The first import verifies the world, day, buyer, garment worn, fiber, dye channels, reward and funds. It records the transferred item state in `society.commerce.textile_receipts`, debits the household and accounts for coins now in the expedition. This is the same payment the player received at delivery. An unfilled offer reserves no coins. Reimporting an identical receipt never pays again. A changed receipt conflicts. The refreshed innkeeper can display the original garment, including its quality and enchantments.
+
+Use one campaign per checkpoint branch. New deliveries require the exact source day. Import before independently advancing that branch. Receipts are also read from suspended maps. This exchange covers the commissioned garment and existing pack kills. It does not synchronize other local purchases, crops or dye stocks.

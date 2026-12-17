@@ -5,12 +5,13 @@ use super::*;
 pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     let graph = &world["regional_graph"];
     let day = i(&graph["simulation_day"]);
-    if graph.get("day_work").is_some() || !world["infestations"]["packs"].is_array() {
-        return Err("Player saves need a completed day with infestations".into());
+    if graph.get("day_work").is_some() {
+        return Err("Player saves need a completed day".into());
     }
     if save["kind"] != "teros_save" || save["format_version"] != 1 {
         return Err("Expected a Teros save slot".into());
     }
+    let mut pending = crate::textiles::Pending::default();
     let mut updates = BTreeMap::new();
     let suspended = save["interior_state"]["instances"]
         .as_object()
@@ -18,9 +19,14 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         .flat_map(|m| m.values())
         .map(|v| &v["scenario"]);
     let mut matched = false;
-    for scene in std::iter::once(&save["fixture"]).chain(suspended) {
+    for (index, scene) in std::iter::once(&save["fixture"])
+        .chain(suspended)
+        .enumerate()
+    {
         let rendering = &scene["floor"]["rendering"];
-        let Some(log) = rendering["pack_history"].as_object() else {
+        let order = rendering.get("textile_commission");
+        let log = rendering["pack_history"].as_object();
+        if order.is_none() && log.is_none() {
             continue;
         };
         let window = &rendering["construction_window"];
@@ -28,6 +34,22 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
             || window["world_seed"] != world["regional_plan"]["seed"]
         {
             return Err("Player save belongs to a different world".into());
+        }
+        if let Some(receipt) = order {
+            let residents = if index == 0 {
+                &save["residents"]
+            } else {
+                &scene["floor"]["residents"]
+            };
+            pending.collect(world, window, residents, receipt)?;
+            matched = true;
+        }
+        let Some(log) = log else { continue };
+        if !world["infestations"]["packs"].is_array() {
+            if log.is_empty() {
+                continue;
+            }
+            return Err("Player save references absent packs".into());
         }
         matched = true;
         for (id, entry) in log {
@@ -54,7 +76,11 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         }
     }
     if !matched {
-        return Err("No imported pack history in this save".into());
+        return Err("No imported pack history or textile receipt in this save".into());
+    }
+    pending.commit(world);
+    if updates.is_empty() {
+        return Ok(());
     }
     let packs = world["infestations"]["packs"].as_array_mut().unwrap();
     for pack in packs.iter_mut() {

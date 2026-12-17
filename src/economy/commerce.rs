@@ -2884,6 +2884,11 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
         return vec!["Invalid public currency ledger".into()];
     }
     cash += i(&public["total"]);
+    // Coins now carried by the adventurer remain part of regional currency.
+    let Some(exported) = crate::textiles::exported(state, graph) else {
+        return vec!["Invalid textile commission ledger".into()];
+    };
+    cash += exported;
     if opening_sum != i(&c["opening_coins"]) || cash != opening_sum {
         return vec!["Regional currency has been created or lost".into()];
     }

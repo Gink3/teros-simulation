@@ -32,13 +32,7 @@ pub(super) fn decorate(world: &Value, site: &Value, bundle: &mut Value) {
             }
         }
         if b["building"] == "works_inn" && has("inn") {
-            let owner = s(&state["works"]["sites"][id]["buildings"]["inn"]["proprietor"]);
-            let day = i(&bundle["day"]);
-            if let Some(person) = crate::residents::members_in_state(state, id)
-                .into_iter()
-                .filter(|pid| day - i(&state["people"][pid]["born_day"]) >= 16 * 365)
-                .max_by_key(|pid| (pid == owner, i(&state["people"][pid]["skills"]["cooking"])))
-            {
+            if let Some(person) = crate::textiles::host(state, id, i(&bundle["day"])) {
                 let p = &state["people"][&person];
                 service = json!({"person":person,"name":p["name"],"race":p["race_id"].as_str().unwrap_or("human"),"door":b["entrance"],"building":"works_inn"});
             }
@@ -67,5 +61,11 @@ pub(super) fn decorate(world: &Value, site: &Value, bundle: &mut Value) {
         let artist = &state["people"][s(&work["builder"])]["name"];
         details.push(json!({"kind":kind,"point":[x,y],"maker":artist,"day":work["completed"]}));
     }
+    let commission = service["person"]
+        .as_str()
+        .and_then(|pid| crate::textiles::offer(state, id, pid, i(&bundle["day"])));
     bundle["civic"] = json!({"paved":has("paving"),"details":details,"inn":service});
+    if let Some(offer) = commission {
+        bundle["civic"]["commission"] = offer;
+    }
 }

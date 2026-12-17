@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "palettes": {
+    "natural": ["#63483a", "#987856", "#ccb38a", "#f6e4be"],
+    "madder": ["#552338", "#903446", "#c95443", "#f28f68"],
+    "woad": ["#1c2d53", "#285080", "#4184ac", "#84c6d6"],
+    "weld": ["#684225", "#aa701b", "#e2ac35", "#ffe68c"]
+  },
+  "dyes": {
+    "madder": {"plant":"madder_root", "name":"Madder red"},
+    "woad": {"plant":"woad_leaf", "name":"Woad blue"},
+    "weld": {"plant":"weld_flower", "name":"Weld yellow"}
+  },
+  "commission": {
+    "item":"guild:tunic", "fiber":"guild:linen",
+    "primary":"woad", "trim":"weld", "reward":8
+  }
+}
