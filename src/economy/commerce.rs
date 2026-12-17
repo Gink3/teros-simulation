@@ -2889,6 +2889,7 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
         return vec!["Invalid textile commission ledger".into()];
     };
     cash += exported;
+    cash += i(&c["campaign_net"]);
     if opening_sum != i(&c["opening_coins"]) || cash != opening_sum {
         return vec!["Regional currency has been created or lost".into()];
     }

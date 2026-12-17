@@ -50,3 +50,4 @@ pub mod heritage;
 pub(crate) mod materials;
 
 pub mod infestations;
+pub mod campaign;

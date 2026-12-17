@@ -135,6 +135,7 @@ pub fn validate(world: &Value) -> Vec<String> {
     errors.extend(validate_food_ledgers(world));
     errors.extend(crate::infestations::errors(world));
     errors.extend(crate::industry::errors(world));
+    errors.extend(crate::campaign::errors(world));
     errors.extend(crate::projection::persistence::errors(world));
     errors.extend(crate::resident_races::errors(world));
     errors
@@ -189,6 +190,7 @@ pub fn validate_checkpoint(world: &mut Value) -> Vec<String> {
     errors.extend(validate_food_ledgers(world));
     errors.extend(crate::infestations::errors(world));
     errors.extend(crate::industry::errors(world));
+    errors.extend(crate::campaign::errors(world));
     if world.get("regional_wildlife").is_some() {
         let _scope = crate::validation_profile::scope("geography.wildlife.errors");
         errors.extend(geography::wildlife::checkpoint_errors(
@@ -660,6 +662,7 @@ fn process_job_with_indices(
         world.as_object_mut().map(|m| m.remove("rust_execution"));
         crate::infestations::advance(world,day)?;
         crate::resident_races::sync(world)?;
+        crate::campaign::daily(world,day);
         crate::projection::persistence::sync(world)?;
         let sample = history::sample(world, day);
         if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {

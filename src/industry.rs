@@ -1009,3 +1009,18 @@ mod tests {
         assert!(!errors(&w).is_empty());
     }
 }
+
+/// Move the actual batch, retaining its maker, provenance and material effects.
+pub(crate) fn deliver(w: &mut Value, from: &str, to: &str, item: &str, day: i64) -> Result<()> {
+    let mut towns = read(w)?;
+    let src = towns.get_mut(from).ok_or("Missing shipment origin")?;
+    if n(src,item)<2 { return Err("No surplus".into()); }
+    let batch = take(src,item);
+    add(&mut src.exports,item,1);
+    let dst = towns.get_mut(to).ok_or("Missing consignee")?;
+    put(dst,item,batch);
+    add(&mut dst.imports,item,1);
+    record(dst,json!({"operation":"player_delivery","product":item,"from":from,"day":day}));
+    w["industry"]=serde_json::to_value(towns).map_err(|e| e.to_string())?;
+    Ok(())
+}

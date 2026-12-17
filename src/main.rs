@@ -243,6 +243,7 @@ fn run() -> Result<()> {
     let opts = options(args.get(1..).unwrap_or(&[]))?;
     match command {
         "help" | "--help" | "-h" => {
+            println!("teros-simulation construction-export --input=FILE --campaign=auto|ID --output=FILE");
             println!("teros-simulation construction-export --input=FILE --output=FILE (--site=ID|--region=ID) [--physical=terrain_v1]");
             println!("teros-simulation generate --seed=N --profile=ID --output=FILE [--pack-limit=96] [--resident-races=human:8,elf:1,dwarf:1] [world options] [--landscape=watershed_v1|living_v1|living_v2|living_v3] [--values-model=legacy_v1|learned_v2] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing] [--cultures=frontier_v1|--culture-definitions=FILE] [--magic=low_magic|off|--magic-rules=FILE] [--established-catchments=legacy|habitat_v1] [--founding-communities=legacy|cooperative_v1|cofounding_v4] [--frontier-farming=legacy|household_v1] [--household-planning=legacy|food_work_v1] [--recovery-planning=legacy|recovery_planning_v1 --recovery-danger-scale=16|64|256] [--food-aid=legacy|household_food_aid_v1 --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--food-requests=household_food_requests_v1 --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--store-food-responses=settlement_food_responses_v1] [--founding-spacing=legacy|local_claims_v1] [--founding-households=fixed_four|varied_v1] [--social-friction=legacy|neighbors_v1] [--world-capacity=legacy|atlas_v1]\nteros-simulation advance --input=FILE --days=N --output=FILE [--pack-limit=96] [--player-save=FILE] [--enable-infestations] [--hunt-pack=ID] [--live] [--telemetry] [--profile-output=FILE] [--profile-stages] [--profile-functions] [--profile-callers] [--profile-validation] [--checkpoint-directory=DIR] [--checkpoint-interval=100] [--checkpoint-keep=N] [--checkpoint-max-bytes=N] [--reuse-final-checkpoint] [--enable-cooperative-founding] [--enable-household-planning] [--enable-recovery-planning=16|64|256] [--enable-food-aid --food-aid-offered-meals=N --food-aid-retained-meals=N --food-aid-offer-days=N] [--enable-food-requests --food-request-days=N [--food-request-contacts=settlement_residents_v1]] [--enable-store-food-responses] [--enable-social-friction] [--enable-atlas-capacity] [--enable-learned-values] [--enable-social-learning] [--enable-value-salience] [--enable-upbringing]\nteros-simulation construction-export --input=FILE (--site=ID | --region=ID | --history=ID) --output=FILE\nteros-simulation capabilities\nteros-simulation validate --input=FILE\nteros-simulation probe --input=REFERENCE_FIXTURES --output=RESULT\nteros-simulation step --input=FILE --jobs=N --output=FILE\nteros-simulation inspect --input=FILE [--workload | --decision=ID | --event=N]\nteros-simulation inspect-session --input=FILE\nteros-simulation benchmark --input=FILE --days=N --trials=N --output=REPORT [--profile-functions] [--profile-callers] [--profile-workload]");
             Ok(())
@@ -253,7 +254,7 @@ fn run() -> Result<()> {
             Ok(())
         }
         "construction-export" => {
-            reject_unknown(&opts,&["input","output","site","region","history","physical"])?;
+            reject_unknown(&opts,&["input","output","site","region","history","physical","campaign"])?;
             let physical = match opts.get("physical").map(String::as_str) {
                 None => false,
                 Some("terrain_v1") if !opts.contains_key("history") => true,
@@ -262,6 +263,16 @@ fn run() -> Result<()> {
             let input=required(&opts,"input")?;
             let output=required(&opts,"output")?;
             if resolved_path(input)?==resolved_path(output)? {return Err("Export must preserve input".into());}
+            if let Some(start)=opts.get("campaign"){
+                if ["site","region","history"].iter().any(|k|opts.contains_key(*k)){return Err("Choose only --campaign".into());}
+                let mut document=load_document(input)?;
+                let bundle=document.with_world(|mut world| -> Result<Value>{
+                    let errors=scheduler::validate_checkpoint(&mut world);
+                    if !errors.is_empty(){return Err(errors.join("; "));}
+                    teros_simulation::campaign::export(&world,start)
+                })??;
+                return save(&bundle,output);
+            }
             let (start,regional)=match (opts.get("site"),opts.get("region"),opts.get("history")) {
                 (Some(s),None,None)|(None,None,Some(s))=>(s,false),(None,Some(s),None)=>(s,true),
                 _=>return Err("Choose exactly one of --site, --region or --history".into()),

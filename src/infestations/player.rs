@@ -19,7 +19,7 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         .into_iter()
         .flat_map(|m| m.values())
         .map(|v| &v["scenario"]);
-    let mut matched = false;
+    let mut matched = save["playable_region"].get("campaign").is_some();
     for (index, scene) in std::iter::once(&save["fixture"])
         .chain(suspended)
         .enumerate()
@@ -90,8 +90,32 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     if !matched {
         return Err("No imported pack, harvest or textile receipt in this save".into());
     }
-    sources.commit(world);
-    pending.commit(world);
+    if save["playable_region"].get("campaign").is_some() {
+        // Harvest and delivery can touch the same lot. Stage legacy receipts first
+        // and roll back just the mutable ledgers on any adventure conflict.
+        let revision = crate::campaign::checkpoint(world);
+        let old_industry = world.get("industry").cloned();
+        let old_commerce = world["society"].get("commerce").cloned();
+        let old_sites = world["society"].get("sites").cloned();
+        sources.commit(world);
+        pending.commit(world);
+        if let Err(error) = crate::campaign::apply(world, save, &revision) {
+            fn restore(target: &mut Value, key: &str, prior: Option<Value>) {
+                if let Some(value) = prior {
+                    target[key] = value;
+                } else if let Some(map) = target.as_object_mut() {
+                    map.remove(key);
+                }
+            }
+            restore(world, "industry", old_industry);
+            restore(&mut world["society"], "commerce", old_commerce);
+            restore(&mut world["society"], "sites", old_sites);
+            return Err(error);
+        }
+    } else {
+        sources.commit(world);
+        pending.commit(world);
+    }
     if updates.is_empty() {
         return Ok(());
     }
