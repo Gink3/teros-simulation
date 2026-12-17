@@ -1,0 +1,184 @@
+{
+  "agility": [
+    "dash_node",
+    "fleet_foot_node"
+  ],
+  "axes_active_0": [
+    "axes_practice_0"
+  ],
+  "axes_active_1": [
+    "axes_practice_1"
+  ],
+  "axes_master_0": [
+    "axes_active_0"
+  ],
+  "axes_master_1": [
+    "axes_active_1"
+  ],
+  "axes_practice_0": [
+    "axes_root"
+  ],
+  "axes_practice_1": [
+    "axes_root"
+  ],
+  "axes_root": [],
+  "bows_active_0": [
+    "bows_practice_0"
+  ],
+  "bows_active_1": [
+    "bows_practice_1"
+  ],
+  "bows_master_0": [
+    "bows_active_0"
+  ],
+  "bows_master_1": [
+    "bows_active_1"
+  ],
+  "bows_practice_0": [
+    "bows_root"
+  ],
+  "bows_practice_1": [
+    "bows_root"
+  ],
+  "bows_root": [],
+  "climber": [
+    "conditioning_move"
+  ],
+  "conditioning_move": [],
+  "crossbows_active_0": [
+    "crossbows_practice_0"
+  ],
+  "crossbows_active_1": [
+    "crossbows_practice_1"
+  ],
+  "crossbows_master_0": [
+    "crossbows_active_0"
+  ],
+  "crossbows_master_1": [
+    "crossbows_active_1"
+  ],
+  "crossbows_practice_0": [
+    "crossbows_root"
+  ],
+  "crossbows_practice_1": [
+    "crossbows_root"
+  ],
+  "crossbows_root": [],
+  "dash_node": [
+    "sidestep_node"
+  ],
+  "distance": [
+    "climber",
+    "swimmer"
+  ],
+  "fleet_foot_node": [
+    "sidestep_node"
+  ],
+  "greataxes_grip": [
+    "greataxes_root"
+  ],
+  "greataxes_practice": [
+    "greataxes_root"
+  ],
+  "greataxes_root": [],
+  "greatmaces_grip": [
+    "greatmaces_root"
+  ],
+  "greatmaces_practice": [
+    "greatmaces_root"
+  ],
+  "greatmaces_root": [],
+  "greatswords_grip": [
+    "greatswords_root"
+  ],
+  "greatswords_practice": [
+    "greatswords_root"
+  ],
+  "greatswords_root": [],
+  "hardy": [
+    "scout_trail_node",
+    "trail_sense_node"
+  ],
+  "lunge_node": [
+    "precision"
+  ],
+  "maces_active_0": [
+    "maces_practice_0"
+  ],
+  "maces_active_1": [
+    "maces_practice_1"
+  ],
+  "maces_master_0": [
+    "maces_active_0"
+  ],
+  "maces_master_1": [
+    "maces_active_1"
+  ],
+  "maces_practice_0": [
+    "maces_root"
+  ],
+  "maces_practice_1": [
+    "maces_root"
+  ],
+  "maces_root": [],
+  "precision": [
+    "sword_mastery"
+  ],
+  "scout_trail_node": [
+    "woodcraft"
+  ],
+  "shields_grip": [
+    "shields_root"
+  ],
+  "shields_practice": [
+    "shields_root"
+  ],
+  "shields_root": [],
+  "sidestep_node": [],
+  "staves_grip": [
+    "staves_root"
+  ],
+  "staves_practice": [
+    "staves_root"
+  ],
+  "staves_root": [],
+  "strength": [
+    "sword_mastery"
+  ],
+  "sweeping_edge": [
+    "lunge_node"
+  ],
+  "swimmer": [
+    "conditioning_move"
+  ],
+  "sword_finesse": [
+    "veteran"
+  ],
+  "sword_mastery": [],
+  "trail_sense_node": [
+    "woodcraft"
+  ],
+  "unarmed_active_0": [
+    "unarmed_practice_0"
+  ],
+  "unarmed_active_1": [
+    "unarmed_practice_1"
+  ],
+  "unarmed_master_0": [
+    "unarmed_active_0"
+  ],
+  "unarmed_master_1": [
+    "unarmed_active_1"
+  ],
+  "unarmed_practice_0": [
+    "unarmed_root"
+  ],
+  "unarmed_practice_1": [
+    "unarmed_root"
+  ],
+  "unarmed_root": [],
+  "veteran": [
+    "strength"
+  ],
+  "woodcraft": []
+}

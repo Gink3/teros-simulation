@@ -163,6 +163,12 @@ pub(super) fn reveal(t: &mut Town) -> Option<String> {
 }
 pub(crate) fn project(w: &Value, site: &Value, bundle: &mut Value) -> Result<()> {
     let id = s(&site["id"]);
+    if i(&site["population"]) > 0 && crate::geography::developed(&w["regional_plan"]) {
+        let trainers = super::martial::trainers(w, id);
+        if !trainers.is_empty() {
+            bundle["trainers"] = json!(trainers);
+        }
+    }
     if let Some(saved) = w["industry"].get(id) {
         bundle["industry"] = saved.clone();
     }

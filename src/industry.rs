@@ -7,6 +7,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap as Map, sync::OnceLock};
+mod martial;
 pub(crate) mod practice;
 pub(crate) mod sources;
 type Counts = Map<String, i64>;
@@ -779,6 +780,20 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
             .to_owned();
         let mut event = practice::work(w, t, &id, day, &actor, &chunk)
             .unwrap_or_else(|| cycle(w, t, &id, day, &actor, &house, &homes));
+        // Brief after-work lessons must not consume another resident's workday.
+        let mut participants = vec![json!(actor)];
+        if day % 28 == 2 {
+            let people = &w["society"]["people"];
+            if let Some(peer) = members.iter()
+                .filter(|p| **p != actor && day - i(&people[*p]["born_day"]) >= 16 * 365)
+                .max_by_key(|p| array(&people[*p]["techniques"]).len())
+            {
+                participants.push(json!(peer));
+            }
+        }
+        if let Some(drill) = martial::drill(&mut w["society"]["people"], &participants, day, &id) {
+            event["martial"] = drill;
+        }
         event["actor"] = json!(actor);
         event["day"] = json!(day);
         event["action_id"] = json!(action);
@@ -816,6 +831,12 @@ pub fn errors(w: &Value) -> Vec<String> {
         Ok(t) => t,
         Err(e) => return vec![e],
     };
+    if w["society"]["people"]
+        .as_object()
+        .is_some_and(|people| people.values().any(|p| !martial::valid(p)))
+    {
+        return vec!["Invalid resident martial techniques".into()];
+    }
     let mut balance = 0i128;
     let valid = |lot: &Batch| {
         (1..=1000000).contains(&lot.quantity)

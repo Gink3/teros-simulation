@@ -500,6 +500,14 @@ In Observatory select a settlement at Latest and expand **Industry**. Search pro
 
 See the [resident decision review](docs/ResidentDecisionReview.md) for observed choices in a developed world and a proposed personality model.
 
+### Martial traditions
+
+In living_v3 settlements, a resident finishing a weekly artisan job may learn through practice (24%) or study (18%). Every fourth workweek, a local adult can join after work. The more experienced participant teaches a technique they know if the learner has its prerequisites and lacks the technique. A paired lesson has an 80% chance of success. These are initial balance choices. Each attempt records the learner, method, technique, outcome and any teacher under `martial` on the industry event.
+
+Knowledge follows the resident in `society.people`. Settlement exports list up to three living local teachers with the most techniques. A departing or deceased teacher stops offering lessons on the next export. Teros can teach the player from that list. Player lessons stay in the expedition save. These records govern teaching and learning. Combat AI still uses its existing attack selection.
+
+The ordered prerequisite map in `src/industry/techniques.json` comes from the weapon and Fieldcraft trees in Teros. Regenerate it with `python3 ../Teros/tools/export_techniques.py > src/industry/techniques.json` from this checkout. Run `cargo test --lib industry::martial` to verify lesson eligibility and trainer exports.
+
 ### The dyer's commission
 
 A physical settlement export with a staffed inn can offer one linen tunic order per site and proprietor. The resident needs a local household wallet with enough coins. Both repositories ship the same [textile catalog](data/textiles.json). Rebuild the simulator after editing it.
