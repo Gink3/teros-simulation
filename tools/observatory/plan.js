@@ -28,6 +28,40 @@ const sitePlan = {
     panel.hidden = !site || !!replay.frame;
     if (panel.hidden || key === this.key) return;
     this.key = key;
+    const button = $("campaignDownload");
+    const status = $("campaignStatus");
+    const run = data.info.id, day = data.info.day;
+    button.disabled = false;
+    status.textContent = "Keep this checkpoint to synchronize your expedition later.";
+    button.onclick = async () => {
+      button.disabled = true;
+      status.textContent = "Preparing the physical region…";
+      try {
+        const response = await fetch(
+          "/api/runs/" + run + "/campaign/" + encodeURIComponent(site.id) + "/" + day,
+        );
+        const blob = await response.blob();
+        const page = JSON.parse(await blob.text());
+        if (!response.ok) throw new Error(page.error || "Campaign unavailable.");
+        if (this.key !== key) return;
+        const book = page.campaign;
+        const home = page.settlements[page.start];
+        status.textContent = [
+          home.adventure.risk, Object.keys(page.settlements).length + " settlements",
+          page.roads.length + " roads", "Day " + book.day,
+          "Revision " + book.revision.slice(0, 12), "Acknowledged " + book.ack,
+        ].join(" · ");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = run + "-day-" + day + "-campaign.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      } catch (error) {
+        if (key === this.key) status.textContent = error.message;
+      } finally {
+        if (key === this.key) button.disabled = false;
+      }
+    };
     panel.open = false;
     this.bundle = null;
     $("planView").hidden = true;

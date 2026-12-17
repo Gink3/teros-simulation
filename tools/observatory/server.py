@@ -261,11 +261,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(batch_results(self.server.database))
         if path == "/api/status":
             return self.send_json(self.server.manager.status())
-        if plan := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]{1,80})/plan/([^/]{1,300})/([0-9]{1,12})", path):
+        if plan := re.fullmatch(r"/api/runs/([a-zA-Z0-9_-]{1,80})/(plan|campaign)/([^/]{1,300})/([0-9]{1,12})", path):
             try:
                 with connect(self.server.database) as db:
                     bundle = site_plan.generate(db, self.server.manager.exe, plan[1],
-                                                unquote(plan[2]), int(plan[3]))
+                                                unquote(plan[3]), int(plan[4]), campaign=plan[2]=="campaign")
                 return self.send_json(bundle)
             except ValueError as exc:
                 return self.send_json({"error": str(exc)}, 409)

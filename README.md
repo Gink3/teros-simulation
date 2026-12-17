@@ -291,6 +291,10 @@ lush grass (2), soil (3), water (4), rock (5), lanes (6), bridges (7) and rubble
 The `plots` list contains outdoor bounds and `gateways` links local edge
 coordinates to regional roads. Interiors remain schematic.
 
+### Play a private campaign
+
+Use [Adventure branches](docs/Adventure.md) to start from the selected checkpoint, walk a projected road, save locally, apply player actions, refresh the region or recover an earlier generation. Observatory exposes a campaign download on each retained local plan.
+
 ### Persistent settlements
 
 New CLI worlds with `--landscape=living_v3` save physical plans at each

@@ -37,3 +37,22 @@ class PlanTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "changed"):
                     read()
                 self.assertEqual(export.call_count, 2)
+
+    def test_campaign_requires_retained_source_and_matching_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "index.sqlite"
+            source = Path(tmp) / "world.json"
+            source.write_text("{}")
+            server.initialize(db)
+            with server.connect(db) as conn, patch.object(site_plan, "_project") as export:
+                conn.execute("INSERT INTO runs VALUES(?,?,?,?,?)",
+                             ("demo", "a", 15, json.dumps({"world": "home"}), b""))
+                conn.execute("INSERT INTO plan_sources VALUES(?,?,?,?)",
+                             ("demo", str(source), site_plan.stamp(source.stat()), '["s/1"]'))
+                bundle = dict(day=15, world_id="home", window=dict(site="s/1"), physical=dict(version=1))
+                export.return_value = dict(start="s/1", settlements={"s/1": bundle}, campaign=dict(version=1))
+                args = (conn, Path("engine"), "demo", "s/1", 15)
+                self.assertEqual(site_plan.generate(*args, campaign=True), export.return_value)
+                export.return_value["start"] = "unknown"
+                with self.assertRaisesRegex(ValueError, "Unexpected"):
+                    site_plan.generate(*args, campaign=True)
