@@ -90,6 +90,10 @@ def run(args):
                 request = save["playable_region"]["campaign"]
                 if request["revision"] != old["revision"]:
                     raise ValueError("Different checkpoint. Refresh the saved expedition or recover its branch.")
+                if "active" in request.get("ow", {}).get("wild", {}):
+                    raise ValueError("Return to town before synchronizing")
+                if old.get("branch") and old["branch"] != request.get("ow", {}).get("branch"):
+                    raise ValueError("Unrelated expedition. Use its private branch.")
                 if save["interior_state"]["return"] or request["trail"] or "room" in request or "cargo" in request:
                     raise ValueError("Return outside and resolve cargo before synchronizing")
                 site = save["fixture"]["floor"]["rendering"]["construction_window"]["window"]["site"]
@@ -105,9 +109,11 @@ def run(args):
             page = json.loads(region.read_bytes())
             book = page["campaign"]
             if old and (book["parent"] != old["revision"] or book["confirmed"] != request.get("batch")
-                        or book["ack"] != request["ack"] + len(request["events"])):
+                        or book["ack"] != request["ack"] + len(request["events"])
+                        or book.get("ow") != request.get("ow")):
                 raise ValueError("Mismatched campaign acknowledgement")
             record = dict(generation=uuid.uuid4().hex, revision=book["revision"], day=book["day"],
+                          branch=book.get("ow", {}).get("branch"),
                           world=book["world"], site=page["start"], clock=elapsed, slot=slot_hash,
                           sites=len(page["settlements"]), ack=book["ack"], schema=book["version"],
                           files={p.name: checksum(p) for p in stage.iterdir()},

@@ -2,6 +2,33 @@
 
 Use a completed checkpoint from the simulator. A world generated with `--landscape=living_v3` has persistent settlement plans and named artifacts. For a new interactive test, seeds 41 and 73 in [the reproducible check](../tools/check_adventure.sh) cover connected established settlements and founder households respectively. The simulator never launches Godot.
 
+## Greypeak open-world scenario
+
+Run these commands from this checkout. Use a new directory for each branch. The generator refuses to replace an existing directory.
+
+```sh
+cargo build --release
+tools/open_world.sh build/greypeak
+python3 tools/campaign.py init build/campaigns/greypeak --input build/greypeak/base.json --site settlement/5/2
+```
+
+Open the printed region in Teros. The fixture uses seed 125, 22 settler parties, a 16 × 12 atlas and day 36. Its field is near a giant spider infestation in the woods immediately south. The nearby route to another settlement follows an overland footpath. Footpaths have no freight contracts and do not create roads, road income or upkeep in the simulator. The campaign export includes biome, seed, water exposure and gathering opportunities for the neighboring chunks. Polar boundaries stop exploration. Longitude wraps.
+
+Hunt the finite pack, furnish a dwelling and travel before sending the saved slot back. Save outside the wilderness, a ruin or a road crossing. Copy your branch's slot to the server and run the following command.
+
+```sh
+python3 tools/campaign.py sync build/campaigns/greypeak --slot build/incoming/slot_1.json
+```
+
+Use the printed region to refresh the original expedition. Its matching world checkpoint must stay with the save. Recreating a seed on a different simulator revision can produce a different world.
+
+### State ownership
+
+- The campaign stores the expedition branch, generation, difficulty, household projects, claims, trophy provenance, graves and tactical exploration state under `campaign.ow`. A legacy campaign can adopt these fields at its first submission. A bound checkpoint rejects unrelated branches, missing identities and attempts to reverse permanent death mode. The receipt covers the entire submitted expedition, including changes without a commerce event.
+- A recruited hunter retains their household identity but cannot work at home or be targeted in a local monster raid while reserved. An expedition death reduces the home population once and records a dated casualty. A living resident still participates in household census and aggregate subsistence. Resolve divergent home records using the previous checkpoint.
+- Simulator authority covers pack losses, resident labor, assignment of existing field plots and estate payments. The game owns the physical building, individual objects, furnishings, community leases, wilderness depletion and local coin payments. The entire tactical layout stays in the private branch. An unconnected fresh simulator world does not inherit those changes.
+- The seven recipes in `data/expedition_crafts.json` are shared with the game. Bone broth, trail stew, pemmican, cloth wraps, herbal dressings, splints and field kits participate in industry production and pricing using the existing byproduct and material rules.
+
 ## Start
 
 Build the current CLI with `cargo build --release`. From the simulation checkout on your server, run the following with your own checkpoint path and a new directory for each playthrough.
@@ -23,7 +50,7 @@ Open the JSON from **Ironbound → Esc → Open simulation export**. Use **F** f
 
 ## Synchronize
 
-Copy the Ironbound slot from the gaming machine to the server. Its Godot path is `user://ironbound/slot_1.json`. Keep existing campaign slots separate. Use the following command for each new save.
+Copy the Ironbound slot from the gaming machine to the server. Each expedition uses `user://ironbound/<branch>/slot_1.json`. Older single-slot saves live in `user://ironbound/slot_1.json`. Keep existing campaign slots separate. Use the following command for each new save.
 
 ```sh
 python3 tools/campaign.py sync build/campaigns/first --slot build/incoming/slot_1.json
@@ -48,4 +75,4 @@ Run `cargo build`, `cargo test --lib campaign::tests`, then `PYTHONPATH=tools:to
 
 ### Reference campaign
 
-The road fixture uses seed 41, day 3, starting at Quiet holt (`settlement/0/10`). It has 12 connected settlements and 11 roads. The four-day route to `settlement/2/2` carries clay. The expected page SHA-256 for this revision is `d4817d57d18a4ff9023d087a4150c17a65efc1b288b51041e41670555fc653a9`. Regenerate with the exact flags in the check before comparing. The fixture is generated under the ignored build directory to keep large native histories out of source control.
+The road fixture uses seed 41, day 3, starting at Quiet holt (`settlement/0/10`). It has 12 connected settlements and 11 roads. The four-day route to `settlement/2/2` carries clay. Campaign exports now include the neighboring terrain in each settlement, so byte hashes differ from earlier pages. Regenerate with the exact flags in the check before comparing. The fixture is generated under the ignored build directory to keep large native histories out of source control.

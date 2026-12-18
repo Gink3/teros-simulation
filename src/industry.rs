@@ -14,6 +14,8 @@ type Counts = Map<String, i64>;
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Good {
+    #[serde(rename = "restore")]
+    _restore: i64, // Player potency travels with the shared formula.
     method: String,
     industry: String,
     price: i64,
@@ -29,8 +31,30 @@ struct Good {
 fn catalog() -> &'static Map<String, Good> {
     static DATA: OnceLock<Map<String, Good>> = OnceLock::new();
     DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("../data/industries.json")).expect("industry definitions")
+        let mut goods: Map<String, Good> =
+            serde_json::from_str(include_str!("../data/industries.json"))
+                .expect("industry definitions");
+        let supplies: Map<String, Good> =
+            serde_json::from_str(include_str!("../data/expedition_crafts.json"))
+                .expect("expedition supplies");
+        for (id, good) in supplies {
+            assert!(goods.insert(id, good).is_none(), "duplicate trade good");
+        }
+        goods
     })
+}
+/// Standalone gathering opportunities outside the settled inventory. The game
+/// tracks depletion by chunk. Domestic livestock and farms require a holding.
+pub(crate) fn wild_sources(seed: i64, biome: &str) -> Vec<String> {
+    catalog()
+        .iter()
+        .filter(|(id, g)| {
+            !matches!(g.method.as_str(), "hunt" | "milk" | "shear" | "farm")
+                && g.biomes.iter().any(|b| b == biome)
+                && (g.price < 7 || roll(seed, id) % 9 == 0)
+        })
+        .map(|(id, _)| format!("guild:{id}"))
+        .collect()
 }
 #[derive(Default, Serialize, Deserialize, Clone)]
 struct Batch {

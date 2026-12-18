@@ -1,4 +1,6 @@
 //! Frozen playable pages, with authoritative settlement of local campaign actions.
+mod expedition;
+mod outdoors;
 use crate::{
     util::{array, i, s},
     Result,
@@ -78,6 +80,9 @@ fn route(w: &Value, a: &str, b: &str) -> Option<Value> {
                 && ((r["from"] == a && r["to"] == b) || (r["from"] == b && r["to"] == a))
         })
         .max_by_key(|r| i(&r["condition"]))?;
+    Some(trail(w, r, a))
+}
+fn trail(w: &Value, r: &Value, a: &str) -> Value {
     let mut path = array(&r["path"]).to_vec();
     if r["from"] != a {
         path.reverse();
@@ -88,7 +93,7 @@ fn route(w: &Value, a: &str, b: &str) -> Option<Value> {
         let cell=&p["cells"][((i(&q[1])*stride+i(&q[0]))*2) as usize];
         json!({"chunk":q,"biome":cell["biome"],"river":!s(&cell["river"]).is_empty() || !s(&cell["lake"]).is_empty()})
     }).collect();
-    Some(json!({"id":r["id"],"path":terrain,"crossings":r["crossings"],"condition":r["condition"]}))
+    json!({"id":r["id"],"path":terrain,"crossings":r["crossings"],"condition":r["condition"]})
 }
 fn goods(w: &Value, a: &str, b: &str) -> Option<String> {
     if site(w, a)?["population"] == 0 || site(w, b)?["population"] == 0 {
@@ -127,6 +132,7 @@ pub fn export(w: &Value, start: &str) -> Result<Value> {
         start
     };
     let mut page = crate::projection::export_layout(w, selected, true, true)?;
+    outdoors::footpath(w, &mut page, selected)?;
     let mut boundary = BTreeSet::new();
     for r in array(&g["roads"]).iter().filter(|v| i(&v["condition"]) > 0) {
         for (a, b) in [("from", "to"), ("to", "from")] {
@@ -140,21 +146,40 @@ pub fn export(w: &Value, start: &str) -> Result<Value> {
     }
     for (id, bundle) in page["settlements"].as_object_mut().unwrap() {
         let v = site(w, id).unwrap();
-        let residents: Vec<_> = crate::residents::members_in_state(&w["society"],id)
-        .iter().filter_map(|pid|{
-            let p=&w["society"]["people"][pid];
-            if day-i(&p["born_day"])<16*365 || p["alive"]!=true{return None;}
-            Some(json!({"id":pid,"household":p["household_id"],"name":p["name"],"skills":p["skills"],"race":p["race"]}))
-        }).take(24).collect();
+        let hunters: BTreeSet<_> = array(&bundle["infestations"]["packs"])
+            .iter()
+            .filter_map(|p| p["last_hunt"]["hunter"].as_str())
+            .collect();
+        let residents: Vec<_> = crate::residents::members_in_state(&w["society"], id)
+            .iter()
+            .filter_map(|pid| {
+                let p = &w["society"]["people"][pid];
+                if day - i(&p["born_day"]) < 16 * 365 || p["alive"] != true {
+                    return None;
+                }
+                // Recorded participation supplies evidence of a novice hunter
+                // even in runs without an explicit tactical proficiency.
+                let mut skills = p["skills"].clone();
+                if hunters.contains(pid.as_str()) && i(&skills["hunting"]) < 1 {
+                    crate::util::ensure_object(&mut skills).insert("hunting".into(), json!(1));
+                }
+                Some(json!({"id":pid,"household":p["household_id"],"name":p["name"],
+                    "skills":skills,"race":p["race"]}))
+            })
+            .take(24)
+            .collect();
         let water = v["food_ecology"]["water"] == true;
         let payer = owner(w, id);
-        bundle["adventure"] = json!({"score":rating(w,v),"water":water,"residents":residents,
+        bundle["adventure"] = json!({"wild":outdoors::neighbors(w,v),"score":rating(w,v),"water":water,"residents":residents,
             "plot":array(&w["settlement_layouts"]["sites"][id]["map"]["plots"]).iter().find(|p|p["kind"]=="field"),
             "landlord":payer,"funds":i(&w["society"]["commerce"]["wallets"][&payer]["coins"]),
             "trees":i(&w["society"]["sites"][id]["standing_timber"]),"timber":i(&w["society"]["sites"][id]["timber"]),"order":w["industry"][id]["order"],"food":v["food_reserve"],
             "risk":if i(&v["population"])==0 {"Deserted"} else if !water {"Check water supply"} else if i(&v["food_reserve"])<i(&v["population"]) {"Food shortage"} else {"Provisioned"}});
     }
     for road in page["roads"].as_array_mut().unwrap() {
+        if road["trail"]["mode"] == "foot" {
+            continue;
+        }
         let a = s(&road["from"]).to_owned();
         let b = s(&road["to"]).to_owned();
         road["trail"] = route(w, &a, &b).ok_or("Missing physical road")?;
@@ -333,13 +358,22 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
     if !request["trail"].as_object().is_some_and(|v| v.is_empty())
         || request.get("cargo").is_some()
         || request.get("room").is_some()
+        || request["ow"]["wild"].get("active").is_some()
     {
         return Err(
-            "Finish the journey, exit the ruin and settle or release reserved cargo before syncing"
+            "Return to town, exit the ruin and settle or release reserved cargo before syncing"
                 .into(),
         );
     }
-    let receipt = digest(&json!([request["revision"], i(&request["ack"]), events]));
+    let receipt = if request.get("ow").is_some() {
+        // Event-free local changes (including kills recorded on suspended
+        // floors) must not share a receipt with an earlier expedition.
+        let mut hash = Sha256::new();
+        serde_json::to_writer(&mut hash, save).expect("JSON expedition");
+        format!("{:x}", hash.finalize())
+    } else {
+        digest(&json!([request["revision"], i(&request["ack"]), events]))
+    };
     if book["last"] == receipt {
         return Ok(true);
     }
@@ -353,6 +387,7 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
         action(w, &mut book, event)?;
         book["ack"] = json!(i(&event["seq"]));
     }
+    expedition::settle(w, &mut book, request)?;
     book["last"] = json!(receipt);
     book["parent"] = request["revision"].clone();
     book["confirmed"] = request["batch"].clone();
@@ -430,7 +465,8 @@ pub(crate) fn errors(w: &Value) -> Vec<String> {
         };
     };
     let mut errors = vec![];
-    if book["version"] != 1
+    if !expedition::saved(w, book)
+        || book["version"] != 1
         || book["ack"].as_u64().is_none()
         || !book["relics"].is_object()
         || !book["estates"].is_object()

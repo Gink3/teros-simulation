@@ -457,6 +457,7 @@ fn worker_has_workday(
 ) -> bool {
     day - integer(&state["people"][id]["born_day"], day) >= 16 * 365
         && claims.map_or(true, |c| !c.contains_key(id))
+        && state["adventuring"] != id
         && crate::conflict::militia::permits(state, id, kind)
 }
 
@@ -559,6 +560,7 @@ pub fn reserve_labor_in_state(
             || strv(&p["location"]) != location
             || day - integer(&p["born_day"], day) < 16 * 365
             || state["labor"]["claims"].get(id).is_some()
+            || state["adventuring"] == *id
             || !crate::conflict::militia::permits(state, id, kind)
         {
             return false;
@@ -1832,7 +1834,12 @@ pub(crate) fn complete_with_food_roster(
             }
         }
         "famine_death" | "group_starvation" => {
-            let roster = members(world, &location);
+            let mut roster = members(world, &location);
+            // An expedition member is still registered to this household.
+            // Prioritize residents physically present during local famine.
+            if let Some(away) = world["society"]["adventuring"].as_str() {
+                roster.sort_by_key(|id| id == away);
+            }
             for id in roster
                 .into_iter()
                 .take(integer(&p["deaths"], 1).max(0) as usize)

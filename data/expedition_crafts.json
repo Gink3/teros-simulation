@@ -1,0 +1,9 @@
+{
+  "bone_broth": {"industry":"butcher","price":5,"inputs":["bone","#Fuel"],"need":"food","restore":3},
+  "trail_stew": {"industry":"butcher","price":14,"inputs":["bone_broth","venison"],"need":"food","restore":10},
+  "pemmican": {"industry":"butcher","price":12,"inputs":["venison","tallow"],"need":"food","restore":8},
+  "clean_wrap": {"industry":"apothecary","price":8,"inputs":["cotton_cloth","#Fuel"]},
+  "herbal_dressing": {"industry":"apothecary","price":16,"inputs":["clean_wrap","herb_extract"],"need":"medicine","restore":12},
+  "padded_splint": {"industry":"tailor","price":11,"inputs":["board","felt"]},
+  "field_kit": {"industry":"apothecary","price":30,"inputs":["herbal_dressing","padded_splint"],"need":"medicine","restore":22}
+}
