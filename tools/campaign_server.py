@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import tempfile
+import time
 
 import campaign
 from live_worker import Worker
@@ -22,6 +23,35 @@ def token_for(root):
     if len(token) != 64 or not token.isascii() or not token.isalnum():
         raise ValueError("Invalid private sync token")
     return token
+
+
+def activity(root, worker, current, clock, zones, started, kind):
+    """A single replaceable observation. Never copy the player's slot or token."""
+    if not zones:
+        return
+    sample = dict(generation=current["generation"], clock=clock, zones=zones,
+                  kind=kind, observed_at=time.time(),
+                  latency_ms=round((time.monotonic() - started)*1000, 2))
+    try:
+        proc = Path("/proc") / str(worker.child.pid)
+        stats = (proc / "stat").read_text().rsplit(")", 1)[1].split()
+        sample["worker_cpu_seconds"] = (int(stats[11])+int(stats[12])) / os.sysconf("SC_CLK_TCK")
+        sample["worker_rss_kib"] = int(stats[21])*os.sysconf("SC_PAGE_SIZE") // 1024
+    except (AttributeError, IndexError, OSError, ValueError):
+        pass
+    # Best effort. A busy disk or a missing metrics source must not break play.
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile("w", dir=root, delete=False, encoding="utf-8") as dest:
+            tmp = Path(dest.name)
+            json.dump(sample, dest, separators=(",", ":"))
+        os.replace(tmp, root / "activity.json")
+    except OSError:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 class Endpoint(BaseHTTPRequestHandler):
@@ -53,8 +83,10 @@ class Endpoint(BaseHTTPRequestHandler):
                 or any(type(v) is not int or not 0 <= v < 512 for v in center)):
             return self.reply(409)
         generation = current["generation"]
+        started = time.monotonic()
         result = self.server.worker.request(input=self.server.root / generation / "world.json",
                                             generation=generation, center=center, clock=clock)
+        activity(self.server.root, self.server.worker, current, clock, result["zones"], started, "pulse")
         return self.reply(200, json.dumps(dict(revision=current["revision"], clock=clock,
                                                zones=result["zones"]), separators=(",", ":")).encode())
 
@@ -89,6 +121,7 @@ class Endpoint(BaseHTTPRequestHandler):
                         args.start_clock = int(self.headers.get("X-Start-Clock","28800"))
                         if not 0 <= args.start_clock < campaign.DAY:
                             return self.reply(400)
+                    started = time.monotonic()
                     record = campaign.run(args)
             else:
                 record = campaign.run(args)
@@ -100,6 +133,8 @@ class Endpoint(BaseHTTPRequestHandler):
                 return self.reply(409)
             page = args.directory / record["generation"] / "region.json"
             if self.path == "/v1/live":
+                activity(self.server.root, self.server.worker, record, record["clock"],
+                         getattr(args, "zones", None), started, "live")
                 delta = args.delta
                 delta["remainder"] = record.get("remainder", 0)
                 return self.reply(200, json.dumps(delta, separators=(",", ":")).encode())
@@ -116,7 +151,7 @@ class Endpoint(BaseHTTPRequestHandler):
 
 
 def serve(root, exe, port):
-    current = campaign.run(argparse.Namespace(directory=root, action="status"))
+    current = campaign.run(argparse.Namespace(directory=root, action="resume", exe=exe))
     auth = ("Bearer " + token_for(root)).encode()
     # Serialize expensive world advances. The CLI's file lock also protects against other writers.
     with HTTPServer(("127.0.0.1", port), Endpoint) as server:

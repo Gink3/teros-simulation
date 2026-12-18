@@ -2,6 +2,8 @@
 //! labor still have exactly one owner. Interpolate shifts from this day's
 //! claims instead of running extra economy turns when a sector is promoted.
 //! These derived activities can be reconstructed after a daemon restart.
+mod travelers;
+pub(crate) mod wildlife;
 use crate::util::{array, i, s};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -148,6 +150,8 @@ pub fn project(w: &Value, save: &Value, page: &mut Value) {
     }
     page["atlas"]["live_zones"] = json!({"center":[center.0,center.1],"day":day,"hour":hour,
         "active":local,"nearby":nearby,"region":regions,"distant":distant});
+    travelers::project(w, center, width, &mut page["atlas"]["live_zones"]);
+    wildlife::project(w, center, width, &mut page["atlas"]["live_zones"]);
 }
 
 #[cfg(test)]

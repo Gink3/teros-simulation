@@ -33,3 +33,11 @@ Apply the matching expedition save, advance completed days and export a new camp
 - Failure returns `{"ok":false,"error":"..."}`. Discard the staging directory. A failed mutation drops its draft. A generation mismatch, including a rolled-back publication, reloads the committed input. An invalid frame length, truncated request or broken pipe ends the session. Restart from the last committed generation.
 
 To verify this worker locally, run `cargo build --bin teros-simulation` and `python3 tools/test_campaign_daemon.py`. This exercises warm reuse, rollback after a late write error, zero-day updates, active zone projection and cold CLI equivalence.
+
+## Live encounters and monitoring
+
+Clients requiring local encounters check `protocols.live_encounters` version 1. Each zone projection includes nearby traveling parties and wildlife. A live commit also exports the request ledger in `campaign.requests`. The server can supply a fresh `report` output path for an Observatory summary in the same staging directory. A failure writing that report aborts publication.
+
+The Python service replaces one `activity.json` on each successful new observation or commit. This optional file holds the clock, generation, zone projection, processing latency and, on Linux where available, cumulative worker CPU seconds and resident KiB. Observatory ignores observations from another generation. No sampling thread wakes the worker. Keep the branch directory private.
+
+See [live recovery](LiveRecovery.md) for replay, retention limits and worker priority.
