@@ -1,0 +1,29 @@
+# Private campaign worker
+
+The campaign server runs one `teros-simulation daemon` child. The child has no listener and blocks on standard input between requests. No timer, rendering loop or GPU is involved. Closing the pipe exits the worker. Its commands accept local file paths, so only the trusted server should write to this pipe.
+
+The server owns the clock, branch lock and current generation pointer. The worker holds one validated `NativeDocument`, including the compressed historical census. A generation identifies one immutable world. The server must assign fresh IDs and verify the branch files before use.
+
+## Protocol version 1
+
+Send a single JSON object per line, including a newline within 65,536 bytes. Read exactly one JSON response line before sending the next request. The `capabilities` command advertises `protocols.campaign_daemon`.
+
+Warm the cache without moving the clock.
+
+```json
+{"input":"branch/a/world.json","generation":"a"}
+```
+
+Apply the matching expedition save, advance completed days and export a new campaign page to a private staging directory.
+
+```json
+{"input":"branch/a/world.json","generation":"a","next":"b","slot":"stage/slot.json","output":"stage/world.json","page":"stage/region.json","site":"settlement/5/2","days":0,"clock":3600,"seconds":3600}
+```
+
+- `days` counts whole regional days. Zero permits subday actions without a daily production, food or population step.
+- `clock` is the absolute player clock in seconds. If provided, it must match the slot. The server carries the fractional day remainder `seconds` (0 to 86,399) between requests. Nearby activities use the hour in the player's clock.
+- `site` must match the suspended or active settlement in the save. Both output paths must be fresh. The published input generation stays unchanged.
+- Success returns `{"ok":true,"day":36,"reused":true}`. The worker now caches generation `b`. Before publishing, the server verifies the campaign acknowledgement and persists both files together under its branch pointer.
+- Failure returns `{"ok":false,"error":"..."}`. Discard the staging directory. A failed mutation drops its draft. A generation mismatch, including a rolled-back publication, reloads the committed input. An invalid frame length, truncated request or broken pipe ends the session. Restart from the last committed generation.
+
+To verify this worker locally, run `cargo build --bin teros-simulation` and `python3 tools/test_campaign_daemon.py`. This exercises warm reuse, rollback after a late write error, zero-day updates, active zone projection and cold CLI equivalence.
