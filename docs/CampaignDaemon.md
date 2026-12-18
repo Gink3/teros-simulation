@@ -14,6 +14,12 @@ Warm the cache without moving the clock.
 {"input":"branch/a/world.json","generation":"a"}
 ```
 
+Observe a sector between regional advances. Use the absolute sector coordinates and current player clock. The response includes `zones` with the same activity format as `atlas.live_zones`. This request reads the cached world and writes no files.
+
+```json
+{"input":"branch/a/world.json","generation":"a","clock":3600,"center":[5,2]}
+```
+
 Apply the matching expedition save, advance completed days and export a new campaign page to a private staging directory.
 
 ```json

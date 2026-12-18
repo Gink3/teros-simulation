@@ -43,6 +43,17 @@ class CampaignDaemon(unittest.TestCase):
                 self.assertFalse(send(**warm)["reused"])
                 self.assertTrue(send(**warm)["reused"])
                 self.assertFalse(send(**warm, typo=1)["ok"])
+                untouched = set(root.iterdir())
+                for bad in [[-1, 0], [32, 0], [0, 16], [0]]:
+                    self.assertFalse(send(**warm, center=bad, clock=3600)["ok"])
+                self.assertFalse(send(**warm, center=[0, 0], clock=-1)["ok"])
+                for tick, center in [(0, [0, 10]), (36000, [31, 15])]:
+                    reply = send(**warm, clock=tick, center=center)
+                    self.assertTrue(reply["reused"])
+                    self.assertEqual(reply["day"], start)
+                    self.assertEqual(reply["zones"]["center"], center)
+                    self.assertEqual(reply["zones"]["hour"], tick // 3600)
+                self.assertEqual(set(root.iterdir()), untouched)
                 request = dict(**warm, site=site, slot="slot.json", days=0, seconds=60,
                                clock=60, output="first.json", page="one.json", next="first")
                 self.assertEqual(send(**request), {"day": start, "ok": True, "reused": True})

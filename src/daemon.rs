@@ -14,6 +14,12 @@ enum Command {
         input: String,
         generation: String,
     },
+    Observe {
+        input: String,
+        generation: String,
+        clock: i64,
+        center: [i64; 2],
+    },
     Run {
         input: String,
         generation: String,
@@ -45,11 +51,30 @@ fn validate(world: &mut Value) -> Result<()> {
     Ok(())
 }
 
+// Only the focus and clock feed the projection. Avoid a full settlement
+// export, save transfer, simulation pass or disk write during subday play.
+fn observe(world: &Value, clock: i64, [x, y]: [i64; 2]) -> Result<Value> {
+    let grid = &world["regional_plan"]["chunk_grid"];
+    if clock < 0 || !(0..i(&grid[0])).contains(&x) || !(0..i(&grid[1])).contains(&y) {
+        return Err("Invalid live clock or sector".into());
+    }
+    let mut page = json!({"atlas":{"grid":grid},"start":"focus",
+        "settlements":{"focus":{"window":{"origin":[x*128,y*128]}}}});
+    live_zones::project(world, &json!({"clock_state":{"seconds":clock}}), &mut page);
+    page["atlas"]
+        .as_object_mut()
+        .and_then(|a| a.remove("live_zones"))
+        .ok_or_else(|| "Missing live atlas".into())
+}
+
 fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
     let cmd: Command =
         serde_json::from_slice(bytes).map_err(|e| format!("Invalid campaign request: {e}"))?;
     let (input, generation) = match &cmd {
         Command::Warm { input, generation }
+        | Command::Observe {
+            input, generation, ..
+        }
         | Command::Run {
             input, generation, ..
         } => (input, generation),
@@ -75,6 +100,15 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
             day,
         }
     };
+    if let Command::Observe { clock, center, .. } = cmd {
+        let zones = state
+            .document
+            .with_world(|world| observe(world, clock, center))?;
+        let mut reply = json!({"ok":true,"day":state.day,"reused":reused});
+        *cache = Some(state);
+        reply["zones"] = zones?;
+        return Ok(reply);
+    }
     if let Command::Run {
         next,
         output,
