@@ -238,6 +238,21 @@ pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -
     )
 }
 
+/// Walk isolated settlements through the same immutable journal in a single pass.
+pub(crate) fn isolated_sites(
+    world: &Value,
+    selected: &Value,
+    mut consume: impl FnMut(&Value, Value) -> Result<()>,
+) -> Result<()> {
+    let journal = Journal::read(world)?;
+    for site in array(&world["regional_graph"]["sites"]) {
+        if site["kind"] == "settlement" && selected.get(s(&site["id"])).is_none() {
+            consume(site, settlement(world, site, &journal, true, 0)?)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn community_history(world: &Value, id: &str) -> Result<Value> {
     let graph = &world["regional_graph"];
     if graph.get("day_work").is_some()

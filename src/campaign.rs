@@ -1,4 +1,5 @@
 //! Frozen playable pages, with authoritative settlement of local campaign actions.
+mod atlas;
 mod expedition;
 mod outdoors;
 use crate::{
@@ -116,6 +117,39 @@ fn reward(w: &Value, id: &str) -> i64 {
         0
     }
 }
+fn describe(w: &Value, v: &Value, bundle: &mut Value) {
+    let id = s(&v["id"]);
+    let day = i(&w["regional_graph"]["simulation_day"]);
+    let hunters: BTreeSet<_> = array(&bundle["infestations"]["packs"])
+        .iter()
+        .filter_map(|p| p["last_hunt"]["hunter"].as_str())
+        .collect();
+    let residents: Vec<_> = crate::residents::members_in_state(&w["society"], id)
+        .iter()
+        .filter_map(|pid| {
+            let p = &w["society"]["people"][pid];
+            if day - i(&p["born_day"]) < 16 * 365 || p["alive"] != true {
+                return None;
+            }
+            // Recorded participation supplies evidence of a novice hunter
+            // even in runs without an explicit tactical proficiency.
+            let mut skills = p["skills"].clone();
+            if hunters.contains(pid.as_str()) && i(&skills["hunting"]) < 1 {
+                crate::util::ensure_object(&mut skills).insert("hunting".into(), json!(1));
+            }
+            Some(json!({"id":pid,"household":p["household_id"],"name":p["name"],
+                "skills":skills,"race":p["race"]}))
+        })
+        .take(24)
+        .collect();
+    let water = v["food_ecology"]["water"] == true;
+    let payer = owner(w, id);
+    bundle["adventure"] = json!({"wild":outdoors::neighbors(w,v),"score":rating(w,v),"water":water,"residents":residents,
+        "plot":array(&w["settlement_layouts"]["sites"][id]["map"]["plots"]).iter().find(|p|p["kind"]=="field"),
+        "landlord":payer,"funds":i(&w["society"]["commerce"]["wallets"][&payer]["coins"]),
+        "trees":i(&w["society"]["sites"][id]["standing_timber"]),"timber":i(&w["society"]["sites"][id]["timber"]),"order":w["industry"][id]["order"],"food":v["food_reserve"],
+        "risk":if i(&v["population"])==0 {"Deserted"} else if !water {"Check water supply"} else if i(&v["food_reserve"])<i(&v["population"]) {"Food shortage"} else {"Provisioned"}});
+}
 pub fn export(w: &Value, start: &str) -> Result<Value> {
     let g = &w["regional_graph"];
     let day = i(&g["simulation_day"]);
@@ -145,37 +179,9 @@ pub fn export(w: &Value, start: &str) -> Result<Value> {
         }
     }
     for (id, bundle) in page["settlements"].as_object_mut().unwrap() {
-        let v = site(w, id).unwrap();
-        let hunters: BTreeSet<_> = array(&bundle["infestations"]["packs"])
-            .iter()
-            .filter_map(|p| p["last_hunt"]["hunter"].as_str())
-            .collect();
-        let residents: Vec<_> = crate::residents::members_in_state(&w["society"], id)
-            .iter()
-            .filter_map(|pid| {
-                let p = &w["society"]["people"][pid];
-                if day - i(&p["born_day"]) < 16 * 365 || p["alive"] != true {
-                    return None;
-                }
-                // Recorded participation supplies evidence of a novice hunter
-                // even in runs without an explicit tactical proficiency.
-                let mut skills = p["skills"].clone();
-                if hunters.contains(pid.as_str()) && i(&skills["hunting"]) < 1 {
-                    crate::util::ensure_object(&mut skills).insert("hunting".into(), json!(1));
-                }
-                Some(json!({"id":pid,"household":p["household_id"],"name":p["name"],
-                    "skills":skills,"race":p["race"]}))
-            })
-            .take(24)
-            .collect();
-        let water = v["food_ecology"]["water"] == true;
-        let payer = owner(w, id);
-        bundle["adventure"] = json!({"wild":outdoors::neighbors(w,v),"score":rating(w,v),"water":water,"residents":residents,
-            "plot":array(&w["settlement_layouts"]["sites"][id]["map"]["plots"]).iter().find(|p|p["kind"]=="field"),
-            "landlord":payer,"funds":i(&w["society"]["commerce"]["wallets"][&payer]["coins"]),
-            "trees":i(&w["society"]["sites"][id]["standing_timber"]),"timber":i(&w["society"]["sites"][id]["timber"]),"order":w["industry"][id]["order"],"food":v["food_reserve"],
-            "risk":if i(&v["population"])==0 {"Deserted"} else if !water {"Check water supply"} else if i(&v["food_reserve"])<i(&v["population"]) {"Food shortage"} else {"Provisioned"}});
+        describe(w, site(w, id).ok_or("Missing settlement")?, bundle);
     }
+    page["atlas"] = atlas::project(w, &page["settlements"])?;
     for road in page["roads"].as_array_mut().unwrap() {
         if road["trail"]["mode"] == "foot" {
             continue;
@@ -204,6 +210,9 @@ pub fn export(w: &Value, start: &str) -> Result<Value> {
         include_str!("../data/infestations.json")
     ])));
     page["campaign"] = book;
+    if serde_json::to_vec(&page).map_err(|e| e.to_string())?.len() > 32 * 1024 * 1024 {
+        return Err("Atlas page exceeds 32 MiB. Export a smaller region or compact the expedition archive.".into());
+    }
     Ok(page)
 }
 
