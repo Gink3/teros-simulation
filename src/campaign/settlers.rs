@@ -101,7 +101,89 @@ pub(crate) fn project(w: &Value, atlas: &mut Value) {
     }
 }
 
+// Same opening goods as scripts/world/settlers.gd. Household resources are
+// unaffected. Each receipt is also the current personal slot, so storage grows
+// with the number of distinct traders, not with the number of transactions.
+const PACK: [[&str; 4]; 2] = [
+    [
+        "guild:bread",
+        "guild:biscuit",
+        "teros:cooked_meat",
+        "guild:flatbread",
+    ],
+    [
+        "teros:plank",
+        "teros:plant_fibre",
+        "guild:flax",
+        "teros:iron_nail",
+    ],
+];
+
+fn opening(id: &str, slot: usize) -> &'static str {
+    PACK[slot][usize::from(Sha256::digest(id.as_bytes())[slot]) % PACK[slot].len()]
+}
+
+fn trades(w: &Value, old: &Value, ow: &Value) -> Result<()> {
+    let field = "settler_trades";
+    if old[field] == ow[field] {
+        return Ok(());
+    }
+    let rows = ow[field].as_object().ok_or("Missing personal packs")?;
+    if rows.len() > 32768
+        || old[field]
+            .as_object()
+            .is_some_and(|m| m.keys().any(|k| !rows.contains_key(k)))
+    {
+        return Err("Conflicting personal packs".into());
+    }
+    let day = i(&w["regional_graph"]["simulation_day"]);
+    for (k, t) in rows {
+        let prev = &old[field][k];
+        if prev == t && !prev.is_null() {
+            continue;
+        }
+        let id = s(&t["person"]);
+        let party = s(&t["household"]);
+        let p = &w["society"]["frontier"]["parties"][party];
+        let slot = t["slot"]
+            .as_u64()
+            .filter(|v| *v < 2)
+            .ok_or("Unknown pack slot")? as usize;
+        let roster = members(w, p);
+        if k != &format!("{slot}:{id}")
+            || t["day"] != day
+            || p["status"] != "camped"
+            || p["id"] != party
+            || t["sector"] != format!("{},{}", p["chunk"][0], p["chunk"][1])
+            || !roster.contains(&id)
+            || day - i(&w["society"]["people"][id]["born_day"]) < 16 * 365
+            || (stranded(w, p, &roster) == Some(id)
+                && ow["settler_help"][format!("{day}:rescue:{party}")]["person"] != id)
+        {
+            return Err("Settler cannot trade here".into());
+        }
+        let offered = if prev.is_null() {
+            opening(id, slot)
+        } else {
+            if i(&prev["day"]) >= day {
+                return Err("Pack slot already traded today".into());
+            }
+            s(&prev["received"])
+        };
+        let wanted = if PACK[0].contains(&offered) {
+            &PACK[1]
+        } else {
+            &PACK[0]
+        };
+        if t["gave"] != offered || !wanted.contains(&s(&t["received"])) {
+            return Err("Conflicting barter goods".into());
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn settle(w: &mut Value, old: &Value, ow: &Value) -> Result<()> {
+    trades(w, old, ow)?;
     const FIELD: &str = "settler_help";
     if old[FIELD] == ow[FIELD] {
         return Ok(());
@@ -182,6 +264,38 @@ pub(crate) fn settle(w: &mut Value, old: &Value, ow: &Value) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn personal_pack_trades_follow_the_person_and_conserve_slots() {
+        let mut w = json!({"regional_graph":{"simulation_day":4},"society":{"frontier":{"parties":{"h":{"status":"camped","id":"h","household_members":["p"],"chunk":[1,2]}}},"people":{"p":{"location":"h","alive":true,"born_day":-8000}}}});
+        let old = json!({});
+        let trade = json!({"settler_trades":{"0:p":{"person":"p","household":"h","sector":"1,2","day":4,"slot":0,"gave":opening("p",0),"received":"teros:plank"}}});
+        let before = w.clone();
+        settle(&mut w, &old, &trade).unwrap();
+        settle(&mut w, &trade, &trade).unwrap();
+        assert_eq!(w, before);
+        assert!(settle(&mut w, &trade, &old).is_err());
+        for (k, v) in [
+            ("person", json!("q")),
+            ("sector", json!("2,2")),
+            ("slot", json!(2)),
+            ("gave", json!("guild:flax")),
+            ("received", json!("guild:bread")),
+        ] {
+            let mut bad = trade.clone();
+            bad["settler_trades"]["0:p"][k] = v;
+            assert!(settle(&mut w, &old, &bad).is_err());
+        }
+        let mut next = trade.clone();
+        next["settler_trades"]["0:p"]["gave"] = json!("teros:plank");
+        next["settler_trades"]["0:p"]["received"] = json!("guild:bread");
+        assert!(settle(&mut w, &trade, &next).is_err());
+        w["regional_graph"]["simulation_day"] = json!(5);
+        next["settler_trades"]["0:p"]["day"] = json!(5);
+        settle(&mut w, &trade, &next).unwrap();
+        w["society"]["people"]["p"]["born_day"] = json!(0);
+        assert!(settle(&mut w, &trade, &next).is_err());
+    }
+
     #[test]
     fn aid_is_bound_to_the_live_household_and_replay_safe() {
         let mut w = json!({"regional_graph":{"simulation_day":4},"society":{"frontier":{"parties":{"h":{"status":"camped","id":"h","name":"Hill","household_members":["p","q"],"chunk":[1,2],"food":0,"fatigue":6,"ledger":{}}}},"people":{"p":{"location":"h","alive":true,"born_day":-8000,"name":"P"},"q":{"location":"h","alive":true,"born_day":0,"parent_ids":["p"]}}}});
