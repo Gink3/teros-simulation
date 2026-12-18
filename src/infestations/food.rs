@@ -148,7 +148,7 @@ fn raid(world: &mut Value, pack: &mut Value, day: i64) -> Result<()> {
         let race = p["race_id"].as_str().unwrap_or("human");
         let risk = web()["residents"][race]["threat"].as_i64().unwrap_or(5)
             + i(&p["skills"]["combat"]) / 10;
-        world["society"]["adventuring"] != *pid
+        !crate::residents::adventuring(&world["society"], pid)
             && day - i(&p["born_day"]) >= 16 * 365 && power > risk
     });
     if targets.is_empty() {

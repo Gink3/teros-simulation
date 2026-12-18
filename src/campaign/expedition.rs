@@ -1,5 +1,6 @@
 //! The client owns tactical state (gear, furniture, graves, local exploration).
 //! The simulator arbitrates its links into land rights, labor and population.
+mod squad;
 use super::*;
 use crate::util::whole;
 
@@ -22,7 +23,10 @@ pub(super) fn saved(w: &Value, book: &Value) -> bool {
     };
     shape(ow)
         && homes(w, ow, book).is_ok()
-        && s(&w["society"]["adventuring"]) == s(&ow["party"]["person"])
+        && squad::contracts(ow).is_ok_and(|all| {
+            w["society"]["adventuring"] == squad::reservation(&all)
+                && all.iter().all(|p| w["society"]["people"][s(&p["person"])]["alive"] == true)
+        })
         && ow["fallen"]
             .as_object()
             .into_iter()
@@ -121,14 +125,9 @@ pub(super) fn settle(w: &mut Value, book: &mut Value, request: &Value) -> Result
     }
     homes(w, ow, book)?;
     let day = i(&w["regional_graph"]["simulation_day"]);
-    let party = &ow["party"];
-    let hunter = s(&party["person"]);
-    if party.as_object().is_some_and(|p| !p.is_empty()) {
-        verify_person(w, hunter, s(&party["site"]), book)?;
-        let local = format!("{:x}", Sha256::digest(hunter.as_bytes()));
-        if party["id"] != format!("local:{}", &local[..20]) || party.get("transit").is_some() {
-            return Err("Invalid or mid-transfer hunter".into());
-        }
+    let contracts = squad::contracts(ow)?;
+    for contract in &contracts {
+        verify_person(w, s(&contract["person"]), s(&contract["site"]), book)?;
     }
     for (id, death) in old["fallen"].as_object().into_iter().flatten() {
         if ow["fallen"][id] != *death {
@@ -142,19 +141,19 @@ pub(super) fn settle(w: &mut Value, book: &mut Value, request: &Value) -> Result
         }
         let home = s(&death["site"]);
         verify_person(w, id, home, book)?;
-        if id == hunter || site(w, s(&death["at"])).is_none() || !whole(&death["day"], 0, day) {
+        if site(w, s(&death["at"])).is_none() || !whole(&death["day"], 0, day) {
             return Err("Invalid hunter casualty".into());
         }
         losses.push((id, home, death));
     }
     // No macro changes until the full submission is valid. The parent rolls
     // back treasury, timber and industry changes on any preceding failure.
-    if hunter.is_empty() {
+    if contracts.is_empty() {
         if let Some(state) = w["society"].as_object_mut() {
             state.remove("adventuring");
         }
     } else {
-        w["society"]["adventuring"] = json!(hunter);
+        w["society"]["adventuring"] = squad::reservation(&contracts);
     }
     for (id, home, death) in losses {
         let person = &mut w["society"]["people"][id];

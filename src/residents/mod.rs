@@ -448,6 +448,12 @@ pub fn members_in_state(state: &Value, location: &str) -> Vec<String> {
     ids
 }
 
+/// Historic expedition saves have a scalar. Larger groups use sorted IDs.
+pub(crate) fn adventuring(state: &Value, id: &str) -> bool {
+    let roster = &state["adventuring"];
+    roster == id || roster.as_array().is_some_and(|ids| ids.iter().any(|v| v == id))
+}
+
 fn worker_has_workday(
     state: &Value,
     id: &str,
@@ -457,7 +463,7 @@ fn worker_has_workday(
 ) -> bool {
     day - integer(&state["people"][id]["born_day"], day) >= 16 * 365
         && claims.map_or(true, |c| !c.contains_key(id))
-        && state["adventuring"] != id
+        && !adventuring(state, id)
         && crate::conflict::militia::permits(state, id, kind)
 }
 
@@ -560,7 +566,7 @@ pub fn reserve_labor_in_state(
             || strv(&p["location"]) != location
             || day - integer(&p["born_day"], day) < 16 * 365
             || state["labor"]["claims"].get(id).is_some()
-            || state["adventuring"] == *id
+            || adventuring(state, id)
             || !crate::conflict::militia::permits(state, id, kind)
         {
             return false;
@@ -1837,8 +1843,8 @@ pub(crate) fn complete_with_food_roster(
             let mut roster = members(world, &location);
             // An expedition member is still registered to this household.
             // Prioritize residents physically present during local famine.
-            if let Some(away) = world["society"]["adventuring"].as_str() {
-                roster.sort_by_key(|id| id == away);
+            if world["society"].get("adventuring").is_some() {
+                roster.sort_by_key(|id| adventuring(&world["society"], id));
             }
             for id in roster
                 .into_iter()
