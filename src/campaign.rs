@@ -3,6 +3,7 @@ mod atlas;
 pub(crate) mod crossings;
 mod expedition;
 mod outdoors;
+mod occupation;
 use crate::{
     util::{array, i, s},
     Result,
@@ -38,6 +39,9 @@ pub(crate) fn checkpoint(w: &Value) -> String {
         ],
     )
     .expect("JSON checkpoint fields");
+    if let Some(hosts)=w.get("landmark_hosts") {
+        serde_json::to_writer(&mut hash,hosts).expect("landmark occupations");
+    }
     format!("{hash:x}", hash = hash.finalize())
 }
 fn site<'a>(w: &'a Value, id: &str) -> Option<&'a Value> {
@@ -436,6 +440,7 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
 }
 
 pub(crate) fn daily(w: &mut Value, day: i64) {
+    occupation::weekly(w,day);
     if w.get("adventure").is_none() {
         return;
     }

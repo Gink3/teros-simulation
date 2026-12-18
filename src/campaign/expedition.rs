@@ -154,6 +154,7 @@ pub(super) fn settle(w: &mut Value, book: &mut Value, request: &Value) -> Result
         }
         losses.push((id, home, death));
     }
+    super::occupation::settle(w,old,ow)?;
     // No macro changes until the full submission is valid. The parent rolls
     // back treasury, timber and industry changes on any preceding failure.
     if contracts.is_empty() {

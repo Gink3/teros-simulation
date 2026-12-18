@@ -58,8 +58,18 @@ fn terrain(plan: &Value) -> Result<Value> {
     Ok(json!({"version":1,"grid":[width,height],"cells":cells,"profiles":profiles}))
 }
 
-pub(super) fn project(w: &Value, selected: &Value) -> Result<Value> {
-    let mut atlas = terrain(&w["regional_plan"])?;
+pub(super) fn index(w: &Value) -> Result<Value> {
+    // Census work only needs the at-most-eight neighbours of each town.
+    let plan = &w["regional_plan"];
+    let width = i(&plan["chunk_grid"][0]);
+    let height = i(&plan["chunk_grid"][1]);
+    if !(2..=512).contains(&width)
+        || !(2..=512).contains(&height)
+        || array(&plan["chunks"]).len() != (width * height) as usize
+    {
+        return Err("Invalid landmark grid".into());
+    }
+    let mut atlas = json!({"grid":[width,height]});
     atlas["sites"] = json!({});
     atlas["bundles"] = json!({});
     for v in array(&w["regional_graph"]["sites"])
@@ -69,7 +79,27 @@ pub(super) fn project(w: &Value, selected: &Value) -> Result<Value> {
         let key = format!("{},{}", i(&v["chunk"][0]), i(&v["chunk"][1]));
         atlas["sites"][&key] = json!([v["id"], v["name"]]);
     }
-    atlas["landmarks"] = landmarks::generate(&atlas);
+    atlas["landmarks"] = landmarks::generate(&atlas, plan);
+    for (id, row) in atlas["landmarks"].as_object_mut().unwrap() {
+        if let Some(host) = w["landmark_hosts"].get(id) {
+            row["host"] = host.clone();
+            row["occupant"] = if array(&host["members"]).is_empty() {
+                Value::Null
+            } else {
+                host["species"].clone()
+            };
+        }
+    }
+    Ok(atlas)
+}
+
+pub(super) fn project(w: &Value, selected: &Value) -> Result<Value> {
+    let mut atlas = index(w)?;
+    let mut ground = terrain(&w["regional_plan"])?;
+    atlas
+        .as_object_mut()
+        .unwrap()
+        .append(ground.as_object_mut().unwrap());
     let mut total = 0;
     crate::projection::isolated_sites(w, selected, |v, mut bundle| {
         describe(w, v, &mut bundle);
