@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap as Map, sync::OnceLock};
 pub(crate) mod field;
+mod districts;
 mod martial;
 pub(crate) mod practice;
 pub(crate) mod sources;
@@ -111,6 +112,8 @@ struct Order {
 }
 #[derive(Default, Serialize, Deserialize)]
 struct Town {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    district: Option<districts::District>,
     #[serde(default)]
     lore: sources::Lore,
     deposits: Counts,
@@ -410,6 +413,92 @@ fn commission(t: &Town, site: &str, buyer: &str, day: i64) -> Option<(String, Ve
     }
     None
 }
+fn gather_batch(t: &mut Town, key: String, base: Batch) -> Value {
+    let g = &catalog()[&key];
+    let qty = count(&t.deposits, &key).min(4);
+    let mut materials = g.properties.clone();
+    if let Some(node) = t.lore.sites.get(&key) {
+        if node.affinity > 1.0 {
+            *materials.entry("magic_affinity".into()).or_insert(1.) *= node.affinity;
+        }
+    }
+    add(&mut t.deposits, &key, -qty);
+    put(
+        t,
+        &key,
+        Batch {
+            quantity: qty,
+            materials,
+            effects: g.effects.clone(),
+            ..base
+        },
+    );
+    add(&mut t.produced, &key, qty);
+    json!({"operation":"gather","product":key,"quantity":qty})
+}
+fn make_batch(t: &mut Town, step: &Step, base: Batch, house: &str) -> Value {
+    let product = &step.product;
+    let g = &catalog()[product];
+    let shop = &t.shops[&g.industry];
+    let actor = base.maker.as_str();
+    let day = base.day;
+    let rating = shop.reputation;
+    let level = shop.level;
+    let skill_key = format!("{actor}/{}", g.industry);
+    let skill = count(&t.skills, &skill_key);
+    let mut lot = base.clone();
+    let mut q = 0;
+    for (index, key) in step.inputs.iter().enumerate() {
+        let part = take(t, key);
+        let weight = if step.inputs.len() == 1 {
+            100
+        } else if index == 0 {
+            70
+        } else {
+            30
+        };
+        q += part.quality * weight;
+        for (effect, amount) in part.effects {
+            *lot.effects.entry(effect).or_default() += amount * weight as f64 / 100.;
+        }
+        for (prop, value) in part.materials {
+            *lot.materials.entry(prop).or_insert(1.) += (value - 1.) * weight as f64 / 100.;
+        }
+    }
+    let tool = t
+        .homes
+        .get(house)
+        .and_then(|m| m.get("tool"))
+        .map_or(0, |v| {
+            v.lot.quality / 8 + if v.enchantment.is_empty() { 0 } else { 5 }
+        });
+    lot.quality = (q / 200
+        + 10
+        + level * 5
+        + skill.min(35)
+        + ((stat(&lot, "magic_affinity") - 1.) * 25.).round() as i64
+        + (roll(day, &format!("{actor}/{product}")) % 7) as i64
+        - 3
+        + count(&t.provisions, house).clamp(0, 10)
+        + tool
+        + (stat(&lot, "workability") * 5.) as i64)
+        .clamp(1, 100);
+    let quality = lot.quality;
+    put(t, product, lot);
+    add(&mut t.produced, product, 1);
+    for by in &g.by {
+        put(t, by, base.clone());
+        add(&mut t.produced, by, 1);
+    }
+    add(&mut t.skills, actor, 1);
+    add(&mut t.skills, &skill_key, 1);
+    let shop = t.shops.get_mut(&g.industry).unwrap();
+    shop.orders += 1;
+    shop.reputation = (rating + if quality >= 60 { 2 } else { 1 }).min(100);
+    shop.level = (1 + shop.orders / 5).min(5);
+    json!({"operation":"make","product":product,"inputs":step.inputs,"byproducts":g.by,"quality":quality})
+}
+
 fn cycle(
     w: &mut Value,
     t: &mut Town,
@@ -536,27 +625,7 @@ fn cycle(
         }
     }
     if let Some(key) = gather {
-        let g = &data[&key];
-        let qty = count(&t.deposits, &key).min(4);
-        let mut materials = g.properties.clone();
-        if let Some(node) = t.lore.sites.get(&key) {
-            if node.affinity > 1.0 {
-                *materials.entry("magic_affinity".into()).or_insert(1.) *= node.affinity;
-            }
-        }
-        add(&mut t.deposits, &key, -qty);
-        put(
-            t,
-            &key,
-            Batch {
-                quantity: qty,
-                materials,
-                effects: g.effects.clone(),
-                ..base
-            },
-        );
-        add(&mut t.produced, &key, qty);
-        return json!({"operation":"gather","product":key,"quantity":qty});
+        return gather_batch(t, key, base);
     }
     let Some(goal) = t.order.as_ref().map(|o| o.product.clone()) else {
         return json!({"operation":"survey"});
@@ -582,62 +651,8 @@ fn cycle(
         return json!({"operation":"build_shop","product":g.industry,"input":key});
     }
     let seller = shop.household.clone();
-    let rating = shop.reputation;
-    let level = shop.level;
     if let Some(step) = step {
-        let skill_key = format!("{actor}/{}", g.industry);
-        let skill = count(&t.skills, &skill_key);
-        let mut lot = base.clone();
-        let mut q = 0;
-        for (index, key) in step.inputs.iter().enumerate() {
-            let part = take(t, key);
-            let weight = if step.inputs.len() == 1 {
-                100
-            } else if index == 0 {
-                70
-            } else {
-                30
-            };
-            q += part.quality * weight;
-            for (effect, amount) in part.effects {
-                *lot.effects.entry(effect).or_default() += amount * weight as f64 / 100.;
-            }
-            for (prop, value) in part.materials {
-                *lot.materials.entry(prop).or_insert(1.) += (value - 1.) * weight as f64 / 100.;
-            }
-        }
-        let tool = t
-            .homes
-            .get(house)
-            .and_then(|m| m.get("tool"))
-            .map_or(0, |v| {
-                v.lot.quality / 8 + if v.enchantment.is_empty() { 0 } else { 5 }
-            });
-        lot.quality = (q / 200
-            + 10
-            + level * 5
-            + skill.min(35)
-            + ((stat(&lot, "magic_affinity") - 1.) * 25.).round() as i64
-            + (roll(day, &format!("{actor}/{product}")) % 7) as i64
-            - 3
-            + count(&t.provisions, house).clamp(0, 10)
-            + tool
-            + (stat(&lot, "workability") * 5.) as i64)
-            .clamp(1, 100);
-        let quality = lot.quality;
-        put(t, product, lot);
-        add(&mut t.produced, product, 1);
-        for by in &g.by {
-            put(t, by, base.clone());
-            add(&mut t.produced, by, 1);
-        }
-        add(&mut t.skills, actor, 1);
-        add(&mut t.skills, &skill_key, 1);
-        let shop = t.shops.get_mut(&g.industry).unwrap();
-        shop.orders += 1;
-        shop.reputation = (rating + if quality >= 60 { 2 } else { 1 }).min(100);
-        shop.level = (1 + shop.orders / 5).min(5);
-        return json!({"operation":"make","product":product,"inputs":step.inputs,"byproducts":g.by,"quality":quality});
+        return make_batch(t, step, base, house);
     }
     let order = t.order.take().unwrap();
     if n(t, &goal) == 0 || !pay(w, &order.buyer, &seller, order.price) {
@@ -706,7 +721,7 @@ fn exchange(w: &mut Value, towns: &mut Map<String, Town>, day: i64) {
                 .stock
                 .iter()
                 .filter(|(k, v)| v.quantity >= 2 && n(dst, k) == 0 && count(&dst.deposits, k) == 0)
-                .min_by_key(|(k, _)| count(&dst.imports, k))
+                .min_by_key(|(k, _)| (!districts::wanted(dst, k), !districts::surplus(src, k), count(&dst.imports, k)))
                 .map(|(k, _)| k.clone())
             else {
                 continue;
@@ -887,6 +902,7 @@ pub fn advance(w: &mut Value, day: i64) -> Result<()> {
         }
         crate::actions::complete(w, &action, seq)?;
     }
+    districts::advance(w, &mut towns, day)?;
     exchange(w, &mut towns, day);
     for (id, t) in &mut towns {
         sources::refresh(t, id, day);
@@ -921,6 +937,7 @@ pub fn errors(w: &Value) -> Vec<String> {
     };
     for (site, t) in towns {
         if crate::util::find(&w["regional_graph"]["sites"], &site).is_none()
+            || !districts::valid(&t)
             || !sources::valid(&t)
             || t.recent.len() > 24
             || [
