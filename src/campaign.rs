@@ -250,6 +250,12 @@ fn action(w: &mut Value, book: &mut Value, event: &Value) -> Result<()> {
             }
             book["worked"][id] = json!(day);
         }
+        "consign" => {
+            if i(&g["population"]) <= 0 {
+                return Err("No workshop in an empty settlement".into());
+            }
+            crate::industry::field::consign(w, event, day)?;
+        }
         "delivery" => {
             let from = s(&event["from"]);
             let item = s(&event["item"]);
@@ -389,6 +395,7 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
     if request["revision"] != revision || i(&request["ack"]) != i(&book["ack"]) {
         return Err("Stale campaign. Restore its checkpoint or refresh first".into());
     }
+    crate::industry::field::check_consignments(&book["ow"], &request["ow"], events)?;
     for event in events {
         if event["seq"].as_f64() != Some((i(&book["ack"]) + 1) as f64) {
             return Err("Out of sequence campaign event".into());
@@ -474,7 +481,8 @@ pub(crate) fn errors(w: &Value) -> Vec<String> {
         };
     };
     let mut errors = vec![];
-    if !expedition::saved(w, book)
+    if crate::industry::field::check_consignments(&book["ow"], &book["ow"], &[]).is_err()
+        || !expedition::saved(w, book)
         || book["version"] != 1
         || book["ack"].as_u64().is_none()
         || !book["relics"].is_object()
@@ -519,6 +527,49 @@ mod tests {
         json!({"kind":"teros_save","format_version":1,"playable_region":{"campaign":{
             "version":1,"schema":"teros_adventure_v1","ack":0,"world":"demo","revision":checkpoint(w),
             "events":events,"trail":{},"batch":"a".repeat(64)}}})
+    }
+    #[test]
+    fn a_donated_goblin_supplies_a_single_head_and_body() {
+        let mut w = fixture();
+        w["regional_graph"]["sites"][0]["population"] = json!(3);
+        w["regional_graph"]["sites"][0]["status"] = json!("active");
+        let mut save = request(
+            &w,
+            json!([
+                {"seq":1,"action":"consign","site":"s","specimen":"123456789abcdef0123456789abcdef0","item":"guild:goblin_fang"},
+                {"seq":2,"action":"consign","site":"s","specimen":"123456789abcdef0123456789abcdef0","item":"guild:goblin_sinew"}
+            ]),
+        );
+        save["playable_region"]["campaign"]["ow"] = json!({
+            "mode":"legacy","branch":"a".repeat(32),"generation":1,
+            "harvested":{"123456789abcdef0123456789abcdef0":3},
+            "harvest_records":{"123456789abcdef0123456789abcdef0":{"species":"goblin","head":"guild:goblin_fang","body":"guild:goblin_sinew"}},
+            "consignments":{"123456789abcdef0123456789abcdef0":{"head":"guild:goblin_fang","body":"guild:goblin_sinew"}}
+        });
+        let apply = crate::infestations::player::apply;
+        let mut bad = save.clone();
+        bad["playable_region"]["campaign"]["ow"]["harvested"]["123456789abcdef0123456789abcdef0"] = json!(2);
+        assert!(apply(&mut w, &bad).is_err());
+        bad = save.clone();
+        bad["playable_region"]["campaign"]["ow"]["harvest_records"]["123456789abcdef0123456789abcdef0"]["species"] = json!("rat");
+        assert!(apply(&mut w, &bad).is_err());
+        apply(&mut w, &save).unwrap();
+        let after = w.clone();
+        apply(&mut w, &save).unwrap();
+        assert_eq!(after, w);
+        for part in ["goblin_fang", "goblin_sinew"] {
+            assert_eq!(w["industry"]["s"]["stock"][part]["quantity"], 1);
+        }
+        assert!(errors(&w).is_empty());
+        let book = &mut save["playable_region"]["campaign"];
+        book["revision"] = json!(checkpoint(&w));
+        book["ack"] = json!(2);
+        book["events"] = json!([{"seq":3,"action":"consign","site":"s","specimen":"123456789abcdef0123456789abcdef0","item":"guild:goblin_mask"}]);
+        assert!(apply(&mut w, &save).is_err());
+        save["playable_region"]["campaign"]["events"] = json!([]);
+        save["playable_region"]["campaign"]["ow"]["consignments"] = json!({});
+        assert!(apply(&mut w, &save).is_err());
+        assert_eq!(after, w);
     }
     #[test]
     fn recover_once_and_replay() {

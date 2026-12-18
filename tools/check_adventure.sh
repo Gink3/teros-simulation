@@ -30,13 +30,24 @@ function play_page() {
 common=(--scope=region --width=32 --height=16 --biome=forest --landscape=living_v3)
 "$engine" generate --seed=41 "${common[@]}" --initialization=established --output=roads.json
 advance_world roads 3 base
-project_site base settlement/0/10 page
+project_site base settlement/11/4 page
 play_page page slot
 advance_world base 4 played slot
-project_site played settlement/2/2 next
+project_site played settlement/19/1 next
 play_page page refresh "$directory/next.json"
 play_page page gather forage
 advance_world base 4 gathered gather
+python3 - <<'PY'
+import json
+from pathlib import Path
+def world(name):
+    return json.loads(Path(name + ".json").read_bytes())
+for name in ("played", "gathered"):
+    w = world(name)
+    assert w["adventure"]["ack"] == 1
+    assert w["industry"]["settlement/19/1"]["imports"]["alder_log"] == 1
+PY
+if [[ ${1:-} == --road-only ]]; then exit 0; fi
 "$engine" generate --seed=73 "${common[@]}" --settler-parties=10 --output=start.json
 advance_world start 30 day
 project_site day auto estate
@@ -51,10 +62,6 @@ import json
 from pathlib import Path
 def world(name):
     return json.loads(Path(name + ".json").read_bytes())
-for name in ("played", "gathered"):
-    w = world(name)
-    assert w["adventure"]["ack"] == 1
-    assert w["industry"]["settlement/2/2"]["imports"]["clay"] == 1
 assert next(iter(world("managed")["adventure"]["estates"].values()))["built"]
 assert next(iter(world("recovered")["adventure"]["relics"].values()))["memorial"] == 130
 PY

@@ -187,7 +187,11 @@ fn hunt(world: &mut Value, model: &mut Value, index: usize, day: i64, site: &str
     } else {
         Value::Null
     };
-    let event = json!({"action_id":action,"pack":id,"species":species,"site":site,"day":day,"hunter":hunter,"item":drop,"remaining":i(&pack["population"])-1});
+    let mut event = json!({"action_id":action,"pack":id,"species":species,"site":site,"day":day,"hunter":hunter,"item":drop,"remaining":i(&pack["population"])-1});
+    let parts = crate::industry::field::harvest(world, &event)?;
+    if !parts.is_empty() {
+        event["parts"] = json!(parts);
+    }
     let seq = crate::history::record(
         world,
         "ecology",
@@ -731,6 +735,11 @@ mod tests {
         project(&w, &w["regional_graph"]["sites"][0], &mut b);
         assert_eq!(b["infestations"]["drops"][0]["item"], "teros:spider_silk");
         assert_eq!(b["infestations"]["drops"][0]["hunter"], "a");
+        let produced = &w["industry"]["town"]["produced"];
+        assert_eq!(i(&produced["carapace"]), n);
+        assert_eq!(i(&produced["spider_fang"]) + i(&produced["spider_mask"]), n);
+        assert_eq!(w["industry"]["town"]["stock"]["carapace"]["maker"], "a");
+        assert!(i(&w["industry"]["town"]["prices"]["carapace"]) > 0);
         w["infestations"]["drops"][0]["ordinal"] = json!(999);
         assert!(!errors(&w).is_empty());
     }

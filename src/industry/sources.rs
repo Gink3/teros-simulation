@@ -47,6 +47,9 @@ pub(super) fn survey(t: &mut Town, w: &Value, site: &str, biomes: &Value, day: i
         let method = g.method.as_str();
         let terrain = roll(seed, &format!("source/{site}/{k}"));
         let uncommon = g.price >= 7;
+        if g.wild_source && uncommon && terrain % 9 != 0 && !t.deposits.contains_key(k) {
+            continue;
+        }
         let finite = matches!(method, "mine" | "quarry" | "dig");
         let capacity = if uncommon {
             4 + (terrain % 9) as i64
@@ -185,7 +188,7 @@ pub(crate) fn project(w: &Value, site: &Value, bundle: &mut Value) -> Result<()>
     bundle["industry"] = json!(t);
     Ok(())
 }
-fn town(w: &Value, id: &str) -> Result<Town> {
+pub(super) fn town(w: &Value, id: &str) -> Result<Town> {
     match w["industry"].get(id) {
         None => Ok(Town::default()),
         Some(v) => serde_json::from_value(v.clone()).map_err(|e| e.to_string()),

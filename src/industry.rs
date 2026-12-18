@@ -7,6 +7,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap as Map, sync::OnceLock};
+pub(crate) mod field;
 mod martial;
 pub(crate) mod practice;
 pub(crate) mod sources;
@@ -16,6 +17,8 @@ type Counts = Map<String, i64>;
 struct Good {
     #[serde(rename = "restore")]
     _restore: i64, // Player potency travels with the shared formula.
+    origin: String,
+    wild_source: bool,
     method: String,
     industry: String,
     price: i64,
@@ -27,6 +30,7 @@ struct Good {
     effect: String,
     biomes: Vec<String>,
     properties: Map<String, f64>,
+    effects: Map<String, f64>,
 }
 fn catalog() -> &'static Map<String, Good> {
     static DATA: OnceLock<Map<String, Good>> = OnceLock::new();
@@ -40,19 +44,30 @@ fn catalog() -> &'static Map<String, Good> {
         for (id, good) in supplies {
             assert!(goods.insert(id, good).is_none(), "duplicate trade good");
         }
+        field::install(&mut goods);
         goods
     })
 }
 /// Standalone gathering opportunities outside the settled inventory. The game
 /// tracks depletion by chunk. Domestic livestock and farms require a holding.
 pub(crate) fn wild_sources(seed: i64, biome: &str) -> Vec<String> {
-    catalog()
-        .iter()
-        .filter(|(id, g)| {
-            !matches!(g.method.as_str(), "hunt" | "milk" | "shear" | "farm")
-                && g.biomes.iter().any(|b| b == biome)
-                && (g.price < 7 || roll(seed, id) % 9 == 0)
-        })
+    // Atlas exports can contain 131,072 chunks. Index gathering methods
+    // once per biome, keeping each candidate list in stable catalog order.
+    static WILD: OnceLock<Map<&str, Vec<(&str, bool)>>> = OnceLock::new();
+    let sources = WILD.get_or_init(|| {
+        let mut by_biome = Map::<&str, Vec<(&str, bool)>>::new();
+        for (id, g) in catalog() {
+            if matches!(g.method.as_str(), "hunt" | "milk" | "shear" | "farm") {
+                continue;
+            }
+            for name in &g.biomes {
+                by_biome.entry(name).or_default().push((id, g.price >= 7));
+            }
+        }
+        by_biome
+    });
+    sources.get(biome).into_iter().flatten()
+        .filter(|(id, rare)| !*rare || roll(seed, id) % 9 == 0)
         .map(|(id, _)| format!("guild:{id}"))
         .collect()
 }
@@ -64,6 +79,8 @@ struct Batch {
     origin: String,
     day: i64,
     materials: Map<String, f64>,
+    #[serde(default,skip_serializing_if = "Map::is_empty")]
+    effects: Map<String, f64>,
 }
 #[derive(Default, Serialize, Deserialize)]
 struct Shop {
@@ -158,6 +175,14 @@ fn put(t: &mut Town, k: &str, mut b: Batch) {
                 / total as f64;
             b.materials.insert(key, value);
         }
+        // Unmodified material contributes zero to an enchantment, whereas
+        // ordinary property multipliers use a neutral baseline of one.
+        for amount in b.effects.values_mut() {
+            *amount *= b.quantity as f64 / total as f64;
+        }
+        for (key, amount) in &old.effects {
+            *b.effects.entry(key.clone()).or_default() += amount * old.quantity as f64 / total as f64;
+        }
         if b.origin != old.origin {
             b.origin = "mixed".into()
         }
@@ -183,7 +208,9 @@ fn price(t: &Town, k: &str, day: i64) -> i64 {
         0
     };
     let value = t.stock.get(k).map_or(100, |b| {
-        50 + b.quality + (10. * (stat(b, "beauty") + stat(b, "rarity") - 2.)) as i64
+        let magic = b.effects.values().sum::<f64>().clamp(-5., 5.);
+        50 + b.quality + (10. * (stat(b, "beauty") + stat(b, "rarity") + stat(b, "value") - 3.)
+            + 4. * magic) as i64
     });
     (g.price * (145 + demand + seasonal - n(t, k).min(9) * 10) * value / 10000).max(1)
 }
@@ -214,11 +241,20 @@ fn plan(k: &str, stock: &mut Counts, steps: &mut Vec<Step>, depth: usize) -> boo
         return false;
     }
     if let Some(tag) = k.strip_prefix('#') {
-        let mut opts: Vec<_> = catalog()
-            .iter()
-            .filter(|(_, g)| g.tag == tag)
-            .map(|(id, _)| id)
-            .collect();
+        // A site can try hundreds of designs per workday. Resolve each tag
+        // against the immutable catalog once, preserving lexical tie breaks.
+        static MEMBERS: OnceLock<Map<&str, Vec<&String>>> = OnceLock::new();
+        let tags = MEMBERS.get_or_init(|| {
+            let mut tags = Map::<&str, Vec<&String>>::new();
+            for (id, g) in catalog() {
+                if !g.tag.is_empty() {
+                    tags.entry(&g.tag).or_default().push(id);
+                }
+            }
+            tags
+        });
+        let Some(candidates) = tags.get(tag) else { return false };
+        let mut opts = candidates.clone();
         opts.sort_by_key(|id| std::cmp::Reverse(count(stock, id)));
         for id in opts {
             let mut draft = stock.clone();
@@ -343,13 +379,16 @@ fn commission(t: &Town, site: &str, buyer: &str, day: i64) -> Option<(String, Ve
             add(&mut stock, k, *v)
         }
     }
+    let mut priorities = Map::new();
     for (key, g) in catalog() {
         if g.need.is_empty() || t.homes.get(buyer).is_some_and(|m| m.contains_key(&g.need)) {
             continue;
         }
         // Draw household priorities by need separately from product taste.
         // Ten equivalent recipes must not give a need ten votes.
-        let score = roll(day / 28, &format!("{site}/{buyer}/{}", g.need)) % 100
+        let priority = priorities.entry(&g.need)
+            .or_insert_with(|| roll(day / 28, &format!("{site}/{buyer}/{}", g.need)) % 100);
+        let score = *priority
             + roll(day / 28, &format!("{site}/{buyer}/{key}")) % 10
             + match g.need.as_str() {
                 "food" => 30,
@@ -512,6 +551,7 @@ fn cycle(
             Batch {
                 quantity: qty,
                 materials,
+                effects: g.effects.clone(),
                 ..base
             },
         );
@@ -559,6 +599,9 @@ fn cycle(
                 30
             };
             q += part.quality * weight;
+            for (effect, amount) in part.effects {
+                *lot.effects.entry(effect).or_default() += amount * weight as f64 / 100.;
+            }
             for (prop, value) in part.materials {
                 *lot.materials.entry(prop).or_insert(1.) += (value - 1.) * weight as f64 / 100.;
             }
@@ -866,6 +909,8 @@ pub fn errors(w: &Value) -> Vec<String> {
         (1..=1000000).contains(&lot.quantity)
             && (0..=100).contains(&lot.quality)
             && lot.materials.values().all(|v| (0.0..=10.).contains(v))
+            && lot.effects.len() <= 32
+            && lot.effects.iter().all(|(k,v)| !k.trim().is_empty() && k.len() <= 100 && (-10.0..=10.).contains(v))
     };
     for (site, t) in towns {
         if crate::util::find(&w["regional_graph"]["sites"], &site).is_none()
@@ -929,7 +974,7 @@ mod tests {
     fn every_recipe_resolves_from_raw_resources() {
         let raw: Counts = catalog()
             .iter()
-            .filter(|(_, g)| !g.biomes.is_empty())
+            .filter(|(_, g)| !g.biomes.is_empty() || !g.origin.is_empty())
             .map(|(k, _)| (k.clone(), 100))
             .collect();
         for (id, g) in catalog() {
