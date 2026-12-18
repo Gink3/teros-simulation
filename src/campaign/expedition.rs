@@ -21,6 +21,7 @@ pub(super) fn saved(w: &Value, book: &Value) -> bool {
         return true;
     };
     shape(ow)
+        && homes(w, ow, book).is_ok()
         && s(&w["society"]["adventuring"]) == s(&ow["party"]["person"])
         && ow["fallen"]
             .as_object()
@@ -47,7 +48,15 @@ fn verify_person(w: &Value, person: &str, site_id: &str, book: &Value) -> Result
 }
 
 fn homes(w: &Value, ow: &Value, book: &Value) -> Result<()> {
-    for (id, h) in ow["homes"].as_object().into_iter().flatten() {
+    let mut occupied = std::collections::BTreeMap::<&str, Vec<[i64; 4]>>::new();
+    for (key, h) in ow["homes"].as_object().into_iter().flatten() {
+        let id = h.get("site").and_then(Value::as_str).unwrap_or(key);
+        if !matches!(
+            h.get("type").and_then(Value::as_str).unwrap_or("cottage"),
+            "cottage" | "workshop" | "barn" | "hall" | "lodge"
+        ) {
+            return Err("Unknown building blueprint".into());
+        }
         let bounds = array(&h["bounds"]);
         if site(w, id).is_none()
             || bounds.len() != 4
@@ -58,14 +67,32 @@ fn homes(w: &Value, ow: &Value, book: &Value) -> Result<()> {
         {
             return Err(format!("Invalid dwelling at {id}"));
         }
+        // Legacy saves keyed their single building directly by settlement.
+        // Additional deeds carry the site's stable ID and the local parcel origin.
+        let [x, y, width, height] = std::array::from_fn(|n| i(&bounds[n]));
+        let lots = occupied.entry(id).or_default();
+        if (key != id && key != &format!("{id}@{x},{y}"))
+            || !(3..=12).contains(&width)
+            || !(3..=12).contains(&height)
+            || x + width > 384
+            || y + height > 384
+            || lots.len() >= 32
+            || lots
+                .iter()
+                .any(|&[a, b, w, h]| x < a + w && a < x + width && y < b + h && b < y + height)
+        {
+            return Err(format!("Invalid or overlapping parcel at {id}"));
+        }
+        lots.push([x, y, width, height]);
         match s(&h["source"]) {
             "common" => {}
             "estate" => {
                 let e = &book["estates"][id];
-                if !bounds
-                    .iter()
-                    .map(i)
-                    .eq(array(&e["plot"]["bounds"]).iter().map(i))
+                if e["built"] == true
+                    || !bounds
+                        .iter()
+                        .map(i)
+                        .eq(array(&e["plot"]["bounds"]).iter().map(i))
                 {
                     return Err(format!("Dwelling outside its assigned plot at {id}"));
                 }
@@ -202,6 +229,21 @@ mod tests {
         foreign["playable_region"]["campaign"]["ow"]["branch"] = json!("a".repeat(32));
         assert!(crate::infestations::player::apply(&mut w, &foreign).is_err());
     }
+    #[test]
+    fn independent_parcels_cannot_overlap_or_double_build() {
+        let w = world();
+        let mut ow = request(&w)["playable_region"]["campaign"]["ow"].clone();
+        let mut book = json!({"estates":{"town":{"plot":{"bounds":[10,6,4,5]}}}});
+        ow["homes"]["town@10,6"] = json!({"site":"town","type":"barn","source":"estate",
+            "stage":2,"bounds":[10,6,4,5],"until":99,"furniture":[]});
+        assert!(homes(&w, &ow, &book).is_ok());
+        book["estates"]["town"]["built"] = json!(true);
+        assert!(homes(&w, &ow, &book).is_err());
+        ow["homes"]["town@10,6"]["source"] = json!("common");
+        ow["homes"]["town"]["bounds"] = json!([7, 6, 6, 6]);
+        assert!(homes(&w, &ow, &book).is_err());
+    }
+
     #[test]
     fn false_deed_and_duplicate_hunter_refused_atomically() {
         let mut w = world();
