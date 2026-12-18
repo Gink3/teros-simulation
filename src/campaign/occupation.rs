@@ -31,7 +31,7 @@ pub(super) fn weekly(w: &mut Value, day: i64) {
         if count > 0 {
             let phase = (day / 7 + id.bytes().map(i64::from).sum::<i64>()) % 5;
             let rich = supplies.get(s(&row["town"])).copied().unwrap_or_default() > 0;
-            let capacity = 2 + i(&row["floors"]) + if rich { 2 } else { 0 };
+            let capacity = i(&row["capacity"]) - if rich { 0 } else { 2 };
             if count as i64 > capacity || phase == 0 && !rich {
                 host["members"].as_array_mut().unwrap().pop();
             } else if (count as i64) < capacity && (phase == 1 || rich && phase == 3) {
@@ -49,57 +49,65 @@ pub(super) fn weekly(w: &mut Value, day: i64) {
             };
             host["strength"] = json!((i(&host["strength"]) + shift).clamp(1, 5));
         }
+        host["capacity"] = row["capacity"].clone();
         hosts[id] = host;
     }
     migrate(&mut hosts, i(&atlas["grid"][0]), day);
     w["landmark_hosts"] = hosts;
 }
 
-// One expedition per region per week. A stronger group can expel a small
-// garrison, otherwise only vacant sites can be settled. Avoid all-pairs scans.
+// Each original group can depart once. Newly established groups wait a week.
 fn migrate(hosts: &mut Value, width: i64, day: i64) {
-    let rows = hosts.as_object().unwrap();
-    let Some((source, party)) = rows
+    let mut sources: Vec<_> = hosts
+        .as_object()
+        .unwrap()
         .iter()
         .filter(|(_, h)| numbers(h) >= 3)
-        .max_by_key(|(_, h)| numbers(h) as i64 * i(&h["strength"]))
-    else {
-        return;
-    };
-    let source = source.clone();
-    let coords = |key: &str| -> Option<(i64, i64)> {
-        let (x, y) = key.split_once(',')?;
-        Some((x.parse().ok()?, y.parse().ok()?))
-    };
-    let Some((x, y)) = coords(&source) else {
-        return;
-    };
-    let dest = rows
-        .iter()
-        .filter_map(|(id, h)| {
-            let (a, b) = coords(id)?;
-            let dx = (x - a).abs();
-            let distance = dx.min(width - dx) + (y - b).abs();
-            if distance > 12
-                || numbers(h) > 2
-                || numbers(h) > 0 && (day % 21 != 0 || i(&h["strength"]) >= i(&party["strength"]))
-            {
-                return None;
-            }
-            Some((numbers(h), distance, id.clone()))
-        })
-        .min();
-    let Some((_, _, dest)) = dest else { return };
-    let mut incoming = party.clone();
-    let n = numbers(party) / 2;
-    let moved = hosts[&source]["members"]
-        .as_array_mut()
-        .unwrap()
-        .split_off(numbers(&incoming) - n);
-    incoming["members"] = json!(moved);
-    incoming["from"] = json!(source);
-    incoming["since"] = json!(day);
-    hosts[dest] = incoming;
+        .map(|(id, h)| (-(numbers(h) as i64 * i(&h["strength"])), id.clone()))
+        .collect();
+    sources.sort();
+    for (_, source) in sources {
+        let rows = hosts.as_object().unwrap();
+        let party = &rows[&source];
+        let coords = |key: &str| -> Option<(i64, i64)> {
+            let (x, y) = key.split_once(',')?;
+            Some((x.parse().ok()?, y.parse().ok()?))
+        };
+        let Some((x, y)) = coords(&source) else {
+            return;
+        };
+        let dest = rows
+            .iter()
+            .filter_map(|(id, h)| {
+                let (a, b) = coords(id)?;
+                let dx = (x - a).abs();
+                let distance = dx.min(width - dx) + (y - b).abs();
+                if h["since"] == day
+                    || h.get("secured_by").is_some()
+                    || distance > 12
+                    || numbers(h) > 2
+                    || numbers(h) > 0
+                        && (day % 21 != 0 || i(&h["strength"]) >= i(&party["strength"]))
+                {
+                    return None;
+                }
+                Some((numbers(h), distance, id.clone()))
+            })
+            .min();
+        let Some((_, _, dest)) = dest else { continue };
+        let mut incoming = party.clone();
+        let cap = rows[&dest]["capacity"].as_u64().unwrap_or(8) as usize;
+        incoming["capacity"] = json!(cap);
+        let n = (numbers(party) / 2).min(cap);
+        let moved = hosts[&source]["members"]
+            .as_array_mut()
+            .unwrap()
+            .split_off(numbers(&incoming) - n);
+        incoming["members"] = json!(moved);
+        incoming["from"] = json!(source);
+        incoming["since"] = json!(day);
+        hosts[dest] = incoming;
+    }
 }
 
 pub(super) fn settle(w: &mut Value, old: &Value, ow: &Value) -> Result<()> {

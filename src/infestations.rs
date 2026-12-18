@@ -180,7 +180,9 @@ fn hunt(world: &mut Value, model: &mut Value, index: usize, day: i64, site: &str
         "{}/monster_hunt/{site}/{day}",
         s(&world["regional_graph"]["world"])
     );
-    let proposal = json!({"action_id":action,"kind":"monster_hunt","workers":1,"day":day,"site":site,"pack":id});
+    let militia = pack.get("landmark").is_some();
+    let workers = if militia { 2 } else { 1 };
+    let proposal = json!({"action_id":action,"kind":"monster_hunt","workers":workers,"day":day,"site":site,"pack":id});
     match crate::actions::claim(world, &proposal) {
         Ok(()) => {}
         Err(e) if crate::actions::is_refusal(&e) => return Ok(false),
@@ -195,13 +197,19 @@ fn hunt(world: &mut Value, model: &mut Value, index: usize, day: i64, site: &str
         i(&world["regional_plan"]["seed"]),
         &format!("{id}/loot/{}", i(&pack["hunted"])),
     );
-    let drop = if score % 100 < i(&rule["drop_percent"]) {
+    let drop = if !militia && score % 100 < i(&rule["drop_percent"]) {
         rule["drop"].clone()
     } else {
         Value::Null
     };
     let mut event = json!({"action_id":action,"pack":id,"species":species,"site":site,"day":day,"hunter":hunter,"item":drop,"remaining":i(&pack["population"])-1});
-    let parts = crate::industry::field::harvest(world, &event)?;
+    let parts = if militia {
+        event["militia"] = world["society"]["decisions"][&action]["labor"]["workers"].clone();
+        event["landmark"] = pack["landmark"].clone();
+        vec![]
+    } else {
+        crate::industry::field::harvest(world, &event)?
+    };
     if !parts.is_empty() {
         event["parts"] = json!(parts);
     }
@@ -237,15 +245,27 @@ fn hunt(world: &mut Value, model: &mut Value, index: usize, day: i64, site: &str
     if pack["population"] == 0 {
         pack["extinct_day"] = json!(day);
     }
+    if militia {
+        let host = &mut world["landmark_hosts"][s(&pack["landmark"])];
+        host["members"]
+            .as_array_mut()
+            .ok_or("Missing garrison")?
+            .pop();
+        host["patrol"] = json!({"town":site,"day":day,"workers":event["militia"]});
+        if pack["population"] == 0 {
+            host["secured_by"] = json!(site);
+            host["secured_day"] = json!(day);
+        }
+    }
     pack["last_hunt"] = event;
     Ok(true)
 }
 
-/// Hunts occupy one real worker-day. A requested hunt replaces that day's
+/// Hunts occupy one worker-day and landmark patrols require two. A requested hunt replaces that day's
 /// local patrol. A failed resident choice never creates a kill or reward.
 pub(crate) fn patrol(world: &mut Value, day: i64) -> Result<()> {
     if world.get("infestations").is_none()
-        || day % 30 != 0 && world["infestations"].get("request").is_none()
+        || day % 30 != 0 && day % 7 != 0 && world["infestations"].get("request").is_none()
     {
         return Ok(());
     }
@@ -254,13 +274,37 @@ pub(crate) fn patrol(world: &mut Value, day: i64) -> Result<()> {
     let mut occupied = BTreeSet::new();
     for index in 0..array(&model["packs"]).len() {
         let pack = &model["packs"][index];
-        if pack.get("landmark").is_some()
-            || i(&pack["population"]) == 0
+        let militia = pack.get("landmark").is_some();
+        if (if militia {
+            day % 7 != 0 || request.is_some()
+        } else {
+            day % 30 != 0 && request.is_none()
+        }) || i(&pack["population"]) == 0
             || request.as_ref().is_some_and(|id| pack["id"] != *id)
         {
             continue;
         }
-        let Some(site) = nearby(world, &pack["chunk"]) else {
+        let town = if militia {
+            array(&world["regional_graph"]["sites"])
+                .iter()
+                .filter(|t| {
+                    t["kind"] == "settlement"
+                        && i(&t["population"]) >= 8
+                        && i(&t["food_reserve"]) >= i(&t["population"])
+                        && !matches!(s(&t["status"]), "abandoned" | "ruined" | "stressed")
+                        && distance(&world["regional_plan"], &t["chunk"], &pack["chunk"]) <= 2
+                })
+                .min_by_key(|t| {
+                    (
+                        distance(&world["regional_plan"], &t["chunk"], &pack["chunk"]),
+                        s(&t["id"]),
+                    )
+                })
+                .map(|t| t["id"].clone())
+        } else {
+            nearby(world, &pack["chunk"])
+        };
+        let Some(site) = town else {
             continue;
         };
         if !occupied.insert(site.to_string()) {
@@ -306,7 +350,7 @@ fn feed(pack: &mut Value, rule: &Value, day: i64, demand: i64, eaten: i64) {
             let days = i(&pack["fed_days"]) + 1;
             if days >= i(&rule["birth_days"]) {
                 let capacity = if pack.get("landmark").is_some() {
-                    8
+                    pack["capacity"].as_i64().unwrap_or(8)
                 } else {
                     2 * i(&rule["max"])
                 };
@@ -473,8 +517,7 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
             }
         } else if let Some(id) = p.get("landmark") {
             if id != &json!(format!("{},{}", k[0], k[1]))
-                || !whole(&p["population"], 0, 8)
-                || i(&p["hunted"]) != 0
+                || p.get("capacity").is_some_and(|v| !whole(v, 5, 32))
             {
                 return invalid();
             }
@@ -526,6 +569,11 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
         }
         let elapsed = today - i(&p["founded"]);
         let live = i(&p["population"]);
+        let bound = if p.get("landmark").is_some() {
+            p["capacity"].as_i64().unwrap_or(8).max(8)
+        } else {
+            2 * i(&rule["max"])
+        };
         if [
             "resident_kills",
             "pack_kills",
@@ -546,7 +594,7 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
                         _ => (elapsed + 6) / 7,
                     },
                 )
-        }) || !whole(&p["population"], 0, 2 * i(&rule["max"]))
+        }) || !whole(&p["population"], 0, bound)
             || !whole(&p["hunted"], 0, elapsed)
             || i(&p["hunted"]) > 0
                 && (p["last_hunt"]["pack"] != p["id"]
@@ -557,7 +605,7 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
             || !whole(&p["births"], 0, elapsed / i(&rule["birth_days"]))
             || !whole(&p["fed_days"], 0, i(&rule["birth_days"]) - 1)
             || !whole(&p["hunger"], 0, i(&rule["starvation_days"]) - 1)
-            || !whole(&p["demand"], 0, elapsed * 2 * i(&rule["max"]))
+            || !whole(&p["demand"], 0, elapsed * bound)
             || !whole(&p["food_consumed"], 0, i(&p["demand"]))
             || i(&p["births"]) > 0 && i(&p["food_consumed"]) == 0
             || !whole(&p["departures"], 0, 2000)
@@ -806,6 +854,23 @@ mod tests {
         assert!(i(&w["industry"]["town"]["prices"]["carapace"]) > 0);
         w["infestations"]["drops"][0]["ordinal"] = json!(999);
         assert!(!errors(&w).is_empty());
+    }
+    #[test]
+    fn watch_commits_two_workers_and_secures_last_kill() {
+        let mut w = world(1, "woodland", 500);
+        w["regional_graph"]["sites"][0]["population"] = json!(9);
+        w["regional_graph"]["sites"][0]["food_reserve"] = json!(18);
+        w["society"]["people"]["b"] = w["society"]["people"]["a"].clone();
+        let p = &mut w["infestations"]["packs"][0];
+        p["landmark"] = json!("1,0");
+        p["population"] = json!(1);
+        w["landmark_hosts"] = json!({"1,0":{"members":["m"]}});
+        patrol(&mut w, 7).unwrap();
+        let h = &w["landmark_hosts"]["1,0"];
+        assert_eq!(h["secured_by"], "town");
+        assert_eq!(array(&h["patrol"]["workers"]).len(), 2);
+        assert!(array(&h["members"]).is_empty());
+        assert_eq!(w["infestations"]["packs"][0]["hunted"], 1);
     }
     #[test]
     fn rare_stones_require_local_biomes() {

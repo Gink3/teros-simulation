@@ -80,11 +80,14 @@ pub(super) fn generate(atlas: &Value, plan: &Value) -> Value {
                         "tower" => 3,
                         _ => 4,
                     };
+            // Interior half-width also determines tactical sleeping space.
+            let radius = 6 + roll / 97 % 4;
+            let capacity = (radius - 1) * floors;
             let members: Vec<_> = (0..2 + (roll / 23) % 4)
                 .map(|n| format!("{cx}x{cy}d0n{n}"))
                 .collect();
             let host = json!({"members":members,"species":occupant,"strength":1+(roll/41)%3,"since":0,"from":id});
-            result[&id] = json!({"floors":floors,"host":host,"town":town[0],"kind":kind,"name":format!("{prefix}{suffix} {title}"),"occupant":occupant,"clue":clue});
+            result[&id] = json!({"radius":radius,"capacity":capacity,"floors":floors,"host":host,"town":town[0],"kind":kind,"name":format!("{prefix}{suffix} {title}"),"occupant":occupant,"clue":clue});
             break;
         }
     }

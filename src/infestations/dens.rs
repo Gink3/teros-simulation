@@ -31,7 +31,9 @@ pub(crate) fn update(w: &mut Value, day: i64) {
         .iter()
         .filter(|v| v["kind"] == "settlement")
         .count();
-    let discover = day % 7 == 0 || w["infestations"]["dens"] != towns;
+    let discover = w["infestations"].get("sized").is_none()
+        || day % 7 == 0
+        || w["infestations"]["dens"] != towns;
     let atlas = if discover {
         crate::campaign::atlas::index(w).ok()
     } else {
@@ -65,6 +67,7 @@ pub(crate) fn update(w: &mut Value, day: i64) {
             {
                 let mut p = colony(&species, point(id), n, "", packs.len(), day);
                 p["landmark"] = json!(id);
+                p["capacity"] = row["capacity"].clone();
                 project(&mut host, &p, day);
                 packs.push(p);
             } else {
@@ -74,7 +77,12 @@ pub(crate) fn update(w: &mut Value, day: i64) {
             hosts[id] = host;
         }
     }
-    for p in packs.iter() {
+    for p in packs.iter_mut() {
+        if let (Some(a), Some(id)) = (atlas.as_ref(), p["landmark"].as_str()) {
+            if let Some(capacity) = a["landmarks"][id].get("capacity") {
+                p["capacity"] = capacity.clone();
+            }
+        }
         if let Some(id) = p["landmark"].as_str() {
             if hosts[id]["pack"] == p["id"] {
                 project(&mut hosts[id], p, day);
@@ -89,21 +97,32 @@ pub(crate) fn update(w: &mut Value, day: i64) {
                 &mut hosts,
                 &atlas["landmarks"],
                 day,
+                cap,
             );
         }
     }
     w["landmark_hosts"] = hosts;
+    if discover && atlas.is_some() {
+        model["sized"] = json!(true);
+    }
     model["dens"] = json!(towns);
     w["infestations"] = model;
     refresh(w);
 }
 
-fn colonize(plan: &Value, packs: &mut Vec<Value>, hosts: &mut Value, sites: &Value, day: i64) {
-    // One movement per week. Prefer local, well-fed groups. The new
+fn colonize(
+    plan: &Value,
+    packs: &mut Vec<Value>,
+    hosts: &mut Value,
+    sites: &Value,
+    day: i64,
+    cap: usize,
+) {
+    // Match distinct parents and destinations once per week. Prefer local, well-fed groups. The new
     // pack is charged to the parent's departures exactly like a wild split.
-    let mut best = None;
+    let mut options = Vec::new();
     for (id, _) in sites.as_object().unwrap() {
-        if !array(&hosts[id]["members"]).is_empty() {
+        if hosts[id].get("secured_by").is_some() || !array(&hosts[id]["members"]).is_empty() {
             continue;
         }
         let dest = point(id);
@@ -120,34 +139,41 @@ fn colonize(plan: &Value, packs: &mut Vec<Value>, hosts: &mut Value, sites: &Val
             if d > 12 {
                 continue;
             }
-            let score = (d, -n, idx, id);
-            if best.is_none_or(|b| score < b) {
-                best = Some(score);
-            }
+            options.push((d, -n, idx, id));
         }
     }
-    let Some((_, _, idx, id)) = best else { return };
-    let next = packs.len();
-    let src = &mut packs[idx];
-    let n = (i(&src["population"]) / 2).min(4);
-    let mut child = colony(s(&src["species"]), point(id), n, s(&src["id"]), next, day);
-    child["landmark"] = json!(id);
-    src["departures"] = json!(i(&src["departures"]) + n);
-    src["population"] = json!(i(&src["population"]) - n);
-    let from = format!("{},{}", src["chunk"][0], src["chunk"][1]);
-    let members = if let Some(origin) = src["landmark"].as_str() {
-        let moved = hosts[origin]["members"]
-            .as_array_mut()
-            .unwrap()
-            .split_off(i(&src["population"]) as usize);
-        project(&mut hosts[origin], src, day);
-        moved
-    } else {
-        vec![]
-    };
-    hosts[id] = json!({"enrolled":true,"species":child["species"],"members":members,"from":from,"since":day});
-    project(&mut hosts[id], &child, day);
-    packs.push(child);
+    options.sort_unstable();
+    let mut sent = BTreeSet::new();
+    for (_, _, idx, id) in options {
+        if packs.len() >= cap {
+            break;
+        }
+        if !array(&hosts[id]["members"]).is_empty() || !sent.insert(idx) {
+            continue;
+        }
+        let next = packs.len();
+        let src = &mut packs[idx];
+        let n = (i(&src["population"]) / 2).min(4);
+        let mut child = colony(s(&src["species"]), point(id), n, s(&src["id"]), next, day);
+        child["landmark"] = json!(id);
+        child["capacity"] = json!(sites[id]["capacity"].as_i64().unwrap_or(8));
+        src["departures"] = json!(i(&src["departures"]) + n);
+        src["population"] = json!(i(&src["population"]) - n);
+        let from = format!("{},{}", src["chunk"][0], src["chunk"][1]);
+        let members = if let Some(origin) = src["landmark"].as_str() {
+            let moved = hosts[origin]["members"]
+                .as_array_mut()
+                .unwrap()
+                .split_off(i(&src["population"]) as usize);
+            project(&mut hosts[origin], src, day);
+            moved
+        } else {
+            vec![]
+        };
+        hosts[id] = json!({"enrolled":true,"species":child["species"],"members":members,"from":from,"since":day});
+        project(&mut hosts[id], &child, day);
+        packs.push(child);
+    }
 }
 
 fn refresh(w: &mut Value) {
@@ -200,6 +226,11 @@ pub(super) fn valid(w: &Value) -> bool {
     let mut seen = BTreeSet::new();
     for (key, h) in w["landmark_hosts"].as_object().into_iter().flatten() {
         let members = array(&h["members"]);
+        if h.get("secured_by").is_some()
+            && (!members.is_empty() || s(&h["secured_by"]).is_empty() || i(&h["secured_day"]) < 1)
+        {
+            return false;
+        }
         if !h["members"].is_array()
             || members
                 .iter()
@@ -228,13 +259,34 @@ pub(super) fn valid(w: &Value) -> bool {
 mod tests {
     use super::*;
     #[test]
+    fn multiple_groups_skip_sealed_sites_and_grow_to_floor_capacity() {
+        let mut packs = vec![];
+        for n in 0..2 {
+            let mut p = colony("troll", json!([n, 0]), 8, "", n, 0);
+            p["food_consumed"] = json!(2);
+            packs.push(p);
+        }
+        let sites = json!({"0,0":{"capacity":5},"1,0":{"capacity":6},"2,0":{"capacity":24}});
+        let mut hosts = json!({"0,0":{"members":[],"secured_by":"a"},"1,0":{"members":[]},"2,0":{"members":[]}});
+        colonize(&json!({}), &mut packs, &mut hosts, &sites, 7, 96);
+        assert_eq!(packs.len(), 4);
+        assert_eq!(hosts["0,0"]["members"], json!([]));
+        assert_ne!(packs[2]["parent"], packs[3]["parent"]);
+        for p in &mut packs[2..] {
+            for day in 8..45 {
+                feed(p, &json!({"birth_days":1}), day, 1, 1);
+            }
+            assert_eq!(p["population"], sites[s(&p["landmark"])]["capacity"]);
+        }
+    }
+    #[test]
     fn occupation_conserves_emigrants_and_does_not_reseed() {
         let mut parent = colony("troll", json!([0, 0]), 8, "", 0, 0);
         parent["food_consumed"] = json!(4);
         let mut packs = vec![parent];
         let mut hosts = json!({"1,0":{"members":[]}});
         let sites = json!({"1,0":{}});
-        colonize(&json!({}), &mut packs, &mut hosts, &sites, 7);
+        colonize(&json!({}), &mut packs, &mut hosts, &sites, 7, 96);
         assert_eq!(packs[0]["population"], 4);
         assert_eq!(packs[1]["arrivals"], packs[0]["departures"]);
         assert_eq!(packs[1]["species"], "troll");
