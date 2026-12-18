@@ -1,6 +1,7 @@
 //! Private campaign worker. The parent publishes immutable generations under
 //! its branch lock. This process owns one warm world and sleeps on stdin
 //! between requests. It never advances time on its own.
+mod report;
 use super::{i, load, load_document, path, resolved_path, save, scheduler, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -26,6 +27,7 @@ enum Command {
         next: String,
         output: String,
         page: String,
+        report: Option<String>,
         slot: String,
         days: i64,
         site: String,
@@ -113,6 +115,7 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
         next,
         output,
         page,
+        report,
         slot,
         days,
         site,
@@ -133,6 +136,14 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
             || resolved_path(&output)? == resolved_path(&page)?
         {
             return Err("Expected fresh world and page destinations".into());
+        }
+        if let Some(file) = &report {
+            if path(file).exists()
+                || resolved_path(file)? == resolved_path(&page)?
+                || resolved_path(file)? == resolved_path(&output)?
+            {
+                return Err("Expected a fresh report destination".into());
+            }
         }
         let player = load(&slot)?;
         if !player["playable_region"]["campaign"].is_object()
@@ -159,8 +170,13 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
             // owner and page must hash exactly like a restarted process.
             teros_simulation::util::canonicalize_in_place(world);
             let mut bundle = campaign::export(world, &site)?;
+            campaign::requests::project(world, &mut bundle);
             live_zones::project(world, &player, &mut bundle);
-            save(&bundle, &page)
+            save(&bundle, &page)?;
+            if let Some(file) = &report {
+                save(&report::summarize(world, &site), file)?;
+            }
+            Ok(())
         })??;
         state.day += days;
         state.generation = next;

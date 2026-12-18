@@ -23,6 +23,8 @@
     <script src="/lab.js" defer></script>
     <link rel="stylesheet" href="/review.css" />
     <script src="/review.js" defer></script>
+    <link rel="stylesheet" href="/live.css" />
+    <script src="/live.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -48,6 +50,7 @@
           <button data-tab="compare">Compare runs</button>
           <button data-tab="quality">World checks</button>
           <button data-tab="events">Event log</button>
+          <button data-tab="live">Live</button>
           <button data-tab="controls">Server</button>
         </nav>
         <div id="sync" role="status">Connecting</div>
@@ -74,6 +77,44 @@
       </div>
     </header>
     <main class="wrap">
+      <section id="live" hidden>
+        <div class="title">
+          <div>
+            <div class="eyebrow">Read-only · Player expedition</div>
+            <h1>Live campaign</h1>
+          </div>
+          <span id="live-state" role="status">Checking campaign…</span>
+        </div>
+        <div id="live-content" hidden>
+          <div class="readings" id="live-metrics"></div>
+          <div class="panel" id="live-worker"></div>
+          <div class="panel">
+            <div class="heading">
+              <h2>In the field</h2>
+              <span class="muted" id="live-location"></span>
+            </div>
+            <div id="live-people" class="live-scroll"></div>
+          </div>
+          <p class="muted" id="live-note"></p>
+          <div id="live-daily" hidden>
+            <div class="panel">
+              <div class="heading">
+                <h2>NPC decisions</h2>
+                <input id="live-search" type="search" placeholder="Name, group or action" aria-label="Filter NPC decisions" />
+              </div>
+              <div class="live-scroll" id="live-choices"></div>
+            </div>
+            <div class="panel">
+              <div class="heading"><h2>Recent events</h2></div>
+              <div class="live-scroll" id="live-events"></div>
+            </div>
+            <div class="panel">
+              <div class="heading"><h2>Settlement resources</h2></div>
+              <div class="live-scroll" id="live-sites"></div>
+            </div>
+          </div>
+        </div>
+      </section>
       <section id="controls" hidden>
         <div class="title">
           <div>

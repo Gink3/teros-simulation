@@ -37,6 +37,34 @@ For unattended service after logout, a Linux administrator can enable user
 lingering with `loginctl enable-linger "$USER"`. The base unit runs the viewer and indexer. Use the optional override below to run simulations from the browser.
 After code updates rebuild the engine and restart the user service.
 
+## Follow a player campaign
+
+On the campaign host, select the private branch directory that contains
+`current.json`. For example, to follow a branch at `~/teros-data/branch`, run
+
+```sh
+python3 tools/observatory/server.py --db ~/teros-data/results.sqlite serve --campaign ~/teros-data/branch
+```
+
+Open **Live** in Observatory. This also works with an empty results database.
+Only enable it for trusted viewers. Everyone who can read this Observatory can
+see the player's sector, named residents and local activity via `/api/live`.
+The browser cannot choose a branch or advance the world.
+
+While visible, the tab checks every five seconds. A pulse refreshes the clock,
+sector and up to 128 residents per zone. Select a resident to filter choices.
+The timestamp marks the last observation, which may predate a pause or disconnect.
+Worker memory and cumulative CPU time are available on Linux with readable procfs.
+The disk figure measures the current generation alone.
+
+Each durable live update emits a checksummed `report.json`. It includes the
+population and food totals, up to 64 settlements including the current town,
+48 recent events and 256 recent named decisions with recorded option weights.
+Legacy saves gain reports on their next live update. Observatory reads these
+summaries and the latest matching `activity.json`, caches the immutable report
+and skips retransmitting it on subday pulses. It never opens the world or player
+save for this view.
+
 ## Connect privately
 
 On your laptop, replace the SSH destination with your account and server.

@@ -51,7 +51,7 @@ async function refresh(id) {
     if (view === "compare") compare();
     if (view === "quality" && data) review.sweep();
     if (!runs.length) {
-      $("empty").hidden = ["controls", "compare"].includes(view);
+      $("empty").hidden = ["controls", "compare", "live"].includes(view);
       $("empty").textContent =
         "Waiting for a validated checkpoint. Import a save or add a run to the watched directory.";
       return status(true);
@@ -74,7 +74,7 @@ async function refresh(id) {
         $("search").value = $("filter").value = "";
       }
       history.replaceState(null, "", "?run=" + run.id);
-      $("dashboard").hidden = ["controls", "compare"].includes(view);
+      $("dashboard").hidden = ["controls", "compare", "live"].includes(view);
       $("empty").hidden = true;
       render();
     }
@@ -90,14 +90,15 @@ async function refresh(id) {
 $("run").onchange = () => refresh($("run").value);
 function tab(name) {
   view = name;
-  $("dashboard").hidden = !data || ["controls", "compare"].includes(name);
-  $("empty").hidden = !!data || ["controls", "compare"].includes(name);
+  $("dashboard").hidden = !data || ["controls", "compare", "live"].includes(name);
+  $("empty").hidden = !!data || ["controls", "compare", "live"].includes(name);
   if (name !== "overview") replay.stop();
   if (name === "controls") controls.poll();
   document.querySelectorAll("[data-tab]").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === name);
     $(b.dataset.tab).hidden = b.dataset.tab !== name;
   });
+  if (view === "live") return liveCampaign.poll();
   if (view === "compare") return compare();
   if (!data) return;
   if (view === "overview") draw();
@@ -791,5 +792,5 @@ lab.init();
 review.init();
 refresh();
 setInterval(() => {
-  if (!document.hidden) refresh();
+  if (!document.hidden && view !== "live") refresh();
 }, 15000);

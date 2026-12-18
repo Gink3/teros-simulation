@@ -1,0 +1,36 @@
+#live h1 {
+  font: 36px var(--serif);
+  margin: 6px 0;
+}
+#live .panel {
+  margin: 18px 0;
+}
+#live .heading {
+  flex-wrap: wrap;
+}
+#live-worker {
+  padding: 15px 20px;
+  color: var(--label);
+  line-height: 1.8;
+}
+#live-state {
+  color: var(--green);
+}
+#live .live-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+#live th {
+  position: sticky;
+  top: 0;
+}
+#live :is(th, td) {
+  padding: 11px 16px;
+}
+#live-choices td {
+  white-space: normal;
+  min-width: 90px;
+}
+#live-choices td:last-child {
+  min-width: 200px;
+}

@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import assessments
+import live
 import explorer
 import playback
 import site_plan
@@ -253,10 +254,18 @@ class Handler(BaseHTTPRequestHandler):
         assets = {"/theme.js": ("theme.js", "text/javascript"),
                   "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
-        for module in ("population", "economy", "controls", "playback", "batches", "lab", "explorer", "review", "plan"):
+        for module in ("population", "economy", "controls", "playback", "batches", "lab", "explorer", "review", "plan", "live"):
             assets[f"/{module}.js"] = (f"{module}.js", "text/javascript")
             if module != "playback":
                 assets[f"/{module}.css"] = (f"{module}.css", "text/css")
+        if path == "/api/live":
+            monitor = getattr(self.server, "campaign", None)
+            if monitor is None:
+                return self.send_json({"enabled": False})
+            try:
+                return self.send_json(monitor.read(self.headers.get("X-Report-Tag")))
+            except (OSError, ValueError, KeyError, AttributeError, TypeError, RecursionError):
+                return self.send_json({"error": "Campaign observation unavailable"}, 503)
         if path == "/api/batches":
             return self.send_json(batch_results(self.server.database))
         if path == "/api/status":
@@ -347,6 +356,7 @@ def main():
     serve = sub.add_parser("serve")
     serve.add_argument("--port", type=int, default=3000)
     serve.add_argument("--watch", type=Path)
+    serve.add_argument("--campaign", type=Path, help="Observe a private live campaign branch read-only")
     serve.add_argument("--token-file", type=Path, help="Enable controls with a private bearer token")
     serve.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
@@ -357,6 +367,7 @@ def main():
         return
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.database = args.db
+        server.campaign = live.Campaign(args.campaign) if args.campaign else None
         server.token = None
         if args.token_file:
             if not args.watch or args.token_file.stat().st_mode & 0o077:
