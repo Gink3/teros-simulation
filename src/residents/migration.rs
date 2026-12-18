@@ -196,10 +196,19 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
         .unwrap_or_default();
     ids.sort();
     let mut sponsored = std::collections::BTreeSet::new();
+    let corridors: std::collections::BTreeSet<_> = world["regional_armies"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+        .filter(|a| a["stage"] == "siege" && a["order"] == "evacuate")
+        .map(|a| strv(&a["target"]).to_owned())
+        .collect();
     for id in ids {
         let party = state["frontier"]["parties"][&id].clone();
+        let evacuation = corridors.contains(strv(&party["settlement_id"]));
         if party["status"] != "established"
-            || day - integer(&party["review_day"], integer(&party["last_day"], 0)) < 7
+            || !evacuation
+                && day - integer(&party["review_day"], integer(&party["last_day"], 0)) < 7
         {
             continue;
         }
@@ -215,6 +224,9 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             .as_ref()
             .map(|p| strv(&p["reason"]).to_owned())
             .unwrap_or_else(|| pressure(&site));
+        if evacuation {
+            why = "siege evacuation".to_owned();
+        }
         if why.is_empty()
             && site["occupied_day"]
                 .as_i64()
