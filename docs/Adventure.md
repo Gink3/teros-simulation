@@ -45,6 +45,14 @@ python3 tools/campaign.py sync build/campaigns/greypeak --slot build/incoming/sl
 
 Use the printed region to refresh the original expedition. Its matching world checkpoint must stay with the save. Recreating a seed on a different simulator revision can produce a different world.
 
+### Upper floors and crossings
+
+The settlement export adds paired stairs and a furnished upper room to completed operational inns, granaries, barns, warehouses, halls and administration buildings. A deck is still terrain code 7. The optional `bridges` array gives each deck tile a `point` and an `axis` for rendering. An x axis follows the east–west route and a y axis follows the north–south route. Characters can turn at bends and junctions.
+
+Player improvements are private campaign state. Each home can have three upper storeys under `campaign.ow.homes`. The structure validator checks the chain of landings, kits and unique trophy custody. `campaign.ow.bridges` groups spans of up to eight tiles by settlement or absolute atlas sector. Local geometry, inventory use and actor collisions are handled in Teros. A local crossing leaves the macro road network unchanged. Return to street level before submitting a slot. The service rejects an active upstairs session.
+
+For a focused check run `cargo test --lib campaign::expedition::` and `cargo test --lib projection::architecture::`. With a matching Greypeak checkpoint, the game repository also provides `tools/check_storeys.sh` to exercise save, simulation advance, refresh and a second visit upstairs.
+
 ### State ownership
 
 - The campaign stores the expedition branch, generation, difficulty, household projects, claims, trophy provenance, graves and tactical exploration state under `campaign.ow`. A legacy campaign can adopt these fields at its first submission. A bound checkpoint rejects unrelated branches, missing identities and attempts to reverse permanent death mode. The receipt covers the entire submitted expedition, including changes without a commerce event.
