@@ -51,6 +51,15 @@ fn stranded<'a>(w: &'a Value, p: &'a Value, roster: &[&'a str]) -> Option<&'a st
         .find(|&id| day - i(&w["society"]["people"][id]["born_day"]) >= 16 * 365)
 }
 
+pub(crate) fn describe(w: &Value, p: &Value, id: &str, row: &mut Value) {
+    let roster = members(w, p);
+    row["family"] = family(w, id, i(&w["regional_graph"]["simulation_day"]));
+    row["family"]["household"] = p["id"].clone();
+    row["family"]["house"] = p["name"].clone();
+    row["need"] = json!(need(p, roster.len()));
+    row["stranded"] = json!(stranded(w, p, &roster) == Some(id));
+}
+
 pub(crate) fn project(w: &Value, atlas: &mut Value) {
     let day = i(&w["regional_graph"]["simulation_day"]);
     let parties = &w["society"]["frontier"]["parties"];
@@ -65,12 +74,7 @@ pub(crate) fn project(w: &Value, atlas: &mut Value) {
             if p["status"] != "camped" {
                 continue;
             }
-            let roster = members(w, p);
-            row["family"] = family(w, &id, day);
-            row["family"]["household"] = p["id"].clone();
-            row["family"]["house"] = p["name"].clone();
-            row["need"] = json!(need(p, roster.len()));
-            row["stranded"] = json!(stranded(w, p, &roster) == Some(id.as_str()));
+            describe(w, p, &id, row);
         }
     }
     // Match the stable resident IDs used by adventure.gd. A former child
@@ -152,7 +156,7 @@ fn trades(w: &Value, old: &Value, ow: &Value) -> Result<()> {
         let roster = members(w, p);
         if k != &format!("{slot}:{id}")
             || t["day"] != day
-            || p["status"] != "camped"
+            || !matches!(s(&p["status"]), "camped" | "searching")
             || p["id"] != party
             || t["sector"] != format!("{},{}", p["chunk"][0], p["chunk"][1])
             || !roster.contains(&id)
@@ -209,7 +213,7 @@ pub(crate) fn settle(w: &mut Value, old: &Value, ow: &Value) -> Result<()> {
         let kind = s(&row["kind"]);
         let p = &w["society"]["frontier"]["parties"][party];
         let roster = members(w, p);
-        if p["status"] != "camped"
+        if !matches!(s(&p["status"]), "camped" | "searching")
             || p["id"] != party
             || !roster.contains(&id)
             || row["day"] != day
