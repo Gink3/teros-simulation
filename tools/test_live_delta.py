@@ -46,6 +46,19 @@ class DeltaTest(unittest.TestCase):
         self.assertIn("obsolete", self.base)
         self.assertEqual(self.base["atlas"]["cells"][5][1], 0)
 
+    def test_contract_changes_are_announced_once(self):
+        row = {"site": "town/1", "town": "Vale", "giver": "Jo", "title": "Bring timber",
+               "state": "offered", "due": 7}
+        self.page["start"] = row["site"]
+        self.page["campaign"]["requests"] = {"timber@town/1": row}
+        for state, note in (("offered", "Frontier"), ("resolved", "no longer"), ("expired", "expired")):
+            row["state"] = state
+            frame = live_delta.encode(self.base, self.page, 1)
+            self.assertIn(note, frame["events"][0])
+            self.assertEqual(replay(self.base, frame), self.page)
+            self.base["campaign"]["requests"] = deepcopy(self.page["campaign"]["requests"])
+            self.assertEqual(live_delta.encode(self.base, self.page, 1)["events"], ["Vale now has 9 residents."])
+
     def test_boolean_not_numeric_in_nested_state(self):
         self.base["flags"] = [{"active": 1}]
         self.page["flags"] = [{"active": True}]

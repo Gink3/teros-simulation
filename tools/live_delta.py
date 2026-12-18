@@ -55,6 +55,20 @@ def _news(base, page):
     current = after.get("towns", {})
     names = {pair[0]: pair[1] for pair in after.get("sites", {}).values()}
     home = page.get("start")
+    notices = base.get("campaign", {}).get("requests", {})
+    for key, row in page.get("campaign", {}).get("requests", {}).items():
+        state = row["state"]
+        if notices.get(key, {}).get("state") == state:
+            continue
+        town = row["town"]
+        if state == "offered" and row["site"] == home:
+            yield f"{row['giver']} posted a request on the Frontier board. {row['title']}."
+        elif state == "ready":
+            yield f"Collect your bounty in {town} by day {row['due']}."
+        elif state == "resolved":
+            yield f"{town} no longer needs your help with this request. {row['title']}."
+        elif state == "expired":
+            yield f"The request from {town} has expired. {row['title']}."
     for key in sorted(current, key=lambda k: (k != home, k)):
         town, prior = current[key], old.get(key)
         title = names.get(key, key)

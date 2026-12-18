@@ -11,6 +11,7 @@ pub(crate) mod crossings;
 mod expedition;
 mod outdoors;
 mod occupation;
+pub mod requests;
 use crate::{
     util::{array, i, s},
     Result,
@@ -437,14 +438,20 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
         if event["seq"].as_f64() != Some((i(&book["ack"]) + 1) as f64) {
             return Err("Out of sequence campaign event".into());
         }
-        action(w, &mut book, event)?;
+        if event["action"] == "request" {
+            requests::act(w, &mut book, event, &request["ow"])?;
+        } else {
+            action(w, &mut book, event)?;
+        }
         book["ack"] = json!(i(&event["seq"]));
     }
     expedition::settle(w, &mut book, request)?;
+    requests::deliver(w, events);
     book["last"] = json!(receipt);
     book["parent"] = request["revision"].clone();
     book["confirmed"] = request["batch"].clone();
     w["adventure"] = book;
+    requests::refresh(w, i(&w["regional_graph"]["simulation_day"]));
     Ok(true)
 }
 
@@ -456,6 +463,7 @@ pub(crate) fn daily(w: &mut Value, day: i64) -> Result<()> {
     if w.get("adventure").is_none() {
         return Ok(());
     }
+    requests::refresh(w, day);
     let mut estates = w["adventure"]["estates"].take();
     if let Some(rows) = estates.as_object_mut() {
         for (id, e) in rows {
