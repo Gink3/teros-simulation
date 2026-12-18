@@ -211,37 +211,52 @@ fn routes(
 // Survey the same terrain, seed and indices that the permanent town will use.
 // Paths are staked before any work is done. A planned well is never counted
 // as a functioning facility until the settlement actually builds one.
-const PIONEER: [&str; 5] = ["shelter_0", "well", "shelter_1", "granary", "shelter_2"];
+// Three travelers share a tent. Keep the five original addresses first so
+// older camps and the smallest households retain exactly the same plans.
+fn pioneer_slots(population: usize, available: usize) -> Vec<(usize, String)> {
+    let mut slots = vec![(work(0), "well".into()), (work(1), "granary".into())];
+    slots.extend(
+        (0..population.div_ceil(3).max(3))
+            .map(|n| (shelter(n), format!("shelter_{n}")))
+            .take_while(|(n, _)| *n < available),
+    );
+    slots.retain(|(n, _)| *n < available);
+    slots.sort_by_key(|(n, _)| *n);
+    slots
+}
 
 fn stake(
     tiles: &mut [Vec<u8>],
     common: Point,
     plots: &[Lot],
+    slots: &[(usize, String)],
     mut blocked: Vec<bool>,
 ) -> crate::Result<()> {
     let side = tiles.len();
-    let mut approaches = Vec::new();
-    for (n, lot) in plots.iter().take(35).enumerate() {
+    let reserve = slots.last().map_or(35, |(n, _)| 35.max(n + 1));
+    for lot in plots.iter().take(reserve) {
         for row in lot.y..lot.y + lot.h {
             blocked[row * side + lot.x..row * side + lot.x + lot.w].fill(true);
         }
-        if n < PIONEER.len() {
-            approaches.push(lot.entry(common).1);
-        }
     }
+    let approaches: Vec<_> = slots
+        .iter()
+        .map(|(n, _)| plots[*n].entry(common).1)
+        .collect();
     routes(tiles, &blocked, common, &approaches)
 }
 
-pub(crate) fn survey(world: &Value, x: usize, y: usize) -> crate::Result<Value> {
+pub(crate) fn survey(world: &Value, x: usize, y: usize, population: usize) -> crate::Result<Value> {
     let id = format!("settlement/{x}/{y}");
     let (mut tiles, _) = super::landscape::district(world, &json!({"chunk":[x,y]}), 0, 0);
     let seed = crate::geography::geography_seed(i(&world["regional_plan"]["seed"]), &id);
     let (common, plots) = lots(&tiles, seed)?;
-    stake(&mut tiles, common, &plots, vec![false; SIZE])?;
-    let parcels: Vec<_> = plots
-        .iter()
-        .zip(PIONEER)
-        .map(|(lot, kind)| {
+    let slots = pioneer_slots(population, plots.len());
+    stake(&mut tiles, common, &plots, &slots, vec![false; SIZE])?;
+    let parcels: Vec<_> = slots
+        .into_iter()
+        .map(|(n, kind)| {
+            let lot = plots[n];
             json!({
                 "kind":kind,"bounds":lot.bounds(),"door":lot.entry(common).0
             })
@@ -371,6 +386,10 @@ pub(super) fn expand(
     let seed =
         crate::geography::geography_seed(i(&bundle["world_seed"]), s(&bundle["window"]["site"]));
     let (common, mut plots) = lots(tiles, seed)?;
+    // Preserve even large founding groups' original addresses when a
+    // neighboring district opens. Only later homes move into the new ring.
+    let survey = pioneer_slots(array(&site["founder_ids"]).len(), plots.len());
+    let fixed = survey.last().map_or(0, |(n, _)| n + 1);
     for ring in 1..=2 {
         if tiles.len() >= requested && plots.len() >= required {
             break;
@@ -421,7 +440,9 @@ pub(super) fn expand(
         // The 32nd and 96th homes start each new ring, filling from the
         // nearest edge outward. Previous owners always retain their indices.
         added.sort_by_key(|l| l.x.abs_diff(common.0).pow(2) + l.y.abs_diff(common.1).pow(2));
-        let start = plots.len().min(shelter(if ring == 1 { 31 } else { 95 }));
+        let start = plots
+            .len()
+            .min(fixed.max(shelter(if ring == 1 { 31 } else { 95 })));
         plots.splice(start..start, added);
     }
     bundle["dimensions"] = json!([tiles.len(), tiles.len()]);
@@ -439,7 +460,7 @@ pub(super) fn expand(
         bundle["relocated"] = json!(moved);
     }
     if site["founder_ids"].is_array() && !protected.contains(&true) {
-        stake(tiles, common, &plots, protected.clone())?;
+        stake(tiles, common, &plots, &survey, protected.clone())?;
     }
     occupy(bundle, tiles, common, &plots, protected)
 }
@@ -712,7 +733,7 @@ mod tests {
     fn survey_keeps_house_well_granary_and_paths_through_founding() {
         let w = json!({"regional_plan":{"chunk_grid":[2,2],"seed":32,"cells":vec![json!({"biome":"woodland"});16]}});
         let site = json!({"id":"settlement/1/0","chunk":[1,0],"founder_ids":["p"]});
-        let preview = survey(&w, 1, 0).unwrap();
+        let preview = survey(&w, 1, 0, 1).unwrap();
         let mut b = village(3);
         b["window"]["site"] = site["id"].clone();
         b["census"]["development"]["facilities"] =
@@ -742,6 +763,31 @@ mod tests {
             ));
         }
     }
+    #[test]
+    fn large_survey_survives_founding_and_district_expansion() {
+        let w = json!({"regional_plan":{"chunk_grid":[2,2],"seed":32,"cells":vec![json!({"biome":"woodland"});16]}});
+        let site =
+            json!({"id":"settlement/1/0","chunk":[1,0],"founder_ids":(0..102).collect::<Vec<_>>()});
+        let preview = survey(&w, 1, 0, 102).unwrap();
+        let parcels = array(&preview["parcels"]);
+        assert_eq!(parcels.len(), 36);
+        assert_eq!(parcels[35]["kind"], "shelter_33");
+        let mut b = village(34);
+        b["window"]["site"] = site["id"].clone();
+        b["window"]["ground"] = json!([[0, 0], [0, 0]]);
+        let mut tiles = super::super::landscape::district(&w, &site, 0, 0).0;
+        expand(&w, &site, &mut b, &mut tiles, 128).unwrap();
+        assert_eq!(tiles.len(), 256);
+        for home in array(&b["buildings"]) {
+            let parcel = parcels
+                .iter()
+                .find(|p| p["kind"] == home["building"])
+                .unwrap();
+            assert_eq!(home["bounds"], parcel["bounds"]);
+            assert_eq!(home["entrance"], parcel["door"]);
+        }
+    }
+
     #[test]
     fn avoid_deeds_without_shifting_other_addresses() {
         let (_, mut plots) = lots(&river(), 55).unwrap();

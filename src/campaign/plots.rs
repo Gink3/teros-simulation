@@ -49,7 +49,7 @@ pub(crate) fn project(w: &Value, atlas: &mut Value) {
         let (Ok(x), Ok(y)) = (x.parse::<usize>(), y.parse::<usize>()) else {
             continue;
         };
-        let Ok(mut plan) = crate::projection::survey(w, x, y) else {
+        let Ok(mut plan) = crate::projection::survey(w, x, y, array(&camp["people"]).len()) else {
             continue;
         };
         let required = requirements
