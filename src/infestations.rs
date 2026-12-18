@@ -120,7 +120,7 @@ fn distance(plan: &Value, a: &Value, b: &Value) -> i64 {
     }
     dx + (i(&a[1]) - i(&b[1])).abs()
 }
-fn nearby(world: &Value, chunk: &Value) -> Option<Value> {
+pub(crate) fn nearby(world: &Value, chunk: &Value) -> Option<Value> {
     array(&world["regional_graph"]["sites"])
         .iter()
         .filter(|site| {
@@ -157,7 +157,7 @@ pub fn request(world: &mut Value, id: &str) -> Result<()> {
     Ok(())
 }
 
-fn extinction(packs: &[Value]) -> Value {
+pub(crate) fn extinction(packs: &[Value]) -> Value {
     Value::Array(
         rules()
             .keys()

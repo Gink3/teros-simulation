@@ -413,6 +413,11 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
             if !food_web::valid(c, model, plan, day, partial) {
                 return err("Invalid animal grazing, hunting or predation receipt");
             }
+            if (c.get("player_hunts").is_some() && !crate::util::whole(&c["player_hunts"], 1, 1000000))
+                || (c.get("player_extinct").is_some() && (c["player_extinct"] != true || c.get("player_hunts").is_none() || pop != 0))
+            {
+                return err("Invalid player hunt losses");
+            }
             if c.get("monster_losses").is_some()
                 && !crate::util::whole(&c["monster_losses"], 0, day * 512)
             {
@@ -428,6 +433,7 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
                 crate::util::i(&c["hunted"])
                     + crate::util::i(&c["predated"])
                     + crate::util::i(&c["monster_losses"])
+                    + crate::util::i(&c["player_hunts"])
                     + if super::agrarian(plan) {
                         crate::util::i(&c["captured"])
                     } else {
@@ -505,7 +511,8 @@ pub fn checkpoint_errors(model: &Value, plan: &Value, day: i64, partial: bool) -
     }
     for c in model["cohorts"].as_array().unwrap() {
         let day = if living && crate::util::i(&c["extinct_day"]) > 0 {
-            crate::util::i(&c["extinct_day"]) - 1
+            // Field hunts occur after this day's migration decisions.
+            crate::util::i(&c["extinct_day"]) - i64::from(c["player_extinct"] != true)
         } else {
             day
         };

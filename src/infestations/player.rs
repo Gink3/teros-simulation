@@ -126,6 +126,11 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
             if delta <= 0 {
                 continue;
             }
+            if save["playable_region"]["campaign"]["ow"]["wild_harvest"][id]
+                != world["adventure"]["ow"]["wild_harvest"][id]
+            {
+                return Err("Duplicate wilderness and settlement pack losses".into());
+            }
             if !whole(&entry["source_day"], i(&pack["founded"]), day)
                 || entry["source_chunk"] != pack["chunk"]
                 || entry["source_start"] != world["infestations"]["started_day"]

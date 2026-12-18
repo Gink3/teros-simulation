@@ -160,7 +160,9 @@ pub(super) fn settle(w: &mut Value, book: &mut Value, request: &Value) -> Result
     super::armies::settle(w, old, ow)?;
     super::recovery::settle(w, old, ow)?;
     super::charters::settle(w, book, ow)?;
+    let wildlife = crate::live_zones::wildlife::prepare(w, &book["ow"], ow)?;
     super::occupation::settle(w, &book["ow"], ow)?;
+    crate::live_zones::wildlife::commit(w, wildlife);
     // Only infallible mutations follow. The caller restores the staged
     // ledgers if a claim or order above was refused.
     if contracts.is_empty() {
