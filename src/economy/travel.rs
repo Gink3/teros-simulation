@@ -1,5 +1,6 @@
 //! Metric route quoting for commerce and resident travel.
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 const SPEED: i64 = 24_000;
 const MAX_PATH: usize = 32;
 fn i(v: &Value) -> i64 {
@@ -58,6 +59,16 @@ pub fn days(metres: i64, condition: i64, model: &Value) -> i64 {
     ((((metres * (200 - condition)) as f64) / (100.0 * speed as f64)).ceil() as i64).max(1)
 }
 pub fn path(graph: &Value, home: &str, target: &str, model: &Value) -> Vec<String> {
+    path_with_crossings(graph, home, target, model, &BTreeSet::new())
+}
+
+pub(super) fn path_with_crossings(
+    graph: &Value,
+    home: &str,
+    target: &str,
+    model: &Value,
+    crossings: &BTreeSet<String>,
+) -> Vec<String> {
     let mut links: std::collections::BTreeMap<String, Vec<(String, i64)>> = Default::default();
     for road in crate::util::array(&graph["roads"]) {
         let condition = i(&road["condition"]);
@@ -71,6 +82,7 @@ pub fn path(graph: &Value, home: &str, target: &str, model: &Value) -> Vec<Strin
             condition,
             model,
         );
+        let cost = (cost - i64::from(crossings.contains(s(&road["id"])))).max(1);
         links.entry(a.clone()).or_default().push((b.clone(), cost));
         links.entry(b).or_default().push((a, cost));
     }
@@ -114,15 +126,45 @@ pub fn path(graph: &Value, home: &str, target: &str, model: &Value) -> Vec<Strin
     vec![]
 }
 pub fn observations(graph: &Value, route: &[String], model: &Value) -> Vec<Value> {
+    observations_with_crossings(graph, route, model, &BTreeSet::new())
+}
+
+pub(super) fn observations_with_crossings(
+    graph: &Value,
+    route: &[String],
+    model: &Value,
+    crossings: &BTreeSet<String>,
+) -> Vec<Value> {
     let mut result = Vec::new();
     for pair in route.windows(2) {
-        if let Some(road) = crate::util::array(&graph["roads"]).iter().find(|r| {
-            (s(&r["from"]) == pair[0] && s(&r["to"]) == pair[1])
-                || (s(&r["to"]) == pair[0] && s(&r["from"]) == pair[1])
-        }) {
-            let metres = distance(road, model, i(&graph["chunk_grid"][1]));
-            let d = days(metres, i(&road["condition"]), model);
-            result.push(json!({"id":road["id"],"from":pair[0],"to":pair[1],"condition":road["condition"],"metres":metres,"days":d}));
+        let mut options = crate::util::array(&graph["roads"])
+            .iter()
+            .filter(|r| {
+                (s(&r["from"]) == pair[0] && s(&r["to"]) == pair[1])
+                    || (s(&r["to"]) == pair[0] && s(&r["from"]) == pair[1])
+            })
+            .map(|road| {
+                let metres = distance(road, model, i(&graph["chunk_grid"][1]));
+                let base = days(metres, i(&road["condition"]), model);
+                let served = crossings.contains(s(&road["id"]));
+                let days = (base - i64::from(served)).max(1);
+                (road, metres, base, served, days)
+            });
+        // Preserve historical quotes for vanilla journeys. With player
+        // bridges, use the same open link and tie break as the campaign map.
+        let selected = if crossings.is_empty() {
+            options.next()
+        } else {
+            options
+                .filter(|(r, ..)| i(&r["condition"]) > 0)
+                .min_by_key(|(_, _, base, served, d)| (*d, !*served, *base))
+        };
+        if let Some((road, metres, base, served, d)) = selected {
+            let mut row = json!({"id":road["id"],"from":pair[0],"to":pair[1],"condition":road["condition"],"metres":metres,"days":d});
+            if served {
+                row["bridge"] = json!({"base_days":base,"saved_days":base-d});
+            }
+            result.push(row);
         }
     }
     result

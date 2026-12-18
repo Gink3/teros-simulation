@@ -676,7 +676,7 @@ fn cycle(
 }
 
 fn exchange(w: &mut Value, towns: &mut Map<String, Town>, day: i64) {
-    let roads: Vec<_> = array(&w["regional_graph"]["roads"])
+    let mut roads: Vec<_> = array(&w["regional_graph"]["roads"])
         .iter()
         .filter(|r| i(&r["condition"]) > 0)
         .map(|r| {
@@ -685,10 +685,14 @@ fn exchange(w: &mut Value, towns: &mut Map<String, Town>, day: i64) {
                 s(&r["to"]).to_string(),
                 i(&r["condition"]),
                 array(&r["path"]).len() as i64,
+                crate::campaign::crossings::benefits(w, r),
             )
         })
         .collect();
-    for (a, b, condition, distance) in roads {
+    // Serve bridge corridors first when multiple sellers compete for the
+    // same order. Preserve the original road order within each group.
+    roads.sort_by_key(|r| !r.4);
+    for (a, b, condition, distance, bridged) in roads {
         for (from, to) in [(&a, &b), (&b, &a)] {
             let (Some(src), Some(dst)) = (towns.get(from), towns.get(to)) else {
                 continue;
@@ -707,7 +711,9 @@ fn exchange(w: &mut Value, towns: &mut Map<String, Town>, day: i64) {
             else {
                 continue;
             };
-            let cost = price(src, &k, day) + distance / 3 + (100 - condition).max(0) / 20;
+            let freight = distance / 3 + (100 - condition).max(0) / 20;
+            let saving = i64::from(bridged && freight > 0);
+            let cost = price(src, &k, day) + freight - saving;
             if !pay(w, &buyer, &seller, cost) {
                 continue;
             }
@@ -719,10 +725,11 @@ fn exchange(w: &mut Value, towns: &mut Map<String, Town>, day: i64) {
             put(dst, &k, b);
             add(&mut dst.imports, &k, 1);
             dst.spent += cost;
-            record(
-                dst,
-                json!({"operation":"import","product":k,"from":from,"day":day,"price":cost}),
-            );
+            let mut receipt = json!({"operation":"import","product":k,"from":from,"day":day,"price":cost});
+            if bridged {
+                receipt["bridge"] = json!({"base_freight":freight, "saved_coins":saving});
+            }
+            record(dst, receipt);
         }
     }
 }
@@ -1061,6 +1068,37 @@ mod tests {
         assert_eq!(t.fulfilled, 2);
         assert_eq!(t.homes["home"]["tool"].enchantment, "fire_resistance");
         assert_eq!(count(&t.consumed, "flame_seal"), 1);
+    }
+
+    #[test]
+    fn bridge_freight_prioritizes_existing_surplus_and_charges_only_one_discount() {
+        let mut w = json!({"regional_graph":{"roads":[
+            {"from":"a","to":"c","condition":100,"path":[[1,1],[2,1],[3,1]]},
+            {"from":"b","to":"c","condition":100,"path":[[3,3],[3,2],[3,1]]}
+        ]},"adventure":{"ow":{"bridges":{
+            "b":[{"start":[64,10],"length":3,"axis":"y"}],
+            "atlas@3,2":[{"start":[60,62],"length":3,"axis":"y"}]
+        }}}});
+        let mut towns = Map::new();
+        for id in ["a","b","c"] {
+            w["society"]["frontier"]["parties"][id] = json!({"status":"established","settlement_id":id});
+            w["society"]["commerce"]["wallets"][id] = json!({"location":id,"coins":20});
+            let mut town = Town::default();
+            if id!="c" {
+                put(&mut town,"oak_log", Batch { quantity:2, quality:50, maker:id.into(), ..Default::default() });
+            }
+            towns.insert(id.to_string(),town);
+        }
+        let base = price(&towns["b"],"oak_log",2);
+        exchange(&mut w,&mut towns,2);
+        assert_eq!(towns["c"].stock["oak_log"].maker,"b");
+        assert_eq!(towns["c"].recent[0]["bridge"]["saved_coins"],1);
+        assert_eq!(towns["c"].spent,base);
+        assert_eq!(towns["b"].revenue,base);
+        assert_eq!(n(&towns["a"],"oak_log"),2);
+        assert_eq!(n(&towns["b"],"oak_log"),1);
+        let wallets=&w["society"]["commerce"]["wallets"];
+        assert_eq!(i(&wallets["b"]["coins"])+i(&wallets["c"]["coins"]),40);
     }
 
     #[test]

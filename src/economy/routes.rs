@@ -1,5 +1,6 @@
 //! Public-road route plans and bounded trip timing snapshots.
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 const STEP: i64 = 7;
 pub const MAX_PATH: usize = 32;
 pub const MAX_ROUTE: usize = 128;
@@ -73,9 +74,19 @@ pub fn edges(graph: &Value, nodes: &[String]) -> Vec<Value> {
     result
 }
 pub fn plan(graph: &Value, home: &str, target: &str, travel: &Value) -> Value {
+    freight_plan(graph, home, target, travel, &BTreeSet::new())
+}
+
+pub(super) fn freight_plan(
+    graph: &Value,
+    home: &str,
+    target: &str,
+    travel: &Value,
+    crossings: &BTreeSet<String>,
+) -> Value {
     let metric = s(&travel["model"]) == "metric";
     let outward = if metric {
-        crate::economy::travel::path(graph, home, target, travel)
+        super::travel::path_with_crossings(graph, home, target, travel, crossings)
     } else {
         path(graph, home, target)
     };
@@ -91,7 +102,7 @@ pub fn plan(graph: &Value, home: &str, target: &str, travel: &Value) -> Value {
         return json!({});
     }
     let observed = if metric {
-        crate::economy::travel::observations(graph, &outward, travel)
+        super::travel::observations_with_crossings(graph, &outward, travel, crossings)
     } else {
         edges(graph, &outward)
     };
@@ -157,6 +168,16 @@ fn current_legs(trip: &Value) -> Vec<Value> {
 }
 
 pub fn propose_replan(state: &Value, graph: &Value, group_id: &str, day: i64) -> Value {
+    freight_replan(state, graph, group_id, day, &BTreeSet::new())
+}
+
+pub(super) fn freight_replan(
+    state: &Value,
+    graph: &Value,
+    group_id: &str,
+    day: i64,
+    crossings: &BTreeSet<String>,
+) -> Value {
     if i(&graph["simulation_day"]) != day - 1 {
         return json!({});
     }
@@ -207,7 +228,7 @@ pub fn propose_replan(state: &Value, graph: &Value, group_id: &str, day: i64) ->
     };
     let model = &trip["routing"]["plan"]["travel"];
     let onward = if model.is_object() && !model.as_object().unwrap().is_empty() {
-        crate::economy::travel::path(graph, s(&group["location"]), goal, model)
+        super::travel::path_with_crossings(graph, s(&group["location"]), goal, model, crossings)
     } else {
         path(graph, s(&group["location"]), goal)
     };
@@ -232,7 +253,7 @@ pub fn propose_replan(state: &Value, graph: &Value, group_id: &str, day: i64) ->
     }
     let model_on = model.is_object() && !model.as_object().unwrap().is_empty();
     let edge_observations = if model_on {
-        crate::economy::travel::observations(graph, &onward, model)
+        super::travel::observations_with_crossings(graph, &onward, model, crossings)
     } else {
         edges(graph, &onward)
     };
@@ -262,7 +283,13 @@ pub fn propose_replan(state: &Value, graph: &Value, group_id: &str, day: i64) ->
 pub fn commit_replan(world: &mut Value, proposal: &Value) -> Result<Value, String> {
     let group_id = s(&proposal["group"]).to_owned();
     let day = i(&proposal["day"]);
-    let fresh = propose_replan(&world["society"], &world["regional_graph"], &group_id, day);
+    let fresh = freight_replan(
+        &world["society"],
+        &world["regional_graph"],
+        &group_id,
+        day,
+        &crate::campaign::crossings::discounted_roads(world),
+    );
     if fresh.as_object().map_or(true, |m| m.is_empty()) || !crate::util::same(&fresh, proposal) {
         return Ok(json!({"committed":false,"reason":"stale_inputs"}));
     }
@@ -330,6 +357,32 @@ pub fn validate(state: &Value, graph: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn freight_takes_the_bridged_road_and_reduces_round_trip_rations_once() {
+        let mut world = json!({"regional_graph":{"chunk_grid":[10,10],"roads":[
+            {"id":"ab","from":"A","to":"B","condition":100,"path":[[1,1],[2,1],[3,1]]},
+            {"id":"bd","from":"B","to":"D","condition":100,"path":[[3,1],[3,2],[3,3]]},
+            {"id":"ac","from":"A","to":"C","condition":100,"path":[[1,1],[1,2],[1,3]]},
+            {"id":"cd","from":"C","to":"D","condition":100,"path":[[1,3],[2,3],[3,3]]}
+        ]},"adventure":{"ow":{"bridges":{
+            "atlas@1,2":[{"axis":"y","start":[63,62],"length":3}],
+            "A":[{"axis":"y","start":[64,110],"length":4}]
+        }}}});
+        let model = json!({"model":"metric","speed_m_day":24000,"cell_m":[48000,48000]});
+        let ordinary = plan(&world["regional_graph"],"A","D",&model);
+        assert_eq!(ordinary["outward"],json!(["A","B","D"]));
+        assert_eq!(ordinary["rations"],18);
+        let quote = |w: &Value| freight_plan(&w["regional_graph"], "A", "D", &model,
+            &crate::campaign::crossings::discounted_roads(w));
+        let fast = quote(&world);
+        assert_eq!(fast["outward"],json!(["A","C","D"]));
+        assert_eq!(fast["legs"][0]["days"],3);
+        assert_eq!(fast["legs"][3]["bridge"]["saved_days"],1);
+        assert_eq!(fast["rations"],16);
+        world["regional_graph"]["roads"][2]["condition"] = json!(0);
+        assert_eq!(quote(&world),ordinary);
+    }
+
     #[test]
     fn legacy_path_is_sorted_shortest_edges_and_plan_is_round_trip() {
         let g = json!({"roads":[{"id":"1","from":"A","to":"B","condition":100},{"id":"2","from":"B","to":"D","condition":100},{"id":"3","from":"A","to":"C","condition":100},{"id":"4","from":"C","to":"D","condition":100}]});

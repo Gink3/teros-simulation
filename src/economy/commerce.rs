@@ -493,6 +493,18 @@ pub fn propose_departure(
     day: i64,
     history: &Value,
 ) -> Value {
+    freight_departure(state, graph, person_id, target_id, day, history, &Default::default())
+}
+
+fn freight_departure(
+    state: &Value,
+    graph: &Value,
+    person_id: &str,
+    target_id: &str,
+    day: i64,
+    history: &Value,
+    crossings: &std::collections::BTreeSet<String>,
+) -> Value {
     if state.get("commerce").is_none() || i(&graph["simulation_day"]) != day - 1 {
         return json!({});
     }
@@ -522,7 +534,7 @@ pub fn propose_departure(
     }
     let metric = crate::economy::travel::enabled(state, graph);
     let route_plan = if crate::economy::routes::enabled(state, graph) {
-        crate::economy::routes::plan(
+        crate::economy::routes::freight_plan(
             graph,
             s(&source["id"]),
             target_id,
@@ -531,6 +543,7 @@ pub fn propose_departure(
             } else {
                 &Value::Null
             },
+            crossings,
         )
     } else {
         json!({})
@@ -638,6 +651,7 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         .map(|(id, _)| id.clone())
         .collect();
     people.sort();
+    let crossings = crate::campaign::crossings::discounted_roads(world);
     for person in people {
         let mut targets: Vec<String> =
             crate::util::object(&world["society"]["people"][&person]["knowledge"])
@@ -650,13 +664,14 @@ pub fn dispatch(world: &mut Value, day: i64) -> Result<(), String> {
         let mut proposals: Vec<Value> = targets
             .iter()
             .map(|t| {
-                propose_departure(
+                freight_departure(
                     &world["society"],
                     &world["regional_graph"],
                     &person,
                     t,
                     day,
                     &world["setting_history"],
+                    &crossings,
                 )
             })
             .filter(|p| p.get("kind").is_some())
@@ -678,13 +693,14 @@ pub fn commit_departure(world: &mut Value, p: &Value) -> Result<Value, String> {
     let day = i(&p["day"]);
     let person = s(&p["person_id"]).to_owned();
     let target = s(&p["target"]).to_owned();
-    let fresh = propose_departure(
+    let fresh = freight_departure(
         &world["society"],
         &world["regional_graph"],
         &person,
         &target,
         day,
         &world["setting_history"],
+        &crate::campaign::crossings::discounted_roads(world),
     );
     if !crate::util::same(&fresh, p) {
         return Err("stale_inputs".into());
@@ -2576,11 +2592,12 @@ pub fn advance_caravan_group(world: &mut Value, id: &str, day: i64) -> Result<()
                 && i(&r["condition"]) > 0
         });
     if road.is_none() {
-        let proposal = crate::economy::routes::propose_replan(
+        let proposal = crate::economy::routes::freight_replan(
             &world["society"],
             &world["regional_graph"],
             &id,
             day,
+            &crate::campaign::crossings::discounted_roads(world),
         );
         if proposal.as_object().map_or(false, |m| !m.is_empty()) {
             let _ = crate::economy::routes::commit_replan(world, &proposal)?;
