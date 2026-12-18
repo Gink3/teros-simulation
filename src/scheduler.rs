@@ -663,7 +663,7 @@ fn process_job_with_indices(
         world.as_object_mut().map(|m| m.remove("rust_execution"));
         crate::infestations::advance(world,day)?;
         crate::resident_races::sync(world)?;
-        crate::campaign::daily(world,day);
+        crate::campaign::daily(world,day)?;
         crate::projection::persistence::sync(world)?;
         let sample = history::sample(world, day);
         if let Some(error) = world["rust_execution"].get("error").and_then(Value::as_str) {

@@ -26,7 +26,9 @@ pub(super) fn saved(w: &Value, book: &Value) -> bool {
         && homes(w, ow, book).is_ok()
         && squad::contracts(ow).is_ok_and(|all| {
             w["society"]["adventuring"] == squad::reservation(&all)
-                && all.iter().all(|p| w["society"]["people"][s(&p["person"])]["alive"] == true)
+                && all
+                    .iter()
+                    .all(|p| w["society"]["people"][s(&p["person"])]["alive"] == true)
         })
         && ow["fallen"]
             .as_object()
@@ -154,9 +156,13 @@ pub(super) fn settle(w: &mut Value, book: &mut Value, request: &Value) -> Result
         }
         losses.push((id, home, death));
     }
-    super::occupation::settle(w,old,ow)?;
-    // No macro changes until the full submission is valid. The parent rolls
-    // back treasury, timber and industry changes on any preceding failure.
+    super::settlers::settle(w, old, ow)?;
+    super::armies::settle(w, old, ow)?;
+    super::recovery::settle(w, old, ow)?;
+    super::charters::settle(w, book, ow)?;
+    super::occupation::settle(w, &book["ow"], ow)?;
+    // Only infallible mutations follow. The caller restores the staged
+    // ledgers if a claim or order above was refused.
     if contracts.is_empty() {
         if let Some(state) = w["society"].as_object_mut() {
             state.remove("adventuring");
@@ -203,6 +209,27 @@ mod tests {
                 "homes":{"town":{"source":"common","stage":4,"bounds":[4,6,5,5],"until":12,"furniture":[{"kind":"bed"}]}}}
         }}})
     }
+    #[test]
+    fn late_casualty_rejection_rolls_back_frontier_commitments() {
+        let mut w = world();
+        w["regional_graph"]["sites"][0]["overlord"] = json!("lord");
+        w["regional_graph"]["sites"][0]["occupied_day"] = json!(1);
+        w["recovery"] = json!({"town":{"state":"occupied","since":1,"lord":"lord","organizer":"hunter","support":1}});
+        let mut save = request(&w);
+        let ow = &mut save["playable_region"]["campaign"]["ow"];
+        ow["resistance"] = json!({"town@1":{"site":"town","since":1,"day":2}});
+        ow["poi_defeats"] = json!({"invented":"4,3"});
+        let before = w.clone();
+        assert!(crate::infestations::player::apply(&mut w, &save).is_err());
+        assert_eq!(w, before);
+        save["playable_region"]["campaign"]["ow"]
+            .as_object_mut()
+            .unwrap()
+            .remove("poi_defeats");
+        crate::infestations::player::apply(&mut w, &save).unwrap();
+        assert_eq!(w["recovery"]["town"]["support"], 3);
+    }
+
     #[test]
     fn event_free_replay_conflict_and_release() {
         let mut w = world();

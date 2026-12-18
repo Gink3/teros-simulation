@@ -1,5 +1,11 @@
 //! Frozen playable pages, with authoritative settlement of local campaign actions.
 pub(crate) mod atlas;
+pub(crate) mod armies;
+pub(crate) mod charters;
+pub(crate) mod districts;
+pub(crate) mod plots;
+pub(crate) mod recovery;
+pub(crate) mod settlers;
 pub(crate) mod frontier;
 pub(crate) mod crossings;
 mod expedition;
@@ -440,11 +446,13 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
     Ok(true)
 }
 
-pub(crate) fn daily(w: &mut Value, day: i64) {
+pub(crate) fn daily(w: &mut Value, day: i64) -> Result<()> {
+    charters::daily(w, day)?;
+    recovery::daily(w, day)?;
     frontier::census(w,day);
     occupation::weekly(w,day);
     if w.get("adventure").is_none() {
-        return;
+        return Ok(());
     }
     let mut estates = w["adventure"]["estates"].take();
     if let Some(rows) = estates.as_object_mut() {
@@ -501,9 +509,11 @@ pub(crate) fn daily(w: &mut Value, day: i64) {
         }
     }
     w["adventure"]["estates"] = estates;
+    Ok(())
 }
 
 pub(crate) fn errors(w: &Value) -> Vec<String> {
+    if !charters::valid(w) { return vec!["Invalid frontier charter ledger".into()]; }
     let Some(book) = w.get("adventure") else {
         return if i(&w["society"]["commerce"]["campaign_net"]) != 0 {
             vec!["Missing adventure ledger".into()]

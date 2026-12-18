@@ -101,6 +101,12 @@ pub(crate) fn index(w: &Value) -> Result<Value> {
 pub(super) fn project(w: &Value, selected: &Value) -> Result<Value> {
     let mut atlas = index(w)?;
     super::frontier::project(w, &mut atlas);
+    super::plots::project(w, &mut atlas);
+    super::charters::project(w, &mut atlas);
+    super::settlers::project(w, &mut atlas);
+    super::districts::project(w, &mut atlas);
+    super::armies::project(w, &mut atlas);
+    super::recovery::project(w, &mut atlas);
     let mut ground = terrain(&w["regional_plan"])?;
     atlas
         .as_object_mut()

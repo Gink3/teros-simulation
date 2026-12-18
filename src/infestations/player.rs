@@ -100,6 +100,11 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         let old_industry = world.get("industry").cloned();
         let old_commerce = world["society"].get("commerce").cloned();
         let old_sites = world["society"].get("sites").cloned();
+        // Frontier contracts are settled together. A later rejection (including
+        // an obsolete POI casualty) must undo every earlier delivery or order.
+        let parties = world["society"]["frontier"].get("parties").cloned();
+        let armies = world.get("regional_armies").cloned();
+        let recovery = world.get("recovery").cloned();
         sources.commit(world);
         pending.commit(world);
         if let Err(error) = crate::campaign::apply(world, save, &revision) {
@@ -113,6 +118,11 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
             restore(world, "industry", old_industry);
             restore(&mut world["society"], "commerce", old_commerce);
             restore(&mut world["society"], "sites", old_sites);
+            if let Some(frontier) = world["society"].get_mut("frontier") {
+                restore(frontier, "parties", parties);
+            }
+            restore(world, "regional_armies", armies);
+            restore(world, "recovery", recovery);
             return Err(error);
         }
     } else {

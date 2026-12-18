@@ -511,7 +511,9 @@ fn base_options_indexed(
             && site.is_some_and(|s| ruins::eligible(state, graph, party, s))
             && known[&at]["water"] == true
         {
-            o["claim_ruin"] = json!(24);
+            let returning = party["refuge_from"].is_string()
+                && site.is_some_and(|t| t["id"] == party["refuge_from"]);
+            o["claim_ruin"] = json!(if returning { 90 } else { 24 });
         }
     }
     if party.get("arrival_group").is_some() {
@@ -1565,7 +1567,18 @@ fn execute(
                 {
                     score += 25.0;
                 }
-                let priority = if claims.is_empty() {
+                // Displaced families prefer a known refuge. A remembered
+                // ruined home is worth returning to after the danger passes.
+                let refuge = party["refuge_from"].as_str();
+                let known_site = &known["ruin"];
+                let reclaim = refuge.is_some_and(|home| known_site["id"] == home
+                    && matches!(strv(&known_site["status"]), "ruined" | "abandoned")
+                    && known["water"] == true);
+                let safety = refuge.is_some() && integer(&known_site["population"], 0) > 0
+                    && matches!(strv(&known_site["status"]), "growing" | "stable")
+                    && known_site["id"] != party["refuge_from"]
+                    && crate::households::admissions::enabled(state, graph);
+                let priority = if reclaim { 5 } else if safety { 4 } else if claims.is_empty() {
                     0
                 } else {
                     let fresh_target = party["visited"].get(&candidate_key).is_none();
@@ -2108,6 +2121,16 @@ mod refusal_tests {
         )
         .unwrap();
         assert_eq!(result["target"], json!([1, 2]));
+        let p = &mut state["frontier"]["parties"]["household"];
+        p["travel"] = json!({});
+        p["refuge_from"] = json!("old-home");
+        p["known"]["2,1"]["ruin"] = json!({"id":"old-home","status":"ruined","population":0});
+        p["visited"]["2,1"] = json!(1);
+        p["known"]["1,2"]["ruin"]["status"] = json!("stable");
+        graph["simulation_day"] = json!(1);
+        state["labor"] = json!({"version":1,"day":2,"claims":{},"actions":{}});
+        let home = execute(&mut state,&plan,&mut graph,"household","explore",&json!([worker]),&json!({"food":0}),2,"world/frontier/household/day/2",None).unwrap();
+        assert_eq!(home["target"], json!([2,1]));
     }
 }
 

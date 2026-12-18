@@ -134,3 +134,22 @@ Frontier households review settlement opportunities weekly. A stable, independen
 Stable or growing settlements with housing for everyone qualify as villages at twelve residents and towns at thirty. Every thirty days an independent settlement of at least sixteen with a week's provisions can allocate three workers for a single expedition. A distressed target within two sectors must be at least three to one outnumbered. Municipal controllers, active claims and occupying groups exclude a target. Military control prevents independent expansion. It ends if the parent falls, the site enters ruins or civilian polity control takes precedence. A later expedition can raze an abandoned holding. The existing ruin transition records the date and cause and preserves the layout for weathering and refounding.
 
 Campaign exports add optional atlas.camps by sector and atlas.towns by settlement ID. Children are living residents under sixteen. Arrivals count adults who predate the settlement and are outside its founding roster where known. Established starts without founder records report zero arrivals. These are current census counts. They do not accumulate historical moves.
+
+### Frontier simulation and expedition receipts
+
+The Greypeak and Quiet Holt examples require matching game and simulator versions. A newly exported atlas can include the following records.
+
+| Record | Source and behavior |
+| --- | --- |
+| `charters` | One offer per active adjacent travel leg. The household must have a living adult and a funded wallet. The fee of 4–12 coins moves into escrow. A completed escort pays out and reduces fatigue. A departure, expiry or lost leader refunds an open offer. |
+| `camps[sector].survey` | The same terrain survey reserves paths, entrances, shelter plots, a well and storage for the future settlement. Construction stages use recorded deposits and labor. The deed check protects player parcels during changes. |
+| `families` | Stable person IDs connect travelers and later town residents. Kinship, age, fatigue, available supplies and player assistance drive contact options. |
+| `districts` | One specialty per eligible town. Workers gather or consume actual resources. Two construction stages precede production. Road merchants consider district inputs and exports. |
+| `armies` and `war_reports` | Forces muster, march along traversable sectors, besiege, occupy or withdraw. Every day requires eligible named workers and food. Available axes contribute equipment strength. A garrison keeps one worker deployed. |
+| `recovery` | Former names, household claims, displacement, control changes and monument records remain in the world. The page presents up to twelve recent events and twenty-four displaced people per site. |
+
+Military dispatch uses the monthly eligibility rules above. A siege first gathers defenders. A superior defense can repel the attackers. A hungry or heavily outmatched town can surrender. Otherwise the assault resolves after four siege days. A garrison holding an abandoned settlement for at least seven days since capture can raze it. A displaced household weighs known safe hosts and a return to a remembered, watered ruin. Reclamation still requires ownership clearance, an actual claim, supplies and labor.
+
+Expedition orders use the existing revision, acknowledgment, branch and replay checks. The client journals escorts, settler assistance, military decisions and resistance separately. A rejected submission rolls back changes to the households, commerce, industry, military and recovery ledgers. A player can influence a column once and organize once per occupation. Military orders resolve on the next campaign advance. A populated settlement with an adult organizer gains one point of support per week of occupation. Player organizing adds two. Four points release military control and the garrison withdraws on its next check.
+
+For scoped verification use the campaign unit filters for charters, plots, settlers, districts, armies, frontier, recovery and expedition receipts. Also check the matching migration, physical layout, industry and displacement tests when those files change. The game repository includes the corresponding headless checks and a save-to-simulator round trip in `tools/check_occupation.sh`.
