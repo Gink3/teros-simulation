@@ -75,8 +75,9 @@ class BranchTest(unittest.TestCase):
                                         bounds=local["adventure"]["plot"]["bounds"],
                                         furniture=[dict(kind="bed")], mounts={"wall": {"item": "fang"}})})
             x, y, _, _ = ow["homes"][site]["bounds"]
+            ow["homes"][site]["up"] = [x+1, y+1]
             ow["homes"][site]["upper"] = [
-                dict(landing=[x+1, y+1], kit=dict(id="guild:straight_stair", state={}),
+                dict(source="estate", landing=[x+1, y+1], kit=dict(id="guild:straight_stair", state={}),
                      bounds=ow["homes"][site]["bounds"], stage=4, furniture=[], plan={}, mounts={})
             ]
             ow["bridges"] = {"atlas@4,2": [dict(start=[20, 8], axis="y", length=3, kit="guild:rope_bridge")]}

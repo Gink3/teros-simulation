@@ -18,10 +18,17 @@ pub(super) fn levels<'a>(
     if levels.len() > 3 || (!levels.is_empty() && i(&house["stage"]) != 4) {
         return Err("Upper floors need a finished foundation and at most four storeys".into());
     }
+    if house.get("landing").is_some() {
+        return Err("Ground floor cannot have a lower landing".into());
+    }
+    let mut below = house;
     for level in levels {
         let landing = array(&level["landing"]);
         if !whole(&level["stage"], 4, 4)
             || level["bounds"] != house["bounds"]
+            || level["source"] != house["source"]
+            || level["landing"] != below["up"]
+            || level["landing"] == level["up"]
             || landing.len() != 2
             || !whole(&landing[0], x + 1, x + width - 2)
             || !whole(&landing[1], y + 1, y + height - 2)
@@ -36,12 +43,14 @@ pub(super) fn levels<'a>(
             || !level["furniture"].is_array()
             || !level["mounts"].is_object()
             || !level["plan"].is_object()
-            || level
-                .get("upper")
-                .is_some_and(|v| !v.as_array().is_some_and(Vec::is_empty))
+            || level.get("upper").is_some()
         {
             return Err("Invalid upper floor, stair kit or landing".into());
         }
+        below = level;
+    }
+    if below.get("up").is_some() {
+        return Err("Stairway ends above the last storey".into());
     }
     for floor in std::iter::once(house).chain(levels) {
         for (token, _) in floor["mounts"].as_object().into_iter().flatten() {
@@ -133,14 +142,20 @@ mod tests {
     #[test]
     fn each_storey_needs_an_interior_landing_and_unique_displays() {
         let ow = json!({"consignments":{"donated":{"head":"guild:goblin_mask"}}});
-        let floor = json!({"stage":4,"bounds":[1,2,4,5],"furniture":[],"plan":{},"mounts":{},
+        let floor = json!({"source":"estate","stage":4,"bounds":[1,2,4,5],"furniture":[],"plan":{},"mounts":{},
             "landing":[2,4],"kit":{"id":"guild:ladder","state":{}}});
-        let mut home = json!({"stage":4,"bounds":[1,2,4,5],"upper":[floor,floor,floor],
+        let mut home = json!({"up":[2,4],"source":"estate","stage":4,"bounds":[1,2,4,5],"upper":[floor,floor,floor],
             "mounts":{"displayed":{"cell":0}}});
+        home["upper"][0]["up"] = json!([3, 4]);
+        home["upper"][1]["landing"] = json!([3, 4]);
+        home["upper"][1]["up"] = json!([2, 4]);
         let valid = |h: &Value| levels(&ow, h, [1, 2, 4, 5], &mut BTreeSet::new()).is_ok();
         assert!(valid(&home));
         for (field, bad) in [
             ("landing", json!([1, 4])),
+            ("landing", json!([3, 5])),
+            ("up", json!([3, 5])),
+            ("source", json!("common")),
             ("landing", json!([2.5, 4])),
             ("kit", json!({"id":"guild:rope_bridge","state":{}})),
             ("bounds", json!([2, 2, 4, 5])),
