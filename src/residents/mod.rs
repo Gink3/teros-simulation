@@ -465,6 +465,7 @@ fn worker_has_workday(
 ) -> bool {
     day - integer(&state["people"][id]["born_day"], day) >= 16 * 365
         && claims.map_or(true, |c| !c.contains_key(id))
+        && integer(&state["people"][id]["campaign_recovery_until"], -1) < day
         && !adventuring(state, id)
         && crate::conflict::militia::permits(state, id, kind)
 }
@@ -568,6 +569,7 @@ pub fn reserve_labor_in_state(
             || strv(&p["location"]) != location
             || day - integer(&p["born_day"], day) < 16 * 365
             || state["labor"]["claims"].get(id).is_some()
+            || integer(&p["campaign_recovery_until"], -1) >= day
             || adventuring(state, id)
             || !crate::conflict::militia::permits(state, id, kind)
         {

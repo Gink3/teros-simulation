@@ -65,6 +65,7 @@ pub(super) fn census(w: &mut Value, day: i64) {
 // One expedition per prosperous centre. Occupation is limited to nearby,
 // outnumbered, distressed towns. Abandoned holdings can be razed later.
 pub(crate) fn expeditions(w: &mut Value, day: i64) -> Result<()> {
+    armies::advance(w, day)?;
     if day % 30 != 0 || !crate::geography::living(&w["regional_plan"]) {
         return Ok(());
     }
@@ -118,44 +119,13 @@ pub(crate) fn expeditions(w: &mut Value, day: i64) -> Result<()> {
     let mut sent = BTreeSet::new();
     let mut taken = BTreeSet::new();
     for (_, home, target, idx, raze) in candidates {
-        if taken.contains(&idx) || !sent.insert(home.clone()) {
+        if taken.contains(&idx) || armies::busy(w, &home, &target) || sent.contains(&home) {
             continue;
         }
-        let action = format!(
-            "{}/expedition/{home}/{day}",
-            s(&w["regional_graph"]["world"])
-        );
-        let proposal = json!({"action_id":action,"kind":"regional_expedition","workers":3,"day":day,"site":home,"target":target});
-        match crate::actions::claim(w, &proposal) {
-            Ok(()) => {}
-            Err(e) if crate::actions::is_refusal(&e) => continue,
-            Err(e) => return Err(e),
+        if armies::muster(w, &home, &target, day, raze)? {
+            taken.insert(idx);
+            sent.insert(home);
         }
-        let workers = w["society"]["decisions"][&action]["labor"]["workers"].clone();
-        let t = &mut w["regional_graph"]["sites"][idx];
-        let pos = t["chunk"].clone();
-        if raze {
-            t["razed_day"] = json!(day);
-        } else {
-            t["overlord"] = json!(home);
-            t["occupied_day"] = json!(day);
-        }
-        taken.insert(idx);
-        let receipt = crate::history::record(
-            w,
-            "settlement",
-            if raze {
-                "settlement_razed"
-            } else {
-                "settlement_occupied"
-            },
-            &target,
-            json!({"action_id":action,"home":home,"workers":workers}),
-            day,
-            "regional_expedition",
-            pos,
-        );
-        crate::actions::complete(w, &action, receipt)?;
     }
     Ok(())
 }
@@ -243,20 +213,27 @@ mod tests {
         census(&mut w, 29);
         assert_eq!(w["regional_graph"]["sites"][0]["settlement_type"], "town");
         expeditions(&mut w, 30).unwrap();
+        assert!(w["regional_graph"]["sites"][1].get("overlord").is_none());
+        for day in 31..=33 {
+            w["regional_graph"]["simulation_day"] = json!(day - 1);
+            expeditions(&mut w, day).unwrap();
+        }
         let t = &mut w["regional_graph"]["sites"][1];
         assert_eq!(t["overlord"], "a");
         assert!(t.get("razed_day").is_none());
         t["population"] = json!(0);
         t["status"] = json!("abandoned");
-        w["regional_graph"]["simulation_day"] = json!(59);
-        expeditions(&mut w, 60).unwrap();
-        assert_eq!(w["regional_graph"]["sites"][1]["razed_day"], 60);
-        crate::economy::food_support::advance_settlement_loss_for(&mut w, "b", 60).unwrap();
+        for day in 34..=40 {
+            w["regional_graph"]["simulation_day"] = json!(day - 1);
+            expeditions(&mut w, day).unwrap();
+        }
+        assert_eq!(w["regional_graph"]["sites"][1]["razed_day"], 40);
+        crate::economy::food_support::advance_settlement_loss_for(&mut w, "b", 40).unwrap();
         let ruined = &w["regional_graph"]["sites"][1];
         assert_eq!(ruined["status"], "ruined");
-        assert_eq!(ruined["ruin_since_day"], 60);
+        assert_eq!(ruined["ruin_since_day"], 40);
         assert!(i(&ruined["ruin_event_id"]) > 0);
-        census(&mut w, 60);
+        census(&mut w, 40);
         assert!(w["regional_graph"]["sites"][1].get("overlord").is_none());
     }
 }

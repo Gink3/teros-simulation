@@ -822,7 +822,7 @@ fn founding_site_score(site: &Value) -> i64 {
     score
 }
 
-fn dispatch_displaced_group(
+pub(crate) fn dispatch_displaced_group(
     world: &mut Value,
     source_id: &str,
     day: i64,
@@ -911,7 +911,7 @@ fn dispatch_displaced_group(
     let p = json!({"kind":"displacement_departure","action_id":aid,"day":day,"source":source_id,"cause":cause,"group":group,"workers":1,"expected":{"population":source["population"],"food_reserve":source["food_reserve"],"ledger_transferred":source["ledger_transferred"],"controller":source["controller"],"stress_days":source["stress_days"]}});
     match crate::actions::claim(world, &p) {
         Ok(()) => {}
-        Err(e) if e == "decision_declined" || e == "workers_unavailable" => return Ok(false),
+        Err(e) if e == "decision_declined" || e == "workers_unavailable" || e == "duplicate_action" => return Ok(false),
         Err(e) => return Err(e),
     }
     let selected =
@@ -936,7 +936,7 @@ fn dispatch_displaced_group(
         "group",
         "departure",
         &gid,
-        json!({"action_id":aid,"kind":"displaced","source":source_id,"destination":destination,"raid_target":"","population":members,"provisions":provisions,"provision_source":source_id,"source_population_before":source["population"],"source_population_after":i(&source["population"])-members,"source_food_before":source["food_reserve"],"source_food_after":i(&source["food_reserve"])-provisions,"route":route,"reason":"sustained settlement food stress"}),
+        json!({"action_id":aid,"kind":"displaced","source":source_id,"destination":destination,"raid_target":"","population":members,"provisions":provisions,"provision_source":source_id,"source_population_before":source["population"],"source_population_after":i(&source["population"])-members,"source_food_before":source["food_reserve"],"source_food_after":i(&source["food_reserve"])-provisions,"route":route,"reason":if cause=="siege_evacuation" {"siege evacuation"} else {"sustained settlement food stress"}}),
         day,
         cause,
         json!([]),
