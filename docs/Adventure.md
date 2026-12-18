@@ -111,3 +111,7 @@ Run `cargo build`, `cargo test --lib campaign::tests`, then `PYTHONPATH=tools:to
 ### Reference campaign
 
 The road fixture uses seed 41, day 3, starting at Quiet holt (`settlement/0/10`). It has 12 connected settlements and 11 roads. Quiet Holt can receive alder wood from `settlement/10/13`. The freight check starts at `settlement/11/4` and delivers one alder log to `settlement/19/1` in three days. The recipient has no funds for a reward. Campaign exports now include the neighboring terrain in each settlement, so byte hashes differ from earlier pages. Regenerate with the exact flags in the check before comparing. The fixture is generated under the ignored build directory to keep large native histories out of source control.
+
+### Wilderness landmarks
+
+Campaign export derives `atlas.landmarks` from the full settlement index and terrain seeds. Each town has first claim on one unoccupied neighbouring sector in seeded order, wrapping longitude. Crowded towns can have no available site. The absolute sector key identifies the site across campaign pages. Each record carries a sponsoring town, name, kind, occupant and local rumour. Water edges distinguish mills from towers. These are expedition sites generated at export time. Their inhabitants are tactical groups, independent of the regional population census. The expedition ledger retains reports and the game archives visited floors with their occupants.

@@ -1,5 +1,6 @@
 //! Compact, row-major terrain index. Each unpaged settlement is an independent
 //! zlib stream, so a player can arrive on foot without a running server.
+mod landmarks;
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use flate2::{write::ZlibEncoder, Compression};
@@ -68,6 +69,7 @@ pub(super) fn project(w: &Value, selected: &Value) -> Result<Value> {
         let key = format!("{},{}", i(&v["chunk"][0]), i(&v["chunk"][1]));
         atlas["sites"][&key] = json!([v["id"], v["name"]]);
     }
+    atlas["landmarks"] = landmarks::generate(&atlas);
     let mut total = 0;
     crate::projection::isolated_sites(w, selected, |v, mut bundle| {
         describe(w, v, &mut bundle);
