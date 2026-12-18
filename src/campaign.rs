@@ -1,5 +1,6 @@
 //! Frozen playable pages, with authoritative settlement of local campaign actions.
 pub(crate) mod atlas;
+pub(crate) mod frontier;
 pub(crate) mod crossings;
 mod expedition;
 mod outdoors;
@@ -440,6 +441,7 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
 }
 
 pub(crate) fn daily(w: &mut Value, day: i64) {
+    frontier::census(w,day);
     occupation::weekly(w,day);
     if w.get("adventure").is_none() {
         return;

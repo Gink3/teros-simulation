@@ -55,6 +55,7 @@ fn strv(v: &Value) -> &str {
 
 const WORK_KINDS: &[&str] = &[
     "monster_hunt",
+    "regional_expedition",
     "artisan_work",
     "settlement_food_day",
     "road_maintenance",
@@ -139,6 +140,7 @@ const WORK_KINDS: &[&str] = &[
 ];
 const INTENTIONAL: &[&str] = &[
     "monster_hunt",
+    "regional_expedition",
     "artisan_work",
     "bandit_food_raid",
     "bandit_plan",

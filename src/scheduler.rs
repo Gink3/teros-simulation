@@ -637,6 +637,7 @@ fn process_job_with_indices(
     crate::embodiment::synchronize_deaths(world);
     if stage == "open" {
         crate::infestations::patrol(world, day)?;
+        crate::campaign::frontier::expeditions(world, day)?;
         crate::industry::advance(world, day)?;
     }
     if stage == "caravan_dispatch" {

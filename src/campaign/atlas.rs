@@ -82,6 +82,11 @@ pub(crate) fn index(w: &Value) -> Result<Value> {
     atlas["landmarks"] = landmarks::generate(&atlas, plan);
     for (id, row) in atlas["landmarks"].as_object_mut().unwrap() {
         if let Some(host) = w["landmark_hosts"].get(id) {
+            // A pre-sizing roster may exceed the new one-floor capacity.
+            // Retain the people while preventing further recruitment.
+            if array(&host["members"]).len() as i64 > i(&row["capacity"]) {
+                row["overcrowded"] = json!(true);
+            }
             row["host"] = host.clone();
             row["occupant"] = if array(&host["members"]).is_empty() {
                 Value::Null
@@ -95,6 +100,7 @@ pub(crate) fn index(w: &Value) -> Result<Value> {
 
 pub(super) fn project(w: &Value, selected: &Value) -> Result<Value> {
     let mut atlas = index(w)?;
+    super::frontier::project(w, &mut atlas);
     let mut ground = terrain(&w["regional_plan"])?;
     atlas
         .as_object_mut()

@@ -65,6 +65,29 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
     }
     out
 }
+// Only a surveyed vacant neighbor can receive an outward charter.
+fn charter(plan: &Value, graph: &Value, party: &Value, site: &Value) -> Option<Value> {
+    let n = integer(&site["population"], 0);
+    if n < 12
+        || !matches!(strv(&site["status"]), "stable" | "growing")
+        || integer(&site["food_reserve"], 0) < n * 7
+        || site.get("overlord").is_some()
+        || crate::util::array(&party["household_members"]).len() as i64 > n / 3
+        || !crate::geography::living(plan)
+    {
+        return None;
+    }
+    neighbors(plan, &site["chunk"])
+        .into_iter()
+        .filter(|q| {
+            let k = format!("{},{}", q[0], q[1]);
+            party["known"][&k]["viable"] == true
+                && !crate::util::array(&graph["sites"])
+                    .iter()
+                    .any(|v| v["kind"] == "settlement" && v["chunk"] == *q)
+        })
+        .max_by_key(|q| integer(&party["known"][format!("{},{}", q[0], q[1])]["score"], 0))
+}
 fn target(plan: &Value, party: &Value) -> Value {
     let mut best = f64::NEG_INFINITY;
     let mut result = json!([]);
@@ -157,6 +180,7 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
         .map(|m| m.keys().cloned().collect())
         .unwrap_or_default();
     ids.sort();
+    let mut sponsored = std::collections::BTreeSet::new();
     for id in ids {
         let party = state["frontier"]["parties"][&id].clone();
         if party["status"] != "established"
@@ -172,10 +196,18 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             .cloned()
             .unwrap_or(Value::Null);
         let opportunity = relocation_opportunity(&state, &graph, &party, &site, day);
-        let why = opportunity
+        let mut why = opportunity
             .as_ref()
             .map(|p| strv(&p["reason"]).to_owned())
             .unwrap_or_else(|| pressure(&site));
+        let expansion = if why.is_empty() && !sponsored.contains(home) {
+            charter(&world["regional_plan"], &graph, &party, &site)
+        } else {
+            None
+        };
+        if expansion.is_some() {
+            why = "found a satellite settlement".into();
+        }
         if site.is_null() || why.is_empty() {
             continue;
         }
@@ -208,6 +240,7 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
         let target = opportunity
             .as_ref()
             .map(|p| p["target"].clone())
+            .or(expansion.clone())
             .unwrap_or_else(|| target(&world["regional_plan"], &party));
         let mut target_ok = target.as_array().is_some_and(|a| !a.is_empty());
         if crate::geography::living(&world["regional_plan"]) && target_ok {
@@ -241,6 +274,9 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             state["people"][pid]["decision_counter"] = json!(counter + 1);
             accepted &= yes;
             votes.push(json!({"person_id":pid,"person_name":person["name"],"chosen":if yes{"leave"}else{"stay"},"weights":{"leave":leave,"stay":stay}}));
+        }
+        if accepted && expansion.is_some() {
+            sponsored.insert(home.to_owned());
         }
         let actor = state["people"][&adults[0]].clone();
         let mut d = json!({"id":action_id,"day":day,"action":"household_departure","accepted":accepted,"actor_id":adults[0],"actor_name":actor["name"],"group_id":id,"group_name":party["name"],"member_ids":roster,"adult_ids":adults,"rule":"unanimous adult agreement","options":{"leave":1,"stay":1},"chosen":if accepted{"leave"}else{"stay"},"reason":why,"votes":votes,"home":home,"known_target":target,"known_food":site["food_reserve"],"known_forage":site["forage_stock"],"known_forage_rate":site["forage_rate"],"known_population":site["population"],"known_housing":site["housing_capacity"],"known_condition":site["condition"]});
@@ -701,6 +737,22 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn satellite_requires_known_free_land_and_surplus() {
+        let plan = json!({"chunk_grid":[2,1],"climate":{"landscape":"living_v3"},"chunks":[{},{"biomes":["woodland"],"dry_cells":8}]});
+        let p = json!({"known":{"1,0":{"viable":true}}});
+        let mut t = json!({"chunk":[0,0],"population":16,"status":"stable","food_reserve":120});
+        assert_eq!(charter(&plan, &json!({}), &p, &t), Some(json!([1, 0])));
+        assert!(charter(
+            &plan,
+            &json!({"sites":[{"chunk":[1,0],"kind":"settlement"}]}),
+            &p,
+            &t
+        )
+        .is_none());
+        t["food_reserve"] = json!(1);
+        assert!(charter(&plan, &json!({}), &p, &t).is_none());
+    }
     #[test]
     fn migration_pressure_uses_actual_housing_stress_condition_and_food_buffer() {
         let mut site = json!({"population":8,"housing_capacity":8,"stress_days":0,"condition":75,"forage_rate":8,"forage_stock":200,"food_reserve":50});

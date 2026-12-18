@@ -1039,7 +1039,7 @@ fn advance_settlement_loss_selected(
         let reserve = i(&site["food_reserve"]) as f64 / (population.max(1) as f64);
         let foraging = site.get("founder_ids").is_some() || site["resident_forage_buffer"] == true;
         let status = if population <= 0 {
-            if abandoned >= 60 {
+            if abandoned >= 60 || site["razed_day"].is_number() {
                 "ruined"
             } else {
                 "abandoned"
@@ -1053,6 +1053,13 @@ fn advance_settlement_loss_selected(
         } else {
             "founded"
         };
+        if population > 0 && site["razed_day"].is_number() {
+            if let Some(t) = world["regional_graph"]["sites"][ix].as_object_mut() {
+                t.remove("razed_day");
+                t.remove("overlord");
+                t.remove("occupied_day");
+            }
+        }
         let changed = status != old || abandoned != i(&site["abandoned_days"]);
         if !changed {
             continue;
