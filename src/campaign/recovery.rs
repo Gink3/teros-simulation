@@ -70,7 +70,7 @@ pub(crate) fn daily(w: &mut Value, day: i64) -> Result<()> {
             continue;
         }
         let home = s(&j["home"]);
-        if j["reason"] == "flee occupation"
+        if matches!(s(&j["reason"]), "flee occupation" | "siege evacuation")
             || site(w, home).is_some_and(|t| {
                 t["overlord"].is_string()
                     || matches!(s(&t["status"]), "stressed" | "abandoned" | "ruined")
@@ -224,16 +224,16 @@ pub(crate) fn project(w: &Value, atlas: &mut Value) {
                         .map(|t| s(&t["name"]))
                         .unwrap_or("On the road")
                 };
-                people.push(json!({"name":member["name"],"place":shelter,"day":row["day"]}));
+                people.push(json!({"id":member["id"],"party":row["party"],"name":member["name"],"place":shelter,"day":row["day"]}));
             }
         }
-        let events: Vec<_> = array(&book["events"])
-            .iter()
-            .rev()
-            .take(12)
-            .cloned()
-            .collect();
-        atlas["recovery"][id] = json!({"events":events,"people":people.into_iter().rev().take(24).collect::<Vec<_>>(),
+        // Flight keys contain party IDs, so map order is not a chronology.
+        people.sort_by_key(|p| std::cmp::Reverse(i(&p["day"])));
+        let events: Vec<_> = array(&book["events"]).iter().rev().collect();
+        let mut memorials: Vec<_> = book["monuments"].as_object().into_iter().flat_map(|m|m.values())
+            .map(|m|json!({"kind":m["kind"],"day":m["day"],"maker":s(&w["society"]["people"][s(&m["maker"])]["name"])})).collect();
+        memorials.sort_by_key(|m| std::cmp::Reverse(i(&m["day"])));
+        atlas["recovery"][id] = json!({"events":events,"people":people,"memorials":memorials,
             "support":i(&book["support"]),"since":i(&book["since"]),"state":book["state"],"leader":s(&w["society"]["people"][s(&book["organizer"])]["name"]),
             "monuments":book["monuments"].as_object().map_or(0,|m|m.len()),"title":s(&book["title"])});
     }
@@ -309,6 +309,30 @@ mod tests {
         daily(&mut w, 16).unwrap();
         assert!(site(&w, "town").unwrap().get("overlord").is_none());
         assert_eq!(w["recovery"]["town"]["state"], "free");
+    }
+
+    #[test]
+    fn full_chronicle_and_named_memorials() {
+        let mut w = occupied();
+        daily(&mut w, 2).unwrap();
+        for day in 3..33 {
+            record_flight(
+                &mut w,
+                "town",
+                &format!("party{}", 33 - day),
+                day,
+                &json!(["child"]),
+                "host",
+            );
+        }
+        let mut atlas = json!({"towns":{"town":{}}});
+        project(&w, &mut atlas);
+        let row = &atlas["recovery"]["town"];
+        assert_eq!(array(&row["people"]).len(), 31);
+        assert_eq!(row["people"][0]["day"], 32);
+        assert_eq!(row["people"][30]["id"], "child");
+        assert_eq!(array(&row["events"]).len(), 32);
+        assert_eq!(row["memorials"][0]["maker"], "Anna");
     }
 
     #[test]
