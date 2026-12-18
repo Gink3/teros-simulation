@@ -208,6 +208,118 @@ fn routes(
     Err("No approach to settlement plot".into())
 }
 
+// Survey the same terrain, seed and indices that the permanent town will use.
+// Paths are staked before any work is done. A planned well is never counted
+// as a functioning facility until the settlement actually builds one.
+const PIONEER: [&str; 5] = ["shelter_0", "well", "shelter_1", "granary", "shelter_2"];
+
+fn stake(
+    tiles: &mut [Vec<u8>],
+    common: Point,
+    plots: &[Lot],
+    mut blocked: Vec<bool>,
+) -> crate::Result<()> {
+    let side = tiles.len();
+    let mut approaches = Vec::new();
+    for (n, lot) in plots.iter().take(35).enumerate() {
+        for row in lot.y..lot.y + lot.h {
+            blocked[row * side + lot.x..row * side + lot.x + lot.w].fill(true);
+        }
+        if n < PIONEER.len() {
+            approaches.push(lot.entry(common).1);
+        }
+    }
+    routes(tiles, &blocked, common, &approaches)
+}
+
+pub(crate) fn survey(world: &Value, x: usize, y: usize) -> crate::Result<Value> {
+    let id = format!("settlement/{x}/{y}");
+    let (mut tiles, _) = super::landscape::district(world, &json!({"chunk":[x,y]}), 0, 0);
+    let seed = crate::geography::geography_seed(i(&world["regional_plan"]["seed"]), &id);
+    let (common, plots) = lots(&tiles, seed)?;
+    stake(&mut tiles, common, &plots, vec![false; SIZE])?;
+    let parcels: Vec<_> = plots
+        .iter()
+        .zip(PIONEER)
+        .map(|(lot, kind)| {
+            json!({
+                "kind":kind,"bounds":lot.bounds(),"door":lot.entry(common).0
+            })
+        })
+        .collect();
+    let mut paths = vec![];
+    for (j, row) in tiles.iter().enumerate() {
+        for (k, &v) in row.iter().enumerate() {
+            if v == LANE || v == BRIDGE {
+                paths.push(json!([k, j]));
+            }
+        }
+    }
+    Ok(json!({"site":id,"common":common,"parcels":parcels,"paths":paths}))
+}
+
+// Keep earlier addresses stable when a new municipal job would overlap an
+// adventurer's deed. Find a replacement only for the conflicting slot, never
+// renumber all later houses. Estate deeds already occupy the leased farm lot.
+fn protect(
+    world: &Value,
+    id: &str,
+    side: usize,
+    plots: &mut [Lot],
+    required: usize,
+) -> crate::Result<Vec<bool>> {
+    let mut mask = vec![false; side * side];
+    let mut any = false;
+    for (key, home) in world["adventure"]["ow"]["homes"]
+        .as_object()
+        .into_iter()
+        .flatten()
+    {
+        if home["site"].as_str().unwrap_or(key) != id || home["source"] != "common" {
+            continue;
+        }
+        let [x, y, w, h]: [usize; 4] =
+            serde_json::from_value(home["bounds"].clone()).map_err(|_| "Invalid deed")?;
+        if x.saturating_add(w) > side || y.saturating_add(h) > side {
+            return Err("Deed outside settlement".into());
+        }
+        any = true;
+        for row in y..y + h {
+            mask[row * side + x..row * side + x + w].fill(true);
+        }
+    }
+    let old = &world["settlement_layouts"]["sites"][id]["map"];
+    if !any && old.get("relocated").is_none() {
+        return Ok(mask);
+    }
+    let mut pinned = std::collections::BTreeSet::new();
+    for row in array(&old["relocated"]) {
+        let n = i(&row["slot"]) as usize;
+        if n >= plots.len() {
+            continue;
+        }
+        if let Some(idx) = plots.iter().position(|l| l.bounds() == row["bounds"]) {
+            plots.swap(n, idx);
+            pinned.insert(n);
+        }
+    }
+    let clear = |l: &Lot| {
+        (l.y - 1..=l.y + l.h)
+            .all(|y| !mask[y * side + l.x - 1..=y * side + l.x + l.w].contains(&true))
+    };
+    for n in 0..required.min(plots.len()) {
+        if clear(&plots[n]) {
+            continue;
+        }
+        let free = (required.max(35)..plots.len())
+            .rev()
+            .find(|&k| !pinned.contains(&k) && clear(&plots[k]))
+            .ok_or("No free municipal plot outside player deeds")?;
+        plots.swap(n, free);
+    }
+    Ok(mask)
+}
+
 /// Extend east and south in complete 128-tile districts. The home sector
 /// remains at (0, 0) and the central arrival is independent of expansion.
 pub(super) fn expand(
@@ -313,7 +425,23 @@ pub(super) fn expand(
         plots.splice(start..start, added);
     }
     bundle["dimensions"] = json!([tiles.len(), tiles.len()]);
-    occupy(bundle, tiles, common, &plots)
+    let original = plots.clone();
+    let protected = protect(world, s(&site["id"]), tiles.len(), &mut plots, required)?;
+    let moved: Vec<_> = plots
+        .iter()
+        .zip(original)
+        .enumerate()
+        .filter(|(_, (a, b))| a.x != b.x || a.y != b.y)
+        .filter(|(_, (a, _))| !protected[a.y * tiles.len() + a.x])
+        .map(|(slot, (lot, _))| json!({"slot":slot,"bounds":lot.bounds()}))
+        .collect();
+    if !moved.is_empty() {
+        bundle["relocated"] = json!(moved);
+    }
+    if site["founder_ids"].is_array() && !protected.contains(&true) {
+        stake(tiles, common, &plots, protected.clone())?;
+    }
+    occupy(bundle, tiles, common, &plots, protected)
 }
 
 fn occupy(
@@ -321,10 +449,10 @@ fn occupy(
     tiles: &mut [Vec<u8>],
     common: Point,
     lots: &[Lot],
+    mut blocked: Vec<bool>,
 ) -> crate::Result<()> {
     let side = tiles.len();
     bundle["window"]["arrival"] = json!(common);
-    let mut blocked = vec![false; side * side];
     let mut steps = Vec::new();
     let mut reserve = |slot: usize| -> crate::Result<Lot> {
         let lot = *lots
@@ -425,7 +553,7 @@ fn layout(bundle: &mut Value, tiles: &mut [Vec<u8>]) -> crate::Result<()> {
     let seed =
         crate::geography::geography_seed(i(&bundle["world_seed"]), s(&bundle["window"]["site"]));
     let (common, lots) = lots(tiles, seed)?;
-    occupy(bundle, tiles, common, &lots)
+    occupy(bundle, tiles, common, &lots, vec![false; SIZE])
 }
 
 #[cfg(test)]
@@ -580,6 +708,51 @@ mod tests {
         layout(&mut village(36), &mut tiles).unwrap();
     }
 
+    #[test]
+    fn survey_keeps_house_well_granary_and_paths_through_founding() {
+        let w = json!({"regional_plan":{"chunk_grid":[2,2],"seed":32,"cells":vec![json!({"biome":"woodland"});16]}});
+        let site = json!({"id":"settlement/1/0","chunk":[1,0],"founder_ids":["p"]});
+        let preview = survey(&w, 1, 0).unwrap();
+        let mut b = village(3);
+        b["window"]["site"] = site["id"].clone();
+        b["census"]["development"]["facilities"] =
+            json!({"well":{"slot":0,"status":"complete"},"granary":{"slot":1,"status":"complete"}});
+        b["buildings"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"building":"works_granary"}));
+        let mut tiles = super::super::landscape::district(&w, &site, 0, 0).0;
+        expand(&w, &site, &mut b, &mut tiles, 128).unwrap();
+        assert_eq!(b["window"]["arrival"], preview["common"]);
+        for (idx, slot) in [0, 2, 4, 3].into_iter().enumerate() {
+            assert_eq!(
+                b["buildings"][idx]["bounds"],
+                preview["parcels"][slot]["bounds"]
+            );
+            assert_eq!(
+                b["buildings"][idx]["entrance"],
+                preview["parcels"][slot]["door"]
+            );
+        }
+        assert_eq!(b["plots"][0]["bounds"], preview["parcels"][1]["bounds"]);
+        for p in array(&preview["paths"]) {
+            assert!(matches!(
+                tiles[i(&p[1]) as usize][i(&p[0]) as usize],
+                LANE | BRIDGE
+            ));
+        }
+    }
+    #[test]
+    fn avoid_deeds_without_shifting_other_addresses() {
+        let (_, mut plots) = lots(&river(), 55).unwrap();
+        let original: Vec<_> = plots.iter().take(5).map(|l| l.bounds()).collect();
+        let w =
+            json!({"adventure":{"ow":{"homes":{"s":{"source":"common","bounds":original[2]}}}}});
+        protect(&w, "s", SIDE, &mut plots, 5).unwrap();
+        for n in 0..5 {
+            assert_eq!(plots[n].bounds() == original[n], n != 2);
+        }
+    }
     #[test]
     fn no_building_on_submerged_land() {
         let mut flood = vec![vec![WATER; SIDE]; SIDE];

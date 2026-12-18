@@ -5,6 +5,7 @@ mod architecture;
 mod landscape;
 mod gateways;
 mod town;
+pub(crate) use town::survey;
 pub mod persistence;
 use crate::{
     economy::travel,

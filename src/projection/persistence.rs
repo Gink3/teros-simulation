@@ -137,6 +137,9 @@ fn plan(world: &Value, site: &Value, old: &Value, key: Value) -> Result<Value> {
         bundle[field] = Value::Array(active);
     }
     let mut map = json!({"inputs":key,"terrain_zlib":packed,"ruins":ruins});
+    if let Some(relocated) = bundle.get("relocated") {
+        map["relocated"] = relocated.clone();
+    }
     for field in ["dimensions", "window", "gateways", "buildings", "plots"] {
         map[field] = bundle[field].take();
     }
