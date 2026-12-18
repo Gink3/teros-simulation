@@ -12,7 +12,30 @@ tools/open_world.sh build/greypeak
 python3 tools/campaign.py init build/campaigns/greypeak --input build/greypeak/base.json --site settlement/5/2
 ```
 
-Open the printed region in Teros. The fixture uses seed 125, 22 settler parties, a 16 × 12 atlas and day 36. Its field is near a giant spider infestation in the woods immediately south. The nearby route to another settlement follows an overland footpath. Footpaths have no freight contracts and do not create roads, road income or upkeep in the simulator. The campaign export includes biome, seed, water exposure and gathering opportunities for the neighboring chunks. Polar boundaries stop exploration. Longitude wraps.
+### Automatic sync
+
+Run the private server on the machine with your initialized branch. Leave it running while you play.
+
+```sh
+python3 tools/campaign_server.py build/campaigns/greypeak
+```
+
+Read the generated token privately with `cat build/campaigns/greypeak/sync.token`. The service listens on loopback only. If Teros runs on another machine, start an SSH tunnel on that machine. Replace `user@server` with your SSH destination.
+
+```sh
+ssh -N -L 8791:127.0.0.1:8791 user@server
+```
+
+- **First visit** — Choose **Server expedition** on the title screen. Enter local port 8791 and the token. The game downloads the initial campaign, creates a character and saves locally. Each server branch is for one expedition.
+- **Later visits** — Load the matching character under **Saved expeditions**. Use **F → Link private campaign** to reconnect for this session. A matching bundled expedition can also link this way. **Disconnect sync** returns to local saves. Loading another save drops the connection. Keep the original local save.
+- **While playing** — F5 submits a checkpoint. After a full in-game day, the game also submits automatically. A crossing, indoor scene, wilderness trip or unsettled cargo defers submission until you are back outside in town. Each accepted new submission advances at least one simulation day. The game pauses local actions during the request, checks the acknowledgement, refreshes the current settlement and saves the result. Saving twice with no intervening change in one connection does not advance twice.
+- **Interrupted transfer** — Reconnect before saving again. If the server accepted that exact slot, the game replays its acknowledgement. A different branch or conflicting checkpoint stays separate. Preserve both copies for recovery. The server retains immutable generations, so monitor storage and back up the private branch directory.
+
+Use a separate directory and `--port` for each concurrent campaign. Keep the token confidential. The token grants read and write access to this campaign. The client accepts only a local port, does not follow redirects and keeps credentials out of save files. The service is intended for a trusted player over loopback or SSH.
+
+### Manual file transfer
+
+Open the printed region in Teros. The fixture uses seed 125, 22 settler parties, a 16 × 12 atlas and day 36. Its field is near a giant spider infestation in the woods immediately south. The nearby route to another settlement follows an overland footpath. Footpaths have no freight contracts and do not create roads, road income or upkeep in the simulator. The atlas covers every sector with biome, seed, connected river banks and gathering profiles. Inactive settlements ship as compressed bundles. Exports allow up to 32 MiB and 131,072 sectors with at most 512 sectors per axis. Polar boundaries stop exploration. Longitude wraps.
 
 Hunt the finite pack, furnish a dwelling and travel before sending the saved slot back. Save outside the wilderness, a ruin or a road crossing. Copy your branch's slot to the server and run the following command.
 
@@ -25,9 +48,9 @@ Use the printed region to refresh the original expedition. Its matching world ch
 ### State ownership
 
 - The campaign stores the expedition branch, generation, difficulty, household projects, claims, trophy provenance, graves and tactical exploration state under `campaign.ow`. A legacy campaign can adopt these fields at its first submission. A bound checkpoint rejects unrelated branches, missing identities and attempts to reverse permanent death mode. The receipt covers the entire submitted expedition, including changes without a commerce event.
-- A recruited hunter retains their household identity but cannot work at home or be targeted in a local monster raid while reserved. An expedition death reduces the home population once and records a dated casualty. A living resident still participates in household census and aggregate subsistence. Resolve divergent home records using the previous checkpoint.
+- Each of up to three recruited companions retains their household identity but cannot work at home or be targeted in a local monster raid while reserved. An expedition death reduces the home population once and records a dated casualty. A living resident still participates in household census and aggregate subsistence. Resolve divergent home records using the previous checkpoint.
 - Simulator authority covers pack losses, resident labor, assignment of existing field plots and estate payments. The game owns the physical building, individual objects, furnishings, community leases, wilderness depletion and local coin payments. The entire tactical layout stays in the private branch. An unconnected fresh simulator world does not inherit those changes.
-- The seven recipes in `data/expedition_crafts.json` are shared with the game. Bone broth, trail stew, pemmican, cloth wraps, herbal dressings, splints and field kits participate in industry production and pricing using the existing byproduct and material rules.
+- The [581 field goods](FieldGoods.md) connect gathering, hunting, equipment, construction and workshop donations. The seven recipes in `data/expedition_crafts.json` are shared with the game. Bone broth, trail stew, pemmican, cloth wraps, herbal dressings, splints and field kits participate in industry production and pricing using the existing byproduct and material rules.
 
 ## Start
 
@@ -75,4 +98,4 @@ Run `cargo build`, `cargo test --lib campaign::tests`, then `PYTHONPATH=tools:to
 
 ### Reference campaign
 
-The road fixture uses seed 41, day 3, starting at Quiet holt (`settlement/0/10`). It has 12 connected settlements and 11 roads. The four-day route to `settlement/2/2` carries clay. Campaign exports now include the neighboring terrain in each settlement, so byte hashes differ from earlier pages. Regenerate with the exact flags in the check before comparing. The fixture is generated under the ignored build directory to keep large native histories out of source control.
+The road fixture uses seed 41, day 3, starting at Quiet holt (`settlement/0/10`). It has 12 connected settlements and 11 roads. Quiet Holt can receive alder wood from `settlement/10/13`. The freight check starts at `settlement/11/4` and delivers one alder log to `settlement/19/1` in three days. The recipient has no funds for a reward. Campaign exports now include the neighboring terrain in each settlement, so byte hashes differ from earlier pages. Regenerate with the exact flags in the check before comparing. The fixture is generated under the ignored build directory to keep large native histories out of source control.
