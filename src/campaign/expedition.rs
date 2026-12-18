@@ -131,6 +131,7 @@ pub(super) fn settle(w: &mut Value, book: &mut Value, request: &Value) -> Result
         return Err("Unrelated or invalid expedition lineage".into());
     }
     homes(w, ow, book)?;
+    structures::spans::verify(w, old, ow)?;
     let day = i(&w["regional_graph"]["simulation_day"]);
     let contracts = squad::contracts(ow)?;
     for contract in &contracts {

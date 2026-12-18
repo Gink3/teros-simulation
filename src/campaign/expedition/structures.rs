@@ -1,6 +1,7 @@
 //! Tactical terrain and inventory remain in the save. Validate the projected
 //! footprint, kit and ownership before accepting a branch-wide checkpoint.
 use super::*;
+pub(super) mod spans;
 
 pub(super) fn levels<'a>(
     ow: &'a Value,

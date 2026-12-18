@@ -18,6 +18,17 @@ fn block(bundle: &Value) -> Result<Value> {
     Ok(json!({"size":raw.len(),"data":STANDARD.encode(bytes)}))
 }
 
+pub(super) fn water_edges(plan: &Value, c: &Value) -> i64 {
+    let mut banks = 0;
+    for (bit, side) in ["north", "east", "south", "west"].iter().enumerate() {
+        let edge = &plan["seams"][s(&c["edges"][*side])];
+        if !array(&edge["rivers"]).is_empty() || !array(&edge["lakes"]).is_empty() {
+            banks |= 1 << bit;
+        }
+    }
+    banks
+}
+
 fn terrain(plan: &Value) -> Result<Value> {
     let width = i(&plan["chunk_grid"][0]);
     let height = i(&plan["chunk_grid"][1]);
@@ -40,13 +51,7 @@ fn terrain(plan: &Value) -> Result<Value> {
             profiles.push(json!([biome, sources]));
             profiles.len() - 1
         });
-        let mut banks = 0;
-        for (bit, side) in ["north", "east", "south", "west"].iter().enumerate() {
-            let edge = &plan["seams"][s(&c["edges"][*side])];
-            if !array(&edge["rivers"]).is_empty() || !array(&edge["lakes"]).is_empty() {
-                banks |= 1 << bit;
-            }
-        }
+        let banks = water_edges(plan, c);
         cells.push(json!([seed, profile, banks]));
     }
     Ok(json!({"version":1,"grid":[width,height],"cells":cells,"profiles":profiles}))

@@ -80,7 +80,12 @@ class BranchTest(unittest.TestCase):
                 dict(source="estate", landing=[x+1, y+1], kit=dict(id="guild:straight_stair", state={}),
                      bounds=ow["homes"][site]["bounds"], stage=4, furniture=[], plan={}, mounts={})
             ]
-            ow["bridges"] = {"atlas@4,2": [dict(start=[20, 8], axis="y", length=3, kit="guild:rope_bridge")]}
+            # Start on dry ground, then offer a real three-tile deck over
+            # the north arm and a second one on Eagleridge's west bank.
+            ow["bridges"] = {
+                "atlas@4,2": [dict(start=[20, 8], axis="x", length=3, kit="guild:rope_bridge")],
+                "settlement/5/4": [dict(start=[5, 40], axis="x", length=3, kit="guild:trestle_pier")],
+            }
             page["campaign"].update(ow=ow, batch="c"*64, events=[dict(action="lease", site=site, seq=1)])
             rendering = dict(construction_window=dict(window=dict(site=site), world_id=local["world_id"],
                                                        world_seed=local["world_seed"]),
@@ -97,6 +102,11 @@ class BranchTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "downstairs"):
                 campaign.run(args)
             del ow["stairs"]
+            args.slot.write_text(json.dumps(save))
+            with self.assertRaises(subprocess.CalledProcessError):
+                campaign.run(args)
+            self.assertEqual(json.loads((args.directory / "current.json").read_bytes())["current"], initial)
+            ow["bridges"]["atlas@4,2"][0]["start"] = [64, 61]
             args.slot.write_text(json.dumps(save))
             after = campaign.run(args)
             self.assertEqual(after["branch"], ow["branch"])
