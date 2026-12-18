@@ -3,6 +3,7 @@
 use super::*;
 
 pub(super) fn decorate(world: &Value, site: &Value, bundle: &mut Value) {
+    super::architecture::decorate(bundle);
     if i(&site["population"]) == 0 || matches!(s(&site["status"]), "abandoned" | "ruined") {
         return;
     }

@@ -1,6 +1,7 @@
 //! Frozen projections of recorded sites for Godot. No invented construction jobs.
 mod journal;
 mod civic;
+mod architecture;
 mod landscape;
 mod gateways;
 mod town;
