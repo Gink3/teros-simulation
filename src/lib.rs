@@ -51,3 +51,5 @@ pub(crate) mod materials;
 
 pub mod infestations;
 pub mod campaign;
+
+pub mod live_zones;
