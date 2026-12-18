@@ -58,7 +58,7 @@ fn terrain(plan: &Value) -> Result<Value> {
     Ok(json!({"version":1,"grid":[width,height],"cells":cells,"profiles":profiles}))
 }
 
-pub(super) fn index(w: &Value) -> Result<Value> {
+pub(crate) fn index(w: &Value) -> Result<Value> {
     // Census work only needs the at-most-eight neighbours of each town.
     let plan = &w["regional_plan"];
     let width = i(&plan["chunk_grid"][0]);

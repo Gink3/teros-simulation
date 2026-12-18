@@ -11,6 +11,7 @@ use std::{
     sync::OnceLock,
 };
 
+pub(crate) mod dens;
 pub(crate) mod food;
 pub mod player;
 const DEFAULT_PACKS: usize = 96;
@@ -38,8 +39,14 @@ const DROP_LIMIT: usize = 256;
 fn rules() -> &'static serde_json::Map<String, Value> {
     static RULES: OnceLock<serde_json::Map<String, Value>> = OnceLock::new();
     RULES.get_or_init(|| {
-        serde_json::from_str(include_str!("../data/infestations.json"))
-            .expect("infestation catalogue")
+        let mut all: serde_json::Map<String, Value> =
+            serde_json::from_str(include_str!("../data/infestations.json"))
+                .expect("infestation catalogue");
+        let extra: serde_json::Map<String, Value> =
+            serde_json::from_str(include_str!("../data/landmark_species.json"))
+                .expect("landmark species");
+        all.extend(extra);
+        all
     })
 }
 fn roll(seed: i64, key: &str) -> i64 {
@@ -63,6 +70,9 @@ fn opening(plan: &Value, day: i64) -> Vec<Value> {
     let width = i(&plan["chunk_grid"][0]).max(1) as usize;
     let seed = i(&plan["seed"]);
     for (species, rule) in rules() {
+        if array(&rule["biomes"]).is_empty() {
+            continue;
+        }
         let mut places: Vec<_> = array(&plan["chunks"])
             .iter()
             .enumerate()
@@ -134,6 +144,9 @@ pub fn request(world: &mut Value, id: &str) -> Result<()> {
     }
     let pack =
         crate::util::find(&world["infestations"]["packs"], id).ok_or("Choose a tracked pack")?;
+    if pack.get("landmark").is_some() {
+        return Err("Hunt this group at its landmark".into());
+    }
     if i(&pack["population"]) <= 0 {
         return Err("That pack is extinct".into());
     }
@@ -241,7 +254,10 @@ pub(crate) fn patrol(world: &mut Value, day: i64) -> Result<()> {
     let mut occupied = BTreeSet::new();
     for index in 0..array(&model["packs"]).len() {
         let pack = &model["packs"][index];
-        if i(&pack["population"]) == 0 || request.as_ref().is_some_and(|id| pack["id"] != *id) {
+        if pack.get("landmark").is_some()
+            || i(&pack["population"]) == 0
+            || request.as_ref().is_some_and(|id| pack["id"] != *id)
+        {
             continue;
         }
         let Some(site) = nearby(world, &pack["chunk"]) else {
@@ -289,7 +305,12 @@ fn feed(pack: &mut Value, rule: &Value, day: i64, demand: i64, eaten: i64) {
         if i(&pack["population"]) >= 2 {
             let days = i(&pack["fed_days"]) + 1;
             if days >= i(&rule["birth_days"]) {
-                if i(&pack["population"]) < 2 * i(&rule["max"]) {
+                let capacity = if pack.get("landmark").is_some() {
+                    8
+                } else {
+                    2 * i(&rule["max"])
+                };
+                if i(&pack["population"]) < capacity {
                     pack["births"] = json!(i(&pack["births"]) + 1);
                     pack["population"] = json!(i(&pack["population"]) + 1);
                 }
@@ -356,7 +377,8 @@ pub(crate) fn advance(world: &mut Value, day: i64) -> Result<()> {
         p["meals"] = json!(i(&p["meals"]) - meat);
         let eaten = meat + watershed::graze(world, point, day, demand - meat);
         feed(p, rule, day, demand, eaten);
-        if packs.len() >= capacity
+        if p.get("landmark").is_some()
+            || packs.len() >= capacity
             || day % 90 != 0
             || i(&packs[index]["population"]) < i(&rule["split"])
             || eaten < demand
@@ -422,16 +444,20 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
             || !whole(&k[0], 0, width - 1)
             || !whole(&k[1], 0, height - 1)
             || array(k).len() != 2
-            || !occupied.insert((species, i(&k[0]), i(&k[1])))
-            || !suitable(
-                &plan["chunks"][(i(&k[1]) * width + i(&k[0])) as usize],
-                rule,
-            )
+            || p.get("landmark").is_none()
+                && (!occupied.insert((species, i(&k[0]), i(&k[1])))
+                    || !suitable(
+                        &plan["chunks"][(i(&k[1]) * width + i(&k[0])) as usize],
+                        rule,
+                    ))
             || !whole(&p["founded"], start, day)
         {
             return invalid();
         }
         if idx < initial.len() {
+            if p.get("landmark").is_some() {
+                return invalid();
+            }
             if [
                 "species",
                 "chunk",
@@ -442,6 +468,40 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
             ]
             .iter()
             .any(|key| p[*key] != initial[idx][*key])
+            {
+                return invalid();
+            }
+        } else if let Some(id) = p.get("landmark") {
+            if id != &json!(format!("{},{}", k[0], k[1]))
+                || !whole(&p["population"], 0, 8)
+                || i(&p["hunted"]) != 0
+            {
+                return invalid();
+            }
+            if p["parent"] == "" {
+                if !whole(&p["opening_population"], 1, 8) || p["arrivals"] != 0 {
+                    return invalid();
+                }
+            } else {
+                let Some(parent) = crate::util::find(&model["packs"], s(&p["parent"])) else {
+                    return invalid();
+                };
+                if parent["species"] != p["species"]
+                    || i(&p["founded"]) <= i(&parent["founded"])
+                    || i(&p["founded"]) % 7 != 0
+                    || distance(plan, k, &parent["chunk"]) > 12
+                    || p["opening_population"] != 0
+                    || !whole(&p["arrivals"], 2, 4)
+                {
+                    return invalid();
+                }
+                *departures.entry(s(&p["parent"])).or_insert(0i64) += i(&p["arrivals"]);
+            }
+            let host = &world["landmark_hosts"][s(id)];
+            if i(&p["population"]) > 0
+                && (host["pack"] != p["id"]
+                    || host["species"] != p["species"]
+                    || array(&host["members"]).len() as i64 != i(&p["population"]))
             {
                 return invalid();
             }
@@ -527,6 +587,9 @@ pub(crate) fn errors(world: &Value) -> Vec<String> {
     {
         return invalid();
     }
+    if !dens::valid(world) {
+        return invalid();
+    }
     let sum = |key: &str| packs.iter().map(|p| i(&p[key])).sum::<i64>();
     let mut victims = BTreeMap::new();
     for person in world["society"]["people"]
@@ -591,6 +654,7 @@ pub(crate) fn project(world: &Value, site: &Value, bundle: &mut Value) {
     let plan = &world["regional_plan"];
     let packs: Vec<_> = array(&model["packs"])
         .iter()
+        .filter(|p| p.get("landmark").is_none())
         // A ruined site still projects the pack in its own chunk. Keep
         // settlement patrol eligibility independent of map ownership.
         .filter(|p| {

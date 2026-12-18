@@ -8,6 +8,10 @@ fn numbers(host: &Value) -> usize {
 }
 
 pub(super) fn weekly(w: &mut Value, day: i64) {
+    if w["infestations"]["packs"].is_array() {
+        crate::infestations::dens::update(w, day);
+        return;
+    }
     if day % 7 != 0
         || !array(&w["regional_graph"]["sites"])
             .iter()
@@ -129,6 +133,7 @@ pub(super) fn settle(w: &mut Value, old: &Value, ow: &Value) -> Result<()> {
             .ok_or("Unknown landmark casualty")?;
         members.remove(n);
     }
+    crate::infestations::dens::losses(w, &mut atlas["landmarks"]);
     for (id, row) in atlas["landmarks"].as_object().unwrap() {
         w["landmark_hosts"][id] = row["host"].clone();
     }

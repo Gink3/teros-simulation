@@ -1,5 +1,5 @@
 //! Frozen playable pages, with authoritative settlement of local campaign actions.
-mod atlas;
+pub(crate) mod atlas;
 pub(crate) mod crossings;
 mod expedition;
 mod outdoors;

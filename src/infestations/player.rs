@@ -67,6 +67,9 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
         for (id, entry) in log {
             let pack = crate::util::find(&world["infestations"]["packs"], id)
                 .ok_or("Unknown player pack")?;
+            if pack.get("landmark").is_some() {
+                return Err("Use the landmark casualty ledger".into());
+            }
             if !whole(&entry["slain"], 0, 1000000) {
                 return Err("Invalid player kill count".into());
             }

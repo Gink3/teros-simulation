@@ -7,7 +7,7 @@ pub(crate) fn web() -> &'static Value {
     TABLE.get_or_init(|| serde_json::from_str(include_str!("../../data/food_web.json")).unwrap())
 }
 
-fn threat(c: &Value) -> i64 {
+pub(super) fn threat(c: &Value) -> i64 {
     let id = s(&c["species"]);
     let base = rules()
         .get(id)

@@ -1,0 +1,10 @@
+{
+  "bandit": {
+    "threat": 5, "yield": 5, "prey": ["wildlife", "monster", "resident"],
+    "biomes": [], "max": 4, "meal_days": 2, "starvation_days": 18, "birth_days": 180
+  },
+  "skeleton": {
+    "threat": 3, "yield": 1, "prey": ["wildlife", "monster"],
+    "biomes": [], "max": 4, "meal_days": 6, "starvation_days": 35, "birth_days": 365
+  }
+}
