@@ -266,6 +266,7 @@ fn action(w: &mut Value, book: &mut Value, event: &Value) -> Result<()> {
     let g = site(w, id).ok_or("Unknown site")?;
     let day = i(&w["regional_graph"]["simulation_day"]);
     match s(&event["action"]) {
+        "district_trade" => districts::trade(w, book, event)?,
         "woodcut" => {
             let site = &w["society"]["sites"][id];
             if i(&site["standing_timber"]) < 1 || book["worked"][id] == day {
@@ -408,10 +409,11 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
     if !request["trail"].as_object().is_some_and(|v| v.is_empty())
         || request.get("cargo").is_some()
         || request.get("room").is_some()
-        || request["ow"]["wild"].get("active").is_some()
+        || request["ow"].get("poi_level").is_some()
+        || request["ow"].get("army_battle").is_some()
     {
         return Err(
-            "Return to town, exit the ruin and settle or release reserved cargo before syncing"
+            "Finish the encounter, return to the surface and settle or release cargo before syncing"
                 .into(),
         );
     }

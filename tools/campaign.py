@@ -92,8 +92,8 @@ def run(args):
                     raise ValueError("Different checkpoint. Refresh the saved expedition or recover its branch.")
                 if "stairs" in request.get("ow", {}):
                     raise ValueError("Return downstairs before synchronizing")
-                if "active" in request.get("ow", {}).get("wild", {}):
-                    raise ValueError("Return to town before synchronizing")
+                if {"poi_level", "army_battle"}.intersection(request.get("ow", {})):
+                    raise ValueError("Finish the encounter and return to the surface before synchronizing")
                 if old.get("branch") and old["branch"] != request.get("ow", {}).get("branch"):
                     raise ValueError("Unrelated expedition. Use its private branch.")
                 if save["interior_state"]["return"] or request["trail"] or "room" in request or "cargo" in request:

@@ -2,6 +2,52 @@
 //! retries safe after a checkpoint has already incorporated a save.
 use super::*;
 
+// In the field the active fixture carries the mobile kill ledger. Harvest and
+// textile receipts still live in the suspended home, whose kill log is stale.
+fn field_home(save: &Value) -> Result<Option<Value>> {
+    use base64::Engine;
+    use std::io::Read;
+    let ow = &save["playable_region"]["campaign"]["ow"];
+    let wild = &ow["wild"];
+    let Some(active) = wild.get("active") else {
+        return Ok(None);
+    };
+    let window = &save["fixture"]["floor"]["rendering"]["construction_window"];
+    let id = s(&window["window"]["site"]);
+    let block = &wild[id]["floors"]["0,0"];
+    let data = s(&block["data"]);
+    if s(active).is_empty()
+        || active == "0,0"
+        || id.is_empty()
+        || !whole(&block["size"], 1, 32_000_000)
+        || data.len() > 64_000_000
+        || ow.get("poi_level").is_some()
+    {
+        return Err("Expected a surface expedition with a suspended settlement".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|_| "Invalid town archive")?;
+    let mut raw = Vec::new();
+    let size = i(&block["size"]) as u64;
+    flate2::read::ZlibDecoder::new(&bytes[..])
+        .take(size + 1)
+        .read_to_end(&mut raw)
+        .map_err(|_| "Corrupt town archive")?;
+    if raw.len() as u64 != size {
+        return Err("Invalid town size".into());
+    }
+    let mut state: Value = serde_json::from_slice(&raw).map_err(|_| "Invalid town snapshot")?;
+    let rendering = state
+        .pointer_mut("/scenario/floor/rendering")
+        .ok_or("Missing suspended town")?;
+    if rendering["construction_window"]["window"]["site"] != id {
+        return Err("Wrong suspended town".into());
+    }
+    rendering.as_object_mut().unwrap().remove("pack_history");
+    Ok(Some(state["scenario"].take()))
+}
+
 pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     let graph = &world["regional_graph"];
     let day = i(&graph["simulation_day"]);
@@ -14,6 +60,7 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     let mut sources = crate::industry::sources::Pending::default();
     let mut pending = crate::textiles::Pending::default();
     let mut updates = BTreeMap::new();
+    let home = field_home(save)?;
     let suspended = save["interior_state"]["instances"]
         .as_object()
         .into_iter()
@@ -22,6 +69,7 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     let mut matched = save["playable_region"].get("campaign").is_some();
     for (index, scene) in std::iter::once(&save["fixture"])
         .chain(suspended)
+        .chain(home.iter())
         .enumerate()
     {
         let rendering = &scene["floor"]["rendering"];
@@ -144,4 +192,35 @@ pub fn apply(world: &mut Value, save: &Value) -> Result<()> {
     }
     world["infestations"]["extinct"] = extinction(packs);
     Ok(())
+}
+
+#[cfg(test)]
+mod field_tests {
+    use super::*;
+    use base64::Engine;
+    use std::io::Write;
+
+    fn block(raw: &[u8]) -> Value {
+        let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        e.write_all(raw).unwrap();
+        json!({"size":raw.len(),"data":base64::engine::general_purpose::STANDARD.encode(e.finish().unwrap())})
+    }
+
+    #[test]
+    fn suspended_receipts_do_not_replay_kills_or_accept_corrupt_towns() {
+        let mut save = json!({"fixture":{"floor":{"rendering":{"construction_window":{"window":{"site":"home"}}}}},
+            "playable_region":{"campaign":{"ow":{"wild":{"active":"1,0"}}}}});
+        let path = "/playable_region/campaign/ow/wild";
+        let state = json!({"scenario":{"floor":{"rendering":{"construction_window":{"window":{"site":"home"}},
+            "pack_history":{"stale":{}},"resource_harvest":{"oak":2}}}}});
+        let raw = serde_json::to_vec(&state).unwrap();
+        save.pointer_mut(path).unwrap()["home"]["floors"]["0,0"] = block(&raw);
+        let home = field_home(&save).unwrap().unwrap();
+        assert!(home["floor"]["rendering"].get("pack_history").is_none());
+        assert_eq!(home["floor"]["rendering"]["resource_harvest"]["oak"], 2);
+        for bad in [block(b"[]"), block(b"{}"), json!({"size":1,"data":"!"})] {
+            save.pointer_mut(path).unwrap()["home"]["floors"]["0,0"] = bad;
+            assert!(field_home(&save).is_err());
+        }
+    }
 }
