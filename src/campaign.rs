@@ -1,5 +1,6 @@
 //! Frozen playable pages, with authoritative settlement of local campaign actions.
 mod atlas;
+pub(crate) mod crossings;
 mod expedition;
 mod outdoors;
 use crate::{
@@ -73,15 +74,17 @@ fn ledger(w: &Value) -> Value {
         .cloned()
         .unwrap_or_else(|| json!({"version":1,"ack":0,"estates":{},"relics":{},"net":0,"last":""}))
 }
-fn route(w: &Value, a: &str, b: &str) -> Option<Value> {
-    let r = array(&w["regional_graph"]["roads"])
-        .iter()
-        .filter(|r| {
-            i(&r["condition"]) > 0
-                && ((r["from"] == a && r["to"] == b) || (r["from"] == b && r["to"] == a))
-        })
-        .max_by_key(|r| i(&r["condition"]))?;
-    Some(trail(w, r, a))
+fn route<'a>(w: &'a Value, a: &str, b: &str) -> Option<&'a Value> {
+    let links = array(&w["regional_graph"]["roads"]).iter().filter(|r| {
+        i(&r["condition"]) > 0
+            && ((r["from"] == a && r["to"] == b) || (r["from"] == b && r["to"] == a))
+    });
+    // Preserve the original trail selection for campaigns without crossings.
+    if !links.clone().any(|r| crossings::benefits(w, r)) {
+        return links.max_by_key(|r| i(&r["condition"]));
+    }
+    let policy = crate::economy::travel::policy(&w["regional_plan"], 0, false);
+    links.min_by_key(|r| crate::projection::road_quote(w, r, &policy).rank())
 }
 fn trail(w: &Value, r: &Value, a: &str) -> Value {
     let mut path = array(&r["path"]).to_vec();
@@ -96,18 +99,34 @@ fn trail(w: &Value, r: &Value, a: &str) -> Value {
     }).collect();
     json!({"id":r["id"],"path":terrain,"crossings":r["crossings"],"condition":r["condition"]})
 }
-fn goods(w: &Value, a: &str, b: &str) -> Option<String> {
+fn offer(w: &Value, a: &str, b: &str, bridged: bool) -> Option<Value> {
     if site(w, a)?["population"] == 0 || site(w, b)?["population"] == 0 {
         return None;
     }
     let src = &w["industry"][a];
     let dst = &w["industry"][b];
-    src["stock"]
+    let (item, _) = src["stock"]
         .as_object()?
         .iter()
-        .filter(|(k, v)| i(&v["quantity"]) >= 2 && i(&dst["stock"][k]["quantity"]) == 0)
-        .max_by_key(|(k, _)| (dst["order"]["product"] == k.as_str(), i(&dst["prices"][k])))
-        .map(|(k, _)| k.clone())
+        // Cover shortages first. Reliable bridge links can also replenish a
+        // final unit when the shipper can retain two after delivery.
+        .filter(|(k, v)| {
+            let stock = i(&dst["stock"][k]["quantity"]);
+            let available = i(&v["quantity"]);
+            (available >= 2 && stock == 0) || (bridged && available >= 3 && stock == 1)
+        })
+        .max_by_key(|(k, _)| {
+            (
+                i(&dst["stock"][k]["quantity"]) == 0,
+                dst["order"]["product"] == k.as_str(),
+                i(&dst["prices"][k]),
+            )
+        })?;
+    let mut contract = json!({"item":item,"reward":reward(w,b),"to":b});
+    if bridged {
+        contract["bridge"] = json!(true);
+    }
+    Some(contract)
 }
 fn reward(w: &Value, id: &str) -> i64 {
     let o = owner(w, id);
@@ -188,11 +207,13 @@ pub fn export(w: &Value, start: &str) -> Result<Value> {
         }
         let a = s(&road["from"]).to_owned();
         let b = s(&road["to"]).to_owned();
-        road["trail"] = route(w, &a, &b).ok_or("Missing physical road")?;
+        let link = route(w, &a, &b).ok_or("Missing physical road")?;
+        road["trail"] = trail(w, link, &a);
         road["offers"] = json!({});
+        let bridged = road.get("bridge").is_some();
         for (src, dst) in [(&a, &b), (&b, &a)] {
-            if let Some(item) = goods(w, src, dst) {
-                road["offers"][src] = json!({"item":item,"reward":reward(w,dst),"to":dst});
+            if let Some(contract) = offer(w, src, dst, bridged) {
+                road["offers"][src] = contract;
             }
         }
     }
@@ -259,15 +280,18 @@ fn action(w: &mut Value, book: &mut Value, event: &Value) -> Result<()> {
         "delivery" => {
             let from = s(&event["from"]);
             let item = s(&event["item"]);
+            // Recompute from the committed world, never from client road metadata.
+            let link = route(w, from, id).ok_or("Shipment no longer available")?;
+            let contract = offer(w, from, id, crossings::benefits(w, link))
+                .ok_or("Shipment no longer available")?;
             if from == id
-                || route(w, from, id).is_none()
-                || goods(w, from, id).as_deref() != Some(item)
-                || i(&event["reward"]) != reward(w, id)
+                || contract["item"] != item
+                || i(&event["reward"]) != i(&contract["reward"])
             {
                 return Err("Shipment no longer available".into());
             }
             if i(&event["reward"]) > 0 {
-                transfer(w, book, id, 4)?;
+                transfer(w, book, id, i(&contract["reward"]))?;
             }
             crate::industry::deliver(w, from, id, item, day)?;
         }
@@ -517,6 +541,58 @@ pub(crate) fn errors(w: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bridge_quotes_and_low_stock_offers_require_a_real_open_link() {
+        let (a, b) = ("settlement/0/10", "settlement/2/2");
+        let mut w = json!({"regional_graph":{"chunk_grid":[32,16],"sites":[
+            {"kind":"settlement","id":a,"chunk":[0,10],"population":4},
+            {"kind":"settlement","id":b,"chunk":[2,2],"population":4}],
+            "roads":[{"id":"road/a","from":a,"to":b,"condition":100,
+                "path":[[0,10],[0,9],[0,8],[0,7],[0,6],[0,5],[1,5],[1,4],[1,3],[2,3],[2,2]]}]},
+            "industry":{(a):{"stock":{"oak_log":{"quantity":3}}},
+                (b):{"stock":{"oak_log":{"quantity":1}}}}});
+        let quote = |w: &Value, policy: Value| {
+            let link = route(w, b, a).unwrap();
+            crate::projection::road_quote(w, link, &policy).export(a, b)
+        };
+        assert_eq!(quote(&w, json!({})), json!({"from":a,"to":b,"days":7}));
+        assert!(offer(&w, a, b, false).is_none());
+        let forged = json!({"action":"delivery","site":b,"from":a,"item":"oak_log","reward":0,"bridge":true});
+        assert_eq!(
+            action(&mut w, &mut json!({}), &forged).unwrap_err(),
+            "Shipment no longer available"
+        );
+
+        w["adventure"]["ow"]["bridges"][a] = json!([
+            {"start":[62,11],"length":8,"axis":"y","kit":"guild:rope_bridge"}]);
+        assert_eq!(
+            quote(&w, json!({})),
+            json!({"from":a,"to":b,"days":6,
+            "bridge":{"base_days":7,"saved_days":1}})
+        );
+        let short = quote(
+            &w,
+            json!({"model":"metric","speed_m_day":24000,"cell_m":[1,1]}),
+        );
+        assert_eq!(short["days"], 1);
+        assert_eq!(short["bridge"]["saved_days"], 0);
+        assert_eq!(
+            offer(&w, a, b, true).unwrap(),
+            json!({"item":"oak_log","reward":0,"to":b,"bridge":true})
+        );
+        w["industry"][a]["stock"]["oak_log"]["quantity"] = json!(2);
+        assert!(offer(&w, a, b, true).is_none());
+        w["industry"][a]["stock"]["oak_log"]["quantity"] = json!(3);
+        w["industry"][a]["stock"]["stone"]["quantity"] = json!(2);
+        assert_eq!(offer(&w, a, b, true).unwrap()["item"], "stone");
+        assert_eq!(
+            offer(&w, a, b, false).unwrap(),
+            json!({"item":"stone","reward":0,"to":b})
+        );
+        w["regional_graph"]["roads"][0]["condition"] = json!(0);
+        assert!(route(&w, a, b).is_none());
+    }
+
     fn fixture() -> Value {
         json!({"regional_graph":{"world":"demo","simulation_day":32,"sites":[
            {"id":"s","kind":"settlement","status":"ruined","population":0}]},

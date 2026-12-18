@@ -169,6 +169,40 @@ pub fn export(world: &Value, start: &str, region: bool) -> Result<Value> {
     export_layout(world, start, region, false)
 }
 
+/// Roads can have parallel links. Prefer the quicker quote, then the
+/// bridge-served link, so the freight and travel offers use one crossing.
+#[derive(Clone, Copy)]
+pub(crate) struct RoadQuote {
+    pub days: i64,
+    pub bridged: bool,
+    base: i64,
+}
+
+impl RoadQuote {
+    pub fn rank(self) -> (i64, bool, i64) {
+        (self.days, !self.bridged, self.base)
+    }
+    pub fn export(self, from: &str, to: &str) -> Value {
+        let mut road = json!({"from":from,"to":to,"days":self.days});
+        if self.bridged {
+            road["bridge"] = json!({"base_days":self.base,"saved_days":self.base-self.days});
+        }
+        road
+    }
+}
+
+pub(crate) fn road_quote(world: &Value, road: &Value, policy: &Value) -> RoadQuote {
+    let base = if policy["model"] == "metric" {
+        let height = i(&world["regional_graph"]["chunk_grid"][1]);
+        travel::days(travel::distance(road, policy, height), i(&road["condition"]), policy)
+    } else {
+        7
+    };
+    let days = crate::campaign::crossings::adjusted_days(world, road, base);
+    let bridged = days < base || (base == 1 && crate::campaign::crossings::benefits(world, road));
+    RoadQuote { days, bridged, base }
+}
+
 /// Physical layout is an optional projection of the same immutable checkpoint.
 /// Keep established expeditions on their original plot coordinate system.
 pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -> Result<Value> {
@@ -195,16 +229,8 @@ pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -
         if a == b || condition <= 0 || !sites.contains_key(a) || !sites.contains_key(b) {
             continue;
         }
-        let days = if policy["model"] == "metric" {
-            travel::days(
-                travel::distance(road, &policy, i(&graph["chunk_grid"][1])),
-                condition,
-                &policy,
-            )
-        } else {
-            7
-        };
-        if days > 100000 {
+        let quote = road_quote(world, road, &policy);
+        if quote.days > 100000 {
             continue;
         }
         neighbors.entry(a).or_default().insert(b);
@@ -212,8 +238,12 @@ pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -
         let pair = (a.min(b), a.max(b));
         links
             .entry(pair)
-            .and_modify(|n: &mut i64| *n = (*n).min(days))
-            .or_insert(days);
+            .and_modify(|n: &mut RoadQuote| {
+                if quote.rank() < n.rank() {
+                    *n = quote;
+                }
+            })
+            .or_insert(quote);
     }
     let mut queue = VecDeque::from([start]);
     let mut selected = BTreeMap::new();
@@ -232,7 +262,7 @@ pub fn export_layout(world: &Value, start: &str, region: bool, physical: bool) -
     let roads: Vec<_> = links
         .into_iter()
         .filter(|((a, b), _)| selected.contains_key(a) && selected.contains_key(b))
-        .map(|((a, b), days)| json!({"from":a,"to":b,"days":days}))
+        .map(|((a, b), quote)| quote.export(a, b))
         .collect();
     Ok(
         json!({"kind":"teros_playable_region","version":1,"settlements":selected,"start":start,"roads":roads}),
