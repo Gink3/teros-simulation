@@ -1,6 +1,7 @@
 //! The client owns tactical state (gear, furniture, graves, local exploration).
 //! The simulator arbitrates its links into land rights, labor and population.
 mod squad;
+mod structures;
 use super::*;
 use crate::util::whole;
 
@@ -52,6 +53,11 @@ fn verify_person(w: &Value, person: &str, site_id: &str, book: &Value) -> Result
 }
 
 fn homes(w: &Value, ow: &Value, book: &Value) -> Result<()> {
+    if ow.get("stairs").is_some() {
+        return Err("Return downstairs before synchronizing".into());
+    }
+    structures::bridges(w, ow)?;
+    let mut mounted = BTreeSet::new();
     let mut occupied = std::collections::BTreeMap::<&str, Vec<[i64; 4]>>::new();
     for (key, h) in ow["homes"].as_object().into_iter().flatten() {
         let id = h.get("site").and_then(Value::as_str).unwrap_or(key);
@@ -87,6 +93,7 @@ fn homes(w: &Value, ow: &Value, book: &Value) -> Result<()> {
         {
             return Err(format!("Invalid or overlapping parcel at {id}"));
         }
+        structures::levels(ow, h, [x, y, width, height], &mut mounted)?;
         lots.push([x, y, width, height]);
         match s(&h["source"]) {
             "common" => {}

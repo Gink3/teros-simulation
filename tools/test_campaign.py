@@ -74,6 +74,12 @@ class BranchTest(unittest.TestCase):
                       homes={site: dict(source="estate", stage=4, until=page["campaign"]["day"]+7,
                                         bounds=local["adventure"]["plot"]["bounds"],
                                         furniture=[dict(kind="bed")], mounts={"wall": {"item": "fang"}})})
+            x, y, _, _ = ow["homes"][site]["bounds"]
+            ow["homes"][site]["upper"] = [
+                dict(landing=[x+1, y+1], kit=dict(id="guild:straight_stair", state={}),
+                     bounds=ow["homes"][site]["bounds"], stage=4, furniture=[], plan={}, mounts={})
+            ]
+            ow["bridges"] = {"atlas@4,2": [dict(start=[20, 8], axis="y", length=3, kit="guild:rope_bridge")]}
             page["campaign"].update(ow=ow, batch="c"*64, events=[dict(action="lease", site=site, seq=1)])
             rendering = dict(construction_window=dict(window=dict(site=site), world_id=local["world_id"],
                                                        world_seed=local["world_seed"]),
@@ -85,6 +91,11 @@ class BranchTest(unittest.TestCase):
                         fixture={"floor": {"rendering": rendering}})
             args.slot = root / "slot.json"
             args.action = "sync"
+            ow["stairs"] = dict(active=site, level=1)
+            args.slot.write_text(json.dumps(save))
+            with self.assertRaisesRegex(ValueError, "downstairs"):
+                campaign.run(args)
+            del ow["stairs"]
             args.slot.write_text(json.dumps(save))
             after = campaign.run(args)
             self.assertEqual(after["branch"], ow["branch"])

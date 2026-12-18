@@ -90,6 +90,8 @@ def run(args):
                 request = save["playable_region"]["campaign"]
                 if request["revision"] != old["revision"]:
                     raise ValueError("Different checkpoint. Refresh the saved expedition or recover its branch.")
+                if "stairs" in request.get("ow", {}):
+                    raise ValueError("Return downstairs before synchronizing")
                 if "active" in request.get("ow", {}).get("wild", {}):
                     raise ValueError("Return to town before synchronizing")
                 if old.get("branch") and old["branch"] != request.get("ow", {}).get("branch"):
