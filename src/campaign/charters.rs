@@ -3,6 +3,7 @@
 use super::*;
 const FUND: &str = "charter/escrow";
 const LIMIT: usize = 512;
+const ESCORT_DISTANCE: i64 = 8;
 
 pub(crate) fn danger(packs: &[Value], target: &Value) -> i64 {
     packs
@@ -109,7 +110,7 @@ pub(crate) fn daily(w: &mut Value, day: i64) -> Result<()> {
         let leg = format!("{id}@{day}");
         let until = day + i(&p["travel"]["remaining_days"]) + 2;
         let record = json!({"id":leg,"household":id,"leader":leader,"name":state["people"][s(leader)]["name"],"from":from,"to":target,
-            "departed":day,"until":until,"reward":reward,"status":"open","danger":risk,
+            "departed":day,"until":until,"reward":reward,"escort_distance":ESCORT_DISTANCE,"status":"open","danger":risk,
             "water":facts["water"]==true,"yield":i(&facts["food_rate"]),"surveyed":facts.is_object()});
         active.insert(id.to_owned(), record);
         reserves.push((id.clone(), reward));
@@ -168,6 +169,8 @@ pub(crate) fn valid(w: &Value) -> bool {
         let party = &state["frontier"]["parties"][id];
         if t["id"] != format!("{id}@{}", i(&t["departed"]))
             || t["household"] != *id
+            || t.get("escort_distance")
+                .is_some_and(|d| *d != ESCORT_DISTANCE)
             || !matches!(s(&t["status"]), "open" | "expired" | "paid")
             || !crate::util::whole(&t["departed"], 0, day)
             || !crate::util::whole(&t["until"], i(&t["departed"]), 2_000_000)
@@ -189,6 +192,24 @@ pub(crate) fn valid(w: &Value) -> bool {
         }
     }
     c["wallets"][FUND]["coins"] == total
+}
+
+// The game owns terrain and pathfinding. Check the reported entry and rally
+// coordinates against the leg's distance before releasing the escrow. Older
+// charters had no rally requirement and may already be complete offline.
+fn crossing(t: &Value, claim: &Value) -> bool {
+    let Some(points) = claim.get("crossing") else {
+        return t.get("escort_distance").is_none();
+    };
+    if array(points).len() != 2
+        || array(points)
+            .iter()
+            .any(|p| array(p).len() != 2 || !array(p).iter().all(|v| crate::util::whole(v, 0, 383)))
+    {
+        return false;
+    }
+    let [dx, dy] = std::array::from_fn(|n| (i(&points[0][n]) - i(&points[1][n])).abs());
+    dx.max(dy) == ESCORT_DISTANCE
 }
 
 pub(crate) fn settle(w: &mut Value, book: &mut Value, ow: &Value) -> Result<()> {
@@ -222,6 +243,7 @@ pub(crate) fn settle(w: &mut Value, book: &mut Value, ow: &Value) -> Result<()> 
             || t["from"] != v["from"]
             || t["to"] != v["to"]
             || t["leader"] != v["leader"]
+            || !crossing(t, v)
             || !crate::util::whole(&v["reward"], i(&t["reward"]), i(&t["reward"]))
             || !on_leg(p, t, i(&w["regional_plan"]["chunk_grid"][0]))
             || !aboard(&w["society"], family, s(&t["leader"]))
@@ -271,6 +293,22 @@ mod tests {
     }
 
     #[test]
+    fn tactical_crossing_supports_old_receipts_and_rejects_short_or_forged_legs() {
+        let legacy = json!({});
+        assert!(crossing(&legacy, &json!({})));
+        let t = json!({"escort_distance":8});
+        for bad in [
+            json!([[12, 12], [14, 12]]),
+            json!([[1, 1], [9, -2]]),
+            json!([[0, 1], [8, 1.5]]),
+            json!([[8], [0]]),
+        ] {
+            assert!(!crossing(&t, &json!({"crossing":bad})));
+        }
+        assert!(crossing(&t, &json!({"crossing":[[12,14],[20,6]]})));
+    }
+
+    #[test]
     fn reserve_refund_and_pay_exactly_once() {
         let mut w = world();
         daily(&mut w, 9).unwrap();
@@ -281,6 +319,8 @@ mod tests {
         project(&w, &mut atlas);
         let mut ow = json!({"escorts":{"h@9":atlas["charters"]["h@9"]}});
         let mut book = json!({"net":0});
+        assert!(settle(&mut w, &mut book, &ow).is_err());
+        ow["escorts"]["h@9"]["crossing"] = json!([[4, 64], [12, 64]]);
         ow["escorts"]["h@9"]["reward"] = json!(9);
         assert!(settle(&mut w, &mut book, &ow).is_err());
         ow["escorts"]["h@9"]["reward"] = json!(4);
