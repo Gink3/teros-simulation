@@ -66,7 +66,13 @@ fn neighbors(plan: &Value, chunk: &Value) -> Vec<Value> {
     out
 }
 // Only a surveyed vacant neighbor can receive an outward charter.
-fn charter(plan: &Value, graph: &Value, party: &Value, site: &Value) -> Option<Value> {
+fn charter(
+    plan: &Value,
+    graph: &Value,
+    party: &Value,
+    site: &Value,
+    packs: &[Value],
+) -> Option<Value> {
     let n = integer(&site["population"], 0);
     if n < 12
         || !matches!(strv(&site["status"]), "stable" | "growing")
@@ -86,7 +92,16 @@ fn charter(plan: &Value, graph: &Value, party: &Value, site: &Value) -> Option<V
                     .iter()
                     .any(|v| v["kind"] == "settlement" && v["chunk"] == *q)
         })
-        .max_by_key(|q| integer(&party["known"][format!("{},{}", q[0], q[1])]["score"], 0))
+        // Score the surveyed harvest, fresh water and construction stock.
+        // A known infestation on the crossing can outweigh fertile soil.
+        .max_by_key(|q| {
+            let f = &party["known"][format!("{},{}", q[0], q[1])];
+            let danger = crate::campaign::charters::danger(packs, q);
+            integer(&f["food_rate"], 0) * 10
+                + integer(&f["timber"], 0).min(24)
+                + if f["water"] == true { 60 } else { 0 }
+                - danger * 12
+        })
 }
 fn target(plan: &Value, party: &Value) -> Value {
     let mut best = f64::NEG_INFINITY;
@@ -200,8 +215,22 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             .as_ref()
             .map(|p| strv(&p["reason"]).to_owned())
             .unwrap_or_else(|| pressure(&site));
+        if why.is_empty()
+            && site["occupied_day"]
+                .as_i64()
+                .is_some_and(|start| (0..30).contains(&(day - start)))
+        {
+            why = "flee occupation".to_owned();
+        }
         let expansion = if why.is_empty() && !sponsored.contains(home) {
-            charter(&world["regional_plan"], &graph, &party, &site)
+            charter(
+                &world["regional_plan"],
+                &graph,
+                &party,
+                &site,
+                crate::util::array(&world["infestations"]["packs"]),
+            )
+            .filter(|_| crate::campaign::districts::can_spare(&state, &site, &party, day))
         } else {
             None
         };
@@ -275,11 +304,13 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             accepted &= yes;
             votes.push(json!({"person_id":pid,"person_name":person["name"],"chosen":if yes{"leave"}else{"stay"},"weights":{"leave":leave,"stay":stay}}));
         }
-        if accepted && expansion.is_some() {
-            sponsored.insert(home.to_owned());
-        }
+
         let actor = state["people"][&adults[0]].clone();
         let mut d = json!({"id":action_id,"day":day,"action":"household_departure","accepted":accepted,"actor_id":adults[0],"actor_name":actor["name"],"group_id":id,"group_name":party["name"],"member_ids":roster,"adult_ids":adults,"rule":"unanimous adult agreement","options":{"leave":1,"stay":1},"chosen":if accepted{"leave"}else{"stay"},"reason":why,"votes":votes,"home":home,"known_target":target,"known_food":site["food_reserve"],"known_forage":site["forage_stock"],"known_forage_rate":site["forage_rate"],"known_population":site["population"],"known_housing":site["housing_capacity"],"known_condition":site["condition"]});
+        if let Some(q) = expansion.as_ref() {
+            let f = &party["known"][format!("{},{}", q[0], q[1])];
+            d["survey"] = json!({"water":f["water"],"food_rate":f["food_rate"],"timber":f["timber"],"danger":crate::campaign::charters::danger(crate::util::array(&world["infestations"]["packs"]),q),"observed_day":f["observed_day"]});
+        }
         if let Some(opportunity) = opportunity {
             if opportunity["model"] == "reported_host_v1" {
                 d["known_stress_days"] = site["stress_days"].clone();
@@ -307,6 +338,9 @@ pub fn prepare(world: &mut Value, day: i64) -> Result<(), String> {
             &adults,
         ) {
             continue;
+        }
+        if expansion.is_some() {
+            sponsored.insert(home.to_owned());
         }
         let owned = assets::account(&state, home, &id);
         state["frontier"]["pending_departures"][&id] = json!({"action_id":action_id,"home":home,"members":roster,"adults":adults,"target":target,"assets":owned,"decision":d});
@@ -683,7 +717,7 @@ fn commit(world: &mut Value, id: &str, p: &Value, day: i64) -> Value {
         if !r["journey_history"].is_array() {
             r["journey_history"] = json!([]);
         }
-        r["journey_history"].as_array_mut().unwrap().push(json!({"home":home,"departed_day":day,"project":party["project"],"members":roster,"action_id":p["action_id"]}));
+        r["journey_history"].as_array_mut().unwrap().push(json!({"home":home,"departed_day":day,"leader":p["decision"]["actor_id"],"reason":p["decision"]["reason"],"target":target,"survey":p["decision"]["survey"],"project":party["project"],"members":roster,"action_id":p["action_id"]}));
         if reported {
             r["journey_history"]
                 .as_array_mut()
@@ -742,16 +776,34 @@ mod tests {
         let plan = json!({"chunk_grid":[2,1],"climate":{"landscape":"living_v3"},"chunks":[{},{"biomes":["woodland"],"dry_cells":8}]});
         let p = json!({"known":{"1,0":{"viable":true}}});
         let mut t = json!({"chunk":[0,0],"population":16,"status":"stable","food_reserve":120});
-        assert_eq!(charter(&plan, &json!({}), &p, &t), Some(json!([1, 0])));
+        assert_eq!(charter(&plan, &json!({}), &p, &t, &[]), Some(json!([1, 0])));
         assert!(charter(
             &plan,
             &json!({"sites":[{"chunk":[1,0],"kind":"settlement"}]}),
             &p,
-            &t
+            &t,
+            &[]
         )
         .is_none());
         t["food_reserve"] = json!(1);
-        assert!(charter(&plan, &json!({}), &p, &t).is_none());
+        assert!(charter(&plan, &json!({}), &p, &t, &[]).is_none());
+    }
+    #[test]
+    fn charter_avoids_infested_crossing() {
+        let plan = json!({"chunk_grid":[3,1],"climate":{"landscape":"living_v3"},"chunks":vec![json!({"biomes":["woodland"],"dry_cells":8});3]});
+        let p = json!({"known":{"0,0":{"viable":true,"water":true,"food_rate":6},"2,0":{"viable":true,"water":true,"food_rate":5}}});
+        let t = json!({"chunk":[1,0],"population":16,"status":"stable","food_reserve":120});
+        assert_eq!(charter(&plan, &json!({}), &p, &t, &[]), Some(json!([0, 0])));
+        assert_eq!(
+            charter(
+                &plan,
+                &json!({}),
+                &p,
+                &t,
+                &[json!({"chunk":[0,0],"population":4,"species":"troll"})]
+            ),
+            Some(json!([2, 0]))
+        );
     }
     #[test]
     fn migration_pressure_uses_actual_housing_stress_condition_and_food_buffer() {
