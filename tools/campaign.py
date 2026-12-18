@@ -11,6 +11,10 @@ import tempfile
 import time
 import uuid
 
+import live_delta
+
+DAY = 86400
+
 
 def checksum(path):
     h = hashlib.sha256()
@@ -48,6 +52,15 @@ def check(root, record):
     return folder
 
 
+def advance_clock(old, elapsed, start):
+    # Fresh characters enter at the configured morning hour. Only time after
+    # that instant belongs to the expedition. Retain fractions across saves.
+    origin = old["clock"] if old.get("slot") else start
+    if elapsed < origin:
+        raise ValueError("Local clock predates branch")
+    return divmod(old.get("remainder", 0) + elapsed - origin, DAY)
+
+
 def run(args):
     root = args.directory.resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -78,6 +91,9 @@ def run(args):
             stage = Path(tmp)
             region, world = stage / "region.json", stage / "world.json"
             slot_hash, elapsed, site = None, 0, args.site
+            generation = uuid.uuid4().hex
+            live = getattr(args, "live", False)
+            remainder = 0
             if not old:
                 shutil.copyfile(args.input, world)
             else:
@@ -85,6 +101,10 @@ def run(args):
                 shutil.copyfile(args.slot, slot)
                 slot_hash = checksum(slot)
                 if old["slot"] == slot_hash:
+                    if live:
+                        args.delta = live_delta.encode(json.loads(slot.read_bytes())["playable_region"],
+                                                       json.loads((folder / "region.json").read_bytes()),
+                                                       old.get("sequence", 0))
                     return old
                 save = json.loads(slot.read_bytes())
                 request = save["playable_region"]["campaign"]
@@ -102,25 +122,36 @@ def run(args):
                 elapsed = int(save["clock_state"]["seconds"])
                 if elapsed < old["clock"]:
                     raise ValueError("Local clock predates branch")
-                days = max(1, (elapsed - old["clock"]) // 86400)
-                subprocess.run([exe, "advance", f"--input={folder / 'world.json'}",
-                                f"--output={world}", f"--days={days}", f"--player-save={slot}"],
-                               stdout=subprocess.DEVNULL, check=True)
-            subprocess.run([exe, "construction-export", f"--campaign={site}",
-                            f"--input={world}", f"--output={region}"], check=True)
+                if live:
+                    days, remainder = advance_clock(old, elapsed, args.start_clock)
+                    args.worker.request(input=folder / "world.json", output=world, slot=slot,
+                                        page=region, site=site, generation=old["generation"],
+                                        next=generation, days=days, seconds=remainder, clock=elapsed)
+                else:
+                    days = max(1, (elapsed - old["clock"]) // DAY)
+                    subprocess.run([exe, "advance", f"--input={folder / 'world.json'}",
+                                    f"--output={world}", f"--days={days}", f"--player-save={slot}"],
+                                   stdout=subprocess.DEVNULL, check=True)
+            if not live:
+                subprocess.run([exe, "construction-export", f"--campaign={site}",
+                                f"--input={world}", f"--output={region}"], check=True)
             page = json.loads(region.read_bytes())
             book = page["campaign"]
             if old and (book["parent"] != old["revision"] or book["confirmed"] != request.get("batch")
                         or book["ack"] != request["ack"] + len(request["events"])
                         or book.get("ow") != request.get("ow")):
                 raise ValueError("Mismatched campaign acknowledgement")
-            record = dict(generation=uuid.uuid4().hex, revision=book["revision"], day=book["day"],
+            record = dict(generation=generation, revision=book["revision"], day=book["day"],
                           branch=book.get("ow", {}).get("branch"),
                           world=book["world"], site=page["start"], clock=elapsed, slot=slot_hash,
                           sites=len(page["settlements"]), ack=book["ack"], schema=book["version"],
                           files={p.name: checksum(p) for p in stage.iterdir()},
                           bytes=sum(p.stat().st_size for p in stage.iterdir()),
                           seconds=round(time.monotonic()-start, 3))
+            record.update(sequence=(old or {}).get("sequence", 0)+1, remainder=remainder, live=live)
+            if live:
+                # Do not commit if the exact submitted page cannot be patched.
+                args.delta = live_delta.encode(save["playable_region"], page, record["sequence"])
             destination = root / record["generation"]
             destination.mkdir()
             for p in stage.iterdir():
@@ -130,6 +161,21 @@ def run(args):
             sync_dir(destination)
             check(root, record)
             publish(root, {"current": record, "previous": old})
+            # Only retire a superseded automatic generation owned by this server.
+            # Keep the initial world, manual generations and one-step recovery.
+            prior = manifest.get("previous") or {}
+            if live and prior.get("live") and prior.get("generation") not in (generation, old["generation"]):
+                name = prior["generation"]
+                if len(name) == 32 and all(c in "0123456789abcdef" for c in name):
+                    retired = root / name
+                    if not retired.is_symlink():
+                        try:
+                            for filename in ("world.json", "region.json", "slot.json"):
+                                (retired / filename).unlink(missing_ok=True)
+                            retired.rmdir()
+                        except OSError:
+                            # Cleanup can never invalidate an acknowledged generation.
+                            pass
             return record
 
 

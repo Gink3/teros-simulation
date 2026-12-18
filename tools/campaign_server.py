@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 import campaign
+from live_worker import Worker
 
 
 def token_for(root):
@@ -36,16 +37,39 @@ class Endpoint(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def pulse(self):
+        # Read only the atomic pointer, not the world or its checksums, between
+        # durable updates. The worker can reconstruct activity from its cache.
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= 2048 or "Transfer-Encoding" in self.headers:
+            return self.reply(413)
+        query = json.loads(self.rfile.read(length))
+        current = json.loads((self.server.root / "current.json").read_bytes())["current"]
+        clock, center = query["clock"], query["center"]
+        if (query["revision"] != current["revision"]
+                or (current["branch"] and query.get("branch") != current["branch"])
+                or type(clock) is not int
+                or clock < current["clock"] or not isinstance(center, list) or len(center) != 2
+                or any(type(v) is not int or not 0 <= v < 512 for v in center)):
+            return self.reply(409)
+        generation = current["generation"]
+        result = self.server.worker.request(input=self.server.root / generation / "world.json",
+                                            generation=generation, center=center, clock=clock)
+        return self.reply(200, json.dumps(dict(revision=current["revision"], clock=clock,
+                                               zones=result["zones"]), separators=(",", ":")).encode())
+
     def dispatch(self):
         if self.headers.get("Origin") or not hmac.compare_digest(
                 self.headers.get("Authorization", "").encode(), self.server.auth):
             return self.reply(403)
         route = (self.command, self.path)
-        if route not in (("GET", "/v1/status"), ("GET", "/v1/page"), ("POST", "/v1/sync")):
+        if route not in (("GET", "/v1/status"), ("GET", "/v1/page"), ("POST", "/v1/sync"), ("POST", "/v1/live"), ("POST", "/v1/pulse")):
             return self.reply(404)
         args = argparse.Namespace(directory=self.server.root, exe=self.server.exe,
                                   action="status", site="auto", slot=None)
         try:
+            if self.path == "/v1/pulse":
+                return self.pulse()
             if self.command == "POST":
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 512 * 1024**2 or "Transfer-Encoding" in self.headers:
@@ -59,16 +83,26 @@ class Endpoint(BaseHTTPRequestHandler):
                         size -= len(chunk)
                     f.flush()
                     args.action, args.slot = "sync", Path(f.name)
+                    if self.path == "/v1/live":
+                        args.live = True
+                        args.worker = self.server.worker
+                        args.start_clock = int(self.headers.get("X-Start-Clock","28800"))
+                        if not 0 <= args.start_clock < campaign.DAY:
+                            return self.reply(400)
                     record = campaign.run(args)
             else:
                 record = campaign.run(args)
             if self.path == "/v1/status":
-                return self.reply(200, json.dumps({k: record[k] for k in
-                                  ("branch", "revision", "clock", "slot", "day")}).encode())
+                return self.reply(200, json.dumps({k: record.get(k) for k in
+                                  ("branch", "revision", "clock", "slot", "day", "sequence", "remainder", "live")}).encode())
             if self.command == "GET" and record["slot"]:
                 # An existing character must resume their own local save.
                 return self.reply(409)
             page = args.directory / record["generation"] / "region.json"
+            if self.path == "/v1/live":
+                delta = args.delta
+                delta["remainder"] = record.get("remainder", 0)
+                return self.reply(200, json.dumps(delta, separators=(",", ":")).encode())
             return self.reply(200, page.read_bytes())
         except BlockingIOError:
             return self.reply(503)
@@ -82,13 +116,18 @@ class Endpoint(BaseHTTPRequestHandler):
 
 
 def serve(root, exe, port):
-    campaign.run(argparse.Namespace(directory=root, action="status"))
+    current = campaign.run(argparse.Namespace(directory=root, action="status"))
     auth = ("Bearer " + token_for(root)).encode()
     # Serialize expensive world advances. The CLI's file lock also protects against other writers.
     with HTTPServer(("127.0.0.1", port), Endpoint) as server:
         server.root, server.exe, server.auth = root, exe, auth
-        print(f"Listening on 127.0.0.1:{server.server_port} · token file {root / 'sync.token'}", flush=True)
-        server.serve_forever()
+        server.worker = Worker(exe)
+        try:
+            server.worker.request(input=root / current["generation"] / "world.json", generation=current["generation"])
+            print(f"Listening on 127.0.0.1:{server.server_port} · token file {root / 'sync.token'}", flush=True)
+            server.serve_forever()
+        finally:
+            server.worker.close()
 
 
 if __name__ == "__main__":
