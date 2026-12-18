@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap as Map, sync::OnceLock};
 pub(crate) mod field;
-mod districts;
+pub(crate) mod districts;
 mod martial;
 pub(crate) mod practice;
 pub(crate) mod sources;
@@ -114,6 +114,8 @@ struct Order {
 struct Town {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     district: Option<districts::District>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    extensions: Vec<districts::District>,
     #[serde(default)]
     lore: sources::Lore,
     deposits: Counts,

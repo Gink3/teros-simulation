@@ -23,21 +23,27 @@ pub(super) struct District {
     last: i64,
 }
 
+fn lines(t: &Town) -> impl Iterator<Item = &District> {
+    t.district.iter().chain(t.extensions.iter())
+}
 pub(super) fn valid(t: &Town) -> bool {
-    t.district.as_ref().is_none_or(|d| {
-        LINES.contains(&d.product.as_str())
-            && (0..=2).contains(&d.works)
-            && (d.opened > 0) == (d.works == 2)
-            && (0..=d.last).contains(&d.opened)
-            && !d.worker.is_empty()
-            && (0..=count(&t.produced, &d.product)).contains(&d.batches)
-    })
+    let mut seen = std::collections::BTreeSet::new();
+    (t.extensions.is_empty() || t.district.is_some())
+        && lines(t).all(|d| {
+            seen.insert(&d.product)
+                && LINES.contains(&d.product.as_str())
+                && (0..=2).contains(&d.works)
+                && (d.opened > 0) == (d.works == 2)
+                && (0..=d.last).contains(&d.opened)
+                && !d.worker.is_empty()
+                && (0..=count(&t.produced, &d.product)).contains(&d.batches)
+        })
 }
 fn matches_input(input: &str, key: &str) -> bool {
     input == key || input.strip_prefix('#') == Some(catalog()[key].tag.as_str())
 }
 pub(super) fn wanted(t: &Town, key: &str) -> bool {
-    t.district.as_ref().is_some_and(|d| {
+    lines(t).any(|d| {
         d.works == 2
             && catalog()[&d.product]
                 .inputs
@@ -46,9 +52,7 @@ pub(super) fn wanted(t: &Town, key: &str) -> bool {
     })
 }
 pub(super) fn surplus(t: &Town, key: &str) -> bool {
-    t.district
-        .as_ref()
-        .is_some_and(|d| d.works == 2 && d.product == key)
+    lines(t).any(|d| d.works == 2 && d.product == key)
 }
 
 fn resource(t: &Town, input: &str) -> Option<(String, i64)> {
@@ -66,6 +70,7 @@ fn specialize(t: &Town, id: &str) -> Option<String> {
     // opening a smelter above ore with no fuel.
     LINES
         .iter()
+        .filter(|product| !lines(t).any(|d| d.product == **product))
         .filter_map(|product| {
             let g = &catalog()[*product];
             let reserve = g
@@ -147,114 +152,193 @@ pub(super) fn advance(w: &mut Value, towns: &mut Map<String, Town>, day: i64) ->
         let Some(t) = towns.get_mut(&id) else {
             continue;
         };
-        let (product, works) = match &t.district {
-            Some(d) if d.last >= day => continue,
-            Some(d) => (d.product.clone(), d.works),
-            None => {
-                let Some(k) = specialize(t, &id) else {
-                    continue;
-                };
-                (k, 0)
-            }
-        };
-        let Some(job) = plan_job(t, &product, works) else {
-            continue;
-        };
-        let needed = if matches!(job, Job::Construct(_)) {
-            2
-        } else {
-            1
-        };
-        if (crate::residents::available_workers_for_kind(w, &id, day, "artisan_work").len() as i64)
-            < (pop + 3) / 4 + needed
-        {
-            continue;
-        }
-        let line = &catalog()[&product].industry;
-        let owner = t.shops.get(line).map(|shop| &shop.owner);
-        let action = format!("{}/district/{id}/{day}", s(&w["regional_graph"]["world"]));
-        let proposal = json!({"action_id":action,"kind":"artisan_work","day":day,"workers":needed,"site":id,"proprietor":owner,"district":line});
-        match crate::actions::claim(w, &proposal) {
-            Ok(()) => (),
-            Err(e) if crate::actions::is_refusal(&e) => continue,
-            Err(e) => return Err(e),
-        }
-        let crew = w["society"]["decisions"][&action]["labor"]["workers"].clone();
-        let actor = s(&crew[0]);
-        if actor.is_empty() || array(&crew).len() as i64 != needed {
-            return Err("District crew missing".into());
-        }
-        let house = w["society"]["people"][actor]["household_id"]
-            .as_str()
-            .unwrap_or(actor);
-        let base = Batch {
-            quantity: 1,
-            quality: 50,
-            maker: actor.into(),
-            origin: id.clone(),
-            day,
-            ..Default::default()
-        };
-        let mut d = t.district.take().unwrap_or_else(|| District {
-            product: product.clone(),
-            works: 0,
-            opened: 0,
-            batches: 0,
-            last: day,
-            worker: actor.into(),
-        });
-        d.last = day;
-        d.worker = actor.into();
-        let mut event = match job {
-            Job::Gather(key) => gather_batch(t, key, base),
-            Job::Construct(key) => {
-                take(t, &key);
-                add(&mut t.consumed, &key, 1);
-                d.works += 1;
-                if d.works == 2 {
-                    d.opened = day;
+        // Another eight mouths support another specialization. Keep prior
+        // workshops through a contraction, suspending the youngest first.
+        let existing = lines(t).count();
+        for index in 0..(pop as usize / 8).min(LINES.len()).min(existing + 1) {
+            let (product, works) = match lines(t).nth(index) {
+                Some(d) if d.last >= day => continue,
+                Some(d) => (d.product.clone(), d.works),
+                None => {
+                    if lines(t).any(|d| d.works < 2 || d.opened == day) {
+                        continue;
+                    }
+                    let Some(k) = specialize(t, &id) else {
+                        continue;
+                    };
+                    (k, 0)
                 }
-                json!({"operation":"build_district","stage":d.works,"input":key})
+            };
+            let Some(job) = plan_job(t, &product, works) else {
+                continue;
+            };
+            let needed = if matches!(job, Job::Construct(_)) {
+                2
+            } else {
+                1
+            };
+            if (crate::residents::available_workers_for_kind(w, &id, day, "artisan_work").len()
+                as i64)
+                < (pop + 3) / 4 + needed
+            {
+                continue;
             }
-            Job::Produce(step) => {
-                let shop = t.shops.entry(line.clone()).or_insert_with(|| Shop {
-                    owner: actor.into(),
-                    household: house.into(),
-                    opened: day,
-                    ..Default::default()
-                });
-                if shop.closed {
-                    shop.owner = actor.into();
-                    shop.household = house.into();
+            let line = &catalog()[&product].industry;
+            let owner = t.shops.get(line).map(|shop| &shop.owner);
+            let mut action = format!("{}/district/{id}/{day}", s(&w["regional_graph"]["world"]));
+            if index > 0 {
+                action.push_str(&format!("/{product}"));
+            }
+            let proposal = json!({"action_id":action,"kind":"artisan_work","day":day,"workers":needed,"site":id,"proprietor":owner,"district":line});
+            match crate::actions::claim(w, &proposal) {
+                Ok(()) => (),
+                Err(e) if crate::actions::is_refusal(&e) => continue,
+                Err(e) => return Err(e),
+            }
+            let crew = w["society"]["decisions"][&action]["labor"]["workers"].clone();
+            let actor = s(&crew[0]);
+            if actor.is_empty() || array(&crew).len() as i64 != needed {
+                return Err("District crew missing".into());
+            }
+            let house = w["society"]["people"][actor]["household_id"]
+                .as_str()
+                .unwrap_or(actor);
+            let base = Batch {
+                quantity: 1,
+                quality: 50,
+                maker: actor.into(),
+                origin: id.clone(),
+                day,
+                ..Default::default()
+            };
+            let prior = if index == 0 {
+                t.district.take()
+            } else if index < existing {
+                Some(t.extensions.remove(index - 1))
+            } else {
+                None
+            };
+            let mut d = prior.unwrap_or_else(|| District {
+                product: product.clone(),
+                works: 0,
+                opened: 0,
+                batches: 0,
+                last: day,
+                worker: actor.into(),
+            });
+            d.last = day;
+            d.worker = actor.into();
+            let mut event = match job {
+                Job::Gather(key) => gather_batch(t, key, base),
+                Job::Construct(key) => {
+                    take(t, &key);
+                    add(&mut t.consumed, &key, 1);
+                    d.works += 1;
+                    if d.works == 2 {
+                        d.opened = day;
+                    }
+                    json!({"operation":"build_district","stage":d.works,"input":key})
                 }
-                shop.closed = false;
-                shop.last = day;
-                shop.level = shop.level.max(1);
-                d.batches += 1;
-                make_batch(t, &step, base, house)
+                Job::Produce(step) => {
+                    let shop = t.shops.entry(line.clone()).or_insert_with(|| Shop {
+                        owner: actor.into(),
+                        household: house.into(),
+                        opened: day,
+                        ..Default::default()
+                    });
+                    if shop.closed {
+                        shop.owner = actor.into();
+                        shop.household = house.into();
+                    }
+                    shop.closed = false;
+                    shop.last = day;
+                    shop.level = shop.level.max(1);
+                    d.batches += 1;
+                    make_batch(t, &step, base, house)
+                }
+            };
+            event["district"] = json!(line);
+            event["workers"] = crew;
+            event["day"] = json!(day);
+            event["action_id"] = json!(action);
+            record(t, event.clone());
+            if index == 0 {
+                t.district = Some(d);
+            } else {
+                t.extensions.insert(index - 1, d);
             }
-        };
-        event["district"] = json!(line);
-        event["workers"] = crew;
-        event["day"] = json!(day);
-        event["action_id"] = json!(action);
-        record(t, event.clone());
-        t.district = Some(d);
-        let receipt = crate::history::record(
-            w,
-            "industry",
-            "district_work",
-            &id,
-            event,
-            day,
-            "local_surplus",
-            chunk,
-        );
-        if receipt == 0 {
-            return Err("District receipt missing".into());
+            let receipt = crate::history::record(
+                w,
+                "industry",
+                "district_work",
+                &id,
+                event,
+                day,
+                "local_surplus",
+                chunk.clone(),
+            );
+            if receipt == 0 {
+                return Err("District receipt missing".into());
+            }
+            crate::actions::complete(w, &action, receipt)?;
         }
-        crate::actions::complete(w, &action, receipt)?;
     }
+    Ok(())
+}
+
+// Each specialty buys one basic feedstock up to a week's working reserve.
+// The quote is fixed until the next regional price update.
+pub(crate) fn supply(product: &str) -> Option<(&'static str, i64)> {
+    let input = match product {
+        "board" => "oak_log",
+        "stone_block" => "limestone",
+        "flour" => "barley",
+        "brick" => "clay",
+        "copper" => "copper_ore",
+        "wrought_iron" => "bog_iron",
+        "thread" => "flax",
+        "herb_extract" => "sage",
+        _ => return None,
+    };
+    Some((input, catalog()[input].price.max(1)))
+}
+
+pub(crate) fn trade(
+    w: &mut Value,
+    id: &str,
+    product: &str,
+    day: i64,
+    item: &str,
+    amount: i64,
+) -> Result<()> {
+    let mut town = sources::town(w, id)?;
+    if item == product && n(&town, item) > 0 && amount < 0 && count(&town.prices, item) == -amount {
+        take(&mut town, item);
+        add(&mut town.exports, item, 1);
+    } else if supply(product) == Some((item, amount)) && n(&town, item) < 4 {
+        let g = &catalog()[item];
+        put(
+            &mut town,
+            item,
+            Batch {
+                quantity: 1,
+                quality: 50,
+                day,
+                maker: "player".into(),
+                origin: id.into(),
+                materials: g.properties.clone(),
+                effects: g.effects.clone(),
+            },
+        );
+        add(&mut town.imports, item, 1);
+    } else {
+        return Err("District price or inventory changed".into());
+    }
+    record(
+        &mut town,
+        json!({"operation":"district_trade","product":product,"item":item,"day":day,"payment":amount}),
+    );
+    w["industry"][id] = serde_json::to_value(town).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -306,5 +390,60 @@ mod tests {
         let saved = serde_json::to_value(&towns).unwrap();
         let restored = read(&json!({"industry":saved})).unwrap();
         assert_eq!(restored["home"].district.as_ref().unwrap().batches, 2);
+    }
+
+    #[test]
+    fn growth_opens_distinct_lines_and_ledger_sync_is_atomic() {
+        let mut w = json!({"regional_graph":{"world":"w","simulation_day":1,"sites":[{"id":"home","kind":"settlement","chunk":[1,1],"population":16,"food_reserve":500,"status":"stable"}]},"society":{"world":"w","seed":1,"people":{},"frontier":{"parties":{"h":{"status":"established","settlement_id":"home"}}},"commerce":{"wallets":{"h":{"coins":30,"location":"home"}}}}});
+        for n in 0..16 {
+            w["society"]["people"][format!("p{n}")] = json!({"name":"Millwright","alive":true,"location":"home","born_day":-8000,"weights":{"work":100,"wait":0}});
+        }
+        let mut t = Town::default();
+        t.deposits.insert("oak_log".into(), 30);
+        t.deposits.insert("limestone".into(), 20);
+        let mut towns = Map::from([("home".into(), t)]);
+        for day in (2..=93).step_by(7) {
+            w["regional_graph"]["simulation_day"] = json!(day - 1);
+            advance(&mut w, &mut towns, day).unwrap();
+        }
+        let home = towns.get_mut("home").unwrap();
+        assert!(valid(home) && surplus(home, "board") && surplus(home, "stone_block"));
+        assert_eq!(home.extensions[0].product, "stone_block");
+        assert!(wanted(home, "oak_log") && wanted(home, "limestone"));
+        update_prices(home, 93);
+        let cost = home.prices["stone_block"];
+        let stock = n(home, "stone_block");
+        let input = n(home, "limestone");
+        let bid = supply("stone_block").unwrap().1;
+        w["industry"] = serde_json::to_value(towns).unwrap();
+        w["regional_graph"]["simulation_day"] = json!(93);
+        let mut atlas = json!({});
+        crate::campaign::districts::project(&w, &mut atlas);
+        let ext = &atlas["districts"]["home"]["extensions"][0];
+        assert_eq!(ext["trade"]["bid"], bid);
+        assert_eq!(ext["stock"], stock);
+        let save = json!({"kind":"teros_save","format_version":1,"playable_region":{"campaign":{
+            "schema":"teros_adventure_v1","version":1,"world":"w","revision":crate::campaign::checkpoint(&w),
+            "trail":{},"ack":0,"batch":"0".repeat(64),"events":[
+              {"seq":1,"action":"district_trade","site":"home","product":"stone_block","item":"stone_block","payment":-cost},
+              {"seq":2,"action":"district_trade","site":"home","product":"stone_block","item":"limestone","payment":bid}]}}});
+        let mut forged = save.clone();
+        forged["playable_region"]["campaign"]["events"][1]["payment"] = json!(bid + 1);
+        let before = w.clone();
+        assert!(crate::infestations::player::apply(&mut w, &forged).is_err());
+        assert_eq!(w, before);
+        crate::infestations::player::apply(&mut w, &save).unwrap();
+        crate::infestations::player::apply(&mut w, &save).unwrap();
+        let after = read(&w).unwrap();
+        assert_eq!(n(&after["home"], "limestone"), input + 1);
+        assert_eq!(n(&after["home"], "stone_block"), stock - 1);
+        assert_eq!(
+            w["society"]["commerce"]["wallets"]["h"]["coins"],
+            30 + cost - bid
+        );
+        assert_eq!(w["adventure"]["net"], bid - cost);
+        w["regional_graph"]["sites"][0]["population"] = json!(9);
+        crate::campaign::districts::project(&w, &mut atlas);
+        assert_eq!(atlas["districts"]["home"]["extensions"][0]["active"], false);
     }
 }
