@@ -17,7 +17,7 @@ fn family(w: &Value, id: &str, day: i64) -> Value {
     json!({"id":id,"age":age,"parents":parents,"house":s(&home["name"]),"household":kin})
 }
 
-fn members<'a>(w: &'a Value, party: &'a Value) -> Vec<&'a str> {
+pub(crate) fn members<'a>(w: &'a Value, party: &'a Value) -> Vec<&'a str> {
     array(&party["household_members"])
         .iter()
         .filter_map(|v| {
@@ -51,13 +51,12 @@ fn stranded<'a>(w: &'a Value, p: &'a Value, roster: &[&'a str]) -> Option<&'a st
         .find(|&id| day - i(&w["society"]["people"][id]["born_day"]) >= 16 * 365)
 }
 
-pub(crate) fn describe(w: &Value, p: &Value, id: &str, row: &mut Value) {
-    let roster = members(w, p);
+pub(crate) fn describe(w: &Value, p: &Value, roster: &[&str], id: &str, row: &mut Value) {
     row["family"] = family(w, id, i(&w["regional_graph"]["simulation_day"]));
     row["family"]["household"] = p["id"].clone();
     row["family"]["house"] = p["name"].clone();
     row["need"] = json!(need(p, roster.len()));
-    row["stranded"] = json!(stranded(w, p, &roster) == Some(id));
+    row["stranded"] = json!(stranded(w, p, roster) == Some(id));
 }
 
 pub(crate) fn project(w: &Value, atlas: &mut Value) {
@@ -74,7 +73,7 @@ pub(crate) fn project(w: &Value, atlas: &mut Value) {
             if p["status"] != "camped" {
                 continue;
             }
-            describe(w, p, &id, row);
+            describe(w, p, &members(w, p), &id, row);
         }
     }
     // Match the stable resident IDs used by adventure.gd. A former child

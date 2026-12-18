@@ -23,7 +23,7 @@ pub(super) fn project(w: &Value, center: (i64, i64), width: i64, zones: &mut Val
             let id = s(worker);
             let p = &society["people"][id];
             if seen.insert(id) && p["alive"] == true {
-                people.push(json!({"id":id,"name":p["name"]}));
+                people.push(json!({"id":id,"name":s(&p["name"]),"sex":s(&p["sex"])}));
             }
         }
         if !people.is_empty()
@@ -43,12 +43,12 @@ pub(super) fn project(w: &Value, center: (i64, i64), width: i64, zones: &mut Val
             continue;
         }
         let mut people = Vec::new();
-        for worker in array(&party["household_members"]) {
-            let id = s(worker);
+        let roster = crate::campaign::settlers::members(w, party);
+        for &id in &roster {
             let p = &society["people"][id];
-            if p["alive"] == true && p["location"] == party["id"] && seen.insert(id) {
-                let mut row = json!({"id":id,"name":p["name"]});
-                crate::campaign::settlers::describe(w, party, id, &mut row);
+            if seen.insert(id) {
+                let mut row = json!({"id":id,"name":s(&p["name"]),"sex":s(&p["sex"])});
+                crate::campaign::settlers::describe(w, party, &roster, id, &mut row);
                 people.push(row);
             }
         }
@@ -80,7 +80,7 @@ pub(super) fn project(w: &Value, center: (i64, i64), width: i64, zones: &mut Val
         let id = s(&society["groups"][s(&g["id"])]["commerce"]["person_id"]);
         let p = &society["people"][id];
         if p["alive"] == true && p["location"] == g["id"] && seen.insert(id) {
-            rows.push(json!({"id":g["id"],"kind":"merchant","chunk":at["chunk"],"target":to["chunk"],"destination":s(&to["name"]),"people":[{"id":id,"name":p["name"]}],"provisions":i(&g["provisions"]).max(0)}));
+            rows.push(json!({"id":g["id"],"kind":"merchant","chunk":at["chunk"],"target":to["chunk"],"destination":s(&to["name"]),"people":[{"id":id,"name":s(&p["name"]),"sex":s(&p["sex"])}],"provisions":i(&g["provisions"]).max(0)}));
         }
     }
     zones["travelers"] = Value::Array(rows);
