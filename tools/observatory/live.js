@@ -1,7 +1,7 @@
 "use strict";
 const liveCampaign = (() => {
-  let busy = false, tag, report, lastSample;
-  const human = (name) => name?.replaceAll("_", " ");
+  let busy = false, tag, report, sample, sampleTag, failures = 0, timer;
+  const human = (name) => String(name ?? "").replaceAll("_", " ");
   const clock = (seconds) => [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60]
     .map((x) => String(x).padStart(2, "0")).join(":");
 
@@ -21,7 +21,13 @@ const liveCampaign = (() => {
       ["action", "Proposal"], ["chosen", "Choice"], ["weights", "Weights"], ["reason", "Reason"]], rows);
   }
 
-  function daily() {
+  function daily(history) {
+    $("live-trend").hidden = history.length < 2;
+    if (history.length > 1) {
+      table("live-history", [["sequence", "Save"], ["day", "Day"], ["time", "Time"],
+        ["population", "Living people"], ["food", "Food"], ["settlements", "Settlements"]],
+        history.map((r) => ({ ...r, time: clock(r.clock) })));
+    }
     $("live-daily").hidden = !report;
     $("live-note").textContent = report
       ? "Last committed day · Up to 256 named decisions, 48 events and 64 settlements"
@@ -36,25 +42,28 @@ const liveCampaign = (() => {
   }
 
   function render(data) {
-    const sample = data.sample;
+    const state = $("live-state");
+    state.classList.toggle("stale", data.age >= 120 || !!data.sample_error);
     $("live-content").hidden = !data.tag;
     if (!data.tag) {
-      tag = report = lastSample = undefined;
+      tag = report = sample = sampleTag = undefined;
       $("live-state").textContent = data.enabled
         ? "Waiting for the first campaign save."
         : "Start Observatory with --campaign and the branch directory to follow an expedition.";
       return;
     }
-    $("live-state").textContent = sample
-      ? "Last " + sample.kind + " · " + new Date(sample.observed_at * 1000).toLocaleString()
-      : "Waiting for a new activity sample.";
-    if (tag === data.tag && sample?.observed_at === lastSample) return;
+    if ("sample" in data) sample = data.sample;
+    const age = data.age >= 120 ? " · No update for " + Math.floor(data.age / 60) + " min" : "";
+    state.textContent = sample
+      ? "Last " + sample.kind + " · " + new Date(sample.observed_at * 1000).toLocaleString() + age
+      : data.sample_error ? "Activity unreadable · showing committed data" : "Waiting for a new activity sample.";
+    if (tag === data.tag && data.sample_tag === sampleTag) return;
     if (tag !== data.tag) {
       report = data.report;
-      daily();
+      daily(data.history || []);
     }
     tag = data.tag;
-    lastSample = sample?.observed_at;
+    sampleTag = data.sample_tag;
     const metrics = [
       ["World day", data.day + " · " + clock(sample?.clock ?? data.clock)],
       ["Living people", report?.population],
@@ -82,6 +91,19 @@ const liveCampaign = (() => {
     $("live-location").textContent = sample
       ? "Sector " + sample.center.join(", ") + " · " + sample.active_count + " here · " + sample.nearby_count + " nearby"
       : "";
+    const travelers = sample?.travelers || [];
+    const wildlife = sample?.wildlife || [];
+    $("live-encounters").hidden = !travelers.length && !wildlife.length;
+    $("live-counts").textContent = travelers.length + " of " + (sample?.travelers_count || 0)
+      + " parties · " + wildlife.length + " wildlife groups";
+    const groups = [
+      ...travelers.map((p) => ({ ...p, kind: human(p.kind), sector: p.sector.join(", "),
+        destination: p.destination || p.target.join(", ") })),
+      ...wildlife.map((w) => ({ kind: (w.pack ? "Pack · " : "Herd · ") + human(w.species),
+        sector: w.sector.join(", "), size: w.population })),
+    ];
+    table("live-groups", [["kind", "Group"], ["size", "Members"], ["sector", "Sector"],
+      ["destination", "Destination"], ["provisions", "Provisions"]], groups);
     const people = ["active", "nearby"].flatMap((zone) =>
       (sample?.[zone] || []).map((p) => ({ ...p, zone, activity: human(p.activity) })));
     table("live-people", [["name", "Resident"], ["zone", "Zone"], ["place", "Town"], ["activity", "Activity"]],
@@ -95,21 +117,32 @@ const liveCampaign = (() => {
 
   async function poll() {
     if (busy || document.hidden || $("live").hidden) return;
+    clearTimeout(timer);
+    let seconds = 5;
     busy = true;
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch("/api/live", { headers: tag ? { "X-Report-Tag": tag } : {} });
+      const headers = {};
+      if (tag) headers["X-Report-Tag"] = tag;
+      if (sampleTag) headers["X-Sample-Tag"] = sampleTag;
+      const response = await fetch("/api/live", { headers, signal: controller.signal });
       if (!response.ok) throw Error(response.status);
       render(await response.json());
+      failures = 0;
       status(true);
     } catch {
-      $("live-state").textContent = "Campaign unavailable · retrying";
-      $("live-content").hidden = true;
+      seconds = Math.min(60, 5 * 2 ** Math.min(failures++, 4));
+      $("live-state").classList.add("stale");
+      $("live-state").textContent = "Campaign unavailable · retrying in " + seconds + " s"
+        + (tag ? " · Showing last known data" : "");
       status(false);
     } finally {
+      clearTimeout(deadline);
       busy = false;
+      timer = setTimeout(poll, seconds * 1000);
     }
   }
-  setInterval(poll, 5000);
   document.addEventListener("visibilitychange", poll);
   return { poll };
 })();

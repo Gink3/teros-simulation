@@ -24,8 +24,8 @@ class LiveCampaign(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def get(self, tag=""):
-        request = Request(self.url + "/api/live", headers={"X-Report-Tag": tag})
+    def get(self, tag="", sample_tag=""):
+        request = Request(self.url + "/api/live", headers={"X-Report-Tag": tag, "X-Sample-Tag": sample_tag})
         with urlopen(request, timeout=3) as response:
             return json.load(response)
 
@@ -49,7 +49,10 @@ class LiveCampaign(unittest.TestCase):
         sample = dict(generation=f"{1:032x}", kind="pulse", clock=7200, observed_at=12345678,
                       latency_ms=9, worker_rss_kib=4500, worker_cpu_seconds=1.5,
                       zones=dict(center=[4, 5], active=[dict(name="Ava", place="Vale", activity="working",
-                                                            id="p1", secret="private")], nearby=[]))
+                                                            id="p1", secret="private")], nearby=[],
+                                 travelers=[dict(kind="merchant", destination="Vale", provisions=4, chunk=[4, 5],
+                                                 target=[5, 5], people=[{"name": "private"}])],
+                                 wildlife=[dict(species="deer", population=8, pack=False, chunk=[4, 4])]))
         (self.root / "activity.json").write_text(json.dumps(sample))
 
     def test_read_only_and_rotation(self):
@@ -84,3 +87,42 @@ class LiveCampaign(unittest.TestCase):
         (self.root / "current.json").write_text('{"current":{"generation":"../private"}}')
         with self.assertRaises(HTTPError):
             self.get()
+
+    def test_sample_cache_and_failure_isolation(self):
+        self.server.campaign = live.Campaign(self.root)
+        self.publish()
+        self.activity()
+        first = self.get()
+        self.assertEqual(first["sample"]["travelers"][0]["size"], 1)
+        self.assertEqual(first["sample"]["wildlife"][0]["population"], 8)
+        self.assertGreater(first["age"], 120)
+        self.assertNotIn("private", json.dumps(first))
+        again = self.get(first["tag"], first["sample_tag"])
+        for key in ("history", "report", "sample"):
+            self.assertNotIn(key, again)
+        path = self.root / "activity.json"
+        new = json.loads(path.read_text())
+        new["zones"]["wildlife"][0]["population"] = 7
+        path.write_text(json.dumps(new))
+        update = self.get(first["tag"], first["sample_tag"])
+        self.assertEqual(update["sample"]["wildlife"][0]["population"], 7)
+        path.write_text("{")
+        broken = self.get()
+        self.assertTrue(broken["sample_error"])
+        self.assertIsNone(broken["sample"])
+        self.assertEqual(broken["report"]["population"], 5)
+
+    def test_trend_only_follows_retained_parents(self):
+        self.server.campaign = live.Campaign(self.root)
+        pointer = self.root / "current.json"
+        self.publish(1)
+        previous = json.loads(pointer.read_text())["current"]
+        self.publish(2)
+        current = json.loads(pointer.read_text())["current"]
+        current["source"] = previous["generation"]
+        pointer.write_text(json.dumps(dict(current=current, previous=previous)))
+        result = self.get()
+        self.assertEqual([r["sequence"] for r in result["history"]], [2, 1])
+        self.assertNotIn(previous["generation"], json.dumps(result))
+        pointer.write_text(json.dumps(dict(current=previous, previous=current)))
+        self.assertEqual([r["sequence"] for r in self.get()["history"]], [1])

@@ -53,7 +53,14 @@ The browser cannot choose a branch or advance the world.
 
 While visible, the tab checks every five seconds. A pulse refreshes the clock,
 sector and up to 128 residents per zone. Select a resident to filter choices.
-The timestamp marks the last observation, which may predate a pause or disconnect.
+Nearby groups show up to 64 traveling parties with their destinations and
+provisions, plus up to 72 animal and monster groups with regional headcounts.
+These totals can exceed the number of creatures visible on screen.
+
+An amber timestamp marks two minutes without a fresh observation. Pausing or
+playing slowly can also cause this. If the campaign becomes unavailable, the
+last known data stays visible with a warning. Failed polls back off to once
+per minute. A damaged activity sample leaves the committed report accessible.
 Worker memory and cumulative CPU time are available on Linux with readable procfs.
 The disk figure measures the current generation alone.
 
@@ -61,9 +68,11 @@ Each durable live update emits a checksummed `report.json`. It includes the
 population and food totals, up to 64 settlements including the current town,
 48 recent events and 256 recent named decisions with recorded option weights.
 Legacy saves gain reports on their next live update. Observatory reads these
-summaries and the latest matching `activity.json`, caches the immutable report
-and skips retransmitting it on subday pulses. It never opens the world or player
-save for this view.
+summaries and the latest matching `activity.json`. The retained saves table
+follows the current save's parent chain through up to eight generations, so
+a rollback excludes abandoned timelines. It stops at the first unavailable
+report. Separate report and sample tags avoid retransmitting unchanged data.
+This view never opens the world or player save.
 
 ## Connect privately
 

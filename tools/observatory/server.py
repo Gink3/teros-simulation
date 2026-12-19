@@ -263,7 +263,8 @@ class Handler(BaseHTTPRequestHandler):
             if monitor is None:
                 return self.send_json({"enabled": False})
             try:
-                return self.send_json(monitor.read(self.headers.get("X-Report-Tag")))
+                return self.send_json(monitor.read(self.headers.get("X-Report-Tag"),
+                                                   self.headers.get("X-Sample-Tag")))
             except (OSError, ValueError, KeyError, AttributeError, TypeError, RecursionError):
                 return self.send_json({"error": "Campaign observation unavailable"}, 503)
         if path == "/api/batches":

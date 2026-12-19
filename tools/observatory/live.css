@@ -34,3 +34,6 @@
 #live-choices td:last-child {
   min-width: 200px;
 }
+#live-state.stale {
+  color: var(--ochre);
+}
