@@ -18,18 +18,20 @@ pub(super) fn project(w: &Value, center: (i64, i64), width: i64, zones: &mut Val
         .into_iter()
         .flat_map(|m| m.values())
     {
+        let nearby = matches!(s(&army["stage"]), "muster" | "march")
+            && distance(center, &army["chunk"], width) <= 2;
         let mut people = vec![];
         for worker in array(&army["workers"]) {
             let id = s(worker);
+            if !seen.insert(id) || !nearby {
+                continue;
+            }
             let p = &society["people"][id];
-            if seen.insert(id) && p["alive"] == true {
+            if p["alive"] == true {
                 people.push(json!({"id":id,"name":s(&p["name"]),"sex":s(&p["sex"])}));
             }
         }
-        if !people.is_empty()
-            && matches!(s(&army["stage"]), "muster" | "march")
-            && distance(center, &army["chunk"], width) <= 2
-        {
+        if !people.is_empty() {
             let name = sites.get(s(&army["target"])).map_or("", |v| s(&v["name"]));
             rows.push(json!({"id":army["id"],"kind":"army","chunk":army["chunk"],"target":army["destination"],"destination":name,"people":people,"provisions":i(&army["rations"]).max(0)}));
         }

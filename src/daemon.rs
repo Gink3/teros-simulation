@@ -40,6 +40,16 @@ struct Cached {
     document: NativeDocument,
     generation: String,
     day: i64,
+    observation: Option<live_zones::Observation>,
+}
+
+#[derive(serde::Serialize)]
+struct Reply<'a> {
+    ok: bool,
+    day: i64,
+    reused: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    zones: Option<&'a Value>,
 }
 
 fn validate(world: &mut Value) -> Result<()> {
@@ -53,23 +63,7 @@ fn validate(world: &mut Value) -> Result<()> {
     Ok(())
 }
 
-// Only the focus and clock feed the projection. Avoid a full settlement
-// export, save transfer, simulation pass or disk write during subday play.
-fn observe(world: &Value, clock: i64, [x, y]: [i64; 2]) -> Result<Value> {
-    let grid = &world["regional_plan"]["chunk_grid"];
-    if clock < 0 || !(0..i(&grid[0])).contains(&x) || !(0..i(&grid[1])).contains(&y) {
-        return Err("Invalid live clock or sector".into());
-    }
-    let mut page = json!({"atlas":{"grid":grid},"start":"focus",
-        "settlements":{"focus":{"window":{"origin":[x*128,y*128]}}}});
-    live_zones::project(world, &json!({"clock_state":{"seconds":clock}}), &mut page);
-    page["atlas"]
-        .as_object_mut()
-        .and_then(|a| a.remove("live_zones"))
-        .ok_or_else(|| "Missing live atlas".into())
-}
-
-fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
+fn request<'a>(cache: &'a mut Option<Cached>, bytes: &[u8]) -> Result<Reply<'a>> {
     let cmd: Command =
         serde_json::from_slice(bytes).map_err(|e| format!("Invalid campaign request: {e}"))?;
     let (input, generation) = match &cmd {
@@ -100,16 +94,34 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
             document,
             generation: generation.clone(),
             day,
+            observation: None,
         }
     };
     if let Command::Observe { clock, center, .. } = cmd {
-        let zones = state
-            .document
-            .with_world(|world| observe(world, clock, center))?;
-        let mut reply = json!({"ok":true,"day":state.day,"reused":reused});
-        *cache = Some(state);
-        reply["zones"] = zones?;
-        return Ok(reply);
+        // This command cannot mutate the generation. A cache hit touches
+        // neither the census nor the world, even across an hour boundary.
+        let state = cache.insert(state);
+        if clock < 0 {
+            return Err("Invalid live clock".into());
+        }
+        if !state
+            .observation
+            .as_ref()
+            .is_some_and(|o| o.matches(center))
+        {
+            state.observation = Some(
+                state
+                    .document
+                    .with_world(|world| live_zones::Observation::new(world, center))??,
+            );
+        }
+        let zones = state.observation.as_mut().unwrap().at(clock);
+        return Ok(Reply {
+            ok: true,
+            day: state.day,
+            reused,
+            zones: Some(zones),
+        });
     }
     if let Command::Run {
         next,
@@ -145,6 +157,7 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
                 return Err("Expected a fresh report destination".into());
             }
         }
+        state.observation = None;
         let player = load(&slot)?;
         if !player["playable_region"]["campaign"].is_object()
             || clock.is_some_and(|v| {
@@ -181,14 +194,19 @@ fn request(cache: &mut Option<Cached>, bytes: &[u8]) -> Result<Value> {
         state.day += days;
         state.generation = next;
     }
-    let response = json!({"ok":true,"day":state.day,"reused":reused});
+    let response = Reply {
+        ok: true,
+        day: state.day,
+        reused,
+        zones: None,
+    };
     *cache = Some(state);
     Ok(response)
 }
 
 pub(super) fn serve() -> Result<()> {
     let mut input = io::stdin().lock();
-    let mut output = io::stdout().lock();
+    let mut output = io::BufWriter::new(io::stdout().lock());
     let mut cache = None;
     let mut frame = Vec::new();
     loop {
@@ -204,9 +222,13 @@ pub(super) fn serve() -> Result<()> {
         if size > 65536 || !frame.ends_with(b"\n") {
             return Err("Invalid campaign request frame".into());
         }
-        let reply =
-            request(&mut cache, &frame).unwrap_or_else(|error| json!({"ok":false,"error":error}));
-        writeln!(output, "{reply}")
+        match request(&mut cache, &frame) {
+            Ok(reply) => serde_json::to_writer(&mut output, &reply),
+            Err(error) => serde_json::to_writer(&mut output, &json!({"ok":false,"error":error})),
+        }
+        .map_err(|e| e.to_string())?;
+        output
+            .write_all(b"\n")
             .and_then(|_| output.flush())
             .map_err(|e| e.to_string())?;
     }

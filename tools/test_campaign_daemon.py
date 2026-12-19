@@ -58,7 +58,19 @@ class CampaignDaemon(unittest.TestCase):
                                clock=60, output="first.json", page="one.json", next="first")
                 self.assertEqual(send(**request), {"day": start, "ok": True, "reused": True})
                 page = json.loads((root / "one.json").read_bytes())
-                self.assertEqual(page["atlas"]["live_zones"]["day"], start)
+                zones = page["atlas"]["live_zones"]
+                self.assertEqual(zones["day"], start)
+                pulse = dict(input="first.json", generation="first", center=zones["center"])
+                self.assertEqual(send(**pulse, clock=60)["zones"], zones)
+                # Change shifts within one cached sector, then return to the
+                # original hour. Evening must never erase the day's duties.
+                for hour in (6, 17, 18, 21, 0):
+                    observed = send(**pulse, clock=hour * 3600)
+                    self.assertTrue(observed["reused"])
+                    self.assertEqual(observed["zones"]["hour"], hour)
+                    self.assertEqual(observed["zones"]["travelers"], zones["travelers"])
+                    self.assertEqual(observed["zones"]["wildlife"], zones["wildlife"])
+                self.assertEqual(observed["zones"], zones)
                 slot(page, 86500)
                 request.update(input="first.json", generation="first", next="second",
                                days=1, seconds=100, clock=86500, output="second.json", page="two.json")
@@ -68,9 +80,12 @@ class CampaignDaemon(unittest.TestCase):
                 self.assertTrue((root / "second.json").is_file())
                 self.assertEqual(send(input="first.json", generation="first"),
                                  {"day": start, "ok": True, "reused": False})
+                self.assertEqual(send(**pulse, clock=60)["zones"], zones)
                 request["output"] = "second-ok.json"
                 self.assertEqual(send(**request), {"day": start + 1, "ok": True, "reused": True})
                 page = json.loads((root / "two.json").read_bytes())
+                pulse.update(input="second-ok.json", generation="second")
+                self.assertEqual(send(**pulse, clock=86500)["zones"], page["atlas"]["live_zones"])
                 slot(page, 172900)
                 request.update(input="second-ok.json", generation="second", next="third",
                                output="third.json", page="three.json", clock=172900, report="report.json")

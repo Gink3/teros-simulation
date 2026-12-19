@@ -38,6 +38,8 @@ To verify this worker locally, run `cargo build --bin teros-simulation` and `pyt
 
 Clients requiring local encounters check `protocols.live_encounters` version 1. Each zone projection includes nearby traveling parties and wildlife. A live commit also exports the request ledger in `campaign.requests`. The server can supply a fresh `report` output path for an Observatory summary in the same staging directory. A failure writing that report aborts publication.
 
+The worker retains one observation for the current sector and generation. Repeated pulses there update the displayed hour and shift without scanning the world again. A sector change replaces the observation, and a campaign advance or reload discards it. Nearby reports follow the town schedule with work at 06:00, social time at 17:00 and rest at 21:00. Regional shifts run from 06:00 to 18:00. Household counts include living members still present, and current labor claims take precedence over generic travel descriptions.
+
 The Python service replaces one `activity.json` on each successful new observation or commit. This optional file holds the clock, generation, zone projection, processing latency and, on Linux where available, cumulative worker CPU seconds and resident KiB. Observatory ignores observations from another generation. No sampling thread wakes the worker. Keep the branch directory private.
 
 See [live recovery](LiveRecovery.md) for replay, retention limits and worker priority.
