@@ -29,6 +29,36 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Worker("engine")
 
+    def test_interrupted_stage_and_expiry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage = root / ".campaign-stage"
+            stage.mkdir()
+            (stage / "world.json").write_text("partial")
+            campaign.clean_stage(root)
+            self.assertFalse(stage.exists())
+
+            def make(name):
+                folder = root / (name * 32)
+                folder.mkdir()
+                (folder / "world.json").write_text("world")
+                (folder / "notes").write_text("user notes")
+                return dict(generation=folder.name, live=True, files={"world.json": "test"})
+            old, new, expired = make("a"), make("b"), make("c")
+            journal = dict(base=old["generation"], new=new, retire=[expired])
+            campaign.write_pointer(root, campaign.PENDING, journal)
+            campaign.finish_pending(root, dict(current=old, previous=expired))
+            self.assertFalse((root / new["generation"] / "world.json").exists())
+            self.assertTrue((root / new["generation"] / "notes").exists())
+            self.assertTrue((root / expired["generation"] / "world.json").exists())
+            (root / new["generation"] / "world.json").write_text("world")
+            campaign.write_pointer(root, campaign.PENDING, journal)
+            campaign.finish_pending(root, dict(current=new, previous=old))
+            self.assertFalse((root / expired["generation"] / "world.json").exists())
+            self.assertTrue((root / expired["generation"] / "notes").exists())
+            self.assertTrue((root / new["generation"] / "world.json").exists())
+            self.assertFalse((root / campaign.PENDING).exists())
+
     def test_replay_repair_and_rollback(self):
         exe = Path("target/debug/teros-simulation").resolve()
         with tempfile.TemporaryDirectory(dir="build") as tmp, patch.dict(
@@ -45,6 +75,17 @@ class Recovery(unittest.TestCase):
                                       input=base, site="settlement/5/2")
             initial = campaign.run(args)
             pointer, backup = branch / "current.json", branch / "committed.json"
+            args.action = "resume"
+            valid = json.loads(pointer.read_bytes())
+            self.assertIn("checksum", valid)
+            # Bit changes that are still valid JSON must trigger mirror recovery.
+            valid["current"]["clock"] += 1
+            pointer.write_text(json.dumps(valid))
+            self.assertEqual(campaign.run(args), initial)
+            self.assertEqual(pointer.read_bytes(), backup.read_bytes())
+            pointer.write_text('{"current": {"generation": "wrong"}}')
+            self.assertEqual(campaign.run(args), initial)
+            self.assertEqual(pointer.read_bytes(), backup.read_bytes())
             worker = Worker(exe)
             self.addCleanup(worker.close)
             args.worker, args.live, args.start_clock = worker, True, 28800
@@ -62,6 +103,14 @@ class Recovery(unittest.TestCase):
                             interior_state={"return":{}, "instances":{}},
                             fixture={"floor":{"rendering":{"construction_window":{"window":{"site":page["start"]}}}}})
                 args.slot.write_text(json.dumps(slot))
+                if not i:
+                    args.http = True
+                    with patch.object(campaign.live_delta, "MAX_REPLY", 1):
+                        with self.assertRaisesRegex(OverflowError, "response exceeds"):
+                            campaign.run(args)
+                    self.assertEqual(json.loads(pointer.read_bytes())["current"], initial)
+                    self.assertFalse((branch / ".campaign-stage").exists())
+                    args.http = False
                 generations.append(campaign.run(args))
             worker.close()
             current = generations[-1]

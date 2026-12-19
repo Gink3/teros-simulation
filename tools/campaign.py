@@ -1,5 +1,6 @@
 """Publish a private campaign as immutable generations, with one commit pointer."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -7,7 +8,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
 import time
 import uuid
 
@@ -15,6 +15,8 @@ import live_delta
 from live_worker import Worker, setting
 
 DAY = 86400
+ARTIFACTS = ("world.json", "region.json", "slot.json", "report.json")
+PENDING = ".campaign-pending.json"
 
 
 def checksum(path):
@@ -33,12 +35,20 @@ def sync_dir(directory):
         os.close(fd)
 
 
+def digest(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def write_pointer(root, name, manifest):
-    with tempfile.NamedTemporaryFile(dir=root, mode="w", delete=False) as f:
-        json.dump(manifest, f, indent=2)
+    # All writers hold campaign.lock. A fixed private scratch file also
+    # bounds debris after process termination during a pointer write.
+    scratch = root / ".campaign-pointer.tmp"
+    scratch.unlink(missing_ok=True)
+    with open(scratch, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+        json.dump(dict(manifest, checksum=digest(manifest)), f, indent=2)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(f.name, root / name)
+    os.replace(scratch, root / name)
     sync_dir(root)
 
 
@@ -49,7 +59,7 @@ def publish(root, manifest):
 
 def generation_folder(root, record):
     name = record["generation"]
-    if uuid.UUID(hex=name).hex != name:
+    if not isinstance(name, str) or uuid.UUID(hex=name).hex != name:
         raise ValueError("Invalid generation")
     if (root / name).is_symlink():
         raise ValueError("Unexpected campaign symlink")
@@ -64,7 +74,8 @@ def check(root, record):
     if "report.json" in record["files"]:
         required.append("report.json")
     for filename in required:
-        if checksum(folder / filename) != record["files"][filename]:
+        path = folder / filename
+        if path.is_symlink() or checksum(path) != record["files"][filename]:
             raise ValueError("Damaged generation " + record["generation"])
     return folder
 
@@ -78,23 +89,49 @@ def advance_clock(old, elapsed, start):
     return divmod(old.get("remainder", 0) + elapsed - origin, DAY)
 
 
+def read_pointer(path):
+    data = json.loads(path.read_bytes())
+    if not isinstance(data, dict):
+        raise ValueError("Invalid campaign pointer")
+    if path.name == PENDING and "checksum" not in data:
+        raise ValueError("Missing transaction checksum")
+    if "checksum" in data and data.pop("checksum") != digest(data):
+        raise ValueError("Damaged campaign pointer")
+    return data
+
+
+def read_manifest(path):
+    data = read_pointer(path)
+    # Older campaigns have no checksum. Require a usable record before
+    # accepting a syntactically valid but incomplete primary pointer.
+    if not data.get("current") or not isinstance(data.get("history", []), list):
+        raise ValueError("Invalid campaign manifest")
+    seen = set()
+    for row in records(data):
+        if not isinstance(row, dict) or not isinstance(row.get("files"), dict):
+            raise ValueError("Invalid snapshot record")
+        if not {"generation", "day", "clock", "bytes", "slot", "revision", "branch"} <= row.keys():
+            raise ValueError("Incomplete snapshot record")
+        generation_folder(path.parent, row)
+        if row["generation"] in seen or not {"world.json", "region.json"} <= row["files"].keys():
+            raise ValueError("Invalid retained generation")
+        if row["slot"] != row["files"].get("slot.json"):
+            raise ValueError("Mismatched slot receipt")
+        seen.add(row["generation"])
+    return data
+
+
 def load_manifest(root, allow_backup):
     current = root / "current.json"
     backup = root / "committed.json"
     if not current.exists() and not backup.exists():
         return {}
     try:
-        manifest = json.loads(current.read_bytes())
-        if not isinstance(manifest, dict) or not isinstance(manifest.get("current"), dict):
-            raise ValueError("Invalid campaign manifest")
-        return manifest
+        return read_manifest(current)
     except (FileNotFoundError, ValueError):
         if not allow_backup or not backup.exists():
             raise
-        manifest = json.loads(backup.read_bytes())
-        if not isinstance(manifest, dict) or not isinstance(manifest.get("current"), dict):
-            raise ValueError("Invalid recovery pointer")
-        return manifest
+        return read_manifest(backup)
 
 
 def records(manifest):
@@ -127,12 +164,54 @@ def retire(root, row):
     # Never remove extra files a user placed in a snapshot folder.
     try:
         folder = generation_folder(root, row)
-        for filename in ("world.json", "region.json", "slot.json", "report.json"):
+        for filename in ARTIFACTS:
             if filename in row["files"]:
                 (folder / filename).unlink(missing_ok=True)
         folder.rmdir()
     except (OSError, ValueError):
         pass
+
+
+@contextmanager
+def staging(root):
+    # Use only our reserved names. Preserve unrelated files on interruption.
+    path = root / ".campaign-stage"
+    clean_stage(root)
+    path.mkdir(mode=0o700)
+    try:
+        yield path
+    finally:
+        clean_stage(root)
+
+
+def clean_stage(root):
+    path = root / ".campaign-stage"
+    if path.is_symlink():
+        raise ValueError("Unexpected campaign staging symlink")
+    if path.exists():
+        for filename in ARTIFACTS:
+            (path / filename).unlink(missing_ok=True)
+        path.rmdir()
+
+
+def finish_pending(root, manifest):
+    # Crash before publication leaves an uncommitted folder. A crash
+    # afterwards can leave old snapshots that still count against the budget.
+    path = root / PENDING
+    if not path.exists():
+        return
+    pending = read_pointer(path)
+    active = {r["generation"] for r in records(manifest)}
+    new = pending["new"]
+    if new["generation"] in active:
+        for row in pending["retire"]:
+            if row["generation"] not in active and row.get("live"):
+                retire(root, row)
+    elif pending["base"] == manifest.get("current", {}).get("generation"):
+        retire(root, new)
+    else:
+        raise ValueError("Interrupted publication does not match this campaign")
+    path.unlink()
 
 
 def replay(root, manifest, exe, verify=False, replacement=None):
@@ -151,8 +230,7 @@ def replay(root, manifest, exe, verify=False, replacement=None):
     slot = replacement or folder / "slot.json"
     if checksum(slot) != current["slot"]:
         raise ValueError("Supply the original submitted slot with --slot for replay")
-    with tempfile.TemporaryDirectory(dir=root) as tmp:
-        stage = Path(tmp)
+    with staging(root) as stage:
         worker = Worker(exe)
         try:
             worker.request(input=prior / "world.json", output=stage / "world.json",
@@ -192,6 +270,12 @@ def run(args):
     with (root / "campaign.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         manifest = load_manifest(root, args.action in ("resume", "recover", "replay"))
+        if args.action == "status":
+            if not manifest:
+                raise ValueError("Initialize a campaign first")
+            check(root, manifest["current"])
+            return manifest["current"]
+        clean_stage(root)
         if args.action in ("resume", "replay"):
             if not manifest:
                 raise ValueError("Initialize a campaign first")
@@ -205,12 +289,14 @@ def run(args):
             # Republish a damaged pointer only after validating every artifact.
             for name in ("current.json", "committed.json"):
                 try:
-                    if json.loads((root / name).read_bytes()) == manifest:
+                    if read_manifest(root / name) == manifest:
                         continue
                 except (FileNotFoundError, ValueError):
                     pass
                 write_pointer(root, name, manifest)
+            finish_pending(root, manifest)
             return manifest["current"]
+        finish_pending(root, manifest)
         if args.action == "recover":
             prior = manifest.get("previous")
             if getattr(args, "generation", None):
@@ -225,16 +311,13 @@ def run(args):
         if (args.action == "init") == bool(old):
             raise ValueError("Choose an unused directory for init, an existing branch otherwise")
         folder = check(root, old) if old else None
-        if args.action == "status":
-            return old
         if not old and not args.input:
             raise ValueError("init requires --input")
         if old and not args.slot:
             raise ValueError("sync requires --slot")
         start = time.monotonic()
         exe = str(args.exe.resolve())
-        with tempfile.TemporaryDirectory(dir=root) as tmp:
-            stage = Path(tmp)
+        with staging(root) as stage:
             region, world = stage / "region.json", stage / "world.json"
             slot_hash, elapsed, site = None, 0, args.site
             generation = uuid.uuid4().hex
@@ -251,6 +334,8 @@ def run(args):
                         args.delta = live_delta.encode(json.loads(slot.read_bytes())["playable_region"],
                                                        json.loads((folder / "region.json").read_bytes()),
                                                        old.get("sequence", 0))
+                        if getattr(args, "http", False):
+                            args.body = live_delta.wire(args.delta, old.get("remainder", 0))
                     return old
                 save = json.loads(slot.read_bytes())
                 request = save["playable_region"]["campaign"]
@@ -292,7 +377,8 @@ def run(args):
                           branch=book.get("ow", {}).get("branch"),
                           world=book["world"], site=page["start"], clock=elapsed, slot=slot_hash,
                           sites=len(page["settlements"]), ack=book["ack"], schema=book["version"],
-                          files={p.name: checksum(p) for p in stage.iterdir()},
+                          files={p.name: slot_hash if p.name == "slot.json" else checksum(p)
+                                 for p in stage.iterdir()},
                           bytes=sum(p.stat().st_size for p in stage.iterdir()),
                           seconds=round(time.monotonic()-start, 3))
             record.update(sequence=(old or {}).get("sequence", 0)+1, remainder=remainder, live=live)
@@ -301,18 +387,22 @@ def run(args):
                 record["source"] = old["generation"]
                 args.zones = page.get("atlas", {}).get("live_zones")
                 args.delta = live_delta.encode(save["playable_region"], page, record["sequence"])
+                if getattr(args, "http", False):
+                    args.body = live_delta.wire(args.delta, remainder)
             new_manifest, retired = snapshots(manifest, record)
             destination = root / record["generation"]
-            destination.mkdir()
+            # Hash each new artifact once. Renaming the same fsynced directory
+            # does not change the files, so a second full checksum pass is redundant.
             for p in stage.iterdir():
                 with p.open("rb") as f:
                     os.fsync(f.fileno())
-                p.rename(destination / p.name)
-            sync_dir(destination)
-            check(root, record)
+            sync_dir(stage)
+            write_pointer(root, PENDING, dict(new=record, retire=retired,
+                                             base=old["generation"] if old else None))
+            stage.rename(destination)
+            sync_dir(root)
             publish(root, new_manifest)
-            for row in retired:
-                retire(root, row)
+            finish_pending(root, new_manifest)
             return record
 
 
