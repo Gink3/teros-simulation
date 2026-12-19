@@ -17,6 +17,7 @@ from live_worker import Worker, setting
 DAY = 86400
 ARTIFACTS = ("world.json", "region.json", "slot.json", "report.json")
 PENDING = ".campaign-pending.json"
+INDEX = ".campaign-index.json"
 
 
 def checksum(path):
@@ -93,7 +94,7 @@ def read_pointer(path):
     data = json.loads(path.read_bytes())
     if not isinstance(data, dict):
         raise ValueError("Invalid campaign pointer")
-    if path.name == PENDING and "checksum" not in data:
+    if path.name in (PENDING, INDEX) and "checksum" not in data:
         raise ValueError("Missing transaction checksum")
     if "checksum" in data and data.pop("checksum") != digest(data):
         raise ValueError("Damaged campaign pointer")
@@ -167,6 +168,8 @@ def retire(root, row):
         for filename in ARTIFACTS:
             if filename in row["files"]:
                 (folder / filename).unlink(missing_ok=True)
+        if row.get("indexed"):
+            (folder / INDEX).unlink(missing_ok=True)
         folder.rmdir()
     except (OSError, ValueError):
         pass
@@ -189,7 +192,7 @@ def clean_stage(root):
     if path.is_symlink():
         raise ValueError("Unexpected campaign staging symlink")
     if path.exists():
-        for filename in ARTIFACTS:
+        for filename in (*ARTIFACTS, INDEX):
             (path / filename).unlink(missing_ok=True)
         path.rmdir()
 
@@ -264,12 +267,45 @@ def replay(root, manifest, exe, verify=False, replacement=None):
     return current
 
 
+def restore_index(root, generation):
+    # Never guess which generation the player wants or automatically replay
+    # one that may have been rolled back. Rebuild only from a named snapshot.
+    folder = generation_folder(root, {"generation": generation})
+    if (folder / INDEX).is_symlink() or (root / PENDING).exists():
+        raise ValueError("Resolve the pending publication or restore from backup first")
+    manifest = read_manifest(folder / INDEX)
+    selected = manifest["current"]
+    if selected["generation"] != generation:
+        raise ValueError("Snapshot index belongs to a different generation")
+    check(root, selected)
+    retained = []
+    for row in records(manifest)[1:]:
+        try:
+            check(root, row)
+        except (ValueError, FileNotFoundError):
+            continue
+        retained.append(row)
+    publish(root, dict(current=selected, previous=retained[0] if retained else None,
+                       history=retained[1:]))
+    return selected
+
+
 def run(args):
     root = args.directory.resolve()
     root.mkdir(parents=True, exist_ok=True)
     with (root / "campaign.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        manifest = load_manifest(root, args.action in ("resume", "recover", "replay"))
+        rebuild = args.action == "recover" and getattr(args, "generation", None)
+        try:
+            manifest = load_manifest(root, args.action in ("resume", "recover", "replay"))
+        except ValueError:
+            if not rebuild:
+                raise
+            return restore_index(root, args.generation)
+        if not manifest and rebuild:
+            return restore_index(root, args.generation)
+        if not manifest and args.action == "init" and any(root.glob("*/region.json")):
+            raise ValueError("Existing generations found. Recover the branch before continuing.")
         if args.action == "status":
             if not manifest:
                 raise ValueError("Initialize a campaign first")
@@ -389,7 +425,12 @@ def run(args):
                 args.delta = live_delta.encode(save["playable_region"], page, record["sequence"])
                 if getattr(args, "http", False):
                     args.body = live_delta.wire(args.delta, remainder)
+            record["indexed"] = True
             new_manifest, retired = snapshots(manifest, record)
+            # Keep a self-contained receipt with the snapshot. The index
+            # describes the payload, so it is excluded from its own digest.
+            with (stage / INDEX).open("x") as index:
+                json.dump(dict(new_manifest, checksum=digest(new_manifest)), index)
             destination = root / record["generation"]
             # Hash each new artifact once. Renaming the same fsynced directory
             # does not change the files, so a second full checksum pass is redundant.

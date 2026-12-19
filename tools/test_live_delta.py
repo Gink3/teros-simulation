@@ -74,6 +74,18 @@ class DeltaTest(unittest.TestCase):
         self.assertNotIn("ops", frame)
         self.assertEqual(frame, live_delta.encode(self.base, self.page, 2, full=True))
 
+    def test_dense_world_retains_local_archive(self):
+        self.page["atlas"]["towns"].update({str(i): i for i in range(400)})
+        with patch.object(live_delta, "MAX_OPS", 12):
+            frame = live_delta.encode(self.base, self.page, 2)
+        self.assertEqual(replay(self.base, frame), self.page)
+        raw = live_delta.wire(frame, 1234)
+        self.assertEqual(json.loads(raw)["remainder"], 1234)
+        self.assertNotIn(b"big", raw)
+        with patch.object(live_delta, "MAX_REPLY", len(raw) - 1):
+            with self.assertRaises(OverflowError):
+                live_delta.wire(frame, 1234)
+
     def test_reject_unrelated_frames(self):
         for key in ("world", "content", "revision", "parent"):
             page = deepcopy(self.page)

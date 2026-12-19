@@ -9,6 +9,7 @@ import json
 MAX_OPS = 8192
 MAX_DEPTH = 20
 MAX_EVENTS = 6
+MAX_REPLY = 32 * 1024**2
 
 
 def _same(a, b):
@@ -122,9 +123,31 @@ def encode(base: dict, page: dict, sequence: int, *, full=False) -> dict:
         else:
             # Never serialize the unchanged tactical archive just to estimate
             # its size. In normal play even one suspended floor dwarfs a tick.
-            reused_archive = source.get("ow") and source["ow"] == target.get("ow")
+            reused_archive = source.get("ow") and _same(source["ow"], target.get("ow"))
             if reused_archive or len(json.dumps(ops)) < len(json.dumps(page)):
                 result["ops"] = ops
                 return result
+        # Dense shifts can exceed the operation budget. Replace changed
+        # sections while retaining the exact expedition archive on the client.
+        if source.get("ow") and _same(source["ow"], target.get("ow")):
+            bulk = []
+            for prefix, old, new, skip in (((), base, page, "campaign"),
+                                           (("campaign",), source, target, "ow")):
+                for key in sorted(old.keys() - new.keys()):
+                    bulk.append([prefix + (key,)])
+                for key, value in new.items():
+                    if key != skip and (key not in old or not _same(old[key], value)):
+                        bulk.append([prefix + (key,), value])
+            if len(bulk) <= MAX_OPS:
+                result["ops"] = bulk
+                return result
     result["page"] = page
     return result
+
+
+def wire(frame, remainder):
+    """Preflight the exact bytes before publishing an HTTP generation."""
+    body = json.dumps(dict(frame, remainder=remainder), separators=(",", ":")).encode()
+    if len(body) > MAX_REPLY:
+        raise OverflowError("Live response exceeds the game client's limit")
+    return body

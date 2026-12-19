@@ -141,6 +141,25 @@ class Recovery(unittest.TestCase):
             self.assertEqual(campaign.run(args), generations[2])
             args.generation = None
             self.assertEqual(campaign.run(args), current)
+            pointer.write_bytes(b"{")
+            backup.unlink()
+            args.generation = current["generation"]
+            index = folder / campaign.INDEX
+            intact = index.read_bytes()
+            index.write_bytes(b"{}")
+            with self.assertRaises(ValueError):
+                campaign.run(args)
+            self.assertFalse(backup.exists())
+            index.write_bytes(intact)
+            self.assertEqual(campaign.run(args), current)
+            self.assertEqual(pointer.read_bytes(), backup.read_bytes())
+            pointer.unlink()
+            backup.unlink()
+            args.action = "init"
+            with self.assertRaisesRegex(ValueError, "Existing generations"):
+                campaign.run(args)
+            args.action = "recover"
+            self.assertEqual(campaign.run(args), current)
 
 
 if __name__ == "__main__":

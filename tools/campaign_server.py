@@ -74,7 +74,7 @@ class Endpoint(BaseHTTPRequestHandler):
         if not 0 < length <= 2048 or "Transfer-Encoding" in self.headers:
             return self.reply(413)
         query = json.loads(self.rfile.read(length))
-        current = json.loads((self.server.root / "current.json").read_bytes())["current"]
+        current = campaign.read_manifest(self.server.root / "current.json")["current"]
         clock, center = query["clock"], query["center"]
         if (query["revision"] != current["revision"]
                 or (current["branch"] and query.get("branch") != current["branch"])
@@ -117,6 +117,7 @@ class Endpoint(BaseHTTPRequestHandler):
                     args.action, args.slot = "sync", Path(f.name)
                     if self.path == "/v1/live":
                         args.live = True
+                        args.http = True
                         args.worker = self.server.worker
                         args.start_clock = int(self.headers.get("X-Start-Clock","28800"))
                         if not 0 <= args.start_clock < campaign.DAY:
@@ -135,13 +136,13 @@ class Endpoint(BaseHTTPRequestHandler):
             if self.path == "/v1/live":
                 activity(self.server.root, self.server.worker, record, record["clock"],
                          getattr(args, "zones", None), started, "live")
-                delta = args.delta
-                delta["remainder"] = record.get("remainder", 0)
-                return self.reply(200, json.dumps(delta, separators=(",", ":")).encode())
+                return self.reply(200, args.body)
             return self.reply(200, page.read_bytes())
         except BlockingIOError:
             return self.reply(503)
-        except (KeyError, IndexError, TypeError, ValueError, AttributeError, OverflowError,
+        except OverflowError:
+            return self.reply(413)
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError,
                 RecursionError, subprocess.CalledProcessError):
             return self.reply(409)
         except OSError:
