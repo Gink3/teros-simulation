@@ -434,19 +434,19 @@ pub(crate) fn apply(w: &mut Value, save: &Value, revision: &str) -> Result<bool>
         return Err("Stale campaign. Restore its checkpoint or refresh first".into());
     }
     crate::industry::field::check_consignments(&book["ow"], &request["ow"], events)?;
+    let mut landmarks = None;
     for event in events {
         if event["seq"].as_f64() != Some((i(&book["ack"]) + 1) as f64) {
             return Err("Out of sequence campaign event".into());
         }
         if event["action"] == "request" {
-            requests::act(w, &mut book, event, &request["ow"])?;
+            requests::act(w, &mut book, event, &request["ow"], &mut landmarks)?;
         } else {
             action(w, &mut book, event)?;
         }
         book["ack"] = json!(i(&event["seq"]));
     }
     expedition::settle(w, &mut book, request)?;
-    requests::deliver(w, events);
     book["last"] = json!(receipt);
     book["parent"] = request["revision"].clone();
     book["confirmed"] = request["batch"].clone();

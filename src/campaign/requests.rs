@@ -69,7 +69,9 @@ fn offer(
 }
 
 pub fn project(w: &Value, page: &mut Value) {
-    let mut rows = json!({});
+    // Borrow disjoint parts of the page. An offer can contain an entire
+    // occupation roster, so avoid copying the generated rows a second time.
+    let mut book = page["campaign"].take();
     for (id, p) in page["settlements"].as_object().into_iter().flatten() {
         let giver = s(&p["adventure"]["residents"][0]["name"]);
         for kind in KINDS {
@@ -81,13 +83,11 @@ pub fn project(w: &Value, page: &mut Value) {
                 giver,
                 &page["atlas"]["landmarks"],
             ) {
-                rows[format!("{kind}@{id}")] = row;
+                book["requests"][format!("{kind}@{id}")] = row;
             }
         }
     }
-    for (key, row) in rows.as_object().unwrap() {
-        page["campaign"]["requests"][key] = row.clone();
-    }
+    page["campaign"] = book;
 }
 
 // Only members of the original occupation count. Replacements do not reset
@@ -139,7 +139,13 @@ pub(super) fn refresh(w: &mut Value, day: i64) {
     w["adventure"]["requests"] = rows;
 }
 
-pub(super) fn act(w: &mut Value, book: &mut Value, event: &Value, ow: &Value) -> Result<()> {
+pub(super) fn act(
+    w: &mut Value,
+    book: &mut Value,
+    event: &Value,
+    ow: &Value,
+    landmarks: &mut Option<Value>,
+) -> Result<()> {
     let day = i(&w["regional_graph"]["simulation_day"]);
     let id = s(&event["site"]);
     let kind = s(&event["kind"]);
@@ -148,20 +154,27 @@ pub(super) fn act(w: &mut Value, book: &mut Value, event: &Value, ow: &Value) ->
         return Err("Unknown request".into());
     }
     if event["op"] == "accept" {
-        let atlas = if kind == "bounty" {
-            atlas::index(w)?
-        } else {
-            Value::Null
-        };
+        // Occupations only change when the whole expedition settles.
+        // A batch accepting several contracts needs one terrain projection.
+        if kind == "bounty" && landmarks.is_none() {
+            *landmarks = Some(atlas::index(w)?["landmarks"].take());
+        }
         let giver = crate::residents::members_in_state(&w["society"], id)
             .into_iter()
             .find_map(|pid| {
                 let p = &w["society"]["people"][pid];
-                (day - i(&p["born_day"]) >= 16 * 365).then(|| s(&p["name"]))
+                (p["alive"] == true && day - i(&p["born_day"]) >= 16 * 365).then(|| s(&p["name"]))
             })
             .unwrap_or_default();
-        let mut row = offer(w, book, id, kind, giver, &atlas["landmarks"])
-            .ok_or("Request no longer available")?;
+        let mut row = offer(
+            w,
+            book,
+            id,
+            kind,
+            giver,
+            landmarks.as_ref().unwrap_or(&Value::Null),
+        )
+        .ok_or("Request no longer available")?;
         if row["sector"] != event["sector"] {
             return Err("Occupation changed".into());
         }
@@ -174,10 +187,12 @@ pub(super) fn act(w: &mut Value, book: &mut Value, event: &Value, ow: &Value) ->
         || row.get("closed").is_some()
         || day > i(&row["due"])
         || row["site"] != id
+        || row["kind"] != kind
+        || row["sector"] != event["sector"]
         || (if kind == "bounty" {
             progress(w, row, ow) != "ready"
         } else {
-            !goods(kind).contains(&s(&event["item"]))
+            progress(w, row, ow) != "active" || !goods(kind).contains(&s(&event["item"]))
         })
     {
         return Err("Request is not payable".into());
@@ -185,30 +200,23 @@ pub(super) fn act(w: &mut Value, book: &mut Value, event: &Value, ow: &Value) ->
     transfer(w, book, id, i(&row["reward"]))?;
     book["requests"][&key]["state"] = json!("paid");
     book["requests"][&key]["closed"] = json!(day);
-    Ok(())
-}
-
-// Commit inventory handoffs only after validation of every expedition event.
-pub(super) fn deliver(w: &mut Value, events: &[Value]) {
-    for event in events
-        .iter()
-        .filter(|e| e["action"] == "request" && e["op"] == "claim")
-    {
-        let id = s(&event["site"]);
-        match s(&event["kind"]) {
-            "timber" => {
-                let stock = &mut w["society"]["sites"][id]["timber"];
-                *stock = json!(i(stock) + 1);
-            }
-            "relief" => {
-                let v = crate::util::find_mut(&mut w["regional_graph"]["sites"], id).unwrap();
-                for key in ["food_reserve", "ledger_received"] {
-                    v[key] = json!(i(&v[key]) + 1)
-                }
-            }
-            _ => {}
+    // Apply the handoff in sequence. Later events (e.g. building a
+    // storehouse) may consume the delivered material in this same batch.
+    // The caller publishes only after the entire draft passes validation.
+    match s(&event["kind"]) {
+        "timber" => {
+            let stock = &mut w["society"]["sites"][id]["timber"];
+            *stock = json!(i(stock) + 1);
         }
+        "relief" => {
+            let v = crate::util::find_mut(&mut w["regional_graph"]["sites"], id).unwrap();
+            for key in ["food_reserve", "ledger_received"] {
+                v[key] = json!(i(&v[key]) + 1)
+            }
+        }
+        _ => {}
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -244,6 +252,25 @@ mod tests {
     }
 
     #[test]
+    fn handoff_respects_order_and_shortage() {
+        let mut w = world();
+        let mut b = ledger(&w);
+        b["estates"]["s"] = json!({"until":39,"built":false});
+        let accept = json!({"op":"accept","site":"s","kind":"timber"});
+        let claim = json!({"op":"claim","site":"s","kind":"timber","item":"guild:board"});
+        act(&mut w, &mut b, &accept, &Value::Null, &mut None).unwrap();
+        w["society"]["sites"]["s"]["timber"] = json!(1);
+        assert!(act(&mut w, &mut b, &claim, &Value::Null, &mut None).is_err());
+        assert_eq!(b["net"], 0);
+        w["society"]["sites"]["s"]["timber"] = json!(0);
+        act(&mut w, &mut b, &claim, &Value::Null, &mut None).unwrap();
+        action(&mut w, &mut b, &json!({"site":"s","action":"build"})).unwrap();
+        assert_eq!(w["society"]["sites"]["s"]["timber"], 0);
+        assert_eq!(b["estates"]["s"]["built"], true);
+        assert_eq!(b["net"], 1);
+    }
+
+    #[test]
     fn reject_invalid_item_and_close_lapsed_or_filled_needs() {
         let mut w = world();
         let mut b = ledger(&w);
@@ -253,6 +280,7 @@ mod tests {
                 &mut b,
                 &json!({"op":"accept","kind":kind,"site":"s"}),
                 &Value::Null,
+                &mut None,
             )
             .unwrap();
         }
@@ -260,7 +288,8 @@ mod tests {
             &mut w,
             &mut b,
             &json!({"op":"claim","kind":"timber","item":"guild:bread","site":"s"}),
-            &Value::Null
+            &Value::Null,
+            &mut None
         )
         .is_err());
         w["adventure"] = b;
@@ -283,9 +312,11 @@ mod tests {
         assert_eq!(progress(&w, &row, &Value::Null), "resolved");
         assert_eq!(progress(&w, &row, &ow), "ready");
         let mut book = json!({"requests":{"bounty@s":row}});
-        let claim = json!({"op":"claim","site":"s","kind":"bounty"});
-        act(&mut w, &mut book, &claim, &ow).unwrap();
-        assert!(act(&mut w, &mut book, &claim, &ow).is_err());
+        let mut claim = json!({"op":"claim","site":"s","kind":"bounty","sector":"4,4"});
+        assert!(act(&mut w, &mut book, &claim, &ow, &mut None).is_err());
+        claim["sector"] = json!("1,2");
+        act(&mut w, &mut book, &claim, &ow, &mut None).unwrap();
+        assert!(act(&mut w, &mut book, &claim, &ow, &mut None).is_err());
         assert_eq!(book["net"], 6);
     }
 }
